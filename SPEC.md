@@ -265,7 +265,7 @@ Write Q1 plan ^Planning sched:mon est:2h energy:high
 
 - Live preview below the input renders parsed chips (`@Umbrella` `+payments` `Fri 17:00` `~45m`) so mistakes are visible before saving.
 - Unknown `@`/`+`/`#` values prompt "create new?" inline.
-- Deterministic parser first (`chrono-english`-style grammar); if `ai.parse = true` and the deterministic parse leaves ambiguity, an AI fallback returns structured JSON (§10).
+- Deterministic parser first (own token grammar + `interim` with `jiff_1` for date phrases); if `ai.parse = true` and the deterministic parse leaves ambiguity, an AI fallback returns structured JSON (§10).
 - `shift-enter` saves and opens the detail editor; `ctrl-enter` saves and keeps the input open for rapid multi-capture.
 
 ### 6.2 Viewing and editing
@@ -468,7 +468,7 @@ context = "@umbrella"
 
 ### 8.2 Google Calendar sync (two-way)
 
-- **Auth:** OAuth 2.0 installed-app flow with PKCE and loopback redirect (`http://127.0.0.1:{random}`), opens system browser. Tokens stored in macOS Keychain via `keyring` crate. Multiple Google accounts supported (one per workspace typical).
+- **Auth:** OAuth 2.0 installed-app flow with PKCE and loopback redirect (`http://127.0.0.1:{random}`), opens system browser. Tokens stored in macOS Keychain via `keyring-core` + `apple-native-keyring-store`. Multiple Google accounts supported (one per workspace typical).
 - **Scopes:** `calendar.events` + `calendar.calendarlist.readonly` + `calendar.app.created` (needed to create the `Muster` calendar). Each user supplies their own Personal-mode Desktop OAuth client (see research: Google Calendar OAuth).
 - **Read:** incremental sync using `syncToken` per calendar; full resync on `410 Gone`. Window: −30 days to +180 days. Poll every 2 min while TUI open, every 10 min in daemon (push notifications need a public webhook, out of scope).
 - **Write:**
@@ -646,10 +646,10 @@ muster/
 
 - **TUI loop:** Elm-style (`Model` → `Message` → `update` → `view`). Input via `crossterm` event stream; render at most 60 fps, only on state change or animation tick.
 - **Async:** Tokio runtime; network/DB work in tasks; results come back as `Message`s over an mpsc channel. UI thread never awaits network.
-- **DB:** single SQLite file `~/.local/share/muster/muster.db` (respect `XDG_DATA_HOME`), WAL mode, `rusqlite` with `bundled` feature, migrations via `refinery` or `rusqlite_migration`. FTS5 for search. All writes through repository layer that also writes AuditLog in the same transaction.
+- **DB:** single SQLite file `~/.local/share/muster/muster.db` (respect `XDG_DATA_HOME`), WAL mode, `rusqlite` with `bundled` feature, migrations via a small in-house `user_version` runner (`refinery` and `rusqlite_migration` do not support rusqlite 0.44). FTS5 for search. All writes through repository layer that also writes AuditLog in the same transaction.
 - **Daemon IPC:** Unix socket `~/.local/state/muster/muster.sock`; TUI subscribes to change notifications (`data_version` pragma polling as fallback).
 - **Config:** `~/.config/muster/{config.toml,home.toml,keys.toml,themes/}`; hot-reload on change (`notify` crate).
-- **Secrets:** macOS Keychain / Secret Service via `keyring`; never stored in config files or DB.
+- **Secrets:** macOS Keychain via `keyring-core` + `apple-native-keyring-store`; never stored in config files or DB.
 - **Logging:** `tracing` to `~/.local/state/muster/logs/` with rotation; `mr doctor` prints environment, integration status, and last errors (with secrets redacted).
 
 ### 13.3 Key dependencies (to pin at implementation time)
@@ -666,11 +666,11 @@ Latest stable on crates.io as of 2026-12-15:
 | `jiff` | 1.1.1 | Date/time + tz (preferred over `chrono` 0.4.46 for DST handling) |
 | `feed-rs` | 3.1.0 | RSS/Atom/JSON Feed |
 | `octocrab` | 0.55.5 | GitHub |
-| `tui-textarea-2` | 0.11.0 | Text editing (maintained fork; original `tui-textarea` 0.7.0 is stale) |
+| `tui-textarea-2` | 0.14.1 | Text editing (maintained fork; original `tui-textarea` 0.7.0 is stale) |
 
 Google Calendar: call REST directly with `reqwest` + `oauth2` rather than the generated `google-calendar3` client, which is heavy.
 
-Also planned (versions to pin at implementation time): `serde`/`serde_json`, `toml_edit`, `rrule`, `scraper`, `oauth2`, `keyring`, `notify-rust`, `clap`, `tracing`, `ulid`, `nucleo` (fuzzy matching), `tachyonfx`, `ratatui-image`, `tui-big-text`, `tui-tree-widget`, `ansi-to-tui`, `sysinfo`, `rmcp` (MCP server).
+Also planned (versions to pin at implementation time): `serde`/`serde_json`, `toml_edit`, `rrule` (behind a `Recurrence` trait), `interim`, `scraper`, `oauth2` (`default-features=false` + reqwest 0.13 adapter), `keyring-core`, `notify-rust`, `clap`, `tracing`, `ulid`, `nucleo` (fuzzy matching), `tachyonfx`, `ratatui-image` (`default-features=false`), `tui-big-text`, `tui-tree-widget`, `ansi-to-tui`, `sysinfo`, `rmcp` (MCP server, pin exact). Full verdicts: research "Rust crate due diligence".
 
 ### 13.4 Performance budgets
 
