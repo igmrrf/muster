@@ -470,7 +470,7 @@ context = "@umbrella"
 ### 8.2 Google Calendar sync (two-way)
 
 - **Auth:** OAuth 2.0 installed-app flow with PKCE and loopback redirect (`http://127.0.0.1:{random}`), opens system browser. Tokens stored in macOS Keychain via `keyring` crate. Multiple Google accounts supported (one per workspace typical).
-- **Scopes:** `calendar.events` (+ `calendar.readonly` for listing calendars). Request minimum.
+- **Scopes:** `calendar.events` + `calendar.calendarlist.readonly` + `calendar.app.created` (needed to create the `Muster` calendar). Each user supplies their own Personal-mode Desktop OAuth client (see research: Google Calendar OAuth).
 - **Read:** incremental sync using `syncToken` per calendar; full resync on `410 Gone`. Window: −30 days to +180 days. Poll every 2 min while TUI open, every 10 min in daemon (push notifications need a public webhook, out of scope).
 - **Write:**
   - Accepting a planner proposal or time-blocking a task creates an event on a user-chosen "Muster" calendar (default: create a secondary calendar named `Muster` so blocks never pollute primary), with `extendedProperties.private.muster_task_id`.
