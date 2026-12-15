@@ -415,7 +415,7 @@ context = "@umbrella"
 | Widget | Shows |
 |--------|-------|
 | `github_trending` | Trending repos by language/period: name, description, stars today, language dot. |
-| `feed` | Any mix of sources: Hacker News (top/best/new/show/ask), Lobsters (hottest, by tag), dev.to (top, by tag), Reddit subreddits, RSS/Atom URLs. Dedupes by URL across sources. |
+| `feed` | Any mix of sources: Hacker News (top/best/new/show/ask), Lobsters (hottest, by tag), dev.to (top, by tag), RSS/Atom URLs. Dedupes by URL across sources. |
 | `oss_news` | Curated preset of RSS: This Week in Rust, GitHub Blog, Changelog News, LWN headlines, OpenSSF, Linux Foundation, project blogs (user-editable list). |
 | `digest` | AI digest: top 5 items across all feeds clustered by topic with one-line why-it-matters, filtered by user interests (`interests = ["rust", "fintech", "tui", "payments"]`). |
 | `arxiv` / `papers` | (Optional) arXiv cs.* RSS by category. |
@@ -438,7 +438,7 @@ context = "@umbrella"
 - Home renders cached items immediately; refreshed items fade in (tachyonfx `fade_from`), new items get a dot.
 - Read state syncs across widgets (reading on HN widget marks the same URL read in `digest`).
 - **Feeds screen** (`6`): three-pane reader (sources → items → preview). Preview fetches the article and renders a readability-extracted markdown view in the terminal (`readability`-style extraction + `ratatui-markdown`), images via `ratatui-image` when the terminal supports Kitty/Sixel graphics (Ghostty supports Kitty graphics).
-- Keys: `o` open in browser, `s` save to read-later, `a` make task ("Read: ..." with link, `#reading`), `c` open comments (HN/Lobsters/Reddit thread rendered as a tree), `m` mute source/domain/keyword.
+- Keys: `o` open in browser, `s` save to read-later, `a` make task ("Read: ..." with link, `#reading`), `c` open comments (HN/Lobsters thread rendered as a tree), `m` mute source/domain/keyword.
 
 ### 7.4 Data sources (v1)
 
@@ -452,7 +452,6 @@ context = "@umbrella"
 | Hacker News | Firebase `https://hacker-news.firebaseio.com/v0/{top,best,new,ask,show,job}stories.json`, `/item/{id}.json`; Algolia `https://hn.algolia.com/api/v1/search?tags=front_page` | none | Algolia returns a full list in one call; Firebase needs one call per item, so use it only for item detail/comments. |
 | Lobsters | `https://lobste.rs/hottest.json`, `/newest.json`, `/t/{tag}.json` | none | No documented limit: poll ≥ 5 min, cache, generic User-Agent. |
 | dev.to (Forem) | `https://dev.to/api/articles?top=N&tag=rust&per_page=N` | none for reads | |
-| Reddit | `https://oauth.reddit.com/r/{sub}/top?t=day` | **OAuth required** (app-only) | Unauthenticated `.json` returned 403 and `.rss` was throttled in testing (2026-12-15). Ship Reddit behind OAuth setup or disable the source by default. |
 | RSS/Atom | any URL (e.g. `this-week-in-rust.org/rss.xml`, `changelog.com/feed`) | none | `feed-rs` (RSS, Atom, JSON Feed); conditional GET with ETag / If-Modified-Since; OPML import/export. |
 | Open-Meteo | `https://api.open-meteo.com/v1/forecast` | none | Weather widget. |
 
@@ -726,7 +725,7 @@ All read commands support `--json`; exit codes: 0 ok, 1 user error, 2 not found,
 |-------|-------|---------------|
 | **0 — Skeleton** (week 1–2) | Workspace setup, DB + migrations, core model, TUI shell with screens/navigation/themes, quick-add parser, list view, detail pane, undo | Can capture, edit, complete, undo tasks with workspaces/projects/tags/categories |
 | **1 — Daily driver** (week 3–5) | Today view, Calendar (day/week/month) local-only, smart lists + query language, board/tree layouts, recurrence, rollover, focus timer, time tracking, CLI basics, Home with productivity widgets | Replaces existing todo app for a week of real use |
-| **2 — Home & feeds** (week 6–7) | Widget grid + layout editor, feed engine, GitHub trending, HN, Lobsters, dev.to, Reddit, RSS, Feeds reader, read-later | Morning boot shows news in < 150 ms from cache |
+| **2 — Home & feeds** (week 6–7) | Widget grid + layout editor, feed engine, GitHub trending, HN, Lobsters, dev.to, RSS, Feeds reader, read-later | Morning boot shows news in < 150 ms from cache |
 | **3 — Integrations** (week 8–11) | Google Calendar two-way + time-blocking, GitHub, Linear, Jira, outbox/conflicts, daemon + notifications | Assigned work and meetings appear automatically; blocks land in Google Calendar |
 | **4 — Intelligence** (week 12–13) | Planner, AI brief/summaries/NL parse/breakdown/digest/Ask, reviews wizards | Daily brief + shutdown review used daily |
 | **5 — Ecosystem** (later) | MCP server, import/export, habits, journal/notes, multi-device sync, CalDAV, plugins, deep links | — |
@@ -754,7 +753,7 @@ All read commands support `--json`; exit codes: 0 ok, 1 user error, 2 not found,
 
 - Reference apps: verified via Terminal Trove and `ratatui/awesome-ratatui` (2026-12-15).
 - Reddit r/tui and r/CLI: not reachable from the browser tool in this session; community input should be gathered manually before finalising UX details.
-- Feed endpoints (§7.4): curl-tested 2026-12-15. GitHub authenticated rate limits, the dev.to rate limit, and Reddit OAuth quotas are not verified.
+- Feed endpoints (§7.4): curl-tested 2026-12-15. GitHub authenticated rate limits, and the dev.to rate limit are not verified. Reddit dropped for v1: no-auth access is blocked, new API access closed 2026-10-31, and public API access reportedly ends March 2027 (research: Reddit feed feasibility).
 - Crate versions (§13.3): crates.io API, 2026-12-15.
 - Taskwarrior urgency defaults (for calibrating §5.5): next 15, due 12, blocking 8, priority H/M/L 6/3.9/1.8, scheduled 5, active 4, age 2, waiting −3, blocked −5.
 
