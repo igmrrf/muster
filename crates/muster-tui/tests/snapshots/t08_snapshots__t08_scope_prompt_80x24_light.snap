@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t08_snapshots.rs
+expression: "render_buf(& m, 80, 24)"
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (3)                                                                
+ 2 ☀ │▍ ○ Pay rent ↺  2026-12-31                                                
+ 3 ◇ │    @personal · #1 · todo                                                 
+ 4 ☑ │  ○ Draft Q1 report ↻ rolled 3×                                           
+ 5 ▦ │    @personal · #2 · todo                                                 
+ 6 ▤ │  ◎ C╭ Edit recurring task ───────────────────────────────────╮           
+ 7 ◈ │    @│#1 Pay rent + utilities                                 │           
+ , ⚙ │     │Apply "Updated title" to:                               │           
+     │     │                                                        │           
+     │     │ [i] This instance         override only this one       │           
+     │     │ [f] This and following    split the series here        │           
+     │     │                                                        │           
+     │     │j/k select  enter confirm  esc cancel                   │           
+     │     ╰────────────────────────────────────────────────────────╯           
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

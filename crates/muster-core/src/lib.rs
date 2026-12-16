@@ -11,6 +11,7 @@ pub mod paths;
 pub mod position;
 pub mod quick_add;
 pub mod recurrence;
+pub mod rollover;
 pub mod secret;
 pub mod status;
 pub mod task;
@@ -42,7 +43,13 @@ pub use quick_add::{
     QuickAddContext, QuickAddError, QuickAddWarning, RecurrenceSpec, TokenKind, TokenSpan,
     UnresolvedEntities, UnresolvedEntity, parse_quick_add,
 };
-pub use recurrence::{Recurrence, RecurrenceMode, RecurrenceSeries};
+pub use recurrence::{
+    InstanceDates, PREVIEW_COUNT, RRuleRecurrence, Recurrence, RecurrenceMode, RecurrenceSeries,
+    describe_rrule, instance_date, local_timestamp, normalize_rrule, project_instance,
+};
+pub use rollover::{
+    ROLLOVER_REVIEW_THRESHOLD, apply_rollover, is_rollover_candidate, needs_rollover_review,
+};
 pub use secret::SecretString;
 pub use status::{TaskStatus, is_blocked, is_blocked_by_statuses, open_task_ids};
 pub use task::{Energy, ExternalRef, Priority, Task};

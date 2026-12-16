@@ -18,6 +18,8 @@ pub enum DetailField {
     Scheduled,
     Estimate,
     Tags,
+    /// Recurrence rule ("Repeat"), editable with a next-5-dates preview (§6.7).
+    Repeat,
     Description,
     Subtasks,
     Dependencies,
@@ -25,7 +27,7 @@ pub enum DetailField {
 }
 
 impl DetailField {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Title,
         Self::Status,
         Self::Priority,
@@ -36,6 +38,7 @@ impl DetailField {
         Self::Scheduled,
         Self::Estimate,
         Self::Tags,
+        Self::Repeat,
         Self::Description,
         Self::Subtasks,
         Self::Dependencies,
@@ -55,6 +58,7 @@ impl DetailField {
             Self::Scheduled => "Scheduled",
             Self::Estimate => "Estimate",
             Self::Tags => "Tags",
+            Self::Repeat => "Repeat",
             Self::Description => "Description",
             Self::Subtasks => "Subtasks",
             Self::Dependencies => "Dependencies",

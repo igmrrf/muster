@@ -16,14 +16,21 @@ pub struct Migration {
 }
 
 /// Ordered list of all embedded Muster SQLite migrations.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "0001_initial",
-    sql: include_str!("../migrations/0001_initial.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "0001_initial",
+        sql: include_str!("../migrations/0001_initial.sql"),
+    },
+    Migration {
+        version: 3,
+        name: "0003_recurrence_series_lifecycle",
+        sql: include_str!("../migrations/0003_recurrence_series_lifecycle.sql"),
+    },
+];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 1;
+pub const LATEST_VERSION: i32 = 3;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {

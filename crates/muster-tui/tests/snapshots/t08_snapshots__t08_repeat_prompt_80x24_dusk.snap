@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t08_snapshots.rs
+expression: "render_buf(& m, 80, 24)"
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (3)                                                                
+ 2 ☀ │▍ ○ Pay rent ↺  2026-12-31                                                
+ 3 ◇ │    @personal · #1 · todo                                                 
+ 4 ☑ │  ○ Draft Q1 report ↻ rolled 3×                                           
+ 5 ▦ │    @personal · #2 · todo                                                 
+ 6 ▤╭ Repeat - every:<phrase>, every!:<phrase>, blank clears ──────────────╮    
+ 7 ◈│> every:month on 1st mon_                                             │    
+ , ⚙│                                                                      │    
+    │every:monthly on the 1st Mon                                          │    
+    │Next: Tue 15 Dec · Mon 4 Jan '27 · Mon 1 Feb · Mon 1 Mar · Mon 5 Apr  │    
+    │                                                                      │    
+    │e.g. weekday, 2w, mon,wed,fri, month on last, month on 1st mon        │    
+    │                                                                      │    
+    ╰──────────────────────────────────────────────────────────────────────╯    
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

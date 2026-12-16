@@ -17,12 +17,12 @@ expression: "render_buf(&m, 80, 24)"
    │Estimate:  ~45m                                                         │   
    │Tags:      #backend #review                                             │   
    │Urgency:   15.4 (press i for breakdown)                                 │   
+   │Repeat:    - (enter to set)                                             │   
    │External:  github acme/api#482 (https://github.com/acme/api/pull/482) [o│   
    │open]                                                                   │   
    │                                                                        │   
    │Description (enter to edit):                                            │   
    │  Goal                                                                  │   
-   │  • Exponential backoff                                                 │   
    ╰────────────────────────────────────────────────────────────────────────╯   
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

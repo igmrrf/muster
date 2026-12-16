@@ -303,6 +303,8 @@ pub enum Action {
     SnoozeNextWeek,
     SnoozeNextMonth,
     SnoozeCustom,
+    /// Skip the selected recurring occurrence (EXDATE + next instance, §6.7).
+    SkipOccurrence,
     FoldToggle,
     FoldOpen,
     FoldClose,
@@ -1176,6 +1178,14 @@ fn default_action_specs() -> Vec<ActionSpec> {
             description: "Snooze until custom date",
             action: Action::SnoozeCustom,
             default_primary: Prefix('z', KeyStroke::char('d')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Lists,
+            name: "skip_occurrence",
+            description: "Skip recurring occurrence",
+            action: Action::SkipOccurrence,
+            default_primary: Prefix('z', KeyStroke::char('s')),
             default_aliases: vec![],
         },
         ActionSpec {

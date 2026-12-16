@@ -7,6 +7,7 @@ pub mod error;
 pub mod housekeeping;
 pub mod migrations;
 pub mod repo;
+pub mod rollover;
 pub mod seed;
 
 use std::path::Path;
@@ -26,10 +27,14 @@ pub use repo::categories::CategoriesRepo;
 pub use repo::events::EventsRepo;
 pub use repo::projects::ProjectsRepo;
 pub use repo::saved_views::SavedViewsRepo;
+pub use repo::series::{
+    ENTITY_SERIES, InstanceOutcome, SeriesEditScope, SeriesRepo, SeriesTemplate, StoredSeries,
+};
 pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
 pub use repo::time_entries::TimeEntriesRepo;
 pub use repo::workspaces::WorkspacesRepo;
+pub use rollover::{RolloverReport, list_rollover_review};
 pub use seed::{DEFAULT_WORKSPACE_SLUG, SeedReport};
 
 /// Synchronous SQLite database handle configured for Muster's WAL runtime model.
@@ -168,6 +173,35 @@ impl Store {
         config: &UrgencyConfig,
     ) -> Result<usize, StoreError> {
         housekeeping::recompute_urgency(&mut self.conn, now, today, config)
+    }
+
+    /// Run the daily rollover job (§6.7) for `today` in its own audited transaction.
+    ///
+    /// Idempotent: a second run on the same `today` finds no candidates and changes nothing.
+    pub fn run_daily_rollover(
+        &mut self,
+        today: Date,
+        now: Timestamp,
+    ) -> Result<RolloverReport, StoreError> {
+        let (report, _) = self.batch(AuditActor::User, now, |batch| {
+            rollover::run_daily_rollover(batch, today)
+        })?;
+        Ok(report)
+    }
+
+    /// Open tasks flagged for the Shutdown review after 3+ rollovers (§6.7).
+    pub fn list_rollover_review(&self) -> Result<Vec<muster_core::Task>, StoreError> {
+        rollover::list_rollover_review(&self.conn)
+    }
+
+    /// Load all recurrence series keyed by id (including ended ones).
+    pub fn list_series(
+        &self,
+    ) -> Result<std::collections::HashMap<muster_core::SeriesId, StoredSeries>, StoreError> {
+        Ok(SeriesRepo::list(&self.conn)?
+            .into_iter()
+            .map(|s| (s.series.id, s))
+            .collect())
     }
 
     /// Load a map of `series_id -> "every:<rrule>"` (or `"every!:<rrule>"`) for display.

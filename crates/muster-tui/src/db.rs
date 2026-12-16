@@ -8,13 +8,16 @@ use std::thread::{self, JoinHandle};
 
 use anyhow::{Context as _, Result};
 use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use muster_core::{
-    AuditActor, Category, CategoryId, DEFAULT_STEP, ParsedQuickAdd, Project, ProjectId, SeriesId,
-    Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyConfig, Workspace, WorkspaceId, WorkspaceKind,
+    AuditActor, Category, CategoryId, DEFAULT_STEP, ParsedQuickAdd, Project, ProjectId,
+    RecurrenceMode, RecurrenceSeries, SeriesId, Tag, Task, TaskId, TaskStatus, TimeEntry,
+    UrgencyConfig, Workspace, WorkspaceId, WorkspaceKind,
 };
 use muster_store::{
-    AuditLogRecord, AuditLogRepo, CategoriesRepo, NewTask, ProjectsRepo, Store, TagsRepo,
-    TaskFilter, TasksRepo, TimeEntriesRepo, UndoToken, WorkspacesRepo,
+    AuditLogRecord, AuditLogRepo, CategoriesRepo, NewTask, ProjectsRepo, SeriesEditScope,
+    SeriesRepo, Store, TagsRepo, TaskFilter, TasksRepo, TimeEntriesRepo, UndoToken, WorkspacesRepo,
 };
 
 use crate::tasks_state::ts_to_local_zoned;
@@ -30,6 +33,8 @@ pub struct StoreSnapshot {
     pub tasks: Vec<Task>,
     /// Map of `series_id -> "every: <rrule>"` for recurring tasks.
     pub recurrence_rules: HashMap<SeriesId, String>,
+    /// Recurrence series (rule, mode, anchor, EXDATEs, current occurrence) keyed by id (§6.7).
+    pub recurrence_series: HashMap<SeriesId, RecurrenceSeries>,
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
 }
@@ -117,6 +122,30 @@ pub enum DbRequest {
     },
     /// Load audit timeline records for a task (displayed in the Detail pane).
     LoadTaskAudit(TaskId),
+    /// Skip recurring instance(s): record `EXDATE`, cancel, and materialise the next instance.
+    SkipInstances {
+        task_ids: Vec<TaskId>,
+        urgency_config: UrgencyConfig,
+    },
+    /// Apply edits to recurring instance(s) with "this instance" / "this and following" scope.
+    EditRecurring {
+        tasks: Vec<Task>,
+        scope: SeriesEditScope,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Set, change (splitting the series), or clear (`None`) a task's recurrence rule.
+    SetRecurrence {
+        task_id: TaskId,
+        rule: Option<(String, RecurrenceMode)>,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Run the day-start rollover job for `today` (idempotent, §6.7).
+    RunDailyRollover {
+        today: Date,
+        urgency_config: UrgencyConfig,
+    },
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -146,6 +175,11 @@ pub enum DbResponse {
     },
     TimerStopped {
         stopped: bool,
+    },
+    /// Daily rollover finished; `rolled` tasks moved to today.
+    RolloverApplied {
+        snapshot: StoreSnapshot,
+        rolled: usize,
     },
     Error(String),
 }
@@ -356,8 +390,154 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
                 .map(|records| DbResponse::TaskAuditLoaded { task_id, records })
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
+        DbRequest::SkipInstances {
+            task_ids,
+            urgency_config,
+        } => Some(
+            skip_instances(store, task_ids, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::EditRecurring {
+            tasks,
+            scope,
+            summary,
+            urgency_config,
+        } => Some(
+            edit_recurring(store, tasks, scope, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::SetRecurrence {
+            task_id,
+            rule,
+            summary,
+            urgency_config,
+        } => Some(
+            set_recurrence(store, task_id, rule, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::RunDailyRollover {
+            today,
+            urgency_config,
+        } => Some(
+            run_rollover(store, today, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
         DbRequest::Shutdown => None,
     }
+}
+
+fn local_tz() -> TimeZone {
+    TimeZone::system()
+}
+
+fn mutation_response(
+    store: &mut Store,
+    now: Timestamp,
+    urgency_config: &UrgencyConfig,
+    undo_token: UndoToken,
+    summary: String,
+) -> Result<DbResponse> {
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn skip_instances(
+    store: &mut Store,
+    task_ids: Vec<TaskId>,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let today = today_local();
+    let tz = local_tz();
+    let (next_dates, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        let mut next_dates = Vec::new();
+        for id in &task_ids {
+            let out = SeriesRepo::skip_instance(batch, *id, today, &tz)?;
+            if let Some(next) = out.next {
+                next_dates.push(muster_core::instance_date(&next, &tz));
+            }
+        }
+        Ok(next_dates)
+    })?;
+    let summary = match next_dates.as_slice() {
+        [Some(d)] => format!("Skipped occurrence - next {d} - u undo"),
+        _ => format!("Skipped {} occurrence(s) - u undo", task_ids.len()),
+    };
+    mutation_response(store, now, urgency_config, undo_token, summary)
+}
+
+fn edit_recurring(
+    store: &mut Store,
+    tasks: Vec<Task>,
+    scope: SeriesEditScope,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let tz = local_tz();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        for t in &tasks {
+            SeriesRepo::edit_instance(batch, t, scope, &tz)?;
+        }
+        Ok(())
+    })?;
+    let suffix = match scope {
+        SeriesEditScope::ThisInstance => "this instance",
+        SeriesEditScope::ThisAndFollowing => "this and following",
+    };
+    mutation_response(
+        store,
+        now,
+        urgency_config,
+        undo_token,
+        format!("{summary} ({suffix})"),
+    )
+}
+
+fn set_recurrence(
+    store: &mut Store,
+    task_id: TaskId,
+    rule: Option<(String, RecurrenceMode)>,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let tz = local_tz();
+    let today = today_local();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        SeriesRepo::set_rule(
+            batch,
+            task_id,
+            rule.as_ref().map(|(r, m)| (r.as_str(), *m)),
+            today,
+            &tz,
+        )
+    })?;
+    mutation_response(store, now, urgency_config, undo_token, summary)
+}
+
+fn run_rollover(
+    store: &mut Store,
+    today: Date,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let report = store.run_daily_rollover(today, now)?;
+    if !report.rolled.is_empty() {
+        let _ = store.recompute_urgency(now, today, urgency_config);
+    }
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::RolloverApplied {
+        snapshot,
+        rolled: report.rolled.len(),
+    })
 }
 
 fn today_local() -> jiff::civil::Date {
@@ -459,15 +639,7 @@ fn create_from_quick_add(store: &mut Store, sub: QuickAddSubmission) -> Result<D
             }
         }
 
-        // 6. Persist recurrence_series if present
-        let series_id = if let Some(rec) = &parsed.recurrence {
-            let anchor = parsed.due_at.as_ref().map(|z| z.timestamp()).unwrap_or(now);
-            Some(batch.create_recurrence_series(&rec.rrule, rec.mode, anchor)?)
-        } else {
-            None
-        };
-
-        // 7. Create Task
+        // 6./7. Create Task (recurring captures become a series + first instance, §6.7)
         let mut input = NewTask::new(parsed.title.clone(), ws.id);
         input.description = parsed.description.clone().unwrap_or_default();
         input.status = parsed.status;
@@ -486,10 +658,20 @@ fn create_from_quick_add(store: &mut Store, sub: QuickAddSubmission) -> Result<D
         input.estimate_min = parsed.estimate_min;
         input.energy = parsed.energy;
         input.depends_on = depends_on;
-        input.series_id = series_id;
         input.waiting_on = parsed.waiting_on.clone();
 
-        TasksRepo::create(batch, input)
+        if let Some(rec) = &parsed.recurrence {
+            SeriesRepo::create_recurring_task(
+                batch,
+                input,
+                &rec.rrule,
+                rec.mode,
+                today_local(),
+                &local_tz(),
+            )
+        } else {
+            TasksRepo::create(batch, input)
+        }
     })?;
 
     let _ = store.recompute_urgency(now, today_local(), &sub.urgency_config);
@@ -541,10 +723,26 @@ fn transition_status(
     urgency_config: &UrgencyConfig,
 ) -> Result<DbResponse> {
     let now = Timestamp::now();
-    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+    let today = today_local();
+    let tz = local_tz();
+    let (next_dates, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        let mut next_dates: Vec<Option<jiff::civil::Date>> = Vec::new();
         for id in &task_ids {
             if let Some(task) = TasksRepo::get(batch.tx(), *id)? {
                 if task.status == target {
+                    continue;
+                }
+                // Reopening a closed instance whose series already has an open successor
+                // detaches it so the single-open-instance invariant holds (ADR-0003).
+                if task.status.is_terminal() && target.is_open() {
+                    SeriesRepo::detach_if_conflicting(batch, *id)?;
+                }
+                // Completing a recurring instance materialises exactly one next instance.
+                if target == TaskStatus::Done && task.series_id.is_some() && task.status.is_open() {
+                    let out = SeriesRepo::complete_instance(batch, *id, today, &tz)?;
+                    if let Some(next) = out.next {
+                        next_dates.push(muster_core::instance_date(&next, &tz));
+                    }
                     continue;
                 }
                 // Re-open terminal tasks before transitioning if needed (e.g. Done -> Next).
@@ -555,19 +753,23 @@ fn transition_status(
                     TasksRepo::transition_status(batch, *id, TaskStatus::Todo)?;
                 }
                 TasksRepo::transition_status(batch, *id, target)?;
+                // Cancelling an open recurring instance ends its series (no successor).
+                if target == TaskStatus::Cancelled
+                    && task.status.is_open()
+                    && let Some(sid) = task.series_id
+                {
+                    SeriesRepo::end_series(batch, sid)?;
+                }
             }
         }
-        Ok(())
+        Ok(next_dates)
     })?;
-    let _ = store.recompute_urgency(now, today_local(), urgency_config);
-    let snapshot = load_snapshot(store)?;
-    Ok(DbResponse::MutationApplied {
-        snapshot,
-        undo_token,
-        summary,
-        created_task_id: None,
-        open_detail: false,
-    })
+    let summary = match next_dates.as_slice() {
+        [] => summary,
+        [Some(d)] => format!("{summary} - next {d}"),
+        many => format!("{summary} - {} next instance(s)", many.len()),
+    };
+    mutation_response(store, now, urgency_config, undo_token, summary)
 }
 
 fn toggle_in_progress(
@@ -650,9 +852,12 @@ fn soft_delete_tasks(
 ) -> Result<DbResponse> {
     let now = Timestamp::now();
     let count = task_ids.len();
+    let today = today_local();
+    let tz = local_tz();
     let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
         for id in &task_ids {
-            TasksRepo::soft_delete(batch, *id)?;
+            // Recurring instances record an EXDATE and keep the series going (§6.7).
+            SeriesRepo::delete_instance(batch, *id, today, &tz)?;
         }
         Ok(())
     })?;
@@ -681,6 +886,7 @@ fn restore_tasks(
     let count = task_ids.len();
     let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
         for id in &task_ids {
+            SeriesRepo::detach_if_conflicting(batch, *id)?;
             TasksRepo::restore(batch, *id)?;
         }
         Ok(())
@@ -774,6 +980,11 @@ fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         },
     )?;
     let recurrence_rules = store.list_recurrence_rules()?;
+    let recurrence_series = store
+        .list_series()?
+        .into_iter()
+        .map(|(id, stored)| (id, stored.series))
+        .collect();
     let running_timer = TimeEntriesRepo::get_running(conn)?;
     let data_version = store.data_version()?;
 
@@ -784,6 +995,7 @@ fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         tags,
         tasks,
         recurrence_rules,
+        recurrence_series,
         running_timer,
         data_version,
     })

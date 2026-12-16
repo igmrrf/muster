@@ -70,6 +70,34 @@ impl Glyphs {
         }
     }
 
+    /// Rollover indicator glyph (`↻`, ASCII `>>`) used in the `↻ rolled n×` badge (§6.7).
+    #[must_use]
+    pub const fn rollover(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Nerd | IconSet::Unicode => "\u{21bb}", // ↻
+            IconSet::Ascii => ">>",
+        }
+    }
+
+    /// `↻ rolled n×` badge text for a task that rolled over `count` times (ASCII: `>> rolled nx`).
+    #[must_use]
+    pub fn rollover_badge(self, count: u32) -> String {
+        match self.icon_set {
+            IconSet::Nerd | IconSet::Unicode => format!("{} rolled {count}\u{d7}", self.rollover()),
+            IconSet::Ascii => format!("{} rolled {count}x", self.rollover()),
+        }
+    }
+
+    /// Recurring-task marker shown next to a series instance's title.
+    #[must_use]
+    pub const fn recurring(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Nerd => "\u{f0456}",   // 󰑖 (md-repeat)
+            IconSet::Unicode => "\u{21ba}", // ↺ (recurring instances never roll over)
+            IconSet::Ascii => "(r)",
+        }
+    }
+
     /// Priority thickness bar used in the `rail` preset (`▏▎▍▌` or ASCII fallback).
     #[must_use]
     pub const fn priority_bar(self, priority: Priority) -> &'static str {

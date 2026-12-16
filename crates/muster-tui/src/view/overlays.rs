@@ -12,7 +12,7 @@ use crate::keymap::KeyScope;
 use crate::model::{ContextSwitcherState, HelpState, Model, Overlay, PaletteState, ToastLevel};
 use crate::quick_add::QuickAddState;
 use crate::tasks_state::{InlinePromptState, format_estimate};
-use crate::view::screens;
+use crate::view::{recurrence, screens};
 
 pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     match &model.overlay {
@@ -24,6 +24,7 @@ pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         Overlay::QuickAdd(state) => render_quick_add(frame, model, area, state),
         Overlay::InlinePrompt(state) => render_inline_prompt(frame, model, area, state),
         Overlay::UrgencyInfo(task_id) => render_urgency_info(frame, model, area, *task_id),
+        Overlay::SeriesScope(state) => recurrence::render_series_scope(frame, model, area, state),
     }
 }
 
@@ -166,7 +167,11 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         }
         if let Some(rec) = &parsed.recurrence {
             chips.push(Span::styled(
-                format!("[every:{}] ", rec.rrule),
+                format!(
+                    "[{}{}] ",
+                    rec.mode.token_prefix(),
+                    muster_core::describe_rrule(&rec.rrule)
+                ),
                 model.theme.info_style(),
             ));
         }
@@ -208,6 +213,20 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
 
     // 4. Inline confirm prompt OR autocomplete list OR warnings
     let mut mid_lines: Vec<Line<'static>> = Vec::new();
+    // Next-5-dates preview whenever an `every:` / `every!:` token parsed (§6.7).
+    if state.pending_confirm.is_none()
+        && state.suggestions.is_empty()
+        && let Some(parsed) = &state.parsed
+        && let Some(preview) = model.quick_add_recurrence_preview(parsed)
+    {
+        match preview {
+            Ok(dates) => mid_lines.push(recurrence::preview_line(model, "Next: ", &dates)),
+            Err(err) => mid_lines.push(Line::from(Span::styled(
+                format!("! {err}"),
+                model.theme.warn_style(),
+            ))),
+        }
+    }
     if let Some(confirm) = &state.pending_confirm {
         let kind_lbl = format!("{}{}", confirm.kind.sigil(), confirm.name);
         let msg = if let Some(sug) = &confirm.suggestion {
@@ -265,6 +284,10 @@ fn render_inline_prompt(
     area: Rect,
     state: &InlinePromptState,
 ) {
+    if state.kind == crate::tasks_state::InlinePromptKind::SetRecurrence {
+        recurrence::render_recurrence_prompt(frame, model, area, state);
+        return;
+    }
     let w = 64.min(area.width.saturating_sub(4)).max(32);
     let popup = centered_rect(area, w, 6);
     frame.render_widget(Clear, popup);

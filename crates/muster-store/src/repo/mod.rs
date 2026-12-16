@@ -5,6 +5,7 @@ pub mod categories;
 pub mod events;
 pub mod projects;
 pub mod saved_views;
+pub mod series;
 pub mod tags;
 pub mod tasks;
 pub mod time_entries;

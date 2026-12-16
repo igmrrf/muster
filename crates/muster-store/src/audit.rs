@@ -20,6 +20,7 @@ use crate::repo::projects::{
 use crate::repo::saved_views::{
     ENTITY_SAVED_VIEW, apply_saved_view_field, delete_saved_view_raw, insert_saved_view_raw,
 };
+use crate::repo::series::{ENTITY_SERIES, apply_series_field, delete_series_raw, reinsert_series};
 use crate::repo::tags::{ENTITY_TAG, apply_tag_field, delete_tag_raw, insert_tag_raw};
 use crate::repo::tasks::{ENTITY_TASK, apply_task_field, delete_task_raw, insert_task_raw};
 use crate::repo::time_entries::{
@@ -93,6 +94,7 @@ fn reinsert_entity(
             let view: SavedView = serde_json::from_str(snapshot_json)?;
             insert_saved_view_raw(conn, &view)
         }
+        ENTITY_SERIES => reinsert_series(conn, snapshot_json),
         other => Err(StoreError::InvalidData {
             context: "audit_log.entity_type",
             reason: format!("unsupported entity type `{other}`"),
@@ -110,6 +112,7 @@ fn delete_entity(conn: &Connection, entity_type: &str, entity_id: &str) -> Resul
         ENTITY_TIME_ENTRY => delete_time_entry_raw(conn, entity_id),
         ENTITY_EVENT => delete_event_raw(conn, entity_id),
         ENTITY_SAVED_VIEW => delete_saved_view_raw(conn, entity_id),
+        ENTITY_SERIES => delete_series_raw(conn, entity_id),
         other => Err(StoreError::InvalidData {
             context: "audit_log.entity_type",
             reason: format!("unsupported entity type `{other}`"),
@@ -134,6 +137,7 @@ fn apply_field(
         ENTITY_TIME_ENTRY => apply_time_entry_field(conn, entity_id, field, value_json),
         ENTITY_EVENT => apply_event_field(conn, entity_id, field, value_json, now),
         ENTITY_SAVED_VIEW => apply_saved_view_field(conn, entity_id, field, value_json),
+        ENTITY_SERIES => apply_series_field(conn, entity_id, field, value_json),
         other => Err(StoreError::InvalidData {
             context: "audit_log.entity_type",
             reason: format!("unsupported entity type `{other}`"),

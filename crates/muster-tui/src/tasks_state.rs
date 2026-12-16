@@ -62,6 +62,8 @@ pub enum InlinePromptKind {
     AddSubtask,
     AddDependency,
     FilterTasks,
+    /// Detail "Repeat" field: set / change / clear the recurrence rule (§6.7).
+    SetRecurrence,
 }
 
 impl InlinePromptKind {
@@ -79,6 +81,7 @@ impl InlinePromptKind {
             Self::AddSubtask => "New Subtask Title",
             Self::AddDependency => "Add Dependency (display ID, e.g. #1 or 1)",
             Self::FilterTasks => "Filter Tasks (/) - clear to show all",
+            Self::SetRecurrence => "Repeat - every:<phrase>, every!:<phrase>, blank clears",
         }
     }
 }

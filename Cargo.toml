@@ -60,6 +60,7 @@ tracing-appender = "0.2.6"
 ulid = { version = "3.0.0", features = ["serde"] }
 tempfile = "3.27.0"
 proptest = "1.6.0"
+rrule = "0.14.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

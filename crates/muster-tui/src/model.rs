@@ -267,6 +267,8 @@ pub enum Overlay {
     QuickAdd(Box<QuickAddState>),
     InlinePrompt(InlinePromptState),
     UrgencyInfo(TaskId),
+    /// "This instance" vs "this and following" scope prompt for recurring edits (§6.7).
+    SeriesScope(crate::recurrence_ui::SeriesScopeState),
 }
 
 /// Side-effect commands returned by [`Model::update`].
@@ -343,6 +345,10 @@ pub struct Model {
     pub tags: Vec<Tag>,
     pub tasks: Vec<Task>,
     pub recurrence_rules: HashMap<SeriesId, String>,
+    /// Recurrence series keyed by id (rule, mode, EXDATEs, current occurrence) for previews.
+    pub recurrence_series: HashMap<SeriesId, muster_core::RecurrenceSeries>,
+    /// Local date the daily rollover job last ran for (§6.7).
+    pub last_rollover_date: Option<jiff::civil::Date>,
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
     pub sync_status: String,
@@ -408,6 +414,8 @@ impl Model {
             tags: Vec::new(),
             tasks: Vec::new(),
             recurrence_rules: HashMap::new(),
+            recurrence_series: HashMap::new(),
+            last_rollover_date: None,
             running_timer: None,
             data_version: 0,
             sync_status: "local".to_owned(),
@@ -809,15 +817,19 @@ impl Model {
             }
             Message::Tick(ts) => self.handle_tick(ts),
             Message::Db(resp) => self.handle_db(resp, now),
-            Message::Key(key) => self.handle_key(key, now),
+            Message::Key(key) => {
+                let cmds = self.handle_key(key, now);
+                self.intercept_series_edits(cmds)
+            }
             Message::EditorFinished(res) => match *res {
                 Ok(updated) => {
                     let summary = format!("Edited #{} in $EDITOR", updated.display_id.get());
-                    vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    let cmds = vec![EffectCmd::Db(DbRequest::UpdateTasks {
                         tasks: vec![updated],
                         summary,
                         urgency_config: self.config.config.urgency.clone(),
-                    })]
+                    })];
+                    self.intercept_series_edits(cmds)
                 }
                 Err(err) => {
                     self.push_toast(ToastLevel::Error, format!("Editor error: {err}"), now);
@@ -862,6 +874,11 @@ impl Model {
         self.toasts.retain(|t| t.expires_at > now);
         if self.toasts.len() != before {
             self.dirty = true;
+        }
+
+        // Day-start rollover (startup and local midnight, §6.7).
+        if let Some(cmd) = self.rollover_tick() {
+            cmds.push(cmd);
         }
 
         // Poll SQLite PRAGMA data_version every 2 seconds (SPEC §13.2).
@@ -962,6 +979,10 @@ impl Model {
                 }
                 vec![EffectCmd::Quit]
             }
+            DbResponse::RolloverApplied { snapshot, rolled } => {
+                self.apply_snapshot(snapshot);
+                self.announce_rollover(rolled, now)
+            }
             DbResponse::Error(err) => {
                 self.push_toast(ToastLevel::Error, format!("DB error: {err}"), now);
                 Vec::new()
@@ -977,6 +998,7 @@ impl Model {
         self.tags = snap.tags;
         self.tasks = snap.tasks;
         self.recurrence_rules = snap.recurrence_rules;
+        self.recurrence_series = snap.recurrence_series;
         self.running_timer = snap.running_timer;
         self.data_version = snap.data_version;
 
@@ -1597,6 +1619,7 @@ impl Model {
                     Vec::new()
                 }
             }
+            Action::SkipOccurrence => self.skip_occurrence_action(now),
             Action::DeleteTask => {
                 let ids = self.target_task_ids();
                 if ids.is_empty() {
@@ -1883,13 +1906,18 @@ impl Model {
             }
             KeyCode::Enter | KeyCode::Char('e') | KeyCode::Char(' ') => {
                 let field = detail.current_field();
-                self.activate_detail_field(tid, field)
+                self.activate_detail_field(tid, field, now)
             }
             _ => Vec::new(),
         }
     }
 
-    fn activate_detail_field(&mut self, tid: TaskId, field: DetailField) -> Vec<EffectCmd> {
+    fn activate_detail_field(
+        &mut self,
+        tid: TaskId,
+        field: DetailField,
+        now: Instant,
+    ) -> Vec<EffectCmd> {
         let Some(task) = self.task_by_id(tid).cloned() else {
             return Vec::new();
         };
@@ -2045,6 +2073,7 @@ impl Model {
                 self.dirty = true;
                 Vec::new()
             }
+            DetailField::Repeat => self.open_recurrence_prompt(tid, now),
             DetailField::Activity => Vec::new(),
         }
     }
@@ -2109,9 +2138,15 @@ impl Model {
         if matches!(self.overlay, Overlay::InlinePrompt(_)) {
             return self.handle_inline_prompt_key(key, now);
         }
+        if matches!(self.overlay, Overlay::SeriesScope(_)) {
+            return self.handle_series_scope_key(key, now);
+        }
 
         match &mut self.overlay {
-            Overlay::None | Overlay::QuickAdd(_) | Overlay::InlinePrompt(_) => Vec::new(),
+            Overlay::None
+            | Overlay::QuickAdd(_)
+            | Overlay::InlinePrompt(_)
+            | Overlay::SeriesScope(_) => Vec::new(),
             Overlay::UrgencyInfo(_) => {
                 if matches!(
                     key.code,
@@ -2507,6 +2542,9 @@ impl Model {
         let urgency_config = self.config.config.urgency.clone();
 
         match prompt.kind {
+            InlinePromptKind::SetRecurrence => {
+                self.submit_recurrence_prompt(&prompt.target_ids, &raw, now)
+            }
             InlinePromptKind::FilterTasks => {
                 self.text_filter = raw;
                 self.selected_index = 0;

@@ -56,12 +56,13 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `p0`–`p4` | Set priority (none to urgent) |
 | `st` / `sn` / `sp` / `sw` / `ss` / `sc` | Set status: todo / next / in-progress / waiting / someday / cancelled |
 | `zt` / `zw` / `zm` / `zd` | Snooze: tomorrow / next week / next month / custom date |
+| `zs` | Skip recurring occurrence (records an `EXDATE`, creates the next instance; see [recurrence](recurrence.md)) |
 | `za` / `zo` / `zc` | Toggle / open / close folds (Tree view) |
 | `v` / `V` | Visual select / select all |
 | `J` / `K` (`H` / `L`) | Reorder items (move across board columns) |
 | `y` | Yank task (OSC 52 clipboard) |
 | `o` | Open external URL |
-| `#` | Soft-delete task (with undo toast) |
+| `#` | Soft-delete task (with undo toast; on a recurring instance also records an `EXDATE` and creates the next instance) |
 | `X` / `r` | Toggle Trash view / restore selected task(s) from Trash |
 | `ctrl-g` | Cycle group-by (none, status, due bucket, project, workspace, category, tag) |
 | `i` | Show urgency score breakdown |
@@ -83,7 +84,8 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 
 | Key | Action |
 |-----|--------|
-| `j` / `k` (or `↓` / `↑`) | Navigate editable fields (Title, Status, Priority, Workspace, Project, Category, Due, Scheduled, Estimate, Tags, Description, Subtasks, Dependencies, Activity) |
+| `j` / `k` (or `↓` / `↑`) | Navigate editable fields (Title, Status, Priority, Workspace, Project, Category, Due, Scheduled, Estimate, Tags, Repeat, Description, Subtasks, Dependencies, Activity) |
+| `enter` *(on Repeat)* | Set / change / clear the recurrence (`every:…`, `every!:…`, raw `FREQ=…`, blank clears) with a live next-5-dates preview |
 | `enter` / `e` / `space` | Edit or cycle focused field (enters `tui-textarea-2` on Description) |
 | `ctrl-s` / `esc` *(while editing description)* | Save description to SQLite and exit editor |
 | `a` | Create subtask under this task |
@@ -91,6 +93,17 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `i` | Show urgency breakdown modal |
 | `o` | Open external URL in browser |
 | `esc` / `h` | Close detail pane and return focus to list |
+
+### Recurring Edit Scope (modal)
+
+Editing a field of an open recurring instance (title, dates, priority, project, …) asks where the change applies:
+
+| Key | Action |
+|-----|--------|
+| `i` / `1` | This instance only (override; the series template is unchanged) |
+| `f` / `2` | This and following (splits the series here; completed instances are never rewritten) |
+| `j` / `k`, `enter` | Select and confirm |
+| `esc` | Cancel the edit |
 
 ### Projects Screen (`gp`)
 

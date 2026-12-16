@@ -575,14 +575,16 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
         )),
     ];
 
-    if let Some(sid) = task.series_id
-        && let Some(rule) = model.recurrence_rules.get(&sid)
-    {
-        lines.push(Line::from(Span::styled(
-            format!("Repeats:   {rule}"),
-            model.theme.info_style(),
-        )));
-    }
+    // Recurrence ("Repeat" + next 5 dates) and `↻ rolled n×` rollover state (§6.7).
+    lines.extend(crate::view::recurrence::detail_lines(
+        model,
+        task,
+        if active_field == Some(DetailField::Repeat) {
+            model.theme.selected_style()
+        } else {
+            model.theme.info_style()
+        },
+    ));
     if let Some(ext) = &task.external_ref {
         let url_hint = ext.url.as_deref().unwrap_or("-");
         lines.push(Line::from(Span::styled(
@@ -842,6 +844,8 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
                     Span::styled(format!("{glyph} "), status_style),
                     Span::styled(title, row_style),
                 ];
+                line1.extend(crate::view::recurrence::recurring_marker_span(model, task));
+                line1.extend(crate::view::recurrence::rollover_badge_span(model, task));
                 if let Some((due_lbl, overdue)) = &due_info {
                     let due_style = if *overdue {
                         model.theme.danger_style()
@@ -884,6 +888,8 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
                     Span::styled(format!("{sel_mark}{glyph} "), status_style),
                     Span::styled(title, row_style),
                 ];
+                spans.extend(crate::view::recurrence::recurring_marker_span(model, task));
+                spans.extend(crate::view::recurrence::rollover_badge_span(model, task));
                 if area.width >= 48 {
                     spans.push(Span::styled(
                         format!("  @{ws_slug}"),
@@ -956,7 +962,10 @@ fn render_cockpit_table(
         .map(|(idx, task)| {
             let blocked = model.is_task_blocked(task, open_ids);
             let glyph = model.glyphs.status(task.status, blocked);
-            let title = model.display_text(&task.title);
+            let mut title = model.display_text(&task.title);
+            if task.rollover_count > 0 && task.status.is_open() {
+                title = format!("{title} {}{}", model.glyphs.rollover(), task.rollover_count);
+            }
             let ws = model.workspace_slug(task.workspace_id);
             let style = if idx == model.selected_index {
                 model.theme.selected_style()

@@ -125,11 +125,13 @@ History back / close overlay / quit prompt / quit immediately / suspend.
 .B g prefix
 Go-to chords: gg (top), gt (today), gi (inbox), gp (projects screen), gw (workspace), gd (date), gr (review), gc (context switcher).
 .SS [lists]
-j/k move, G bottom, enter/l open detail, x mark done, space toggle in_progress/todo, e/E edit title or $EDITOR front-matter round-trip, d/D due or scheduled, >/< push due +/-1d, t tags, m move, c category, p0\-p4 priority, st/sn/sp/sw/ss/sc status (todo/next/in-progress/waiting/someday/cancelled), zt/zw/zm/zd snooze (za/zo/zc folds in Tree view), v/V visual select, J/K fractional reorder (H/L board columns), y OSC 52 yank, o open external URL, # soft-delete (with undo toast), X toggle Trash view (r restores in Trash), ctrl-g cycle group-by (status/due/project/workspace/category/tag), i urgency breakdown, B AI task breakdown, !1\-!9 shell shortcuts (MR_TASK_ID, MR_TASK_URL).
+j/k move, G bottom, enter/l open detail, x mark done, space toggle in_progress/todo, e/E edit title or $EDITOR front-matter round-trip, d/D due or scheduled, >/< push due +/-1d, t tags, m move, c category, p0\-p4 priority, st/sn/sp/sw/ss/sc status (todo/next/in-progress/waiting/someday/cancelled), zt/zw/zm/zd snooze (za/zo/zc folds in Tree view), zs skip recurring occurrence (EXDATE + next instance), v/V visual select, J/K fractional reorder (H/L board columns), y OSC 52 yank, o open external URL, # soft-delete (with undo toast), X toggle Trash view (r restores in Trash), ctrl-g cycle group-by (status/due/project/workspace/category/tag), i urgency breakdown, B AI task breakdown, !1\-!9 shell shortcuts (MR_TASK_ID, MR_TASK_URL).
 .SS Quick-Add Modal (a / A)
 enter save and close, shift-enter save and open detail, ctrl-enter save and keep open, tab/up/down fuzzy autocomplete (@workspace, +project, #tag, ^category), y/s/n confirm create or accept suggestion on unknown entity, esc close.
 .SS Task Detail Pane (enter / l)
-j/k navigate fields, enter/e/space edit or cycle field (tui-textarea-2 on Description, ctrl-s/esc to save), a add subtask, E $EDITOR round-trip, i urgency breakdown, o open external URL, esc/h close detail.
+j/k navigate fields, enter/e/space edit or cycle field (tui-textarea-2 on Description, ctrl-s/esc to save; Repeat sets every:/every!: recurrence with a next-5-dates preview), a add subtask, E $EDITOR round-trip, i urgency breakdown, o open external URL, esc/h close detail.
+.SS Recurring edit scope (modal)
+i this instance only, f this and following (splits the series; completed instances are never rewritten), j/k + enter select, esc cancel.
 .SS Projects Screen (gp)
 j/k move between projects grouped by workspace, enter/l drill down into project tasks (esc clears project filter).
 .SS [today]

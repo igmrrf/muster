@@ -14,6 +14,7 @@ pub mod keymap;
 pub mod model;
 pub mod motion;
 pub mod quick_add;
+pub mod recurrence_ui;
 pub mod runtime;
 pub mod tasks_state;
 pub mod theme;
@@ -39,6 +40,9 @@ pub use model::{
 pub use motion::{MotionEngine, MotionEvent};
 pub use quick_add::{
     AutocompleteItem, AutocompleteKind, PendingEntityConfirm, QuickAddSaveMode, QuickAddState,
+};
+pub use recurrence_ui::{
+    SeriesScopeState, first_instances_preview, format_preview_date, parse_recurrence_input,
 };
 pub use tasks_state::{
     GroupBy, InlinePromptKind, InlinePromptState, due_bucket_label, format_estimate,

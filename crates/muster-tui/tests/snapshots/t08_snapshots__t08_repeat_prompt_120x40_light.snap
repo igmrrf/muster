@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t08_snapshots.rs
+expression: "render_buf(& m, 120, 40)"
+---
+ Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Tue 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (3)                                                                                       
+ 2 Today              │▍ ○ Pay rent ↺  2026-12-31                                                                       
+ 3 Inbox              │    @personal · #1 · todo                                                                        
+ 4 Tasks              │  ○ Draft Q1 report ↻ rolled 3×                                                                  
+ 5 Calendar           │    @personal · #2 · todo                                                                        
+ 6 Feeds              │  ◎ Call the bank ↻ rolled 1×                                                                    
+ 7 Review             │    @personal · #3 · next                                                                        
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
+                      │ ╭ Repeat - every:<phrase>, every!:<phrase>, blank clears ──────────────╮                        
+                      │ │> every:month on 1st mon_                                             │                        
+                      │ │                                                                      │                        
+                      │ │every:monthly on the 1st Mon                                          │                        
+                      │ │Next: Tue 15 Dec · Mon 4 Jan '27 · Mon 1 Feb · Mon 1 Mar · Mon 5 Apr  │                        
+                      │ │                                                                      │                        
+                      │ │e.g. weekday, 2w, mon,wed,fri, month on last, month on 1st mon        │                        
+                      │ │                                                                      │                        
+                      │ ╰──────────────────────────────────────────────────────────────────────╯                        
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

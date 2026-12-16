@@ -5,6 +5,7 @@ pub mod bento;
 pub mod cockpit;
 pub mod overlays;
 pub mod rail;
+pub mod recurrence;
 pub mod screens;
 
 use muster_core::config::UiPreset;

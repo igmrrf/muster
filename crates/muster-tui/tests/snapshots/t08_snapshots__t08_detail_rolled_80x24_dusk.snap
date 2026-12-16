@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t08_snapshots.rs
+expression: "render_buf(& m, 80, 24)"
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ╭ Detail [j/k field, enter edit, a subtask, i urgency, E $EDITOR] ───────╮   
+ 2 │#2 Draft Q1 report                                                      │   
+ 3 │                                                                        │   
+ 4 │Status:    ○ todo                                                       │   
+ 5 │Priority:  none                                                         │   
+ 6 │Workspace: @personal                                                    │   
+ 7 │Project:   -                                                            │   
+ , │Category:  -                                                            │   
+   │Due:       -                                                            │   
+   │Scheduled: 2026-12-15                                                   │   
+   │Estimate:  -                                                            │   
+   │Tags:      -                                                            │   
+   │Urgency:   0.0 (press i for breakdown)                                  │   
+   │Repeat:    - (enter to set)                                             │   
+   │Rollover:  ↻ rolled 3× - flagged for Shutdown review                    │   
+   │                                                                        │   
+   │Description (enter to edit):                                            │   
+   │  (empty)                                                               │   
+   │                                                                        │   
+   ╰────────────────────────────────────────────────────────────────────────╯   
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

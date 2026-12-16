@@ -11,6 +11,7 @@ description = "Pure domain types, config schema, paths, and secret redaction for
 [dependencies]
 interim.workspace = true
 jiff.workspace = true
+rrule.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
