@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t10_snapshots.rs
+expression: out
+---
+ Muster · Focus · session 2/4                                                   
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                            #12 Write the focus spec                            
+                                                                                
+                         █████    ██              ██    ██████                  
+                  ██    ██   ██  ███      ██     ███    ██                      
+                  ██    ██  ███   ██      ██      ██    █████                   
+                ██████  ██ ████   ██              ██        ██                  
+                  ██    ████ ██   ██              ██        ██                  
+                  ██    ███  ██   ██      ██      ██    ██  ██                  
+                         █████  ██████    ██    ██████   ████                   
+                                                                                
+                                                                                
+              ████████████████████████████████████████████████ 100%             
+                 elapsed 26:15 / 25:00 planned · task total 30m                 
+                    TIME UP - enter to complete, + to extend                    
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+      space pause  enter done  + extend  s stop  b break  esc back  q quit

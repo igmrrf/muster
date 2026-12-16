@@ -29,12 +29,12 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `b` | Daily Brief |
 | `R` | Sync / refresh now |
 | `u` / `ctrl-r` | Undo / redo |
-| `f` | Focus timer |
+| `f` | Focus mode: start a Pomodoro on the selected task (auto-stops any other timer or session), or return to the running session when it is on that task |
 | `ctrl-s` | Scramble (privacy) mode |
 | `backspace` | Navigate history back |
 | `esc` | Back out / close overlay |
-| `q` | Quit prompt (timer-aware) |
-| `Q` | Quit immediately |
+| `q` | Quit prompt (timer-aware: `y` keep timer running & quit, `s` stop timer & quit, `esc` cancel) |
+| `Q` | Quit immediately (any running timer keeps running in SQLite; next launch re-attaches) |
 | `ctrl-z` | Suspend to shell |
 | `gg` / `gt` / `gi` / `gp` / `gw` / `gd` / `gr` / `gc` | Go-to: top / today / inbox / projects / workspace / date / review / context |
 
@@ -46,7 +46,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `G` | Jump to bottom |
 | `enter` / `l` | Open task detail |
 | `x` | Mark done |
-| `space` | Toggle `in_progress` / `todo` |
+| `space` | Start / stop: toggles `in_progress` / `todo` and the task timer (starting auto-stops any other running timer) |
 | `e` / `E` | Edit title inline / open in `$EDITOR` (front-matter + markdown round-trip) |
 | `d` / `D` | Set due date / scheduled date |
 | `>` / `<` | Push due date ±1 day |
@@ -90,7 +90,48 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `E` | Open task in `$EDITOR` (front-matter + markdown round-trip) |
 | `i` | Show urgency breakdown modal |
 | `o` | Open external URL in browser |
+| `T` | Time entries for this task (planned vs actual, manual add / edit / delete) |
+| `f` | Start a focus session on this task (auto-stops any other timer or session; returns to the session if it is already on this task) |
 | `esc` / `h` | Close detail pane and return focus to list |
+
+### Focus Mode (`f`, full screen)
+
+A big-text countdown for the active Pomodoro. Work sessions log `TimeEntry` rows with
+`source = focus` (one per un-paused segment, so paused time is never counted). The session is
+stored in SQLite and survives quitting, crashes and restarts.
+
+| Key | Action |
+|-----|--------|
+| `space` / `p` | Pause / resume |
+| `enter` / `c` | Complete the session (logs worked time); on the "complete" view, start the next break or work session |
+| `+` / `=` | Extend by `focus.extend_min` (default 5 min) |
+| `s` | Stop the session early (logs worked time) and leave Focus mode |
+| `b` | Start a break (long break after every `focus.long_break_every` work sessions) |
+| `n` | Start another work session on the same task |
+| `esc` / `f` | Leave Focus mode; the session keeps running (status bar shows the countdown) |
+| `q` / `Q` | Timer-aware quit prompt / quit immediately |
+
+### Time Entries (`T` in the Detail pane)
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` (or `↓` / `↑`) | Move selection |
+| `a` | Log time: `45m note`, `09:00-10:30 note`, `09:00 45m`, or `2026-12-14 09:00-10:30 note` |
+| `e` / `enter` | Edit the selected entry (same formats) |
+| `#` / `d` | Delete the selected entry |
+| `u` | Undo the last change |
+| `esc` / `q` | Close |
+
+### Weekly Time Report (command palette: "Time: Weekly report")
+
+| Key | Action |
+|-----|--------|
+| `[` / `]` (or `h` / `l`) | Previous / next week |
+| `T` | Jump to the current week |
+| `e` | Export the shown week as CSV to `$XDG_DATA_HOME/muster/exports/time-week-<monday>.csv` |
+| `esc` / `q` | Close |
+
+The palette also offers "Time: Export this week as CSV".
 
 ### Projects Screen (`gp`)
 

@@ -187,6 +187,10 @@ pub enum PaletteCommand {
     OpenHelp,
     RefreshNow,
     QuitPrompt,
+    /// Weekly time report overlay (ticket 10).
+    OpenTimeReport,
+    /// Export the current week's time entries as CSV (ticket 10).
+    ExportTimeCsv,
 }
 
 /// One searchable item in the Command Palette (`ctrl-k` / `:`).
@@ -267,6 +271,10 @@ pub enum Overlay {
     QuickAdd(Box<QuickAddState>),
     InlinePrompt(InlinePromptState),
     UrgencyInfo(TaskId),
+    /// Manual time entries for a task (`T` in the Detail pane).
+    TimeEntries(crate::focus::TimeEntriesState),
+    /// Weekly time report by workspace / project / category.
+    TimeReport(Box<crate::focus::TimeReportState>),
 }
 
 /// Side-effect commands returned by [`Model::update`].
@@ -284,6 +292,10 @@ pub enum EffectCmd {
     OpenUrl(String),
     Suspend,
     Quit,
+    /// Post desktop notifications through the configured notifier.
+    Notify(Vec<muster_daemon::Notification>),
+    /// Run a macOS Shortcut via `shortcuts run <name>` (optional Focus/DND toggle).
+    RunMacShortcut(String),
 }
 
 /// Input events processed by [`Model::update`].
@@ -346,6 +358,8 @@ pub struct Model {
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
     pub sync_status: String,
+    /// Focus mode, time tracking, and reminder polling state (ticket 10).
+    pub time: crate::focus::TimeUiState,
 
     pub toasts: Vec<Toast>,
     next_toast_id: u64,
@@ -411,6 +425,7 @@ impl Model {
             running_timer: None,
             data_version: 0,
             sync_status: "local".to_owned(),
+            time: crate::focus::TimeUiState::default(),
             toasts: Vec::new(),
             next_toast_id: 1,
             clock_label: current_clock_label(),
@@ -808,7 +823,11 @@ impl Model {
                 Vec::new()
             }
             Message::Tick(ts) => self.handle_tick(ts),
-            Message::Db(resp) => self.handle_db(resp, now),
+            Message::Db(resp) => {
+                let mut cmds = self.handle_db(resp, now);
+                cmds.extend(self.take_time_effects());
+                cmds
+            }
             Message::Key(key) => self.handle_key(key, now),
             Message::EditorFinished(res) => match *res {
                 Ok(updated) => {
@@ -872,6 +891,7 @@ impl Model {
             )));
         }
 
+        cmds.extend(self.time_tick(now));
         cmds
     }
 
@@ -879,6 +899,7 @@ impl Model {
         match resp {
             DbResponse::SnapshotLoaded(snap) => {
                 self.apply_snapshot(snap);
+                self.reattach_after_launch(now);
                 Vec::new()
             }
             DbResponse::MutationApplied {
@@ -919,6 +940,7 @@ impl Model {
                     d.sync_from_task(&task);
                     cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
                 }
+                cmds.extend(self.refresh_time_overlays());
                 cmds
             }
             DbResponse::UndoApplied { snapshot, summary } => {
@@ -931,6 +953,7 @@ impl Model {
                     d.sync_from_task(&task);
                     cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
                 }
+                cmds.extend(self.refresh_time_overlays());
                 cmds
             }
             DbResponse::RedoApplied { snapshot, summary } => {
@@ -943,6 +966,7 @@ impl Model {
                     d.sync_from_task(&task);
                     cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
                 }
+                cmds.extend(self.refresh_time_overlays());
                 cmds
             }
             DbResponse::TaskAuditLoaded { task_id, records } => {
@@ -956,12 +980,14 @@ impl Model {
             }
             DbResponse::TimerStopped { stopped } => {
                 self.running_timer = None;
+                self.time.focus_session = None;
                 self.should_quit = true;
                 if stopped {
                     self.push_toast(ToastLevel::Info, "Timer stopped", now);
                 }
                 vec![EffectCmd::Quit]
             }
+            DbResponse::Time(resp) => self.handle_time_response(resp, now),
             DbResponse::Error(err) => {
                 self.push_toast(ToastLevel::Error, format!("DB error: {err}"), now);
                 Vec::new()
@@ -978,6 +1004,7 @@ impl Model {
         self.tasks = snap.tasks;
         self.recurrence_rules = snap.recurrence_rules;
         self.running_timer = snap.running_timer;
+        self.apply_time_snapshot(snap.focus_session, snap.tracked_secs);
         self.data_version = snap.data_version;
 
         let max_idx = self.ordered_visible_tasks().len().saturating_sub(1);
@@ -992,6 +1019,12 @@ impl Model {
         if !matches!(self.overlay, Overlay::None) {
             self.pending_prefix = None;
             return self.handle_overlay_key(key, now);
+        }
+
+        // Full-screen Focus view (ticket 10) captures keys below the modal layer.
+        if self.time.focus_mode {
+            self.pending_prefix = None;
+            return self.handle_focus_key(key, now);
         }
 
         // Active Detail pane (focused on Secondary, or open as overlay on <160 cols).
@@ -1114,7 +1147,7 @@ impl Model {
         }
     }
 
-    fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+    pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
         match action {
             Action::ScreenHome => self.navigate_to(Screen::Home),
             Action::ScreenToday | Action::GoToday => self.navigate_to(Screen::Today),
@@ -1188,6 +1221,7 @@ impl Model {
                 self.should_quit = true;
                 vec![EffectCmd::Quit]
             }
+            Action::ToggleFocusTimer => self.toggle_focus(now),
             Action::Suspend => vec![EffectCmd::Suspend],
             Action::ToggleScramble => {
                 self.scramble = !self.scramble;
@@ -1851,6 +1885,8 @@ impl Model {
                 self.dirty = true;
                 Vec::new()
             }
+            KeyCode::Char('T') => self.open_time_entries(tid),
+            KeyCode::Char('f') => self.focus_task(tid),
             KeyCode::Char('E') => {
                 if let Some(task) = self.task_by_id(tid).cloned() {
                     vec![EffectCmd::OpenExternalEditor(task)]
@@ -2109,9 +2145,19 @@ impl Model {
         if matches!(self.overlay, Overlay::InlinePrompt(_)) {
             return self.handle_inline_prompt_key(key, now);
         }
+        if matches!(
+            self.overlay,
+            Overlay::TimeEntries(_) | Overlay::TimeReport(_)
+        ) {
+            return self.handle_time_overlay_key(key, now);
+        }
 
         match &mut self.overlay {
-            Overlay::None | Overlay::QuickAdd(_) | Overlay::InlinePrompt(_) => Vec::new(),
+            Overlay::None
+            | Overlay::QuickAdd(_)
+            | Overlay::InlinePrompt(_)
+            | Overlay::TimeEntries(_)
+            | Overlay::TimeReport(_) => Vec::new(),
             Overlay::UrgencyInfo(_) => {
                 if matches!(
                     key.code,
@@ -2127,10 +2173,10 @@ impl Model {
                     self.should_quit = true;
                     vec![EffectCmd::Quit]
                 }
-                KeyCode::Char('s') | KeyCode::Char('S') if self.running_timer.is_some() => {
+                KeyCode::Char('s') | KeyCode::Char('S') if self.timer_active() => {
                     self.overlay = Overlay::None;
                     self.dirty = true;
-                    vec![EffectCmd::Db(DbRequest::StopRunningTimer)]
+                    self.stop_timer_and_quit()
                 }
                 KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
                     self.overlay = Overlay::None;
@@ -2507,6 +2553,9 @@ impl Model {
         let urgency_config = self.config.config.urgency.clone();
 
         match prompt.kind {
+            InlinePromptKind::AddTimeEntry | InlinePromptKind::EditTimeEntry(_) => {
+                self.submit_time_entry_prompt(prompt, now)
+            }
             InlinePromptKind::FilterTasks => {
                 self.text_filter = raw;
                 self.selected_index = 0;
@@ -2812,6 +2861,8 @@ impl Model {
             PaletteCommand::OpenHelp => self.execute_action(Action::OpenHelp, now),
             PaletteCommand::RefreshNow => self.execute_action(Action::RefreshNow, now),
             PaletteCommand::QuitPrompt => self.execute_action(Action::QuitPrompt, now),
+            PaletteCommand::OpenTimeReport => self.open_time_report(),
+            PaletteCommand::ExportTimeCsv => self.export_week_csv(None, now),
         }
     }
 
@@ -2908,6 +2959,18 @@ impl Model {
             category: "Action",
             hint: "?".to_owned(),
             command: PaletteCommand::OpenHelp,
+        });
+        items.push(PaletteItem {
+            label: "Time: Weekly report".to_owned(),
+            category: "Time",
+            hint: "by workspace/project/category".to_owned(),
+            command: PaletteCommand::OpenTimeReport,
+        });
+        items.push(PaletteItem {
+            label: "Time: Export this week as CSV".to_owned(),
+            category: "Time",
+            hint: "exports/".to_owned(),
+            command: PaletteCommand::ExportTimeCsv,
         });
         items.push(PaletteItem {
             label: "Quit Muster".to_owned(),

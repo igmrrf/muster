@@ -7,6 +7,7 @@ pub mod error;
 pub mod housekeeping;
 pub mod migrations;
 pub mod repo;
+pub mod report;
 pub mod seed;
 
 use std::path::Path;
@@ -24,12 +25,15 @@ pub use repo::BatchTx;
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::categories::CategoriesRepo;
 pub use repo::events::EventsRepo;
+pub use repo::focus::{FocusKind, FocusRepo, FocusSession};
+pub use repo::notification_log::NotificationLogRepo;
 pub use repo::projects::ProjectsRepo;
 pub use repo::saved_views::SavedViewsRepo;
 pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
-pub use repo::time_entries::TimeEntriesRepo;
+pub use repo::time_entries::{TimeEntriesRepo, entry_secs};
 pub use repo::workspaces::WorkspacesRepo;
+pub use report::{ReportEntry, TimeBucket, TimeReport, csv_field, time_entries_csv, time_report};
 pub use seed::{DEFAULT_WORKSPACE_SLUG, SeedReport};
 
 /// Synchronous SQLite database handle configured for Muster's WAL runtime model.

@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t10_snapshots.rs
+expression: out
+---
+ Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home        ╭ Weekly Time - week of 2026-12-14 ──────────────────────────────────────────────────────╮               
+ 2 Today       │Total 10h10m  (0 entries)                                                               │               
+ 3 Inbox       │                                                                                        │               
+ 4 Tasks       │By workspace                                                                            │               
+ 5 Calendar    │  Acme Corp                 ██████████████████████░░░░░░░░   7h30m                      │               
+ 6 Feeds       │  Personal                  ████████░░░░░░░░░░░░░░░░░░░░░░   2h40m                      │               
+ 7 Review      │                                                                                        │               
+ , Settings    │By project                                                                              │               
+               │  Acme Corp / Payments API  ███████████████░░░░░░░░░░░░░░░      5h                      │               
+ WORKSPACES    │  Acme Corp / (no project)  ███████░░░░░░░░░░░░░░░░░░░░░░░   2h30m                      │               
+───────────────│  Personal / Home Admin     ████████░░░░░░░░░░░░░░░░░░░░░░   2h40m                      │               
+ ◉ All         │                                                                                        │               
+ ● Acme Corp   │By category                                                                             │               
+               │  Technical                 ███████████████████░░░░░░░░░░░   6h20m                      │               
+               │  Meetings                  ███████░░░░░░░░░░░░░░░░░░░░░░░   2h30m                      │               
+               │  Admin                     ████░░░░░░░░░░░░░░░░░░░░░░░░░░   1h20m                      │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │                                                                                        │               
+               │[ ] prev/next week  T this week  e export CSV  esc close                                │               
+               ╰────────────────────────────────────────────────────────────────────────────────────────╯               
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │▶ 14:30 Write the focus spec · 2 open · 0 inbox                        ctrl-k cmd  ? help  q quit

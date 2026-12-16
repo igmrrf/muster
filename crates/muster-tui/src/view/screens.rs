@@ -575,6 +575,9 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
         )),
     ];
 
+    if let Some(line) = tracked_detail_line(model, task) {
+        lines.push(line);
+    }
     if let Some(sid) = task.series_id
         && let Some(rule) = model.recurrence_rules.get(&sid)
     {
@@ -708,6 +711,33 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
     );
 }
 
+/// Detail-pane planned vs actual line (ticket 10); shown once time is tracked on the task.
+fn tracked_detail_line(model: &Model, task: &Task) -> Option<Line<'static>> {
+    let running = model
+        .running_timer
+        .as_ref()
+        .is_some_and(|r| r.task_id == task.id);
+    let tracked = model.tracked_secs_for(task.id);
+    if tracked == 0 && !running {
+        return None;
+    }
+    let mut text = format!("Tracked:   {}", crate::focus::format_tracked(tracked));
+    let mut style = model.theme.info_style();
+    if let Some(est) = task.estimate_min {
+        let diff = tracked - i64::from(est) * 60;
+        text.push_str(&format!(" of {}", format_estimate(est)));
+        if diff > 0 {
+            text.push_str(&format!(" (+{} over)", crate::focus::format_tracked(diff)));
+            style = model.theme.warn_style();
+        }
+    }
+    if running {
+        text.push_str(&format!(" {} running", model.glyphs.timer_play()));
+    }
+    text.push_str(" [T log]");
+    Some(Line::from(Span::styled(text, style)))
+}
+
 fn render_markdown_lines(model: &Model, md: &str) -> Vec<Line<'static>> {
     let bullet = if model.glyphs.icon_set == IconSet::Ascii {
         "  - "
@@ -824,7 +854,8 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
             let title = model.display_text(&task.title);
             let ws_slug = model.workspace_slug(task.workspace_id);
             let due_info = format_relative_due(task, now);
-            let est_str = task.estimate_min.map(format_estimate);
+            // Planned vs actual (ticket 10): `~45m`, or `30m/~45m` once time is tracked.
+            let est_str = model.planned_actual_label(task);
             let ext_tag = task
                 .external_ref
                 .as_ref()

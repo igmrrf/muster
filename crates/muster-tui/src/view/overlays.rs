@@ -12,7 +12,7 @@ use crate::keymap::KeyScope;
 use crate::model::{ContextSwitcherState, HelpState, Model, Overlay, PaletteState, ToastLevel};
 use crate::quick_add::QuickAddState;
 use crate::tasks_state::{InlinePromptState, format_estimate};
-use crate::view::screens;
+use crate::view::{focus, screens};
 
 pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     match &model.overlay {
@@ -24,6 +24,8 @@ pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         Overlay::QuickAdd(state) => render_quick_add(frame, model, area, state),
         Overlay::InlinePrompt(state) => render_inline_prompt(frame, model, area, state),
         Overlay::UrgencyInfo(task_id) => render_urgency_info(frame, model, area, *task_id),
+        Overlay::TimeEntries(state) => focus::render_time_entries(frame, model, area, state),
+        Overlay::TimeReport(state) => focus::render_time_report(frame, model, area, state),
     }
 }
 
@@ -559,8 +561,8 @@ fn render_help(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &HelpSta
 }
 
 fn render_quit_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
-    let height = if model.running_timer.is_some() { 8 } else { 7 };
-    let popup = centered_rect(area, 50.min(area.width.saturating_sub(4)), height);
+    let height = if model.timer_active() { 9 } else { 7 };
+    let popup = centered_rect(area, 54.min(area.width.saturating_sub(4)), height);
     frame.render_widget(Clear, popup);
 
     let block = Block::default()
@@ -573,10 +575,26 @@ fn render_quit_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     frame.render_widget(block, popup);
 
     let mut lines = Vec::new();
-    if model.running_timer.is_some() {
+    if model.timer_active() {
+        let (what, task_id) = match (&model.time.focus_session, &model.running_timer) {
+            (Some(s), _) => (
+                format!("A {} session is running", s.kind.label().to_lowercase()),
+                Some(s.task_id),
+            ),
+            (None, Some(t)) => ("A task timer is running".to_owned(), Some(t.task_id)),
+            (None, None) => ("A timer is running".to_owned(), None),
+        };
         lines.push(Line::from(Span::styled(
-            "A focus timer is currently running.",
+            format!("{what}:"),
             model.theme.warn_style(),
+        )));
+        let title = task_id
+            .and_then(|id| model.task_by_id(id))
+            .map(|t| format!("#{} {}", t.display_id.get(), model.display_text(&t.title)))
+            .unwrap_or_default();
+        lines.push(Line::from(Span::styled(
+            format!("  {title}"),
+            model.theme.base_style(),
         )));
         lines.push(Line::from(""));
         lines.push(Line::from("  [y] Quit (keep timer running)"));

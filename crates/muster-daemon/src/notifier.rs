@@ -1,0 +1,183 @@
+//! Desktop notification dispatch behind a mockable [`Notifier`] trait (SPEC §6.8).
+//!
+//! [`DesktopNotifier`] posts real notifications via `notify-rust` (macOS Notification Center,
+//! libnotify on Linux). Tests must use [`RecordingNotifier`] (or [`LogNotifier`]) and never
+//! construct a [`DesktopNotifier`].
+
+use std::sync::{Arc, Mutex};
+
+use muster_core::config::{NotificationsConfig, NotifierBackend};
+use thiserror::Error;
+use tracing::info;
+
+/// Category of a Muster notification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NotificationKind {
+    /// Reminder before a task's due date (`remind:` / default lead).
+    TaskDue,
+    /// Reminder before a task's time block starts.
+    TimeBlock,
+    /// Upcoming calendar event.
+    EventStart,
+    /// A focus or break session reached its planned end.
+    FocusEnd,
+    /// The Daily Brief is ready.
+    DailyBrief,
+    /// Coalesced summary of several reminders missed while asleep / closed.
+    MissedSummary,
+}
+
+impl NotificationKind {
+    /// Stable identifier stored in `notification_log.kind`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TaskDue => "task_due",
+            Self::TimeBlock => "time_block",
+            Self::EventStart => "event_start",
+            Self::FocusEnd => "focus_end",
+            Self::DailyBrief => "daily_brief",
+            Self::MissedSummary => "missed_summary",
+        }
+    }
+
+    /// Whether missed instances of this kind may be coalesced into one summary.
+    #[must_use]
+    pub const fn coalescible(self) -> bool {
+        matches!(self, Self::TaskDue | Self::TimeBlock | Self::EventStart)
+    }
+}
+
+/// A notification ready to be posted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notification {
+    pub kind: NotificationKind,
+    pub title: String,
+    pub body: String,
+}
+
+/// Errors returned by a [`Notifier`].
+#[derive(Debug, Error)]
+pub enum NotifyError {
+    /// The platform notification backend rejected the request.
+    #[error("desktop notification failed: {0}")]
+    Backend(String),
+}
+
+/// Delivery backend for notifications.
+pub trait Notifier: Send + Sync {
+    /// Post `notification`.
+    fn notify(&self, notification: &Notification) -> Result<(), NotifyError>;
+}
+
+/// Real desktop notifications via `notify-rust`. Never used in tests.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DesktopNotifier;
+
+impl Notifier for DesktopNotifier {
+    fn notify(&self, notification: &Notification) -> Result<(), NotifyError> {
+        notify_rust::Notification::new()
+            .appname("Muster")
+            .summary(&notification.title)
+            .body(&notification.body)
+            .show()
+            .map(|_| ())
+            .map_err(|e| NotifyError::Backend(e.to_string()))
+    }
+}
+
+/// Writes notifications to the tracing log instead of the desktop.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LogNotifier;
+
+impl Notifier for LogNotifier {
+    fn notify(&self, notification: &Notification) -> Result<(), NotifyError> {
+        info!(
+            kind = notification.kind.as_str(),
+            title = %notification.title,
+            body = %notification.body,
+            "notification"
+        );
+        Ok(())
+    }
+}
+
+/// In-memory notifier for tests: records every notification it receives.
+#[derive(Debug, Clone, Default)]
+pub struct RecordingNotifier {
+    sent: Arc<Mutex<Vec<Notification>>>,
+}
+
+impl RecordingNotifier {
+    /// Create an empty recorder.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Snapshot of all notifications received so far.
+    #[must_use]
+    pub fn sent(&self) -> Vec<Notification> {
+        self.sent.lock().map(|v| v.clone()).unwrap_or_default()
+    }
+}
+
+impl Notifier for RecordingNotifier {
+    fn notify(&self, notification: &Notification) -> Result<(), NotifyError> {
+        if let Ok(mut v) = self.sent.lock() {
+            v.push(notification.clone());
+        }
+        Ok(())
+    }
+}
+
+/// Build the notifier selected by `[notifications].backend`.
+#[must_use]
+pub fn notifier_from_config(cfg: &NotificationsConfig) -> Box<dyn Notifier> {
+    match cfg.backend {
+        NotifierBackend::Desktop => Box::new(DesktopNotifier),
+        NotifierBackend::Log => Box::new(LogNotifier),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recording_notifier_captures_without_posting() {
+        let rec = RecordingNotifier::new();
+        let n = Notification {
+            kind: NotificationKind::FocusEnd,
+            title: "Focus session complete".to_owned(),
+            body: "#1 Write tests".to_owned(),
+        };
+        rec.notify(&n).unwrap();
+        assert_eq!(rec.sent(), vec![n]);
+    }
+
+    #[test]
+    fn log_backend_is_selectable() {
+        let cfg = NotificationsConfig {
+            backend: NotifierBackend::Log,
+            ..NotificationsConfig::default()
+        };
+        // Only exercises the log backend; the desktop backend is never invoked in tests.
+        let notifier = notifier_from_config(&cfg);
+        notifier
+            .notify(&Notification {
+                kind: NotificationKind::DailyBrief,
+                title: "t".to_owned(),
+                body: "b".to_owned(),
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn only_reminder_kinds_coalesce() {
+        assert!(NotificationKind::TaskDue.coalescible());
+        assert!(NotificationKind::EventStart.coalescible());
+        assert!(!NotificationKind::FocusEnd.coalescible());
+        assert!(!NotificationKind::DailyBrief.coalescible());
+    }
+}

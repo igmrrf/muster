@@ -62,6 +62,10 @@ pub enum InlinePromptKind {
     AddSubtask,
     AddDependency,
     FilterTasks,
+    /// Manual time entry for the target task (ticket 10).
+    AddTimeEntry,
+    /// Edit an existing time entry (ticket 10).
+    EditTimeEntry(muster_core::TimeEntryId),
 }
 
 impl InlinePromptKind {
@@ -79,6 +83,8 @@ impl InlinePromptKind {
             Self::AddSubtask => "New Subtask Title",
             Self::AddDependency => "Add Dependency (display ID, e.g. #1 or 1)",
             Self::FilterTasks => "Filter Tasks (/) - clear to show all",
+            Self::AddTimeEntry => "Log Time - 45m, 09:00-10:30, or YYYY-MM-DD 09:00 45m",
+            Self::EditTimeEntry(_) => "Edit Time Entry - YYYY-MM-DD HH:MM-HH:MM note",
         }
     }
 }

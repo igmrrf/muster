@@ -9,12 +9,14 @@ rust-version.workspace = true
 description = "Shared runtime services, config loader/watcher, rotating file logging, and scheduler engine for Muster"
 
 [dependencies]
+jiff.workspace = true
 muster-ai.workspace = true
 muster-core.workspace = true
 muster-feeds.workspace = true
 muster-store.workspace = true
 muster-sync.workspace = true
 notify.workspace = true
+notify-rust.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -117,19 +117,25 @@ Context-aware quick-add / bare quick-add.
 Filter / help / settings / switch context / Daily Brief.
 .TP
 .B R / u / ctrl-r / f / ctrl-s
-Sync & refresh now / undo / redo / focus timer / scramble mode.
+Sync & refresh now / undo / redo / focus mode (start a Pomodoro on the selected task, auto-stopping any other timer or session, or return to the running session when it is on that task) / scramble mode.
 .TP
 .B backspace / esc / q / Q / ctrl-z
-History back / close overlay / quit prompt / quit immediately / suspend.
+History back / close overlay / timer-aware quit prompt (y keep timer running & quit, s stop timer & quit, esc cancel) / quit immediately leaving any timer running / suspend.
 .TP
 .B g prefix
 Go-to chords: gg (top), gt (today), gi (inbox), gp (projects screen), gw (workspace), gd (date), gr (review), gc (context switcher).
 .SS [lists]
-j/k move, G bottom, enter/l open detail, x mark done, space toggle in_progress/todo, e/E edit title or $EDITOR front-matter round-trip, d/D due or scheduled, >/< push due +/-1d, t tags, m move, c category, p0\-p4 priority, st/sn/sp/sw/ss/sc status (todo/next/in-progress/waiting/someday/cancelled), zt/zw/zm/zd snooze (za/zo/zc folds in Tree view), v/V visual select, J/K fractional reorder (H/L board columns), y OSC 52 yank, o open external URL, # soft-delete (with undo toast), X toggle Trash view (r restores in Trash), ctrl-g cycle group-by (status/due/project/workspace/category/tag), i urgency breakdown, B AI task breakdown, !1\-!9 shell shortcuts (MR_TASK_ID, MR_TASK_URL).
+j/k move, G bottom, enter/l open detail, x mark done, space start/stop (toggles in_progress/todo and the single task timer; starting auto-stops any other timer), e/E edit title or $EDITOR front-matter round-trip, d/D due or scheduled, >/< push due +/-1d, t tags, m move, c category, p0\-p4 priority, st/sn/sp/sw/ss/sc status (todo/next/in-progress/waiting/someday/cancelled), zt/zw/zm/zd snooze (za/zo/zc folds in Tree view), v/V visual select, J/K fractional reorder (H/L board columns), y OSC 52 yank, o open external URL, # soft-delete (with undo toast), X toggle Trash view (r restores in Trash), ctrl-g cycle group-by (status/due/project/workspace/category/tag), i urgency breakdown, B AI task breakdown, !1\-!9 shell shortcuts (MR_TASK_ID, MR_TASK_URL).
 .SS Quick-Add Modal (a / A)
 enter save and close, shift-enter save and open detail, ctrl-enter save and keep open, tab/up/down fuzzy autocomplete (@workspace, +project, #tag, ^category), y/s/n confirm create or accept suggestion on unknown entity, esc close.
 .SS Task Detail Pane (enter / l)
-j/k navigate fields, enter/e/space edit or cycle field (tui-textarea-2 on Description, ctrl-s/esc to save), a add subtask, E $EDITOR round-trip, i urgency breakdown, o open external URL, esc/h close detail.
+j/k navigate fields, enter/e/space edit or cycle field (tui-textarea-2 on Description, ctrl-s/esc to save), a add subtask, E $EDITOR round-trip, i urgency breakdown, o open external URL, T time entries (planned vs actual, add/edit/delete), f focus on this task, esc/h close detail.
+.SS Focus Mode (f, full screen)
+space/p pause/resume, enter/c complete (then enter starts the next break or work session), +/= extend by focus.extend_min, s stop early and leave, b break (long break every focus.long_break_every sessions), n new work session on the same task, esc/f leave (session keeps running), q/Q quit prompt/quit immediately.
+.SS Time Entries (T in Detail)
+j/k move, a log time (45m note, 09:00-10:30 note, 09:00 45m, YYYY-MM-DD 09:00-10:30 note), e/enter edit, #/d delete, u undo, esc/q close.
+.SS Weekly Time Report (palette: Time: Weekly report)
+[ / ] or h/l previous/next week, T current week, e export week as CSV to $XDG_DATA_HOME/muster/exports, esc/q close.
 .SS Projects Screen (gp)
 j/k move between projects grouped by workspace, enter/l drill down into project tasks (esc clears project filter).
 .SS [today]

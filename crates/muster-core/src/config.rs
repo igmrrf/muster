@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
 
+pub use crate::config_time::{FocusConfig, NotificationsConfig, NotifierBackend};
+
 /// Structured configuration parsing and validation errors.
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -76,6 +78,10 @@ pub struct Config {
     /// User shell shortcuts (`!1`–`!9`) keyed by `"1"`..`"9"` (§11 #16).
     /// Executed with `MR_TASK_ID` and `MR_TASK_URL` environment variables.
     pub shell_shortcuts: BTreeMap<String, String>,
+    /// Focus / Pomodoro durations and optional macOS DND toggle (§11 #1).
+    pub focus: FocusConfig,
+    /// Reminder leads and desktop notification delivery (§6.8).
+    pub notifications: NotificationsConfig,
 }
 
 impl Config {
@@ -103,6 +109,8 @@ impl Config {
                 message: "must be between 0.0 and 1.0".to_owned(),
             });
         }
+        self.focus.validate(path)?;
+        self.notifications.validate(path)?;
         Ok(())
     }
 }

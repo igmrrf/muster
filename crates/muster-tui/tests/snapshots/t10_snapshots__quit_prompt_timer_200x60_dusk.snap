@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t10_snapshots.rs
+expression: out
+---
+ Muster · Focus · session 2/4                                                                                                                                                                           
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                        #12 Write the focus spec                                                                                        
+                                                                                                                                                                                                        
+                                                                         ╭ Quit Muster? ──────────────────────────────────────╮                                                                         
+                                                                         │A focus session is running:                         │                                                                         
+                                                                         │  #12 Write the focus spec                          │                                                                         
+                                                                         │                                                    │                                                                         
+                                                                         │  [y] Quit (keep timer running)                     │                                                                         
+                                                                         │  [s] Stop timer & quit                             │                                                                         
+                                                                         │  [Esc] Cancel                                      │                                                                         
+                                                                         │                                                    │                                                                         
+                                                                         ╰────────────────────────────────────────────────────╯                                                                         
+                                                                          ████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░  42%                                                                         
+                                                                             elapsed 10:30 / 25:00 planned · task total 30m                                                                             
+                                                                                                 RUNNING                                                                                                
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                  space pause  enter done  + extend  s stop  b break  esc back  q quit

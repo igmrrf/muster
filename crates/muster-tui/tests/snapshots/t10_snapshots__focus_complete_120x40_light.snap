@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t10_snapshots.rs
+expression: out
+---
+ Muster · Focus                                                                                                         
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                #12 Write the focus spec                                                
+                                                                                                                        
+                                            █████     ███   ██   ██ ███████                                             
+                                             ██ ██   ██ ██  ███  ██  ██   █                                             
+                                             ██  ██ ██   ██ ████ ██  ██ █                                               
+                                             ██  ██ ██   ██ ██ ████  ████                                               
+                                             ██  ██ ██   ██ ██  ███  ██ █                                               
+                                             ██ ██   ██ ██  ██   ██  ██   █                                             
+                                            █████     ███   ██   ██ ███████                                             
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                              Session complete - logged 25m                                             
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                  enter next  b break  n focus again  esc back  q quit

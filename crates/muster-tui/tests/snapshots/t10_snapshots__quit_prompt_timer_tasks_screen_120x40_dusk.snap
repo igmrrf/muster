@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t10_snapshots.rs
+expression: out
+---
+ Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (2)                                                                                       
+ 2 Today              │▍ ◐ Write the focus spec 30m/~45m                                                                
+ 3 Inbox              │    @acme · #12 · in_progress                                                                    
+ 4 Tasks              │  ○ Review webhook PR                                                                            
+ 5 Calendar           │    @acme · #13 · todo                                                                           
+ 6 Feeds              │                                                                                                 
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Acme Corp          │                                                                                                 
+                      │          ╭ Quit Muster? ──────────────────────────────────────╮                                 
+                      │          │A focus session is running:                         │                                 
+                      │          │  #12 Write the focus spec                          │                                 
+                      │          │                                                    │                                 
+                      │          │  [y] Quit (keep timer running)                     │                                 
+                      │          │  [s] Stop timer & quit                             │                                 
+                      │          │  [Esc] Cancel                                      │                                 
+                      │          │                                                    │                                 
+                      │          ╰────────────────────────────────────────────────────╯                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │▶ 14:30 Write the focus spec · 2 open · 0 inbox                        ctrl-k cmd  ? help  q quit
