@@ -35,6 +35,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     let color_cap = ColorCapability::detect(no_color_flag || config.config.ui.no_color);
     let now = Instant::now();
     let mut model = Model::new(config.clone(), Some(paths.themes_dir()), color_cap, now);
+    model.time.export_dir = paths.db_file().parent().map(|dir| dir.join("exports"));
     let mut motion = MotionEngine::new(config.config.ui.animations);
 
     let db = DbWorker::spawn_path(paths.db_file())?;
@@ -46,6 +47,8 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     let restore_result = leave_terminal(&mut terminal);
 
     db.send(DbRequest::Shutdown);
+    // Let an in-flight Focus/DND shortcut (e.g. "off" from `[s] Stop timer & quit`) finish.
+    crate::mac_shortcut::RUNNER.wait_pending(crate::mac_shortcut::EXIT_WAIT);
 
     loop_result?;
     restore_result?;
@@ -181,9 +184,31 @@ fn handle_effects(
             EffectCmd::Quit => {
                 model.should_quit = true;
             }
+            EffectCmd::Notify(list) => post_notifications(&model.config.config.notifications, list),
+            EffectCmd::RunMacShortcut(name) => {
+                let program = &model.config.config.focus.shortcuts_command;
+                let _ = crate::mac_shortcut::RUNNER.run(program, &name);
+            }
         }
     }
     Ok(())
+}
+
+/// Post notifications off the UI thread so a slow notification backend never stalls rendering.
+fn post_notifications(
+    cfg: &muster_core::config::NotificationsConfig,
+    list: Vec<muster_daemon::Notification>,
+) {
+    let notifier = muster_daemon::notifier_from_config(cfg);
+    let _ = std::thread::Builder::new()
+        .name("muster-notify".to_owned())
+        .spawn(move || {
+            for n in &list {
+                if let Err(err) = notifier.notify(n) {
+                    tracing::warn!(%err, "failed to post notification");
+                }
+            }
+        });
 }
 
 fn enter_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {

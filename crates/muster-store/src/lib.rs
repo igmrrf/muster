@@ -7,6 +7,7 @@ pub mod error;
 pub mod housekeeping;
 pub mod migrations;
 pub mod repo;
+pub mod report;
 pub mod rollover;
 pub mod seed;
 
@@ -25,6 +26,8 @@ pub use repo::BatchTx;
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::categories::CategoriesRepo;
 pub use repo::events::EventsRepo;
+pub use repo::focus::{FocusKind, FocusRepo, FocusSession};
+pub use repo::notification_log::NotificationLogRepo;
 pub use repo::projects::ProjectsRepo;
 pub use repo::saved_views::SavedViewsRepo;
 pub use repo::series::{
@@ -32,8 +35,9 @@ pub use repo::series::{
 };
 pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
-pub use repo::time_entries::TimeEntriesRepo;
+pub use repo::time_entries::{TimeEntriesRepo, entry_secs};
 pub use repo::workspaces::WorkspacesRepo;
+pub use report::{ReportEntry, TimeBucket, TimeReport, csv_field, time_entries_csv, time_report};
 pub use rollover::{RolloverReport, list_rollover_review};
 pub use seed::{DEFAULT_WORKSPACE_SLUG, SeedReport};
 

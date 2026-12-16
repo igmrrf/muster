@@ -231,6 +231,7 @@ pub fn undo(
     }
 
     let count = records.len();
+    crate::repo::focus::reconcile_after_history(&tx, now)?;
     tx.commit()?;
     Ok(count)
 }
@@ -324,6 +325,7 @@ pub fn redo(
     }
 
     let count = records.len();
+    crate::repo::focus::reconcile_after_history(&tx, now)?;
     tx.commit()?;
     Ok(count)
 }

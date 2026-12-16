@@ -4,6 +4,7 @@
 //! access, and no async runtime dependencies.
 
 pub mod config;
+pub mod config_time;
 pub mod entities;
 pub mod error;
 pub mod id;

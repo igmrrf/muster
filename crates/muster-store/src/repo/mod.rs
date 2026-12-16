@@ -3,6 +3,8 @@
 pub mod audit_log;
 pub mod categories;
 pub mod events;
+pub mod focus;
+pub mod notification_log;
 pub mod projects;
 pub mod saved_views;
 pub mod series;

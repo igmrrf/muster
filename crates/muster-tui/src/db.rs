@@ -16,8 +16,9 @@ use muster_core::{
     UrgencyConfig, Workspace, WorkspaceId, WorkspaceKind,
 };
 use muster_store::{
-    AuditLogRecord, AuditLogRepo, CategoriesRepo, NewTask, ProjectsRepo, SeriesEditScope,
-    SeriesRepo, Store, TagsRepo, TaskFilter, TasksRepo, TimeEntriesRepo, UndoToken, WorkspacesRepo,
+    AuditLogRecord, AuditLogRepo, CategoriesRepo, FocusSession, NewTask, ProjectsRepo,
+    SeriesEditScope, SeriesRepo, Store, TagsRepo, TaskFilter, TasksRepo, TimeEntriesRepo,
+    UndoToken, WorkspacesRepo,
 };
 
 use crate::tasks_state::ts_to_local_zoned;
@@ -36,6 +37,10 @@ pub struct StoreSnapshot {
     /// Recurrence series (rule, mode, anchor, EXDATEs, current occurrence) keyed by id (§6.7).
     pub recurrence_series: HashMap<SeriesId, RecurrenceSeries>,
     pub running_timer: Option<TimeEntry>,
+    /// Active Focus / Pomodoro session, if any (running or paused).
+    pub focus_session: Option<FocusSession>,
+    /// Tracked seconds per task from closed entries (the running timer is added live by the UI).
+    pub tracked_secs: HashMap<TaskId, i64>,
     pub data_version: i64,
 }
 
@@ -146,6 +151,8 @@ pub enum DbRequest {
         today: Date,
         urgency_config: UrgencyConfig,
     },
+    /// Focus mode / time tracking / notification requests (ticket 10).
+    Time(crate::time_db::TimeRequest),
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -181,6 +188,8 @@ pub enum DbResponse {
         snapshot: StoreSnapshot,
         rolled: usize,
     },
+    /// Focus mode / time tracking / notification responses (ticket 10).
+    Time(crate::time_db::TimeResponse),
     Error(String),
 }
 
@@ -422,6 +431,10 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             run_rollover(store, today, &urgency_config)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
+        DbRequest::Time(req) => Some(
+            crate::time_db::handle_time_request(store, req)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
         DbRequest::Shutdown => None,
     }
 }
@@ -540,7 +553,7 @@ fn run_rollover(
     })
 }
 
-fn today_local() -> jiff::civil::Date {
+pub(crate) fn today_local() -> jiff::civil::Date {
     ts_to_local_zoned(Timestamp::now()).date()
 }
 
@@ -781,6 +794,7 @@ fn toggle_in_progress(
     let mut started_count = 0usize;
     let mut stopped_count = 0usize;
     let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        let mut timer_started = false;
         for id in &task_ids {
             if let Some(task) = TasksRepo::get(batch.tx(), *id)? {
                 let target = if task.status == TaskStatus::InProgress {
@@ -791,6 +805,9 @@ fn toggle_in_progress(
                     TaskStatus::InProgress
                 };
                 TasksRepo::transition_status(batch, *id, target)?;
+                // `space` start/stop also drives the single active task timer (§11 #2): starting
+                // auto-stops any other running timer; stopping closes this task's timer.
+                crate::time_db::sync_task_timer(batch, *id, target, &mut timer_started, &task_ids)?;
             }
         }
         Ok(())
@@ -966,7 +983,7 @@ fn run_redo(
     })
 }
 
-fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
+pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let conn = store.connection();
     let workspaces = WorkspacesRepo::list(conn)?;
     let projects = ProjectsRepo::list_all(conn, false)?;
@@ -986,6 +1003,14 @@ fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         .map(|(id, stored)| (id, stored.series))
         .collect();
     let running_timer = TimeEntriesRepo::get_running(conn)?;
+    let focus_session = muster_store::FocusRepo::active(conn)?;
+    let now = Timestamp::now();
+    let mut tracked_secs = TimeEntriesRepo::tracked_secs_by_task(conn, now)?;
+    if let Some(run) = &running_timer
+        && let Some(total) = tracked_secs.get_mut(&run.task_id)
+    {
+        *total -= muster_store::entry_secs(run, now);
+    }
     let data_version = store.data_version()?;
 
     Ok(StoreSnapshot {
@@ -997,6 +1022,8 @@ fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         recurrence_rules,
         recurrence_series,
         running_timer,
+        focus_session,
+        tracked_secs,
         data_version,
     })
 }

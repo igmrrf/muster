@@ -9,8 +9,10 @@
 pub mod db;
 pub mod detail;
 pub mod editor;
+pub mod focus;
 pub mod icons;
 pub mod keymap;
+pub mod mac_shortcut;
 pub mod model;
 pub mod motion;
 pub mod quick_add;
@@ -18,6 +20,7 @@ pub mod recurrence_ui;
 pub mod runtime;
 pub mod tasks_state;
 pub mod theme;
+pub mod time_db;
 pub mod view;
 
 use anyhow::Result;

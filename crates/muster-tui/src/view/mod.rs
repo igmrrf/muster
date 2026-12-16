@@ -3,6 +3,7 @@
 
 pub mod bento;
 pub mod cockpit;
+pub mod focus;
 pub mod overlays;
 pub mod rail;
 pub mod recurrence;
@@ -47,7 +48,10 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     frame.render_widget(Block::default().style(model.theme.base_style()), area);
 
     let bp = Breakpoint::from_width(area.width);
-    if bp == Breakpoint::Compact {
+    if model.time.focus_mode {
+        // Full-screen Focus / Pomodoro view (ticket 10); modal overlays still render on top.
+        focus::render_focus_screen(frame, model, area);
+    } else if bp == Breakpoint::Compact {
         render_compact(frame, model, area);
     } else {
         match model.preset {
@@ -58,7 +62,11 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     }
 
     // Detail overlay when viewport < 160 cols (`Medium`/`Narrow`/`Compact`)
-    if bp != Breakpoint::Wide && model.detail.is_some() && matches!(model.overlay, Overlay::None) {
+    if bp != Breakpoint::Wide
+        && !model.time.focus_mode
+        && model.detail.is_some()
+        && matches!(model.overlay, Overlay::None)
+    {
         overlays::render_detail_overlay(frame, model, area);
     }
 
@@ -74,7 +82,11 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     overlays::render_overlay(frame, model, area);
 
     // Floating toast pill (when not obscured by full modal)
-    if matches!(model.overlay, Overlay::None) && !model.toasts.is_empty() {
+    let toast_visible = matches!(
+        model.overlay,
+        Overlay::None | Overlay::TimeEntries(_) | Overlay::TimeReport(_)
+    );
+    if toast_visible && !model.toasts.is_empty() {
         overlays::render_toasts(frame, model, area);
     }
 }
@@ -126,23 +138,44 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     );
 }
 
+/// Status-bar label for the running timer / focus session: `<glyph> 12:34 <title>`
+/// (focus sessions show the remaining countdown, plain timers the elapsed time).
+fn timer_status_label(model: &Model) -> Option<String> {
+    let g = model.glyphs;
+    let now = model.now_timestamp();
+    let title_of = |id| {
+        model
+            .task_by_id(id)
+            .map(|t| model.display_text(&t.title))
+            .unwrap_or_else(|| "Focus".to_owned())
+    };
+    if let Some(s) = &model.time.focus_session {
+        let paused = if s.is_paused() { " (paused)" } else { "" };
+        return Some(format!(
+            "{} {} {}{paused}",
+            g.timer_play(),
+            focus::clock_label(s.remaining_secs(now)),
+            title_of(s.task_id)
+        ));
+    }
+    let timer = model.running_timer.as_ref()?;
+    let elapsed = now.as_second().saturating_sub(timer.start.as_second());
+    Some(format!(
+        "{} {} {}",
+        g.timer_play(),
+        crate::focus::format_clock(elapsed),
+        title_of(timer.task_id)
+    ))
+}
+
 /// Shared helper to build a status-bar summary line.
 pub fn status_bar_line(model: &Model) -> Line<'static> {
     let g = model.glyphs;
     let sep = format!(" {} ", g.sep_dot());
     let mut spans = Vec::new();
 
-    if let Some(timer) = &model.running_timer {
-        let task_title = model
-            .tasks
-            .iter()
-            .find(|t| t.id == timer.task_id)
-            .map(|t| model.display_text(&t.title))
-            .unwrap_or_else(|| "Focus".to_owned());
-        spans.push(Span::styled(
-            format!("{} {task_title}", g.timer_play()),
-            model.theme.ok_style(),
-        ));
+    if let Some(label) = timer_status_label(model) {
+        spans.push(Span::styled(label, model.theme.ok_style()));
         spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
     }
 

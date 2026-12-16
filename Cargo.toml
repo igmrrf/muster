@@ -42,6 +42,8 @@ interim = { version = "0.2.3", features = ["jiff_1"] }
 feed-rs = "3.1.0"
 octocrab = "0.55.5"
 tui-textarea-2 = "0.14.1"
+tui-big-text = "0.8.10"
+notify-rust = "4.19.0"
 
 # Core utilities, serialization, CLI, logging & file watching
 serde = { version = "1.0.230", features = ["derive"] }

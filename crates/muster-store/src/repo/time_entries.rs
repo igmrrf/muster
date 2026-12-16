@@ -15,6 +15,24 @@ use crate::repo::{
 
 pub const ENTITY_TIME_ENTRY: &str = "time_entry";
 
+const SELECT_COLUMNS: &str = "SELECT id, task_id, start_at, end_at, source, note FROM time_entries";
+
+/// Reject entries whose `end` precedes `start`.
+fn validate_entry(entry: &TimeEntry) -> Result<(), StoreError> {
+    if let Some(end) = entry.end
+        && end < entry.start
+    {
+        return Err(StoreError::InvalidData {
+            context: "time_entries",
+            reason: format!(
+                "time entry `{}` ends ({end}) before it starts ({})",
+                entry.id, entry.start
+            ),
+        });
+    }
+    Ok(())
+}
+
 fn map_time_entry_row(row: &rusqlite::Row<'_>) -> Result<TimeEntry, StoreError> {
     let id_str: String = row.get(0)?;
     let task_str: String = row.get(1)?;
@@ -109,6 +127,15 @@ pub(crate) fn apply_time_entry_field(
     Ok(())
 }
 
+/// Duration of `entry` in whole seconds; a running entry counts up to `now`.
+#[must_use]
+pub fn entry_secs(entry: &TimeEntry, now: Timestamp) -> i64 {
+    let end = entry.end.unwrap_or(now);
+    end.as_second()
+        .saturating_sub(entry.start.as_second())
+        .max(0)
+}
+
 /// Repository for [`TimeEntry`] entities.
 pub struct TimeEntriesRepo;
 
@@ -158,7 +185,19 @@ impl TimeEntriesRepo {
     }
 
     /// Create a time entry inside `batch` with audit logging.
+    ///
+    /// Enforces the single-active-timer invariant: creating a running entry (`end == None`)
+    /// first stops any other running entry at `entry.start` (or `batch.now()` if later).
     pub fn create(batch: &mut BatchTx<'_>, entry: &TimeEntry) -> Result<TimeEntry, StoreError> {
+        validate_entry(entry)?;
+        if entry.end.is_none()
+            && let Some(mut running) = Self::get_running(batch.tx())?
+            && running.id != entry.id
+        {
+            let stop_at = entry.start.max(running.start);
+            running.end = Some(stop_at);
+            Self::update(batch, &running)?;
+        }
         insert_time_entry_raw(batch.tx(), entry)?;
         let snapshot = serde_json::to_string(entry)?;
         record_raw(
@@ -177,6 +216,7 @@ impl TimeEntriesRepo {
 
     /// Update a time entry inside `batch` with per-field audit logging.
     pub fn update(batch: &mut BatchTx<'_>, updated: &TimeEntry) -> Result<TimeEntry, StoreError> {
+        validate_entry(updated)?;
         let existing = Self::get(batch.tx(), updated.id)?.ok_or_else(|| StoreError::NotFound {
             entity: ENTITY_TIME_ENTRY,
             id: updated.id.to_string(),
@@ -259,13 +299,92 @@ impl TimeEntriesRepo {
         Ok(updated.clone())
     }
 
-    /// Stop the currently running time entry (if any) at `batch.now()`.
+    /// Stop the currently running time entry (if any) at `batch.now()`, and end any active
+    /// focus session (its elapsed time is already logged by the stopped entry).
     pub fn stop_running(batch: &mut BatchTx<'_>) -> Result<Option<TimeEntry>, StoreError> {
+        let before = Self::get_running(batch.tx())?;
+        crate::repo::focus::end_active_session(batch, false)?;
+        if let Some(stopped) = Self::stop_running_entry(batch)? {
+            return Ok(Some(stopped));
+        }
+        // The focus session may already have stopped its own entry.
+        match before {
+            Some(entry) => Self::get(batch.tx(), entry.id),
+            None => Ok(None),
+        }
+    }
+
+    /// Stop only the running time entry (no focus-session bookkeeping).
+    pub(crate) fn stop_running_entry(
+        batch: &mut BatchTx<'_>,
+    ) -> Result<Option<TimeEntry>, StoreError> {
         let Some(mut running) = Self::get_running(batch.tx())? else {
             return Ok(None);
         };
-        running.end = Some(batch.now());
+        running.end = Some(batch.now().max(running.start));
         Ok(Some(Self::update(batch, &running)?))
+    }
+
+    /// Start a running timer for `task_id` at `batch.now()`.
+    ///
+    /// Auto-stops any previously running entry so at most one timer runs at a time. Starting a
+    /// non-focus timer also ends any active focus session.
+    pub fn start(
+        batch: &mut BatchTx<'_>,
+        task_id: TaskId,
+        source: TimeEntrySource,
+        note: Option<String>,
+    ) -> Result<TimeEntry, StoreError> {
+        if source != TimeEntrySource::Focus {
+            crate::repo::focus::end_active_session(batch, false)?;
+        }
+        Self::stop_running_entry(batch)?;
+        let entry = TimeEntry {
+            id: TimeEntryId::new(),
+            task_id,
+            start: batch.now(),
+            end: None,
+            source,
+            note,
+        };
+        Self::create(batch, &entry)
+    }
+
+    /// List entries overlapping the half-open window `[from, to)`, ordered by start.
+    /// Running entries are included when they started before `to`.
+    pub fn list_overlapping(
+        conn: &Connection,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<TimeEntry>, StoreError> {
+        let mut stmt = conn.prepare(&format!(
+            "{SELECT_COLUMNS}
+             WHERE start_at < ?2 AND (end_at IS NULL OR end_at > ?1)
+             ORDER BY start_at ASC, id ASC;"
+        ))?;
+        let rows = stmt.query_map(params![ts_to_sql(from), ts_to_sql(to)], |row| {
+            Ok(map_time_entry_row(row))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
+    /// Total tracked seconds per task across all entries; running entries count up to `now`.
+    pub fn tracked_secs_by_task(
+        conn: &Connection,
+        now: Timestamp,
+    ) -> Result<std::collections::HashMap<TaskId, i64>, StoreError> {
+        let mut stmt = conn.prepare(&format!("{SELECT_COLUMNS};"))?;
+        let rows = stmt.query_map([], |row| Ok(map_time_entry_row(row)))?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let entry = row??;
+            *out.entry(entry.task_id).or_insert(0) += entry_secs(&entry, now);
+        }
+        Ok(out)
     }
 
     /// Delete a time entry inside `batch` with audit logging.
