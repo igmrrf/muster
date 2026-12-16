@@ -1,0 +1,553 @@
+#compdef muster
+
+autoload -U is-at-least
+
+_muster() {
+    typeset -A opt_args
+    typeset -a _arguments_options
+    local ret=1
+
+    if is-at-least 5.2; then
+        _arguments_options=(-s -S -C)
+    else
+        _arguments_options=(-s -C)
+    fi
+
+    local context curcontext="$curcontext" state line
+    _arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+'-V[Print version]' \
+'--version[Print version]' \
+":: :_muster_commands" \
+"*::: :->muster" \
+&& ret=0
+    case $state in
+    (muster)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-command-$line[1]:"
+        case $line[1] in
+            (launch)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+'--provider=[Override AI provider for this call]:PROVIDER:_default' \
+'--model=[Override AI model for this call]:MODEL:_default' \
+'--ai[Use AI fallback for natural-language parsing]' \
+'--preview[Preview parsed fields without saving]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':text -- Quick-add task text (e.g. "Ship release @acme +v1 #ops tomorrow !3"):_default' \
+&& ret=0
+;;
+(ls)
+_arguments "${_arguments_options[@]}" : \
+'--json[Output machine-readable JSON]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::query -- Filter query expression:_default' \
+&& ret=0
+;;
+(today)
+_arguments "${_arguments_options[@]}" : \
+'--json[Output machine-readable JSON]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(next)
+_arguments "${_arguments_options[@]}" : \
+'--json[Output machine-readable JSON]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(done)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::ids -- Task IDs to complete:_default' \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Task ID to start:_default' \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(edit)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Task ID to edit:_default' \
+&& ret=0
+;;
+(plan)
+_arguments "${_arguments_options[@]}" : \
+'--day=[Target date (YYYY-MM-DD)]:DAY:_default' \
+'--week[Plan across the full week]' \
+'--apply[Apply the generated proposal to the calendar]' \
+'--json[Output machine-readable JSON]' \
+'--ai[Enable AI plan re-roll]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(summary)
+_arguments "${_arguments_options[@]}" : \
+'--daily[Generate a daily summary]' \
+'--weekly[Generate a weekly summary]' \
+'--standup[Generate a standup summary]' \
+'--json[Output machine-readable JSON]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(cal)
+_arguments "${_arguments_options[@]}" : \
+'--week[Show the full week]' \
+'--json[Output machine-readable JSON]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(feed)
+_arguments "${_arguments_options[@]}" : \
+'--json[Output machine-readable JSON]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::source -- Optional feed source filter:_default' \
+&& ret=0
+;;
+(sync)
+_arguments "${_arguments_options[@]}" : \
+'--full[Perform a full reconciliation]' \
+'--status[Inspect sync and outbox status]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::provider -- Optional provider name:_default' \
+&& ret=0
+;;
+(daemon)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::action -- Action\: install, start, stop, or status:_default' \
+&& ret=0
+;;
+(auth)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::provider -- Provider name or `status`:_default' \
+&& ret=0
+;;
+(doctor)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(init)
+_arguments "${_arguments_options[@]}" : \
+'--defaults[Run headlessly and write safe defaults]' \
+'--no-shell[Skip shell alias and completion setup]' \
+'--force[Overwrite existing config files after backing them up to \`*.bak\`]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+'--install[Install into the shell configuration]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':shell -- Target shell:(zsh bash fish)' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-help-command-$line[1]:"
+        case $line[1] in
+            (launch)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(ls)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(today)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(next)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(done)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(edit)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(plan)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(summary)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(cal)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(feed)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sync)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(daemon)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(auth)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(doctor)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(init)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+}
+
+(( $+functions[_muster_commands] )) ||
+_muster_commands() {
+    local commands; commands=(
+'launch:Open the configured terminal application running Muster' \
+'add:Capture a task using quick-add syntax' \
+'ls:List tasks matching an optional query' \
+'today:Print today'\''s agenda and scheduled tasks' \
+'next:Print the single highest-urgency next task' \
+'done:Mark one or more tasks as done' \
+'start:Start working on a task and begin its timer' \
+'stop:Stop the active task timer' \
+'edit:Edit a task in \$EDITOR with front-matter' \
+'plan:Run the deterministic planner (optionally with AI assistance)' \
+'summary:Generate a daily, weekly, or standup summary' \
+'cal:Print calendar agenda' \
+'feed:Print feed headlines' \
+'sync:Force external provider sync or inspect sync health' \
+'daemon:Manage the optional background daemon' \
+'auth:Configure or inspect integration and AI credentials' \
+'doctor:Run read-only environment, config, SQLite, and integration diagnostics' \
+'init:Run first-run onboarding wizard (or headless \`--defaults\` bootstrap)' \
+'completions:Print or install shell completions for \`muster\` (and \`mr\` when available)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'muster commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__add_commands] )) ||
+_muster__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster add commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__auth_commands] )) ||
+_muster__subcmd__auth_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster auth commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__cal_commands] )) ||
+_muster__subcmd__cal_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster cal commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__completions_commands] )) ||
+_muster__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster completions commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon_commands] )) ||
+_muster__subcmd__daemon_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__doctor_commands] )) ||
+_muster__subcmd__doctor_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster doctor commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__done_commands] )) ||
+_muster__subcmd__done_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster done commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__edit_commands] )) ||
+_muster__subcmd__edit_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster edit commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed_commands] )) ||
+_muster__subcmd__feed_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help_commands] )) ||
+_muster__subcmd__help_commands() {
+    local commands; commands=(
+'launch:Open the configured terminal application running Muster' \
+'add:Capture a task using quick-add syntax' \
+'ls:List tasks matching an optional query' \
+'today:Print today'\''s agenda and scheduled tasks' \
+'next:Print the single highest-urgency next task' \
+'done:Mark one or more tasks as done' \
+'start:Start working on a task and begin its timer' \
+'stop:Stop the active task timer' \
+'edit:Edit a task in \$EDITOR with front-matter' \
+'plan:Run the deterministic planner (optionally with AI assistance)' \
+'summary:Generate a daily, weekly, or standup summary' \
+'cal:Print calendar agenda' \
+'feed:Print feed headlines' \
+'sync:Force external provider sync or inspect sync health' \
+'daemon:Manage the optional background daemon' \
+'auth:Configure or inspect integration and AI credentials' \
+'doctor:Run read-only environment, config, SQLite, and integration diagnostics' \
+'init:Run first-run onboarding wizard (or headless \`--defaults\` bootstrap)' \
+'completions:Print or install shell completions for \`muster\` (and \`mr\` when available)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'muster help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__add_commands] )) ||
+_muster__subcmd__help__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help add commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__auth_commands] )) ||
+_muster__subcmd__help__subcmd__auth_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help auth commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__cal_commands] )) ||
+_muster__subcmd__help__subcmd__cal_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help cal commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__completions_commands] )) ||
+_muster__subcmd__help__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help completions commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__daemon_commands] )) ||
+_muster__subcmd__help__subcmd__daemon_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help daemon commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__doctor_commands] )) ||
+_muster__subcmd__help__subcmd__doctor_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help doctor commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__done_commands] )) ||
+_muster__subcmd__help__subcmd__done_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help done commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__edit_commands] )) ||
+_muster__subcmd__help__subcmd__edit_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help edit commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed_commands] )) ||
+_muster__subcmd__help__subcmd__feed_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__help_commands] )) ||
+_muster__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__init_commands] )) ||
+_muster__subcmd__help__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help init commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__launch_commands] )) ||
+_muster__subcmd__help__subcmd__launch_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help launch commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__ls_commands] )) ||
+_muster__subcmd__help__subcmd__ls_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help ls commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__next_commands] )) ||
+_muster__subcmd__help__subcmd__next_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help next commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__plan_commands] )) ||
+_muster__subcmd__help__subcmd__plan_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help plan commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__start_commands] )) ||
+_muster__subcmd__help__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help start commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__stop_commands] )) ||
+_muster__subcmd__help__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help stop commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__summary_commands] )) ||
+_muster__subcmd__help__subcmd__summary_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help summary commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__sync_commands] )) ||
+_muster__subcmd__help__subcmd__sync_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help sync commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__today_commands] )) ||
+_muster__subcmd__help__subcmd__today_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help today commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__init_commands] )) ||
+_muster__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster init commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__launch_commands] )) ||
+_muster__subcmd__launch_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster launch commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__ls_commands] )) ||
+_muster__subcmd__ls_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster ls commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__next_commands] )) ||
+_muster__subcmd__next_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster next commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__plan_commands] )) ||
+_muster__subcmd__plan_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster plan commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__start_commands] )) ||
+_muster__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster start commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__stop_commands] )) ||
+_muster__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster stop commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__summary_commands] )) ||
+_muster__subcmd__summary_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster summary commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__sync_commands] )) ||
+_muster__subcmd__sync_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster sync commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__today_commands] )) ||
+_muster__subcmd__today_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster today commands' commands "$@"
+}
+
+if [ "$funcstack[1]" = "_muster" ]; then
+    _muster "$@"
+else
+    compdef _muster muster
+fi

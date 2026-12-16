@@ -1,0 +1,295 @@
+//! Status & chrome glyph sets across `icons = "nerd" | "unicode" | "ascii"` (SPEC §12.1).
+//!
+//! Guarantees:
+//! - All 8 stored [`TaskStatus`] variants plus derived `blocked` have distinct geometric glyphs.
+//! - `IconSet::Ascii` emits zero non-ASCII characters across every status and chrome symbol.
+
+use muster_core::config::IconSet;
+use muster_core::{Priority, TaskStatus};
+use ratatui::symbols::border;
+
+/// Resolved glyph set for the active [`IconSet`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Glyphs {
+    pub icon_set: IconSet,
+}
+
+impl Glyphs {
+    #[must_use]
+    pub const fn new(icon_set: IconSet) -> Self {
+        Self { icon_set }
+    }
+
+    /// Return the distinct glyph for a task's stored status or derived `blocked` state.
+    #[must_use]
+    pub const fn status(self, status: TaskStatus, blocked: bool) -> &'static str {
+        if blocked && status.is_open() {
+            return self.blocked();
+        }
+        match self.icon_set {
+            IconSet::Nerd => match status {
+                TaskStatus::Inbox => "\u{f01a7}",      // 󰆧
+                TaskStatus::Todo => "\u{f0130}",       // 󰄰
+                TaskStatus::Next => "\u{f040a}",       // 󰐊
+                TaskStatus::InProgress => "\u{f0aa1}", // 󰪡
+                TaskStatus::Waiting => "\u{f051f}",    // 󰔟
+                TaskStatus::Someday => "\u{f04b2}",    // 󰒲
+                TaskStatus::Done => "\u{f0134}",       // 󰄴
+                TaskStatus::Cancelled => "\u{f0158}",  // 󰅘
+            },
+            IconSet::Unicode => match status {
+                TaskStatus::Inbox => "◇",
+                TaskStatus::Todo => "○",
+                TaskStatus::Next => "◎",
+                TaskStatus::InProgress => "◐",
+                TaskStatus::Waiting => "◷",
+                TaskStatus::Someday => "◌",
+                TaskStatus::Done => "●",
+                TaskStatus::Cancelled => "×",
+            },
+            IconSet::Ascii => match status {
+                TaskStatus::Inbox => "?",
+                TaskStatus::Todo => "o",
+                TaskStatus::Next => ">",
+                TaskStatus::InProgress => "*",
+                TaskStatus::Waiting => "~",
+                TaskStatus::Someday => ".",
+                TaskStatus::Done => "x",
+                TaskStatus::Cancelled => "-",
+            },
+        }
+    }
+
+    /// Distinct glyph for derived `blocked` state (§5.4, §12.1).
+    #[must_use]
+    pub const fn blocked(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Nerd => "\u{f00ad}", // 󰂭
+            IconSet::Unicode => "⊘",
+            IconSet::Ascii => "!",
+        }
+    }
+
+    /// Priority thickness bar used in the `rail` preset (`▏▎▍▌` or ASCII fallback).
+    #[must_use]
+    pub const fn priority_bar(self, priority: Priority) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => match priority {
+                Priority::None => " ",
+                Priority::Low => ".",
+                Priority::Medium => ":",
+                Priority::High => "|",
+                Priority::Urgent => "#",
+            },
+            IconSet::Nerd | IconSet::Unicode => match priority {
+                Priority::None => " ",
+                Priority::Low => "▏",
+                Priority::Medium => "▎",
+                Priority::High => "▍",
+                Priority::Urgent => "▌",
+            },
+        }
+    }
+
+    /// Context dot marker in the header and workspace rail.
+    #[must_use]
+    pub const fn context_dot(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "@",
+            IconSet::Nerd | IconSet::Unicode => "◉",
+        }
+    }
+
+    /// Workspace dot in the left rail.
+    #[must_use]
+    pub const fn workspace_dot(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "*",
+            IconSet::Nerd | IconSet::Unicode => "●",
+        }
+    }
+
+    /// Sync status icon.
+    #[must_use]
+    pub const fn sync(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "~",
+            IconSet::Nerd | IconSet::Unicode => "⟳",
+        }
+    }
+
+    /// Running focus timer indicator.
+    #[must_use]
+    pub const fn timer_play(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => ">",
+            IconSet::Nerd | IconSet::Unicode => "▶",
+        }
+    }
+
+    /// Interest badge (`✦` in Unicode/Nerd, `*` in ASCII).
+    #[must_use]
+    pub const fn interest_badge(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "*",
+            IconSet::Nerd | IconSet::Unicode => "✦",
+        }
+    }
+
+    /// Middle-dot separator.
+    #[must_use]
+    pub const fn sep_dot(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "|",
+            IconSet::Nerd | IconSet::Unicode => "·",
+        }
+    }
+
+    /// Horizontal rule glyph for borderless `rail` sections.
+    #[must_use]
+    pub const fn h_rule(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "-",
+            IconSet::Nerd | IconSet::Unicode => "─",
+        }
+    }
+
+    /// Vertical rule glyph for `rail` divider.
+    #[must_use]
+    pub const fn v_rule(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "|",
+            IconSet::Nerd | IconSet::Unicode => "│",
+        }
+    }
+
+    /// Navigation screen short icon (used in collapsed 5-col `rail` strip).
+    #[must_use]
+    pub const fn screen_icon(self, index: u8) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => match index {
+                1 => "H",
+                2 => "T",
+                3 => "I",
+                4 => "K",
+                5 => "C",
+                6 => "F",
+                7 => "R",
+                _ => "S",
+            },
+            IconSet::Nerd | IconSet::Unicode => match index {
+                1 => "⌂",
+                2 => "☀",
+                3 => "◇",
+                4 => "☑",
+                5 => "▦",
+                6 => "▤",
+                7 => "◈",
+                _ => "⚙",
+            },
+        }
+    }
+
+    /// Rounded border set (falls back to ASCII when `IconSet::Ascii` is active).
+    #[must_use]
+    pub const fn rounded_borders(self) -> border::Set<'static> {
+        match self.icon_set {
+            IconSet::Ascii => ASCII_BORDERS,
+            IconSet::Nerd | IconSet::Unicode => border::ROUNDED,
+        }
+    }
+
+    /// Plain square border set (falls back to ASCII when `IconSet::Ascii` is active).
+    #[must_use]
+    pub const fn plain_borders(self) -> border::Set<'static> {
+        match self.icon_set {
+            IconSet::Ascii => ASCII_BORDERS,
+            IconSet::Nerd | IconSet::Unicode => border::PLAIN,
+        }
+    }
+
+    /// Cycle to the next icon set (`nerd` -> `unicode` -> `ascii` -> `nerd`).
+    #[must_use]
+    pub const fn next_icon_set(current: IconSet) -> IconSet {
+        match current {
+            IconSet::Nerd => IconSet::Unicode,
+            IconSet::Unicode => IconSet::Ascii,
+            IconSet::Ascii => IconSet::Nerd,
+        }
+    }
+}
+
+/// Pure-ASCII border set used when `icons = "ascii"`.
+pub const ASCII_BORDERS: border::Set<'static> = border::Set {
+    top_left: "+",
+    top_right: "+",
+    bottom_left: "+",
+    bottom_right: "+",
+    vertical_left: "|",
+    vertical_right: "|",
+    horizontal_top: "-",
+    horizontal_bottom: "-",
+};
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn all_eight_statuses_plus_blocked_are_distinct_in_every_icon_set() {
+        for set in [IconSet::Nerd, IconSet::Unicode, IconSet::Ascii] {
+            let glyphs = Glyphs::new(set);
+            let mut seen = HashSet::new();
+            for status in TaskStatus::ALL {
+                let g = glyphs.status(status, false);
+                assert!(!g.is_empty());
+                assert!(
+                    seen.insert(g),
+                    "duplicate glyph `{g}` for {status:?} in {set:?}"
+                );
+            }
+            let blocked = glyphs.status(TaskStatus::Todo, true);
+            assert!(
+                seen.insert(blocked),
+                "blocked glyph `{blocked}` collided in {set:?}"
+            );
+            assert_eq!(seen.len(), 9);
+        }
+    }
+
+    #[test]
+    fn ascii_icon_set_emits_zero_non_ascii_glyphs() {
+        let glyphs = Glyphs::new(IconSet::Ascii);
+        for status in TaskStatus::ALL {
+            assert!(glyphs.status(status, false).is_ascii());
+            assert!(glyphs.status(status, true).is_ascii());
+        }
+        for pri in [
+            Priority::None,
+            Priority::Low,
+            Priority::Medium,
+            Priority::High,
+            Priority::Urgent,
+        ] {
+            assert!(glyphs.priority_bar(pri).is_ascii());
+        }
+        for sym in [
+            glyphs.blocked(),
+            glyphs.context_dot(),
+            glyphs.workspace_dot(),
+            glyphs.sync(),
+            glyphs.timer_play(),
+            glyphs.interest_badge(),
+            glyphs.sep_dot(),
+            glyphs.h_rule(),
+            glyphs.v_rule(),
+        ] {
+            assert!(sym.is_ascii(), "expected ASCII glyph, got `{sym}`");
+        }
+        for i in 1..=8 {
+            assert!(glyphs.screen_icon(i).is_ascii());
+        }
+    }
+}

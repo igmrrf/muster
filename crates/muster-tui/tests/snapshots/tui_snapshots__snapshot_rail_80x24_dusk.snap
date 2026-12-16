@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/tui_snapshots.rs
+expression: "render_to_string(&model, 80, 24)"
+---
+ M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Pages:  Home  News   ([] switch Home)                                    
+ 2 ☀ │ Next Up                                                                  
+ 3 ◇ │▍ ◐ Ship webhook retry backoff                                            
+ 4 ☑ │    @acme/core-api · #1 · in_progress                                     
+ 5 ▦ │▎ ◎ Review Q1 roadmap draft                                               
+ 6 ▤ │    @acme · #2 · next                                                     
+ 7 ◈ │▏ ◇ Book dentist appointment                                              
+ , ⚙ │    @personal · #3 · inbox                                                
+     │▌ ⊘ Deploy database migration                                             
+     │    @acme/core-api · #4 · blocked                                         
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │4 open · 1 inbox                                ctrl-k cmd  ? help  q quit

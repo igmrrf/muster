@@ -1,0 +1,3092 @@
+//! Elm architecture state (`Model`), events (`Message`), and pure `update` transitions
+//! (SPEC §4.1–§4.3, §6.1, §6.2, §12.1–§12.4, §13.2).
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use jiff::Timestamp;
+use muster_core::config::{IconSet, UiPreset};
+use muster_core::{
+    Category, CategoryId, Context, DisplayId, MusterConfig, Priority, Project, ProjectId, SeriesId,
+    Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyBreakdown, UrgencyContext, Workspace,
+    blocking_task_ids, compute_urgency, is_blocked, open_task_ids, position_between,
+    rebalance_positions,
+};
+use muster_store::UndoToken;
+use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
+use nucleo_matcher::{Config as MatcherConfig, Matcher, Utf32Str};
+
+use crate::db::{DbRequest, DbResponse, QuickAddSubmission, StoreSnapshot};
+use crate::detail::{DetailField, DetailState};
+use crate::editor::{ShellShortcutResult, format_yank_line};
+use crate::icons::Glyphs;
+use crate::keymap::{Action, DispatchContext, DispatchOutcome, KeyScope, Keymap};
+use crate::motion::MotionEvent;
+use crate::quick_add::{AutocompleteKind, QuickAddSaveMode, QuickAddState};
+use crate::tasks_state::{
+    GroupBy, InlinePromptKind, InlinePromptState, date_time_to_timestamp, date_to_eod_timestamp,
+    due_bucket_label, parse_date_input, parse_estimate_input, shift_days, ts_to_local_zoned,
+};
+use crate::theme::{BUILTIN_THEMES, ColorCapability, Theme};
+
+/// Delay before displaying the which-key popup after a prefix key (`g`, `p`, `s`, `z`, `!`).
+pub const WHICH_KEY_DELAY: Duration = Duration::from_millis(300);
+
+/// Default toast lifetime.
+pub const TOAST_TTL: Duration = Duration::from_secs(4);
+
+/// Top-level screens (`1`–`7`, `gp` Projects, `,` Settings; SPEC §4.1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Screen {
+    #[default]
+    Home,
+    Today,
+    Inbox,
+    Tasks,
+    Projects,
+    Calendar,
+    Feeds,
+    Review,
+    Settings,
+}
+
+impl Screen {
+    /// Primary screens `1`–`7` shown in the navigation bar/rail.
+    pub const PRIMARY: [Self; 7] = [
+        Self::Home,
+        Self::Today,
+        Self::Inbox,
+        Self::Tasks,
+        Self::Calendar,
+        Self::Feeds,
+        Self::Review,
+    ];
+
+    /// Numeric/chord key label (`1`–`7`, `gp` for Projects, `,` for Settings).
+    #[must_use]
+    pub const fn key_label(self) -> &'static str {
+        match self {
+            Self::Home => "1",
+            Self::Today => "2",
+            Self::Inbox => "3",
+            Self::Tasks => "4",
+            Self::Projects => "gp",
+            Self::Calendar => "5",
+            Self::Feeds => "6",
+            Self::Review => "7",
+            Self::Settings => ",",
+        }
+    }
+
+    /// Screen index (`1..=9`).
+    #[must_use]
+    pub const fn index(self) -> u8 {
+        match self {
+            Self::Home => 1,
+            Self::Today => 2,
+            Self::Inbox => 3,
+            Self::Tasks => 4,
+            Self::Calendar => 5,
+            Self::Feeds => 6,
+            Self::Review => 7,
+            Self::Settings => 8,
+            Self::Projects => 9,
+        }
+    }
+
+    /// Display title.
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Home => "Home",
+            Self::Today => "Today",
+            Self::Inbox => "Inbox",
+            Self::Tasks => "Tasks",
+            Self::Projects => "Projects",
+            Self::Calendar => "Calendar",
+            Self::Feeds => "Feeds",
+            Self::Review => "Review",
+            Self::Settings => "Settings",
+        }
+    }
+
+    /// Screen-level [`KeyScope`] if any.
+    #[must_use]
+    pub const fn key_scope(self) -> Option<KeyScope> {
+        match self {
+            Self::Home => Some(KeyScope::Home),
+            Self::Today => Some(KeyScope::Today),
+            Self::Calendar => Some(KeyScope::Calendar),
+            Self::Feeds => Some(KeyScope::Feeds),
+            Self::Inbox | Self::Tasks | Self::Projects | Self::Review | Self::Settings => None,
+        }
+    }
+
+    /// Whether this screen's primary pane uses `[lists]` bindings.
+    #[must_use]
+    pub const fn has_list_pane(self) -> bool {
+        matches!(self, Self::Today | Self::Inbox | Self::Tasks)
+    }
+}
+
+/// Focused UI pane for `tab` / `shift-tab` cycling.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FocusPane {
+    Rail,
+    #[default]
+    Primary,
+    Secondary,
+}
+
+/// Severity level for transient toasts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastLevel {
+    Info,
+    Success,
+    Warn,
+    Error,
+}
+
+/// Transient status-bar / pill notification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Toast {
+    pub id: u64,
+    pub level: ToastLevel,
+    pub message: String,
+    pub expires_at: Instant,
+}
+
+/// Pending 2-key prefix state (`g`, `p`, `s`, `z`, `!`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingPrefix {
+    pub prefix: char,
+    pub pressed_at: Instant,
+    pub show_which_key: bool,
+}
+
+/// One entry in the unlimited session undo / redo stack (backed by `AuditLog` batches).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoEntry {
+    pub token: UndoToken,
+    pub summary: String,
+}
+
+/// Command palette entry kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PaletteCommand {
+    SwitchScreen(Screen),
+    SetPreset(UiPreset),
+    SetTheme(String),
+    SetIcons(IconSet),
+    SelectContext(Context),
+    ToggleTrash,
+    ToggleScramble,
+    ToggleRail,
+    OpenHelp,
+    RefreshNow,
+    QuitPrompt,
+}
+
+/// One searchable item in the Command Palette (`ctrl-k` / `:`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaletteItem {
+    pub label: String,
+    pub category: &'static str,
+    pub hint: String,
+    pub command: PaletteCommand,
+}
+
+/// State of the Command Palette overlay.
+#[derive(Debug, Clone, Default)]
+pub struct PaletteState {
+    pub query: String,
+    pub selected: usize,
+    pub items: Vec<PaletteItem>,
+    pub filtered: Vec<usize>,
+}
+
+impl PaletteState {
+    /// Re-filter `items` using `nucleo-matcher` fuzzy matching against `query`.
+    pub fn refilter(&mut self) {
+        if self.query.trim().is_empty() {
+            self.filtered = (0..self.items.len()).collect();
+            self.selected = self.selected.min(self.filtered.len().saturating_sub(1));
+            return;
+        }
+
+        let mut matcher = Matcher::new(MatcherConfig::DEFAULT);
+        let pattern = Pattern::parse(&self.query, CaseMatching::Ignore, Normalization::Smart);
+        let mut buf = Vec::new();
+        let mut scored: Vec<(u32, usize)> = Vec::new();
+
+        for (idx, item) in self.items.iter().enumerate() {
+            let haystack = format!("{} {} {}", item.category, item.label, item.hint);
+            let score = pattern.score(Utf32Str::new(&haystack, &mut buf), &mut matcher);
+            if let Some(s) = score {
+                scored.push((s, idx));
+            }
+        }
+
+        scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        self.filtered = scored.into_iter().map(|(_, idx)| idx).collect();
+        self.selected = 0;
+    }
+
+    /// Return the currently selected [`PaletteItem`].
+    #[must_use]
+    pub fn current_item(&self) -> Option<&PaletteItem> {
+        let idx = *self.filtered.get(self.selected)?;
+        self.items.get(idx)
+    }
+}
+
+/// State of the Context Switcher overlay (`@` / `gc`).
+#[derive(Debug, Clone, Default)]
+pub struct ContextSwitcherState {
+    pub query: String,
+    pub selected: usize,
+}
+
+/// State of the Help overlay (`?`).
+#[derive(Debug, Clone, Default)]
+pub struct HelpState {
+    pub scroll: u16,
+}
+
+/// Active global overlay (modal precedence layer).
+#[derive(Debug, Clone, Default)]
+pub enum Overlay {
+    #[default]
+    None,
+    CommandPalette(PaletteState),
+    ContextSwitcher(ContextSwitcherState),
+    Help(HelpState),
+    QuitPrompt,
+    QuickAdd(Box<QuickAddState>),
+    InlinePrompt(InlinePromptState),
+    UrgencyInfo(TaskId),
+}
+
+/// Side-effect commands returned by [`Model::update`].
+#[derive(Debug, Clone)]
+pub enum EffectCmd {
+    Db(DbRequest),
+    TriggerMotion(MotionEvent),
+    OpenExternalEditor(Task),
+    RunShellShortcut {
+        slot: u8,
+        command: String,
+        task: Task,
+    },
+    CopyOsc52(String),
+    OpenUrl(String),
+    Suspend,
+    Quit,
+}
+
+/// Input events processed by [`Model::update`].
+#[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
+pub enum Message {
+    Key(KeyEvent),
+    Tick(Instant),
+    Resize(u16, u16),
+    Db(DbResponse),
+    EditorFinished(Box<Result<Task, String>>),
+    ShellFinished(ShellShortcutResult),
+}
+
+/// Complete Elm application state for Muster TUI.
+#[derive(Debug, Clone)]
+pub struct Model {
+    pub config: MusterConfig,
+    pub themes_dir: Option<PathBuf>,
+    pub preset: UiPreset,
+    pub theme: Theme,
+    pub glyphs: Glyphs,
+    pub keymap: Keymap,
+
+    pub screen: Screen,
+    pub nav_history: Vec<Screen>,
+    pub focus: FocusPane,
+    pub rail_collapsed: bool,
+    pub home_page_idx: usize,
+    pub selected_index: usize,
+    pub project_selected_index: usize,
+    pub settings_index: usize,
+
+    pub overlay: Overlay,
+    pub pending_prefix: Option<PendingPrefix>,
+    pub scramble: bool,
+
+    // Tasks list & detail state
+    pub group_by: GroupBy,
+    pub show_trash: bool,
+    pub project_filter: Option<ProjectId>,
+    pub text_filter: String,
+    pub visual_mode: bool,
+    pub visual_selected: HashSet<TaskId>,
+    pub detail: Option<DetailState>,
+    pub last_yanked: Option<String>,
+
+    // Session undo / redo stacks (unlimited within session, backed by AuditLog)
+    pub undo_stack: Vec<UndoEntry>,
+    pub redo_stack: Vec<UndoEntry>,
+
+    // Store snapshot
+    pub active_context: Context,
+    pub workspaces: Vec<Workspace>,
+    pub projects: Vec<Project>,
+    pub categories: Vec<Category>,
+    pub tags: Vec<Tag>,
+    pub tasks: Vec<Task>,
+    pub recurrence_rules: HashMap<SeriesId, String>,
+    pub running_timer: Option<TimeEntry>,
+    pub data_version: i64,
+    pub sync_status: String,
+
+    pub toasts: Vec<Toast>,
+    next_toast_id: u64,
+    pub clock_label: String,
+    /// Optional fixed timestamp for deterministic relative-date rendering in snapshot tests.
+    pub reference_now: Option<Timestamp>,
+    pub viewport: (u16, u16),
+
+    pub dirty: bool,
+    pub should_quit: bool,
+    pub last_db_poll: Instant,
+}
+
+impl Model {
+    /// Construct a new TUI `Model` from loaded configuration and environment capabilities.
+    #[must_use]
+    pub fn new(
+        config: MusterConfig,
+        themes_dir: Option<PathBuf>,
+        color_cap: ColorCapability,
+        now: Instant,
+    ) -> Self {
+        let preset = config.config.ui.preset;
+        let theme = Theme::load(&config.config.ui.theme, themes_dir.as_deref(), color_cap);
+        let glyphs = Glyphs::new(config.config.ui.icons);
+        let keymap = Keymap::from_config(&config.keys);
+
+        let mut model = Self {
+            config,
+            themes_dir,
+            preset,
+            theme,
+            glyphs,
+            keymap,
+            screen: Screen::Home,
+            nav_history: Vec::new(),
+            focus: FocusPane::Primary,
+            rail_collapsed: false,
+            home_page_idx: 0,
+            selected_index: 0,
+            project_selected_index: 0,
+            settings_index: 0,
+            overlay: Overlay::None,
+            pending_prefix: None,
+            scramble: false,
+            group_by: GroupBy::None,
+            show_trash: false,
+            project_filter: None,
+            text_filter: String::new(),
+            visual_mode: false,
+            visual_selected: HashSet::new(),
+            detail: None,
+            last_yanked: None,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            active_context: Context::All,
+            workspaces: Vec::new(),
+            projects: Vec::new(),
+            categories: Vec::new(),
+            tags: Vec::new(),
+            tasks: Vec::new(),
+            recurrence_rules: HashMap::new(),
+            running_timer: None,
+            data_version: 0,
+            sync_status: "local".to_owned(),
+            toasts: Vec::new(),
+            next_toast_id: 1,
+            clock_label: current_clock_label(),
+            reference_now: None,
+            viewport: (120, 40),
+            dirty: true,
+            should_quit: false,
+            last_db_poll: now,
+        };
+
+        // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
+        let warnings: Vec<String> = model
+            .keymap
+            .warnings()
+            .iter()
+            .map(|w| w.message.clone())
+            .collect();
+        for msg in warnings {
+            model.push_toast(ToastLevel::Warn, msg, now);
+        }
+
+        model
+    }
+
+    /// Effective current timestamp (uses `reference_now` when set in deterministic tests).
+    #[must_use]
+    pub fn now_timestamp(&self) -> Timestamp {
+        self.reference_now.unwrap_or_else(Timestamp::now)
+    }
+
+    /// Effective local calendar date.
+    #[must_use]
+    pub fn today_date(&self) -> jiff::civil::Date {
+        ts_to_local_zoned(self.now_timestamp()).date()
+    }
+
+    /// Push a transient toast notification.
+    pub fn push_toast(&mut self, level: ToastLevel, message: impl Into<String>, now: Instant) {
+        let id = self.next_toast_id;
+        self.next_toast_id += 1;
+        self.toasts.push(Toast {
+            id,
+            level,
+            message: message.into(),
+            expires_at: now + TOAST_TTL,
+        });
+        if self.toasts.len() > 4 {
+            self.toasts.remove(0);
+        }
+        self.dirty = true;
+    }
+
+    /// Return the active [`DispatchContext`] for 4-layer keymap resolution.
+    #[must_use]
+    pub fn dispatch_context(&self) -> DispatchContext {
+        let focused_pane = if self.focus == FocusPane::Primary && self.screen.has_list_pane() {
+            Some(KeyScope::Lists)
+        } else {
+            None
+        };
+        DispatchContext {
+            modal: None,
+            focused_pane,
+            screen: self.screen.key_scope(),
+        }
+    }
+
+    /// Format text through Scramble mode (`ctrl-s`) when active, masking sensitive titles/names.
+    #[must_use]
+    pub fn display_text(&self, raw: &str) -> String {
+        if !self.scramble {
+            return raw.to_owned();
+        }
+        scramble_string(raw, self.glyphs.icon_set == IconSet::Ascii)
+    }
+
+    /// Display name of the currently active workspace [`Context`] (respects scramble mode).
+    #[must_use]
+    pub fn active_context_label(&self) -> String {
+        match self.active_context {
+            Context::All => "All".to_owned(),
+            Context::Workspace(id) => self
+                .workspaces
+                .iter()
+                .find(|w| w.id == id)
+                .map(|w| self.display_text(&w.name))
+                .unwrap_or_else(|| "Workspace".to_owned()),
+        }
+    }
+
+    /// Tasks visible under the active [`Context`], trash toggle, project filter, and text filter.
+    #[must_use]
+    pub fn visible_tasks(&self) -> Vec<&Task> {
+        let now = self.now_timestamp();
+        let filter_q = self.text_filter.trim().to_ascii_lowercase();
+        let mut out: Vec<&Task> = self
+            .tasks
+            .iter()
+            .filter(|t| {
+                if self.show_trash {
+                    if !t.is_deleted() {
+                        return false;
+                    }
+                } else {
+                    if t.is_deleted() || t.is_deferred_at(now) {
+                        return false;
+                    }
+                    if self.screen == Screen::Inbox && t.status != TaskStatus::Inbox {
+                        return false;
+                    }
+                }
+                if !self
+                    .active_context
+                    .matches(t.workspace_id, &self.workspaces)
+                {
+                    return false;
+                }
+                if let Some(pid) = self.project_filter
+                    && t.project_id != Some(pid)
+                {
+                    return false;
+                }
+                if !filter_q.is_empty() {
+                    let in_title = t.title.to_ascii_lowercase().contains(&filter_q);
+                    let in_desc = t.description.to_ascii_lowercase().contains(&filter_q);
+                    if !in_title && !in_desc {
+                        return false;
+                    }
+                }
+                true
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            a.position
+                .total_cmp(&b.position)
+                .then_with(|| a.display_id.cmp(&b.display_id))
+        });
+        out
+    }
+
+    /// Group `visible_tasks()` according to `self.group_by` (`ctrl-g`).
+    #[must_use]
+    pub fn grouped_visible_tasks(&self) -> Vec<(String, Vec<&Task>)> {
+        let tasks = self.visible_tasks();
+        if self.group_by == GroupBy::None {
+            return vec![(String::new(), tasks)];
+        }
+        let now = self.now_timestamp();
+        let mut groups: BTreeMap<String, Vec<&Task>> = BTreeMap::new();
+        for task in tasks {
+            let key = match self.group_by {
+                GroupBy::None => String::new(),
+                GroupBy::Status => task.status.as_str().to_owned(),
+                GroupBy::DueBucket => due_bucket_label(task, now).to_owned(),
+                GroupBy::Project => task
+                    .project_id
+                    .map(|pid| self.project_name(pid))
+                    .unwrap_or_else(|| "No Project".to_owned()),
+                GroupBy::Workspace => self.workspace_name(task.workspace_id),
+                GroupBy::Category => task
+                    .category_id
+                    .map(|cid| self.category_name(cid))
+                    .unwrap_or_else(|| "No Category".to_owned()),
+                GroupBy::Tag => {
+                    let names = self.tag_names_for(task);
+                    names
+                        .first()
+                        .map(|n| format!("#{n}"))
+                        .unwrap_or_else(|| "Untagged".to_owned())
+                }
+            };
+            groups.entry(key).or_default().push(task);
+        }
+        groups.into_iter().collect()
+    }
+
+    /// Flattened task order matching the currently rendered grouped list.
+    #[must_use]
+    pub fn ordered_visible_tasks(&self) -> Vec<&Task> {
+        self.grouped_visible_tasks()
+            .into_iter()
+            .flat_map(|(_, list)| list)
+            .collect()
+    }
+
+    /// Currently selected task in the active list view.
+    #[must_use]
+    pub fn selected_task(&self) -> Option<&Task> {
+        self.ordered_visible_tasks()
+            .get(self.selected_index)
+            .copied()
+    }
+
+    /// Target task IDs for list mutations: all visually selected tasks if non-empty, else cursor task.
+    #[must_use]
+    pub fn target_task_ids(&self) -> Vec<TaskId> {
+        if !self.visual_selected.is_empty() {
+            self.ordered_visible_tasks()
+                .into_iter()
+                .filter(|t| self.visual_selected.contains(&t.id))
+                .map(|t| t.id)
+                .collect()
+        } else if let Some(t) = self.selected_task() {
+            vec![t.id]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Visible projects under the active [`Context`], ordered by workspace then name.
+    #[must_use]
+    pub fn visible_projects(&self) -> Vec<&Project> {
+        let mut out: Vec<&Project> = self
+            .projects
+            .iter()
+            .filter(|p| {
+                !p.archived
+                    && self
+                        .active_context
+                        .matches(p.workspace_id, &self.workspaces)
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            self.workspace_name(a.workspace_id)
+                .cmp(&self.workspace_name(b.workspace_id))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        out
+    }
+
+    /// Subtasks of `parent_id` (excluding soft-deleted tasks).
+    #[must_use]
+    pub fn subtasks_of(&self, parent_id: TaskId) -> Vec<&Task> {
+        self.tasks
+            .iter()
+            .filter(|t| !t.is_deleted() && t.parent_id == Some(parent_id))
+            .collect()
+    }
+
+    /// Look up any task by [`TaskId`].
+    #[must_use]
+    pub fn task_by_id(&self, id: TaskId) -> Option<&Task> {
+        self.tasks.iter().find(|t| t.id == id)
+    }
+
+    /// Open task IDs set for derived `blocked` computation.
+    #[must_use]
+    pub fn open_ids(&self) -> HashSet<TaskId> {
+        open_task_ids(&self.tasks)
+    }
+
+    /// Whether `task` is currently derived-blocked.
+    #[must_use]
+    pub fn is_task_blocked(&self, task: &Task, open_ids: &HashSet<TaskId>) -> bool {
+        is_blocked(task, open_ids)
+    }
+
+    /// Compute full §5.5 [`UrgencyBreakdown`] for `task`.
+    #[must_use]
+    pub fn urgency_breakdown_for(&self, task: &Task) -> UrgencyBreakdown {
+        let open_ids = self.open_ids();
+        let blocking = blocking_task_ids(&self.tasks);
+        let tag_names = self.tag_names_for(task);
+        let ctx = UrgencyContext {
+            now: self.now_timestamp(),
+            today: self.today_date(),
+            open_task_ids: &open_ids,
+            is_blocking: blocking.contains(&task.id),
+            tag_names: &tag_names,
+        };
+        compute_urgency(task, &ctx, &self.config.config.urgency)
+    }
+
+    /// Count of inbox tasks visible in the active context.
+    #[must_use]
+    pub fn inbox_count(&self) -> usize {
+        self.tasks
+            .iter()
+            .filter(|t| {
+                !t.is_deleted()
+                    && t.status == TaskStatus::Inbox
+                    && self
+                        .active_context
+                        .matches(t.workspace_id, &self.workspaces)
+            })
+            .count()
+    }
+
+    /// Count of open tasks visible in the active context.
+    #[must_use]
+    pub fn open_count(&self) -> usize {
+        self.tasks
+            .iter()
+            .filter(|t| {
+                !t.is_deleted()
+                    && t.status.is_open()
+                    && self
+                        .active_context
+                        .matches(t.workspace_id, &self.workspaces)
+            })
+            .count()
+    }
+
+    /// Count of soft-deleted tasks in Trash under active context.
+    #[must_use]
+    pub fn trash_count(&self) -> usize {
+        self.tasks
+            .iter()
+            .filter(|t| {
+                t.is_deleted()
+                    && self
+                        .active_context
+                        .matches(t.workspace_id, &self.workspaces)
+            })
+            .count()
+    }
+
+    /// Active workspace name lookup by ID (respects scramble mode).
+    #[must_use]
+    pub fn workspace_name(&self, id: muster_core::WorkspaceId) -> String {
+        self.workspaces
+            .iter()
+            .find(|w| w.id == id)
+            .map(|w| self.display_text(&w.name))
+            .unwrap_or_else(|| "Personal".to_owned())
+    }
+
+    /// Active workspace slug lookup by ID (respects scramble mode).
+    #[must_use]
+    pub fn workspace_slug(&self, id: muster_core::WorkspaceId) -> String {
+        self.workspaces
+            .iter()
+            .find(|w| w.id == id)
+            .map(|w| self.display_text(&w.slug))
+            .unwrap_or_else(|| "personal".to_owned())
+    }
+
+    /// Project name lookup by ID (respects scramble mode).
+    #[must_use]
+    pub fn project_name(&self, id: ProjectId) -> String {
+        self.projects
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| self.display_text(&p.name))
+            .unwrap_or_else(|| "Project".to_owned())
+    }
+
+    /// Category name lookup by ID.
+    #[must_use]
+    pub fn category_name(&self, id: CategoryId) -> String {
+        self.categories
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| "Category".to_owned())
+    }
+
+    /// Tag names attached to `task`.
+    #[must_use]
+    pub fn tag_names_for(&self, task: &Task) -> Vec<String> {
+        task.tags
+            .iter()
+            .filter_map(|tid| self.tags.iter().find(|t| t.id == *tid))
+            .map(|t| t.name.clone())
+            .collect()
+    }
+
+    /// Switch screen while recording history for `backspace`.
+    pub fn navigate_to(&mut self, target: Screen) -> Vec<EffectCmd> {
+        if self.screen == target {
+            return Vec::new();
+        }
+        self.nav_history.push(self.screen);
+        if self.nav_history.len() > 32 {
+            self.nav_history.remove(0);
+        }
+        self.screen = target;
+        self.selected_index = 0;
+        self.visual_mode = false;
+        self.visual_selected.clear();
+        if target != Screen::Tasks {
+            self.detail = None;
+            self.focus = FocusPane::Primary;
+        }
+        self.dirty = true;
+        vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
+    }
+
+    /// Pure Elm update function: processes one [`Message`] and returns side-effect [`EffectCmd`]s.
+    pub fn update(&mut self, msg: Message, now: Instant) -> Vec<EffectCmd> {
+        match msg {
+            Message::Resize(w, h) => {
+                self.viewport = (w, h);
+                self.dirty = true;
+                Vec::new()
+            }
+            Message::Tick(ts) => self.handle_tick(ts),
+            Message::Db(resp) => self.handle_db(resp, now),
+            Message::Key(key) => self.handle_key(key, now),
+            Message::EditorFinished(res) => match *res {
+                Ok(updated) => {
+                    let summary = format!("Edited #{} in $EDITOR", updated.display_id.get());
+                    vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                        tasks: vec![updated],
+                        summary,
+                        urgency_config: self.config.config.urgency.clone(),
+                    })]
+                }
+                Err(err) => {
+                    self.push_toast(ToastLevel::Error, format!("Editor error: {err}"), now);
+                    Vec::new()
+                }
+            },
+            Message::ShellFinished(res) => {
+                let level = if res.success {
+                    ToastLevel::Success
+                } else {
+                    ToastLevel::Error
+                };
+                let msg = if res.output.is_empty() {
+                    format!(
+                        "!{} {}",
+                        res.slot,
+                        if res.success { "ok" } else { "failed" }
+                    )
+                } else {
+                    format!("!{}: {}", res.slot, res.output)
+                };
+                self.push_toast(level, msg, now);
+                vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
+            }
+        }
+    }
+
+    fn handle_tick(&mut self, now: Instant) -> Vec<EffectCmd> {
+        let mut cmds = Vec::new();
+
+        // Trigger 300ms which-key popup if a prefix is waiting.
+        if let Some(pending) = &mut self.pending_prefix
+            && !pending.show_which_key
+            && now.saturating_duration_since(pending.pressed_at) >= WHICH_KEY_DELAY
+        {
+            pending.show_which_key = true;
+            self.dirty = true;
+        }
+
+        // Expire old toasts.
+        let before = self.toasts.len();
+        self.toasts.retain(|t| t.expires_at > now);
+        if self.toasts.len() != before {
+            self.dirty = true;
+        }
+
+        // Poll SQLite PRAGMA data_version every 2 seconds (SPEC §13.2).
+        if now.saturating_duration_since(self.last_db_poll) >= Duration::from_secs(2) {
+            self.last_db_poll = now;
+            cmds.push(EffectCmd::Db(DbRequest::CheckDataVersion(
+                self.data_version,
+            )));
+        }
+
+        cmds
+    }
+
+    fn handle_db(&mut self, resp: DbResponse, now: Instant) -> Vec<EffectCmd> {
+        match resp {
+            DbResponse::SnapshotLoaded(snap) => {
+                self.apply_snapshot(snap);
+                Vec::new()
+            }
+            DbResponse::MutationApplied {
+                snapshot,
+                undo_token,
+                summary,
+                created_task_id,
+                open_detail,
+            } => {
+                self.apply_snapshot(snapshot);
+                self.undo_stack.push(UndoEntry {
+                    token: undo_token,
+                    summary: summary.clone(),
+                });
+                self.redo_stack.clear();
+                self.visual_mode = false;
+                self.visual_selected.clear();
+                self.push_toast(ToastLevel::Success, summary, now);
+
+                let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
+                if let Some(tid) = created_task_id {
+                    if let Some(idx) = self
+                        .ordered_visible_tasks()
+                        .iter()
+                        .position(|t| t.id == tid)
+                    {
+                        self.selected_index = idx;
+                    }
+                    if open_detail && let Some(task) = self.task_by_id(tid).cloned() {
+                        self.screen = Screen::Tasks;
+                        self.detail = Some(DetailState::for_task(&task));
+                        self.focus = FocusPane::Secondary;
+                        cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(tid)));
+                    }
+                } else if let Some(d) = &mut self.detail
+                    && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                {
+                    d.sync_from_task(&task);
+                    cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                }
+                cmds
+            }
+            DbResponse::UndoApplied { snapshot, summary } => {
+                self.apply_snapshot(snapshot);
+                self.push_toast(ToastLevel::Info, summary, now);
+                let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
+                if let Some(d) = &mut self.detail
+                    && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                {
+                    d.sync_from_task(&task);
+                    cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                }
+                cmds
+            }
+            DbResponse::RedoApplied { snapshot, summary } => {
+                self.apply_snapshot(snapshot);
+                self.push_toast(ToastLevel::Info, summary, now);
+                let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
+                if let Some(d) = &mut self.detail
+                    && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                {
+                    d.sync_from_task(&task);
+                    cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                }
+                cmds
+            }
+            DbResponse::TaskAuditLoaded { task_id, records } => {
+                if let Some(d) = &mut self.detail
+                    && d.task_id == task_id
+                {
+                    d.audit_records = records;
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
+            DbResponse::TimerStopped { stopped } => {
+                self.running_timer = None;
+                self.should_quit = true;
+                if stopped {
+                    self.push_toast(ToastLevel::Info, "Timer stopped", now);
+                }
+                vec![EffectCmd::Quit]
+            }
+            DbResponse::Error(err) => {
+                self.push_toast(ToastLevel::Error, format!("DB error: {err}"), now);
+                Vec::new()
+            }
+        }
+    }
+
+    /// Apply a loaded [`StoreSnapshot`] directly to model state (also useful in snapshot tests).
+    pub fn apply_snapshot(&mut self, snap: StoreSnapshot) {
+        self.workspaces = snap.workspaces;
+        self.projects = snap.projects;
+        self.categories = snap.categories;
+        self.tags = snap.tags;
+        self.tasks = snap.tasks;
+        self.recurrence_rules = snap.recurrence_rules;
+        self.running_timer = snap.running_timer;
+        self.data_version = snap.data_version;
+
+        let max_idx = self.ordered_visible_tasks().len().saturating_sub(1);
+        self.selected_index = self.selected_index.min(max_idx);
+        let max_proj = self.visible_projects().len().saturating_sub(1);
+        self.project_selected_index = self.project_selected_index.min(max_proj);
+        self.dirty = true;
+    }
+
+    fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        // Layer 1 (Modal/Overlay): active overlay intercepts all keys before pane/screen/global.
+        if !matches!(self.overlay, Overlay::None) {
+            self.pending_prefix = None;
+            return self.handle_overlay_key(key, now);
+        }
+
+        // Active Detail pane (focused on Secondary, or open as overlay on <160 cols).
+        let detail_overlay_active =
+            self.detail.is_some() && (self.focus == FocusPane::Secondary || self.viewport.0 < 160);
+        if detail_overlay_active {
+            self.pending_prefix = None;
+            return self.handle_detail_key(key, now);
+        }
+
+        // Cancel pending prefix on Esc.
+        if key.code == KeyCode::Esc && self.pending_prefix.is_some() {
+            self.pending_prefix = None;
+            self.dirty = true;
+            return Vec::new();
+        }
+
+        let ctx = self.dispatch_context();
+        let prefix = self.pending_prefix.map(|p| p.prefix);
+
+        // Trash view restore shortcut `r`
+        if prefix.is_none()
+            && self.show_trash
+            && self.screen.has_list_pane()
+            && key.modifiers.is_empty()
+            && key.code == KeyCode::Char('r')
+        {
+            let ids = self.target_task_ids();
+            if !ids.is_empty() {
+                return vec![EffectCmd::Db(DbRequest::RestoreTasks {
+                    task_ids: ids,
+                    urgency_config: self.config.config.urgency.clone(),
+                })];
+            }
+            return Vec::new();
+        }
+
+        // Projects screen navigation and drill-down (`j`/`k`, `enter`/`l`).
+        if prefix.is_none()
+            && self.screen == Screen::Projects
+            && self.focus == FocusPane::Primary
+            && key.modifiers.is_empty()
+        {
+            match key.code {
+                KeyCode::Char('j') | KeyCode::Down => {
+                    let max_idx = self.visible_projects().len().saturating_sub(1);
+                    self.project_selected_index = (self.project_selected_index + 1).min(max_idx);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                KeyCode::Char('k') | KeyCode::Up => {
+                    self.project_selected_index = self.project_selected_index.saturating_sub(1);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => {
+                    if let Some(proj) = self
+                        .visible_projects()
+                        .get(self.project_selected_index)
+                        .copied()
+                    {
+                        let pid = proj.id;
+                        let name = proj.name.clone();
+                        self.project_filter = Some(pid);
+                        let cmds = self.navigate_to(Screen::Tasks);
+                        self.push_toast(ToastLevel::Info, format!("Project: +{name}"), now);
+                        return cmds;
+                    }
+                    return Vec::new();
+                }
+                _ => {}
+            }
+        }
+
+        // Settings screen live navigation and toggles when focused on Primary.
+        if prefix.is_none()
+            && self.screen == Screen::Settings
+            && self.focus == FocusPane::Primary
+            && key.modifiers.is_empty()
+        {
+            match key.code {
+                KeyCode::Char('j') | KeyCode::Down => {
+                    self.settings_index = (self.settings_index + 1).min(3);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                KeyCode::Char('k') | KeyCode::Up => {
+                    self.settings_index = self.settings_index.saturating_sub(1);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                KeyCode::Enter | KeyCode::Char(' ') => {
+                    return self.activate_settings_row(now);
+                }
+                _ => {}
+            }
+        }
+
+        match self.keymap.dispatch(ctx, prefix, key) {
+            DispatchOutcome::Prefix(ch) => {
+                self.pending_prefix = Some(PendingPrefix {
+                    prefix: ch,
+                    pressed_at: now,
+                    show_which_key: false,
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DispatchOutcome::Action(action, _scope) => {
+                self.pending_prefix = None;
+                self.execute_action(action, now)
+            }
+            DispatchOutcome::Unmatched => {
+                if self.pending_prefix.is_some() {
+                    self.pending_prefix = None;
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+        match action {
+            Action::ScreenHome => self.navigate_to(Screen::Home),
+            Action::ScreenToday | Action::GoToday => self.navigate_to(Screen::Today),
+            Action::ScreenInbox | Action::GoInbox => self.navigate_to(Screen::Inbox),
+            Action::ScreenTasks => self.navigate_to(Screen::Tasks),
+            Action::GoProject => self.navigate_to(Screen::Projects),
+            Action::ScreenCalendar | Action::GoDate => self.navigate_to(Screen::Calendar),
+            Action::ScreenFeeds => self.navigate_to(Screen::Feeds),
+            Action::ScreenReview | Action::GoReview => self.navigate_to(Screen::Review),
+            Action::ScreenSettings => self.navigate_to(Screen::Settings),
+            Action::GoWorkspace | Action::OpenContextSwitcher => {
+                self.overlay = Overlay::ContextSwitcher(ContextSwitcherState::default());
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::OpenCommandPalette => {
+                let state = self.build_palette_state();
+                self.overlay = Overlay::CommandPalette(state);
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::QuickAdd => {
+                let mut qa = QuickAddState::new(true, self.active_context, &self.workspaces);
+                qa.reparse(
+                    &self.workspaces,
+                    &self.projects,
+                    &self.categories,
+                    &self.tags,
+                    &self.tasks,
+                    self.now_timestamp(),
+                );
+                self.overlay = Overlay::QuickAdd(Box::new(qa));
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::QuickAddBare => {
+                let mut qa = QuickAddState::new(false, self.active_context, &self.workspaces);
+                qa.reparse(
+                    &self.workspaces,
+                    &self.projects,
+                    &self.categories,
+                    &self.tags,
+                    &self.tasks,
+                    self.now_timestamp(),
+                );
+                self.overlay = Overlay::QuickAdd(Box::new(qa));
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::Filter => {
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::FilterTasks,
+                    target_ids: Vec::new(),
+                    input: self.text_filter.clone(),
+                    hint: "Substring match on title/description".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::OpenHelp => {
+                self.overlay = Overlay::Help(HelpState::default());
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::QuitPrompt => {
+                self.overlay = Overlay::QuitPrompt;
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::QuitImmediate => {
+                self.should_quit = true;
+                vec![EffectCmd::Quit]
+            }
+            Action::Suspend => vec![EffectCmd::Suspend],
+            Action::ToggleScramble => {
+                self.scramble = !self.scramble;
+                let msg = if self.scramble {
+                    "Scramble mode ON - titles & workspaces masked"
+                } else {
+                    "Scramble mode OFF"
+                };
+                self.push_toast(ToastLevel::Info, msg, now);
+                vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
+            }
+            Action::ToggleRail => {
+                self.rail_collapsed = !self.rail_collapsed;
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::CyclePaneNext => {
+                self.focus = match self.focus {
+                    FocusPane::Rail => FocusPane::Primary,
+                    FocusPane::Primary => FocusPane::Secondary,
+                    FocusPane::Secondary => {
+                        if self.preset == UiPreset::Rail {
+                            FocusPane::Rail
+                        } else {
+                            FocusPane::Primary
+                        }
+                    }
+                };
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::CyclePanePrev => {
+                self.focus = match self.focus {
+                    FocusPane::Rail => FocusPane::Secondary,
+                    FocusPane::Primary => {
+                        if self.preset == UiPreset::Rail {
+                            FocusPane::Rail
+                        } else {
+                            FocusPane::Secondary
+                        }
+                    }
+                    FocusPane::Secondary => FocusPane::Primary,
+                };
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::HistoryBack => {
+                if let Some(prev) = self.nav_history.pop() {
+                    self.screen = prev;
+                    self.selected_index = 0;
+                    self.dirty = true;
+                    vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
+                } else {
+                    Vec::new()
+                }
+            }
+            Action::CloseOrBack => {
+                self.pending_prefix = None;
+                if self.visual_mode || !self.visual_selected.is_empty() {
+                    self.visual_mode = false;
+                    self.visual_selected.clear();
+                } else if self.show_trash {
+                    self.show_trash = false;
+                    self.selected_index = 0;
+                } else if self.project_filter.is_some() {
+                    self.project_filter = None;
+                    self.selected_index = 0;
+                } else if !self.text_filter.is_empty() {
+                    self.text_filter.clear();
+                    self.selected_index = 0;
+                }
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::RefreshNow | Action::RefreshWidget => {
+                self.push_toast(ToastLevel::Info, "Refreshing local store...", now);
+                vec![
+                    EffectCmd::Db(DbRequest::LoadSnapshot),
+                    EffectCmd::TriggerMotion(MotionEvent::ToastAppear),
+                ]
+            }
+            Action::Undo => {
+                if let Some(entry) = self.undo_stack.pop() {
+                    let req = DbRequest::Undo {
+                        token: entry.token.clone(),
+                        summary: entry.summary.clone(),
+                        urgency_config: self.config.config.urgency.clone(),
+                    };
+                    self.redo_stack.push(entry);
+                    vec![EffectCmd::Db(req)]
+                } else {
+                    self.push_toast(ToastLevel::Info, "Nothing to undo", now);
+                    Vec::new()
+                }
+            }
+            Action::Redo => {
+                if let Some(entry) = self.redo_stack.pop() {
+                    let req = DbRequest::Redo {
+                        token: entry.token.clone(),
+                        summary: entry.summary.clone(),
+                        urgency_config: self.config.config.urgency.clone(),
+                    };
+                    self.undo_stack.push(entry);
+                    vec![EffectCmd::Db(req)]
+                } else {
+                    self.push_toast(ToastLevel::Info, "Nothing to redo", now);
+                    Vec::new()
+                }
+            }
+            Action::PrevHomePage => {
+                let count = self.config.home.page.len().max(1);
+                self.home_page_idx = (self.home_page_idx + count - 1) % count;
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::NextHomePage => {
+                let count = self.config.home.page.len().max(1);
+                self.home_page_idx = (self.home_page_idx + 1) % count;
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::MoveDown => {
+                if self.screen == Screen::Settings {
+                    self.settings_index = (self.settings_index + 1).min(3);
+                } else {
+                    let max_idx = self.ordered_visible_tasks().len().saturating_sub(1);
+                    self.selected_index = (self.selected_index + 1).min(max_idx);
+                    if self.visual_mode
+                        && let Some(t) = self.selected_task()
+                    {
+                        self.visual_selected.insert(t.id);
+                    }
+                }
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::MoveUp => {
+                if self.screen == Screen::Settings {
+                    self.settings_index = self.settings_index.saturating_sub(1);
+                } else {
+                    self.selected_index = self.selected_index.saturating_sub(1);
+                    if self.visual_mode
+                        && let Some(t) = self.selected_task()
+                    {
+                        self.visual_selected.insert(t.id);
+                    }
+                }
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::GoTop => {
+                self.selected_index = 0;
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::MoveBottom => {
+                self.selected_index = self.ordered_visible_tasks().len().saturating_sub(1);
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::OpenDetail => {
+                if let Some(task) = self.selected_task().cloned() {
+                    let tid = task.id;
+                    self.detail = Some(DetailState::for_task(&task));
+                    self.focus = FocusPane::Secondary;
+                    self.dirty = true;
+                    vec![EffectCmd::Db(DbRequest::LoadTaskAudit(tid))]
+                } else {
+                    Vec::new()
+                }
+            }
+            Action::MarkDone => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                let summary = format!("Completed {} task(s) - u undo", ids.len());
+                vec![
+                    EffectCmd::Db(DbRequest::TransitionStatus {
+                        task_ids: ids,
+                        target: TaskStatus::Done,
+                        summary,
+                        urgency_config: self.config.config.urgency.clone(),
+                    }),
+                    EffectCmd::TriggerMotion(MotionEvent::TaskComplete),
+                ]
+            }
+            Action::ToggleTaskTimer => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                vec![EffectCmd::Db(DbRequest::ToggleInProgress {
+                    task_ids: ids,
+                    urgency_config: self.config.config.urgency.clone(),
+                })]
+            }
+            Action::SetStatusTodo => self.dispatch_status(TaskStatus::Todo),
+            Action::SetStatusNext => self.dispatch_status(TaskStatus::Next),
+            Action::SetStatusInProgress => self.dispatch_status(TaskStatus::InProgress),
+            Action::SetStatusWaiting => self.dispatch_status(TaskStatus::Waiting),
+            Action::SetStatusSomeday => self.dispatch_status(TaskStatus::Someday),
+            Action::SetStatusCancelled => self.dispatch_status(TaskStatus::Cancelled),
+            Action::SetPriority(level) => {
+                let priority = match level {
+                    0 => Priority::None,
+                    1 => Priority::Low,
+                    2 => Priority::Medium,
+                    3 => Priority::High,
+                    _ => Priority::Urgent,
+                };
+                self.mutate_target_tasks(format!("Set priority to {priority}"), |t| {
+                    t.priority = priority
+                })
+            }
+            Action::EditInline => {
+                let Some(task) = self.selected_task() else {
+                    return Vec::new();
+                };
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::EditTitle,
+                    target_ids: vec![task.id],
+                    input: task.title.clone(),
+                    hint: "Enter to save, Esc to cancel".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::EditExternal => {
+                let Some(task) = self.selected_task().cloned() else {
+                    return Vec::new();
+                };
+                vec![EffectCmd::OpenExternalEditor(task)]
+            }
+            Action::SetDue => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                let initial = self
+                    .selected_task()
+                    .and_then(|t| t.due_at)
+                    .map(|ts| ts_to_local_zoned(ts).date().to_string())
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetDue,
+                    target_ids: ids,
+                    input: initial,
+                    hint: "e.g. tomorrow, +3d, 2026-12-20, or blank to clear".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::SetScheduled => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                let initial = self
+                    .selected_task()
+                    .and_then(|t| t.scheduled_for)
+                    .map(|d| d.to_string())
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetScheduled,
+                    target_ids: ids,
+                    input: initial,
+                    hint: "e.g. today, tomorrow, +2d, 2026-12-20, or blank".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::PushDueForward => self.push_due_days(1),
+            Action::PushDueBack => self.push_due_days(-1),
+            Action::EditTags => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                let initial = self
+                    .selected_task()
+                    .map(|t| self.tag_names_for(t).join(", "))
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::EditTags,
+                    target_ids: ids,
+                    input: initial,
+                    hint: "Comma/space separated tag names".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::MoveTask => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                let initial = self
+                    .selected_task()
+                    .map(|t| {
+                        let ws = self.workspace_slug(t.workspace_id);
+                        if let Some(pid) = t.project_id {
+                            format!("@{ws} +{}", self.project_name(pid))
+                        } else {
+                            format!("@{ws}")
+                        }
+                    })
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::MoveWorkspaceProject,
+                    target_ids: ids,
+                    input: initial,
+                    hint: "Use @workspace and optional +project".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::SetCategory => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                let initial = self
+                    .selected_task()
+                    .and_then(|t| t.category_id)
+                    .map(|cid| self.category_name(cid))
+                    .unwrap_or_default();
+                let available: Vec<&str> =
+                    self.categories.iter().map(|c| c.name.as_str()).collect();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetCategory,
+                    target_ids: ids,
+                    input: initial,
+                    hint: format!("Known: {}", available.join(", ")),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::SnoozeTomorrow => self.snooze_days(1, "Snoozed until tomorrow"),
+            Action::SnoozeNextWeek => self.snooze_days(7, "Snoozed until next week"),
+            Action::SnoozeNextMonth => self.snooze_days(30, "Snoozed until next month"),
+            Action::SnoozeCustom => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SnoozeCustom,
+                    target_ids: ids,
+                    input: String::new(),
+                    hint: "e.g. tomorrow, +3d, 2026-12-25".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::VisualSelect => {
+                self.visual_mode = !self.visual_mode;
+                if self.visual_mode {
+                    if let Some(t) = self.selected_task() {
+                        self.visual_selected.insert(t.id);
+                    }
+                } else {
+                    self.visual_selected.clear();
+                }
+                self.dirty = true;
+                Vec::new()
+            }
+            Action::VisualSelectAll => {
+                let ids: Vec<TaskId> = self
+                    .ordered_visible_tasks()
+                    .into_iter()
+                    .map(|t| t.id)
+                    .collect();
+                if !ids.is_empty() {
+                    self.visual_mode = true;
+                    for id in ids {
+                        self.visual_selected.insert(id);
+                    }
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
+            Action::ReorderDown => self.reorder_selected(1),
+            Action::ReorderUp => self.reorder_selected(-1),
+            Action::YankTask => {
+                let Some(task) = self.selected_task() else {
+                    return Vec::new();
+                };
+                let disp_id = task.display_id.get();
+                let line = format_yank_line(task);
+                self.last_yanked = Some(line.clone());
+                self.push_toast(ToastLevel::Info, format!("Yanked #{disp_id} (OSC 52)"), now);
+                vec![
+                    EffectCmd::CopyOsc52(line),
+                    EffectCmd::TriggerMotion(MotionEvent::ToastAppear),
+                ]
+            }
+            Action::OpenExternalUrl => {
+                let Some(task) = self.selected_task() else {
+                    return Vec::new();
+                };
+                if let Some(url) = task.external_ref.as_ref().and_then(|r| r.url.clone()) {
+                    self.push_toast(ToastLevel::Info, format!("Opening {url}"), now);
+                    vec![EffectCmd::OpenUrl(url)]
+                } else {
+                    self.push_toast(ToastLevel::Info, "No external URL on this task", now);
+                    Vec::new()
+                }
+            }
+            Action::DeleteTask => {
+                let ids = self.target_task_ids();
+                if ids.is_empty() {
+                    return Vec::new();
+                }
+                vec![EffectCmd::Db(DbRequest::SoftDeleteTasks {
+                    task_ids: ids,
+                    urgency_config: self.config.config.urgency.clone(),
+                })]
+            }
+            Action::ToggleTrash => {
+                self.show_trash = !self.show_trash;
+                self.selected_index = 0;
+                self.visual_mode = false;
+                self.visual_selected.clear();
+                let msg = if self.show_trash {
+                    "Trash view ON - press r to restore, X to exit"
+                } else {
+                    "Trash view OFF"
+                };
+                self.push_toast(ToastLevel::Info, msg, now);
+                Vec::new()
+            }
+            Action::GroupBy => {
+                self.group_by = self.group_by.next();
+                self.selected_index = 0;
+                self.push_toast(
+                    ToastLevel::Info,
+                    format!("Group by: {}", self.group_by.label()),
+                    now,
+                );
+                Vec::new()
+            }
+            Action::ShowUrgencyInfo => {
+                if let Some(task) = self.selected_task() {
+                    self.overlay = Overlay::UrgencyInfo(task.id);
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
+            Action::ShellShortcut(slot) => {
+                let Some(task) = self.selected_task().cloned() else {
+                    return Vec::new();
+                };
+                let key_str = slot.to_string();
+                if let Some(command) = self.config.config.shell_shortcuts.get(&key_str).cloned() {
+                    vec![EffectCmd::RunShellShortcut {
+                        slot,
+                        command,
+                        task,
+                    }]
+                } else {
+                    self.push_toast(
+                        ToastLevel::Warn,
+                        format!("Shell shortcut !{slot} not configured in [shell_shortcuts]"),
+                        now,
+                    );
+                    Vec::new()
+                }
+            }
+            other => {
+                self.push_toast(
+                    ToastLevel::Info,
+                    format!("Action `{other:?}` registered for upcoming screen"),
+                    now,
+                );
+                vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
+            }
+        }
+    }
+
+    fn dispatch_status(&mut self, target: TaskStatus) -> Vec<EffectCmd> {
+        let ids = self.target_task_ids();
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let summary = format!("Status -> {} ({} task(s))", target.as_str(), ids.len());
+        vec![EffectCmd::Db(DbRequest::TransitionStatus {
+            task_ids: ids,
+            target,
+            summary,
+            urgency_config: self.config.config.urgency.clone(),
+        })]
+    }
+
+    fn mutate_target_tasks<F>(&mut self, summary: String, mut f: F) -> Vec<EffectCmd>
+    where
+        F: FnMut(&mut Task),
+    {
+        let ids = self.target_task_ids();
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let mut updated = Vec::new();
+        for id in ids {
+            if let Some(mut task) = self.task_by_id(id).cloned() {
+                f(&mut task);
+                updated.push(task);
+            }
+        }
+        if updated.is_empty() {
+            return Vec::new();
+        }
+        vec![EffectCmd::Db(DbRequest::UpdateTasks {
+            tasks: updated,
+            summary,
+            urgency_config: self.config.config.urgency.clone(),
+        })]
+    }
+
+    fn push_due_days(&mut self, delta: i64) -> Vec<EffectCmd> {
+        let today = self.today_date();
+        let label = if delta > 0 {
+            format!("Pushed due +{delta}d")
+        } else {
+            format!("Pulled due {delta}d")
+        };
+        self.mutate_target_tasks(label, |t| {
+            let base_date = t
+                .due_at
+                .map(|ts| ts_to_local_zoned(ts).date())
+                .unwrap_or(today);
+            if let Some(next_date) = shift_days(base_date, delta)
+                && let Some(ts) = date_to_eod_timestamp(next_date)
+            {
+                t.due_at = Some(ts);
+            }
+        })
+    }
+
+    fn snooze_days(&mut self, days: i64, summary: &str) -> Vec<EffectCmd> {
+        let today = self.today_date();
+        let Some(target_date) = shift_days(today, days) else {
+            return Vec::new();
+        };
+        let Some(until) = date_time_to_timestamp(target_date, 9, 0) else {
+            return Vec::new();
+        };
+        self.mutate_target_tasks(summary.to_owned(), |t| {
+            t.defer_until = Some(until);
+        })
+    }
+
+    fn reorder_selected(&mut self, delta: isize) -> Vec<EffectCmd> {
+        let list: Vec<Task> = self.ordered_visible_tasks().into_iter().cloned().collect();
+        if list.len() < 2 {
+            return Vec::new();
+        }
+        let cur = self.selected_index;
+        let Some(target_idx) = cur.checked_add_signed(delta) else {
+            return Vec::new();
+        };
+        if target_idx >= list.len() {
+            return Vec::new();
+        }
+
+        let mut moved = list[cur].clone();
+        let (before, after) = if delta > 0 {
+            let b = Some(list[target_idx].position);
+            let a = list.get(target_idx + 1).map(|t| t.position);
+            (b, a)
+        } else {
+            let b = target_idx
+                .checked_sub(1)
+                .and_then(|i| list.get(i))
+                .map(|t| t.position);
+            let a = Some(list[target_idx].position);
+            (b, a)
+        };
+
+        let mut to_update = Vec::new();
+        if let Ok(pos) = position_between(before, after) {
+            moved.position = pos;
+            to_update.push(moved);
+        } else {
+            // Rebalance all visible tasks cleanly when fractional gap is exhausted.
+            let mut reordered = list;
+            let item = reordered.remove(cur);
+            reordered.insert(target_idx, item);
+            let positions = rebalance_positions(reordered.len());
+            for (mut t, pos) in reordered.into_iter().zip(positions) {
+                t.position = pos;
+                to_update.push(t);
+            }
+        }
+
+        self.selected_index = target_idx;
+        self.dirty = true;
+        vec![EffectCmd::Db(DbRequest::UpdateTasks {
+            tasks: to_update,
+            summary: "Reordered task".to_owned(),
+            urgency_config: self.config.config.urgency.clone(),
+        })]
+    }
+
+    fn handle_detail_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        let Some(detail) = &mut self.detail else {
+            return Vec::new();
+        };
+
+        if detail.editing_description {
+            let is_save = (key.code == KeyCode::Char('s')
+                && key.modifiers.contains(KeyModifiers::CONTROL))
+                || key.code == KeyCode::Esc;
+            if is_save {
+                detail.editing_description = false;
+                let new_desc = detail.description_text();
+                let tid = detail.task_id;
+                self.dirty = true;
+                if let Some(mut task) = self.task_by_id(tid).cloned()
+                    && task.description != new_desc
+                {
+                    task.description = new_desc;
+                    return vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                        tasks: vec![task],
+                        summary: "Updated description".to_owned(),
+                        urgency_config: self.config.config.urgency.clone(),
+                    })];
+                }
+                return Vec::new();
+            }
+            detail.textarea.input(key);
+            self.dirty = true;
+            return Vec::new();
+        }
+
+        let tid = detail.task_id;
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => {
+                self.detail = None;
+                self.focus = FocusPane::Primary;
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Tab => {
+                self.focus = FocusPane::Primary;
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                detail.field_idx = (detail.field_idx + 1).min(DetailField::ALL.len() - 1);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                detail.field_idx = detail.field_idx.saturating_sub(1);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Char('i') => {
+                self.overlay = Overlay::UrgencyInfo(tid);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Char('E') => {
+                if let Some(task) = self.task_by_id(tid).cloned() {
+                    vec![EffectCmd::OpenExternalEditor(task)]
+                } else {
+                    Vec::new()
+                }
+            }
+            KeyCode::Char('o') => {
+                if let Some(url) = self
+                    .task_by_id(tid)
+                    .and_then(|t| t.external_ref.as_ref())
+                    .and_then(|r| r.url.clone())
+                {
+                    self.push_toast(ToastLevel::Info, format!("Opening {url}"), now);
+                    vec![EffectCmd::OpenUrl(url)]
+                } else {
+                    self.push_toast(ToastLevel::Info, "No external URL on this task", now);
+                    Vec::new()
+                }
+            }
+            KeyCode::Char('a') => {
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::AddSubtask,
+                    target_ids: vec![tid],
+                    input: String::new(),
+                    hint: "Enter subtask title".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Enter | KeyCode::Char('e') | KeyCode::Char(' ') => {
+                let field = detail.current_field();
+                self.activate_detail_field(tid, field)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn activate_detail_field(&mut self, tid: TaskId, field: DetailField) -> Vec<EffectCmd> {
+        let Some(task) = self.task_by_id(tid).cloned() else {
+            return Vec::new();
+        };
+        match field {
+            DetailField::Title => {
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::EditTitle,
+                    target_ids: vec![tid],
+                    input: task.title,
+                    hint: "Enter to save".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Status => {
+                let next = match task.status {
+                    TaskStatus::Inbox => TaskStatus::Todo,
+                    TaskStatus::Todo => TaskStatus::Next,
+                    TaskStatus::Next => TaskStatus::InProgress,
+                    TaskStatus::InProgress => TaskStatus::Waiting,
+                    TaskStatus::Waiting => TaskStatus::Someday,
+                    TaskStatus::Someday => TaskStatus::Done,
+                    TaskStatus::Done => TaskStatus::Todo,
+                    TaskStatus::Cancelled => TaskStatus::Todo,
+                };
+                vec![EffectCmd::Db(DbRequest::TransitionStatus {
+                    task_ids: vec![tid],
+                    target: next,
+                    summary: format!("Status -> {}", next.as_str()),
+                    urgency_config: self.config.config.urgency.clone(),
+                })]
+            }
+            DetailField::Priority => {
+                let mut updated = task;
+                updated.priority = match updated.priority {
+                    Priority::None => Priority::Low,
+                    Priority::Low => Priority::Medium,
+                    Priority::Medium => Priority::High,
+                    Priority::High => Priority::Urgent,
+                    Priority::Urgent => Priority::None,
+                };
+                let p = updated.priority;
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks: vec![updated],
+                    summary: format!("Priority -> {p}"),
+                    urgency_config: self.config.config.urgency.clone(),
+                })]
+            }
+            DetailField::Workspace | DetailField::Project => {
+                let ws = self.workspace_slug(task.workspace_id);
+                let initial = if let Some(pid) = task.project_id {
+                    format!("@{ws} +{}", self.project_name(pid))
+                } else {
+                    format!("@{ws}")
+                };
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::MoveWorkspaceProject,
+                    target_ids: vec![tid],
+                    input: initial,
+                    hint: "Use @workspace and optional +project".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Category => {
+                let initial = task
+                    .category_id
+                    .map(|cid| self.category_name(cid))
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetCategory,
+                    target_ids: vec![tid],
+                    input: initial,
+                    hint: "Category name or blank to clear".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Due => {
+                let initial = task
+                    .due_at
+                    .map(|ts| ts_to_local_zoned(ts).date().to_string())
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetDue,
+                    target_ids: vec![tid],
+                    input: initial,
+                    hint: "YYYY-MM-DD, tomorrow, +3d, or blank".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Scheduled => {
+                let initial = task
+                    .scheduled_for
+                    .map(|d| d.to_string())
+                    .unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetScheduled,
+                    target_ids: vec![tid],
+                    input: initial,
+                    hint: "YYYY-MM-DD, tomorrow, +1d, or blank".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Estimate => {
+                let initial = task.estimate_min.map(|m| m.to_string()).unwrap_or_default();
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::SetEstimate,
+                    target_ids: vec![tid],
+                    input: initial,
+                    hint: "Minutes (e.g. 45, 1h30m) or blank".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Tags => {
+                let initial = self.tag_names_for(&task).join(", ");
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::EditTags,
+                    target_ids: vec![tid],
+                    input: initial,
+                    hint: "Comma or space separated tags".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Description => {
+                if let Some(d) = &mut self.detail {
+                    d.editing_description = true;
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
+            DetailField::Subtasks => {
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::AddSubtask,
+                    target_ids: vec![tid],
+                    input: String::new(),
+                    hint: "Enter new subtask title".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Dependencies => {
+                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    kind: InlinePromptKind::AddDependency,
+                    target_ids: vec![tid],
+                    input: String::new(),
+                    hint: "Enter task display ID (e.g. #1 or 1)".to_owned(),
+                });
+                self.dirty = true;
+                Vec::new()
+            }
+            DetailField::Activity => Vec::new(),
+        }
+    }
+
+    fn activate_settings_row(&mut self, now: Instant) -> Vec<EffectCmd> {
+        match self.settings_index {
+            0 => {
+                self.preset = match self.preset {
+                    UiPreset::Rail => UiPreset::Bento,
+                    UiPreset::Bento => UiPreset::Cockpit,
+                    UiPreset::Cockpit => UiPreset::Rail,
+                };
+                self.push_toast(
+                    ToastLevel::Success,
+                    format!("Switched UI preset to {:?}", self.preset),
+                    now,
+                );
+                vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
+            }
+            1 => {
+                let next_name = Theme::next_builtin_name(&self.theme.name);
+                self.theme =
+                    Theme::load(next_name, self.themes_dir.as_deref(), self.theme.capability);
+                self.push_toast(
+                    ToastLevel::Success,
+                    format!("Switched theme to {}", self.theme.name),
+                    now,
+                );
+                Vec::new()
+            }
+            2 => {
+                let next_icons = Glyphs::next_icon_set(self.glyphs.icon_set);
+                self.glyphs = Glyphs::new(next_icons);
+                self.push_toast(
+                    ToastLevel::Success,
+                    format!("Switched icon set to {next_icons:?}"),
+                    now,
+                );
+                Vec::new()
+            }
+            _ => {
+                self.scramble = !self.scramble;
+                self.push_toast(
+                    ToastLevel::Info,
+                    if self.scramble {
+                        "Scramble mode ON"
+                    } else {
+                        "Scramble mode OFF"
+                    },
+                    now,
+                );
+                Vec::new()
+            }
+        }
+    }
+
+    fn handle_overlay_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        // Handle QuickAdd separately to avoid borrow conflicts with `self.workspaces` etc.
+        if matches!(self.overlay, Overlay::QuickAdd(_)) {
+            return self.handle_quick_add_key(key, now);
+        }
+        if matches!(self.overlay, Overlay::InlinePrompt(_)) {
+            return self.handle_inline_prompt_key(key, now);
+        }
+
+        match &mut self.overlay {
+            Overlay::None | Overlay::QuickAdd(_) | Overlay::InlinePrompt(_) => Vec::new(),
+            Overlay::UrgencyInfo(_) => {
+                if matches!(
+                    key.code,
+                    KeyCode::Esc | KeyCode::Char('i') | KeyCode::Char('q') | KeyCode::Enter
+                ) {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
+            Overlay::QuitPrompt => match key.code {
+                KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
+                    self.should_quit = true;
+                    vec![EffectCmd::Quit]
+                }
+                KeyCode::Char('s') | KeyCode::Char('S') if self.running_timer.is_some() => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    vec![EffectCmd::Db(DbRequest::StopRunningTimer)]
+                }
+                KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Overlay::Help(help) => match key.code {
+                KeyCode::Esc | KeyCode::Char('?') | KeyCode::Char('q') => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    help.scroll = help.scroll.saturating_add(1);
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    help.scroll = help.scroll.saturating_sub(1);
+                    self.dirty = true;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Overlay::ContextSwitcher(state) => match key.code {
+                KeyCode::Esc => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Down => {
+                    let len = filter_contexts(&self.workspaces, &state.query).len();
+                    if len > 0 {
+                        state.selected = (state.selected + 1) % len;
+                    }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Up => {
+                    let len = filter_contexts(&self.workspaces, &state.query).len();
+                    if len > 0 {
+                        state.selected = (state.selected + len - 1) % len;
+                    }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Backspace => {
+                    state.query.pop();
+                    state.selected = 0;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Enter => {
+                    let choices = filter_contexts(&self.workspaces, &state.query);
+                    let chosen = choices.get(state.selected).copied();
+                    self.overlay = Overlay::None;
+                    if let Some(ctx) = chosen {
+                        self.active_context = ctx;
+                        self.selected_index = 0;
+                        let label = self.active_context_label();
+                        self.push_toast(ToastLevel::Success, format!("Context: {label}"), now);
+                    }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char(c)
+                    if !key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    state.query.push(c);
+                    state.selected = 0;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Overlay::CommandPalette(state) => match key.code {
+                KeyCode::Esc => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Down => {
+                    if !state.filtered.is_empty() {
+                        state.selected = (state.selected + 1) % state.filtered.len();
+                    }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Up => {
+                    if !state.filtered.is_empty() {
+                        state.selected =
+                            (state.selected + state.filtered.len() - 1) % state.filtered.len();
+                    }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Backspace => {
+                    state.query.pop();
+                    state.refilter();
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Enter => {
+                    let cmd = state.current_item().map(|i| i.command.clone());
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    if let Some(c) = cmd {
+                        self.run_palette_command(c, now)
+                    } else {
+                        Vec::new()
+                    }
+                }
+                KeyCode::Char(c)
+                    if !key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    state.query.push(c);
+                    state.refilter();
+                    self.dirty = true;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+        }
+    }
+
+    fn handle_quick_add_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        let Overlay::QuickAdd(mut qa) = std::mem::take(&mut self.overlay) else {
+            return Vec::new();
+        };
+
+        // Handle inline confirm prompt for unknown @workspace / +project / ^category.
+        if let Some(confirm) = qa.pending_confirm.clone() {
+            match key.code {
+                KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
+                    match confirm.kind {
+                        AutocompleteKind::Workspace => qa.confirmed_create_workspace = true,
+                        AutocompleteKind::Project => qa.confirmed_create_project = true,
+                        AutocompleteKind::Category => qa.confirmed_create_category = true,
+                        AutocompleteKind::Tag => {}
+                    }
+                    qa.pending_confirm = None;
+                    let mode = if confirm.open_detail {
+                        QuickAddSaveMode::SaveAndOpenDetail
+                    } else if confirm.keep_open {
+                        QuickAddSaveMode::SaveAndKeepOpen
+                    } else {
+                        QuickAddSaveMode::SaveAndClose
+                    };
+                    return self.try_submit_quick_add(*qa, mode, now);
+                }
+                KeyCode::Char('s') | KeyCode::Char('S') if confirm.suggestion.is_some() => {
+                    if let Some(sug) = confirm.suggestion {
+                        qa.apply_unresolved_suggestion(confirm.kind, &confirm.name, &sug);
+                    }
+                    qa.pending_confirm = None;
+                    qa.reparse(
+                        &self.workspaces,
+                        &self.projects,
+                        &self.categories,
+                        &self.tags,
+                        &self.tasks,
+                        self.now_timestamp(),
+                    );
+                    self.overlay = Overlay::QuickAdd(qa);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
+                    qa.pending_confirm = None;
+                    self.overlay = Overlay::QuickAdd(qa);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                _ => {
+                    self.overlay = Overlay::QuickAdd(qa);
+                    return Vec::new();
+                }
+            }
+        }
+
+        match key.code {
+            KeyCode::Esc => {
+                self.overlay = Overlay::None;
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Tab => {
+                if qa.accept_suggestion() {
+                    qa.reparse(
+                        &self.workspaces,
+                        &self.projects,
+                        &self.categories,
+                        &self.tags,
+                        &self.tasks,
+                        self.now_timestamp(),
+                    );
+                }
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Down if !qa.suggestions.is_empty() => {
+                qa.selected_suggestion = (qa.selected_suggestion + 1) % qa.suggestions.len();
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Up if !qa.suggestions.is_empty() => {
+                qa.selected_suggestion =
+                    (qa.selected_suggestion + qa.suggestions.len() - 1) % qa.suggestions.len();
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Left => {
+                qa.move_left();
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Right => {
+                qa.move_right();
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Backspace => {
+                qa.backspace();
+                qa.reparse(
+                    &self.workspaces,
+                    &self.projects,
+                    &self.categories,
+                    &self.tags,
+                    &self.tasks,
+                    self.now_timestamp(),
+                );
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Enter => {
+                let mode = if key.modifiers.contains(KeyModifiers::SHIFT) {
+                    QuickAddSaveMode::SaveAndOpenDetail
+                } else if key.modifiers.contains(KeyModifiers::CONTROL) {
+                    QuickAddSaveMode::SaveAndKeepOpen
+                } else {
+                    QuickAddSaveMode::SaveAndClose
+                };
+                self.try_submit_quick_add(*qa, mode, now)
+            }
+            KeyCode::Char(c)
+                if !key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                qa.insert_char(c);
+                qa.reparse(
+                    &self.workspaces,
+                    &self.projects,
+                    &self.categories,
+                    &self.tags,
+                    &self.tasks,
+                    self.now_timestamp(),
+                );
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
+            _ => {
+                self.overlay = Overlay::QuickAdd(qa);
+                Vec::new()
+            }
+        }
+    }
+
+    fn try_submit_quick_add(
+        &mut self,
+        mut qa: QuickAddState,
+        mode: QuickAddSaveMode,
+        now: Instant,
+    ) -> Vec<EffectCmd> {
+        qa.reparse(
+            &self.workspaces,
+            &self.projects,
+            &self.categories,
+            &self.tags,
+            &self.tasks,
+            self.now_timestamp(),
+        );
+
+        let Some(parsed) = qa.parsed.clone() else {
+            let msg = qa
+                .parse_error
+                .clone()
+                .unwrap_or_else(|| "Enter a task title".to_owned());
+            self.push_toast(ToastLevel::Warn, msg, now);
+            self.overlay = Overlay::QuickAdd(Box::new(qa));
+            self.dirty = true;
+            return Vec::new();
+        };
+
+        if let Some(confirm) = qa.next_unconfirmed_entity(mode) {
+            qa.pending_confirm = Some(confirm);
+            self.overlay = Overlay::QuickAdd(Box::new(qa));
+            self.dirty = true;
+            return Vec::new();
+        }
+
+        let submission = QuickAddSubmission {
+            parsed,
+            create_workspace: qa.confirmed_create_workspace,
+            create_project: qa.confirmed_create_project,
+            create_category: qa.confirmed_create_category,
+            open_detail: mode == QuickAddSaveMode::SaveAndOpenDetail,
+            urgency_config: self.config.config.urgency.clone(),
+        };
+
+        if mode == QuickAddSaveMode::SaveAndKeepOpen {
+            qa.clear_for_next();
+            self.overlay = Overlay::QuickAdd(Box::new(qa));
+        } else {
+            self.overlay = Overlay::None;
+        }
+        self.dirty = true;
+        vec![EffectCmd::Db(DbRequest::CreateFromQuickAdd(Box::new(
+            submission,
+        )))]
+    }
+
+    fn handle_inline_prompt_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        let Overlay::InlinePrompt(mut prompt) = std::mem::take(&mut self.overlay) else {
+            return Vec::new();
+        };
+
+        match key.code {
+            KeyCode::Esc => {
+                self.overlay = Overlay::None;
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Backspace => {
+                prompt.input.pop();
+                self.overlay = Overlay::InlinePrompt(prompt);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Enter => {
+                self.overlay = Overlay::None;
+                self.dirty = true;
+                self.submit_inline_prompt(prompt, now)
+            }
+            KeyCode::Char(c)
+                if !key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                prompt.input.push(c);
+                self.overlay = Overlay::InlinePrompt(prompt);
+                self.dirty = true;
+                Vec::new()
+            }
+            _ => {
+                self.overlay = Overlay::InlinePrompt(prompt);
+                Vec::new()
+            }
+        }
+    }
+
+    fn submit_inline_prompt(&mut self, prompt: InlinePromptState, now: Instant) -> Vec<EffectCmd> {
+        let raw = prompt.input.trim().to_owned();
+        let today = self.today_date();
+        let urgency_config = self.config.config.urgency.clone();
+
+        match prompt.kind {
+            InlinePromptKind::FilterTasks => {
+                self.text_filter = raw;
+                self.selected_index = 0;
+                self.dirty = true;
+                Vec::new()
+            }
+            InlinePromptKind::EditTitle => {
+                if raw.is_empty() {
+                    self.push_toast(ToastLevel::Warn, "Title cannot be empty", now);
+                    return Vec::new();
+                }
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        t.title = raw.clone();
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: "Updated title".to_owned(),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::SetDue => {
+                let due_ts = if raw.is_empty() {
+                    None
+                } else if let Some(d) = parse_date_input(&raw, today) {
+                    date_to_eod_timestamp(d)
+                } else {
+                    self.push_toast(ToastLevel::Warn, format!("Invalid date: {raw}"), now);
+                    return Vec::new();
+                };
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        t.due_at = due_ts;
+                        t.due_has_time = false;
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: "Updated due date".to_owned(),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::SetScheduled => {
+                let sched = if raw.is_empty() {
+                    None
+                } else if let Some(d) = parse_date_input(&raw, today) {
+                    Some(d)
+                } else {
+                    self.push_toast(ToastLevel::Warn, format!("Invalid date: {raw}"), now);
+                    return Vec::new();
+                };
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        t.scheduled_for = sched;
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: "Updated scheduled date".to_owned(),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::EditTags => {
+                let tag_names: Vec<String> = raw
+                    .split(|c: char| c == ',' || c.is_whitespace())
+                    .map(|s| s.trim().trim_start_matches('#').to_owned())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::SetTaskTags {
+                    task_ids: prompt.target_ids,
+                    tag_names,
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::MoveWorkspaceProject => {
+                let mut ws_slug: Option<String> = None;
+                let mut proj_name: Option<String> = None;
+                for token in raw.split_whitespace() {
+                    if let Some(w) = token.strip_prefix('@') {
+                        ws_slug = Some(w.to_owned());
+                    } else if let Some(p) = token.strip_prefix('+') {
+                        proj_name = Some(p.to_owned());
+                    } else if ws_slug.is_none() {
+                        ws_slug = Some(token.to_owned());
+                    }
+                }
+                let ws_id = ws_slug.as_deref().and_then(|slug| {
+                    self.workspaces
+                        .iter()
+                        .find(|w| {
+                            w.slug.eq_ignore_ascii_case(slug) || w.name.eq_ignore_ascii_case(slug)
+                        })
+                        .map(|w| w.id)
+                });
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        if let Some(wid) = ws_id {
+                            t.workspace_id = wid;
+                        }
+                        if let Some(pn) = &proj_name {
+                            t.project_id = self
+                                .projects
+                                .iter()
+                                .find(|p| {
+                                    p.workspace_id == t.workspace_id
+                                        && (p.name.eq_ignore_ascii_case(pn)
+                                            || p.slug.eq_ignore_ascii_case(pn))
+                                })
+                                .map(|p| p.id);
+                        } else if ws_id.is_some() {
+                            t.project_id = None;
+                        }
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: "Moved task(s)".to_owned(),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::SetCategory => {
+                let cat_id = if raw.is_empty() {
+                    None
+                } else if let Some(c) = self
+                    .categories
+                    .iter()
+                    .find(|c| c.name.eq_ignore_ascii_case(&raw))
+                {
+                    Some(c.id)
+                } else {
+                    self.push_toast(ToastLevel::Warn, format!("Unknown category: {raw}"), now);
+                    return Vec::new();
+                };
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        t.category_id = cat_id;
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: "Updated category".to_owned(),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::SnoozeCustom => {
+                let Some(d) = parse_date_input(&raw, today) else {
+                    self.push_toast(ToastLevel::Warn, format!("Invalid snooze date: {raw}"), now);
+                    return Vec::new();
+                };
+                let Some(until) = date_time_to_timestamp(d, 9, 0) else {
+                    return Vec::new();
+                };
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        t.defer_until = Some(until);
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: format!("Snoozed until {d}"),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::SetEstimate => {
+                let est = if raw.is_empty() {
+                    None
+                } else if let Some(m) = parse_estimate_input(&raw) {
+                    Some(m)
+                } else {
+                    self.push_toast(ToastLevel::Warn, format!("Invalid estimate: {raw}"), now);
+                    return Vec::new();
+                };
+                let tasks: Vec<Task> = prompt
+                    .target_ids
+                    .iter()
+                    .filter_map(|id| self.task_by_id(*id).cloned())
+                    .map(|mut t| {
+                        t.estimate_min = est;
+                        t
+                    })
+                    .collect();
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks,
+                    summary: "Updated estimate".to_owned(),
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::AddSubtask => {
+                if raw.is_empty() {
+                    return Vec::new();
+                }
+                let Some(parent_id) = prompt.target_ids.first().copied() else {
+                    return Vec::new();
+                };
+                let Some(parent) = self.task_by_id(parent_id) else {
+                    return Vec::new();
+                };
+                vec![EffectCmd::Db(DbRequest::CreateSubtask {
+                    parent_id,
+                    title: raw,
+                    workspace_id: parent.workspace_id,
+                    project_id: parent.project_id,
+                    urgency_config,
+                })]
+            }
+            InlinePromptKind::AddDependency => {
+                let cleaned = raw.trim_start_matches('#');
+                let Ok(num) = cleaned.parse::<u64>() else {
+                    self.push_toast(ToastLevel::Warn, format!("Invalid display ID: {raw}"), now);
+                    return Vec::new();
+                };
+                let Ok(disp) = DisplayId::new(num) else {
+                    return Vec::new();
+                };
+                let Some(dep_task) = self
+                    .tasks
+                    .iter()
+                    .find(|t| t.display_id == disp && !t.is_deleted())
+                else {
+                    self.push_toast(ToastLevel::Warn, format!("Task #{num} not found"), now);
+                    return Vec::new();
+                };
+                let dep_id = dep_task.id;
+                let Some(target_id) = prompt.target_ids.first().copied() else {
+                    return Vec::new();
+                };
+                if dep_id == target_id {
+                    self.push_toast(ToastLevel::Warn, "Task cannot depend on itself", now);
+                    return Vec::new();
+                }
+                let Some(mut task) = self.task_by_id(target_id).cloned() else {
+                    return Vec::new();
+                };
+                if !task.depends_on.contains(&dep_id) {
+                    task.depends_on.push(dep_id);
+                }
+                vec![EffectCmd::Db(DbRequest::UpdateTasks {
+                    tasks: vec![task],
+                    summary: format!("Added dependency #{num}"),
+                    urgency_config,
+                })]
+            }
+        }
+    }
+
+    fn run_palette_command(&mut self, cmd: PaletteCommand, now: Instant) -> Vec<EffectCmd> {
+        match cmd {
+            PaletteCommand::SwitchScreen(s) => self.navigate_to(s),
+            PaletteCommand::SetPreset(p) => {
+                self.preset = p;
+                self.push_toast(ToastLevel::Success, format!("Preset: {p:?}"), now);
+                vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
+            }
+            PaletteCommand::SetTheme(name) => {
+                self.theme = Theme::load(&name, self.themes_dir.as_deref(), self.theme.capability);
+                self.push_toast(
+                    ToastLevel::Success,
+                    format!("Theme: {}", self.theme.name),
+                    now,
+                );
+                Vec::new()
+            }
+            PaletteCommand::SetIcons(icons) => {
+                self.glyphs = Glyphs::new(icons);
+                self.push_toast(ToastLevel::Success, format!("Icons: {icons:?}"), now);
+                Vec::new()
+            }
+            PaletteCommand::SelectContext(ctx) => {
+                self.active_context = ctx;
+                self.selected_index = 0;
+                let label = self.active_context_label();
+                self.push_toast(ToastLevel::Success, format!("Context: {label}"), now);
+                Vec::new()
+            }
+            PaletteCommand::ToggleTrash => self.execute_action(Action::ToggleTrash, now),
+            PaletteCommand::ToggleScramble => self.execute_action(Action::ToggleScramble, now),
+            PaletteCommand::ToggleRail => self.execute_action(Action::ToggleRail, now),
+            PaletteCommand::OpenHelp => self.execute_action(Action::OpenHelp, now),
+            PaletteCommand::RefreshNow => self.execute_action(Action::RefreshNow, now),
+            PaletteCommand::QuitPrompt => self.execute_action(Action::QuitPrompt, now),
+        }
+    }
+
+    /// Context choices filtered by substring/fuzzy query (`@all` + workspaces).
+    #[must_use]
+    pub fn filtered_contexts(&self, query: &str) -> Vec<Context> {
+        filter_contexts(&self.workspaces, query)
+    }
+
+    fn build_palette_state(&self) -> PaletteState {
+        let mut items = Vec::new();
+        for screen in [
+            Screen::Home,
+            Screen::Today,
+            Screen::Inbox,
+            Screen::Tasks,
+            Screen::Projects,
+            Screen::Calendar,
+            Screen::Feeds,
+            Screen::Review,
+            Screen::Settings,
+        ] {
+            items.push(PaletteItem {
+                label: format!("Go to {}", screen.title()),
+                category: "Screen",
+                hint: screen.key_label().to_owned(),
+                command: PaletteCommand::SwitchScreen(screen),
+            });
+        }
+        for preset in [UiPreset::Rail, UiPreset::Bento, UiPreset::Cockpit] {
+            items.push(PaletteItem {
+                label: format!("Preset: {preset:?}"),
+                category: "UI",
+                hint: "ui.preset".to_owned(),
+                command: PaletteCommand::SetPreset(preset),
+            });
+        }
+        for theme in BUILTIN_THEMES {
+            items.push(PaletteItem {
+                label: format!("Theme: {theme}"),
+                category: "Theme",
+                hint: "ui.theme".to_owned(),
+                command: PaletteCommand::SetTheme(theme.to_owned()),
+            });
+        }
+        for icon_set in [IconSet::Nerd, IconSet::Unicode, IconSet::Ascii] {
+            items.push(PaletteItem {
+                label: format!("Icons: {icon_set:?}"),
+                category: "Icons",
+                hint: "ui.icons".to_owned(),
+                command: PaletteCommand::SetIcons(icon_set),
+            });
+        }
+        items.push(PaletteItem {
+            label: "Context: All workspaces".to_owned(),
+            category: "Context",
+            hint: "@all".to_owned(),
+            command: PaletteCommand::SelectContext(Context::All),
+        });
+        for ws in &self.workspaces {
+            items.push(PaletteItem {
+                label: format!("Context: {}", self.display_text(&ws.name)),
+                category: "Context",
+                hint: format!("@{}", self.display_text(&ws.slug)),
+                command: PaletteCommand::SelectContext(Context::Workspace(ws.id)),
+            });
+        }
+        items.push(PaletteItem {
+            label: "Toggle Trash View".to_owned(),
+            category: "Action",
+            hint: "X".to_owned(),
+            command: PaletteCommand::ToggleTrash,
+        });
+        items.push(PaletteItem {
+            label: "Toggle Scramble (Privacy) Mode".to_owned(),
+            category: "Action",
+            hint: "ctrl-s".to_owned(),
+            command: PaletteCommand::ToggleScramble,
+        });
+        items.push(PaletteItem {
+            label: "Toggle Left Rail".to_owned(),
+            category: "Action",
+            hint: "ctrl-b".to_owned(),
+            command: PaletteCommand::ToggleRail,
+        });
+        items.push(PaletteItem {
+            label: "Refresh Local Store".to_owned(),
+            category: "Action",
+            hint: "R".to_owned(),
+            command: PaletteCommand::RefreshNow,
+        });
+        items.push(PaletteItem {
+            label: "Open Help".to_owned(),
+            category: "Action",
+            hint: "?".to_owned(),
+            command: PaletteCommand::OpenHelp,
+        });
+        items.push(PaletteItem {
+            label: "Quit Muster".to_owned(),
+            category: "Action",
+            hint: "q".to_owned(),
+            command: PaletteCommand::QuitPrompt,
+        });
+
+        let mut state = PaletteState {
+            query: String::new(),
+            selected: 0,
+            items,
+            filtered: Vec::new(),
+        };
+        state.refilter();
+        state
+    }
+}
+
+/// Mask alphanumeric characters while preserving word rhythm and ASCII safety.
+#[must_use]
+pub fn scramble_string(input: &str, ascii: bool) -> String {
+    let mask_char = if ascii { '*' } else { '•' };
+    input
+        .chars()
+        .map(|c| if c.is_alphanumeric() { mask_char } else { c })
+        .collect()
+}
+
+fn filter_contexts(workspaces: &[Workspace], query: &str) -> Vec<Context> {
+    let q = query.trim().to_ascii_lowercase();
+    let mut out = Vec::new();
+    if q.is_empty() || "all".contains(&q) {
+        out.push(Context::All);
+    }
+    for ws in workspaces {
+        if q.is_empty()
+            || ws.name.to_ascii_lowercase().contains(&q)
+            || ws.slug.to_ascii_lowercase().contains(&q)
+        {
+            out.push(Context::Workspace(ws.id));
+        }
+    }
+    out
+}
+
+fn current_clock_label() -> String {
+    let now = jiff::Timestamp::now();
+    now.strftime("%a %d %b %H:%M").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use muster_core::KeysConfig;
+
+    fn key(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn ac1_screen_switching_history_back_and_overlays() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        assert_eq!(model.screen, Screen::Home);
+
+        model.update(Message::Key(key('2')), now);
+        assert_eq!(model.screen, Screen::Today);
+
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+
+        // `backspace` navigates history back.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.screen, Screen::Today);
+
+        // `ctrl-k` opens Command Palette and fuzzy-matches with nucleo.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert!(matches!(model.overlay, Overlay::CommandPalette(_)));
+        for c in "cockpit".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(matches!(model.overlay, Overlay::None));
+        assert_eq!(model.preset, UiPreset::Cockpit);
+    }
+
+    #[test]
+    fn ac2_collision_emits_toast_warning_on_startup() {
+        let cfg = MusterConfig {
+            keys: KeysConfig::parse_toml(
+                r#"
+[global]
+quick_add = "q"
+"#,
+                "keys.toml",
+            )
+            .unwrap(),
+            ..MusterConfig::default()
+        };
+        let model = Model::new(cfg, None, ColorCapability::TrueColor, Instant::now());
+        assert_eq!(model.toasts.len(), 1);
+        assert_eq!(model.toasts[0].level, ToastLevel::Warn);
+        assert!(model.toasts[0].message.contains("collision"));
+    }
+
+    #[test]
+    fn ac4_quit_prompt_immediate_quit_and_scramble_toggle() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+
+        // `q` opens QuitPrompt without exiting immediately.
+        model.update(Message::Key(key('q')), now);
+        assert!(matches!(model.overlay, Overlay::QuitPrompt));
+        assert!(!model.should_quit);
+
+        // `Esc` cancels quit prompt.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(matches!(model.overlay, Overlay::None));
+
+        // `ctrl-s` toggles scramble mode.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert!(model.scramble);
+        assert_eq!(model.display_text("Secret Task"), "•••••• ••••");
+
+        // `Q` exits immediately.
+        let cmds = model.update(Message::Key(key('Q')), now);
+        assert!(model.should_quit);
+        assert!(cmds.iter().any(|c| matches!(c, EffectCmd::Quit)));
+    }
+
+    #[test]
+    fn which_key_popup_activates_after_300ms() {
+        let t0 = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            t0,
+        );
+        model.update(Message::Key(key('g')), t0);
+        assert!(model.pending_prefix.is_some());
+        assert!(!model.pending_prefix.unwrap().show_which_key);
+
+        model.update(
+            Message::Tick(t0 + Duration::from_millis(150)),
+            t0 + Duration::from_millis(150),
+        );
+        assert!(!model.pending_prefix.unwrap().show_which_key);
+
+        model.update(
+            Message::Tick(t0 + Duration::from_millis(310)),
+            t0 + Duration::from_millis(310),
+        );
+        assert!(model.pending_prefix.unwrap().show_which_key);
+    }
+}

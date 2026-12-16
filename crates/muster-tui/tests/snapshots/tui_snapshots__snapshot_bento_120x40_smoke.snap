@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/tui_snapshots.rs
+expression: "render_to_string(&model, 120, 40)"
+---
+╭ Muster · Mon 15 Dec 09:12 · ◉ All · ⟳ 2m ago ────────────────────────────────────────────────────────────────────────╮
+│ 1 Home   2 Today   3 Inbox(1)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Pages:  Home  News   ([] switch Home)                                                                                  
+╭ Next Up ──────────────────────────────────────────────────────╮ ╭ Agenda ────────────────────────────────────────────╮
+│ ◐ Ship webhook retry backoff  @acme/core-api !3               │ │No scheduled events today.                          │
+│ ◎ Review Q1 roadmap draft  @acme !2                           │ │                                                    │
+│ ◇ Book dentist appointment  @personal !1                      │ │Press `2` for Today or `5` for Calendar.            │
+│ ⊘ Deploy database migration  @acme/core-api !4                │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+│                                                               │ │                                                    │
+╰───────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────╯
+4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit

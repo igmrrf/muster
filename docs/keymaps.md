@@ -1,0 +1,193 @@
+# Muster Keymaps
+
+Muster ships with Vim-style default keybindings alongside arrow keys (`h j k l` and `← ↓ ↑ →`). Every binding is remappable in `~/.config/muster/keys.toml` (or `$XDG_CONFIG_HOME/muster/keys.toml`).
+
+## Dispatch Precedence
+
+```
+Modal / Overlay  →  Focused Pane  →  Screen  →  Global
+```
+
+Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuation popup after 300 ms.
+
+## Default Keybindings
+
+### Global (`[global]`)
+
+| Key | Action |
+|-----|--------|
+| `1`–`7` | Switch screens (Home, Today, Inbox, Tasks, Calendar, Feeds, Review) |
+| `tab` / `shift-tab` | Cycle focused panes |
+| `ctrl-b` | Collapse / expand left navigation rail (`rail` preset) |
+| `ctrl-k` / `:` | Open command palette (`nucleo` fuzzy search) |
+| `a` | Context-aware quick-add |
+| `A` | Bare quick-add |
+| `/` | Filter current view |
+| `?` | Help overlay |
+| `,` | Settings |
+| `@` / `gc` | Switch workspace context |
+| `b` | Daily Brief |
+| `R` | Sync / refresh now |
+| `u` / `ctrl-r` | Undo / redo |
+| `f` | Focus timer |
+| `ctrl-s` | Scramble (privacy) mode |
+| `backspace` | Navigate history back |
+| `esc` | Back out / close overlay |
+| `q` | Quit prompt (timer-aware) |
+| `Q` | Quit immediately |
+| `ctrl-z` | Suspend to shell |
+| `gg` / `gt` / `gi` / `gp` / `gw` / `gd` / `gr` / `gc` | Go-to: top / today / inbox / projects / workspace / date / review / context |
+
+### Lists (`[lists]`) — Tasks, Inbox list, Today task pane
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` (or `↓` / `↑`) | Move selection |
+| `G` | Jump to bottom |
+| `enter` / `l` | Open task detail |
+| `x` | Mark done |
+| `space` | Toggle `in_progress` / `todo` |
+| `e` / `E` | Edit title inline / open in `$EDITOR` (front-matter + markdown round-trip) |
+| `d` / `D` | Set due date / scheduled date |
+| `>` / `<` | Push due date ±1 day |
+| `t` | Edit tags (auto-creates new tags) |
+| `m` | Move workspace / project |
+| `c` | Set category |
+| `p0`–`p4` | Set priority (none to urgent) |
+| `st` / `sn` / `sp` / `sw` / `ss` / `sc` | Set status: todo / next / in-progress / waiting / someday / cancelled |
+| `zt` / `zw` / `zm` / `zd` | Snooze: tomorrow / next week / next month / custom date |
+| `za` / `zo` / `zc` | Toggle / open / close folds (Tree view) |
+| `v` / `V` | Visual select / select all |
+| `J` / `K` (`H` / `L`) | Reorder items (move across board columns) |
+| `y` | Yank task (OSC 52 clipboard) |
+| `o` | Open external URL |
+| `#` | Soft-delete task (with undo toast) |
+| `X` / `r` | Toggle Trash view / restore selected task(s) from Trash |
+| `ctrl-g` | Cycle group-by (none, status, due bucket, project, workspace, category, tag) |
+| `i` | Show urgency score breakdown |
+| `B` | AI task breakdown |
+| `!1`–`!9` | Run configured shell shortcuts (`MR_TASK_ID`, `MR_TASK_URL`) |
+
+### Quick-Add Modal (`a` context-aware / `A` bare)
+
+| Key | Action |
+|-----|--------|
+| `enter` | Save task and close modal |
+| `shift-enter` | Save task and open Detail pane |
+| `ctrl-enter` | Save task and keep modal open for rapid multi-capture |
+| `tab` / `↑` / `↓` | Fuzzy autocomplete (`@workspace`, `+project`, `#tag`, `^category`) |
+| `y` / `s` / `n` | Confirm create / accept fuzzy suggestion / cancel on unknown entity prompt |
+| `esc` | Close modal |
+
+### Task Detail Pane (`enter` / `l` from list)
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` (or `↓` / `↑`) | Navigate editable fields (Title, Status, Priority, Workspace, Project, Category, Due, Scheduled, Estimate, Tags, Description, Subtasks, Dependencies, Activity) |
+| `enter` / `e` / `space` | Edit or cycle focused field (enters `tui-textarea-2` on Description) |
+| `ctrl-s` / `esc` *(while editing description)* | Save description to SQLite and exit editor |
+| `a` | Create subtask under this task |
+| `E` | Open task in `$EDITOR` (front-matter + markdown round-trip) |
+| `i` | Show urgency breakdown modal |
+| `o` | Open external URL in browser |
+| `esc` / `h` | Close detail pane and return focus to list |
+
+### Projects Screen (`gp`)
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` (or `↓` / `↑`) | Move between projects (grouped by workspace with progress bars) |
+| `enter` / `l` | Drill down into Tasks filtered to selected project (`esc` clears filter) |
+
+### Today (`[today]`)
+
+| Key | Action |
+|-----|--------|
+| `[` / `]` | Previous / next day |
+| `T` | Jump to today |
+| `S` | Schedule selected task at next free slot |
+| `P` | Run deterministic planner |
+
+### Calendar (`[calendar]`)
+
+| Key | Action |
+|-----|--------|
+| `[` / `]` or `n` / `N` | Previous / next period |
+| `T` | Jump to today |
+| `v` | Cycle calendar view |
+| `a` | New event or task at cursor slot |
+| `enter` | Open selected event / time block |
+| `m` | Move time block |
+| `+` / `-` | Resize time block |
+| `o` | Open link / join call |
+| `P` | Run deterministic planner |
+
+### Home (`[home]`)
+
+| Key | Action |
+|-----|--------|
+| `[` / `]` or `H` / `L` | Switch Home pages |
+| `tab` | Focus next widget |
+| `enter` | Expand widget / open item |
+| `e` | Enter layout editor |
+| `r` | Refresh focused widget |
+| `o` | Open item link in browser |
+| `s` | Save item to read-later |
+| `a` | Turn item into a task |
+
+### Feeds (`[feeds]`)
+
+| Key | Action |
+|-----|--------|
+| `o` | Open article in browser |
+| `s` | Save to read-later |
+| `a` | Turn item into a task |
+| `c` | Open comments thread |
+| `m` | Mute source / domain / keyword |
+| `r` | Refresh feed |
+
+### Proposal Mode (`[proposal]`, modal)
+
+| Key | Action |
+|-----|--------|
+| `enter` | Accept all proposed blocks |
+| `x` | Reject selected ghost block |
+| `r` | AI re-roll proposal |
+| `w` | Toggle Day ↔ Week |
+| `esc` | Cancel proposal |
+
+### Inbox Triage (`[triage]`, modal via `T` on Inbox)
+
+| Key | Action |
+|-----|--------|
+| `t` | Move to `todo` |
+| `n` | Move to `next` |
+| `s` | Move to `someday` |
+| `d` | Set due date |
+| `m` | Move workspace / project |
+| `#` | Delete |
+| `→` | Skip item |
+| `esc` | Exit triage |
+
+### Layout Editor (`[layout_editor]`, modal via `e` on Home)
+
+| Key | Action |
+|-----|--------|
+| `h` / `j` / `k` / `l` | Move widget |
+| `H` / `J` / `K` / `L` | Resize widget |
+| `a` | Add widget from catalog |
+| `#` | Remove widget |
+| `esc` | Save and exit |
+
+## Customizing (`keys.toml`)
+
+```toml
+[global]
+quick_add = "n"
+scramble = "" # empty string unbinds the action
+
+[lists]
+mark_done = "x"
+```
+
+Same-scope collisions are validated on startup; conflicting keys emit a warning toast and fall back to their default bindings. See `man 5 muster-keys` for the man-page reference.

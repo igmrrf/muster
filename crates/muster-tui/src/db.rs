@@ -1,0 +1,838 @@
+//! Dedicated off-thread SQLite worker communicating with the TUI Elm loop via `mpsc`
+//! (SPEC §13.2: UI thread never performs blocking SQLite I/O).
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread::{self, JoinHandle};
+
+use anyhow::{Context as _, Result};
+use jiff::Timestamp;
+use muster_core::{
+    AuditActor, Category, CategoryId, DEFAULT_STEP, ParsedQuickAdd, Project, ProjectId, SeriesId,
+    Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyConfig, Workspace, WorkspaceId, WorkspaceKind,
+};
+use muster_store::{
+    AuditLogRecord, AuditLogRepo, CategoriesRepo, NewTask, ProjectsRepo, Store, TagsRepo,
+    TaskFilter, TasksRepo, TimeEntriesRepo, UndoToken, WorkspacesRepo,
+};
+
+use crate::tasks_state::ts_to_local_zoned;
+
+/// Snapshot of local store state delivered to the TUI model.
+#[derive(Debug, Clone, Default)]
+pub struct StoreSnapshot {
+    pub workspaces: Vec<Workspace>,
+    pub projects: Vec<Project>,
+    pub categories: Vec<Category>,
+    pub tags: Vec<Tag>,
+    /// All tasks including soft-deleted ones (filtered by `visible_tasks()` / `trash_tasks()`).
+    pub tasks: Vec<Task>,
+    /// Map of `series_id -> "every: <rrule>"` for recurring tasks.
+    pub recurrence_rules: HashMap<SeriesId, String>,
+    pub running_timer: Option<TimeEntry>,
+    pub data_version: i64,
+}
+
+/// Payload submitted by the floating Quick-add modal for transactional SQLite persistence.
+#[derive(Debug, Clone)]
+pub struct QuickAddSubmission {
+    pub parsed: ParsedQuickAdd,
+    /// Create workspace if not found (confirmed by user in Quick-add).
+    pub create_workspace: bool,
+    /// Create project if not found (confirmed by user in Quick-add).
+    pub create_project: bool,
+    /// Create category if not found (confirmed by user in Quick-add).
+    pub create_category: bool,
+    /// Whether to open the Detail pane immediately after creation (`shift-enter`).
+    pub open_detail: bool,
+    /// Urgency config for score recomputation.
+    pub urgency_config: UrgencyConfig,
+}
+
+/// Commands sent from the UI thread to the background DB worker.
+#[derive(Debug, Clone)]
+pub enum DbRequest {
+    /// Load workspaces, projects, categories, tags, tasks, and running focus timer.
+    LoadSnapshot,
+    /// Check SQLite `PRAGMA data_version`; reloads snapshot if changed.
+    CheckDataVersion(i64),
+    /// Stop any running focus timer in SQLite (used by `[s] Stop timer & quit`).
+    StopRunningTimer,
+    /// Persist a parsed Quick-add capture atomically (auto-creating tags & confirmed entities).
+    CreateFromQuickAdd(Box<QuickAddSubmission>),
+    /// Update one or more tasks atomically in a single AuditLog batch (supports multi-select & reorder).
+    UpdateTasks {
+        tasks: Vec<Task>,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Transition status for one or more tasks atomically.
+    TransitionStatus {
+        task_ids: Vec<TaskId>,
+        target: TaskStatus,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Toggle `in_progress` <-> `todo` for one or more tasks atomically.
+    ToggleInProgress {
+        task_ids: Vec<TaskId>,
+        urgency_config: UrgencyConfig,
+    },
+    /// Replace tags on one or more tasks, auto-creating any new tag names.
+    SetTaskTags {
+        task_ids: Vec<TaskId>,
+        tag_names: Vec<String>,
+        urgency_config: UrgencyConfig,
+    },
+    /// Soft-delete one or more tasks (move to Trash).
+    SoftDeleteTasks {
+        task_ids: Vec<TaskId>,
+        urgency_config: UrgencyConfig,
+    },
+    /// Restore one or more soft-deleted tasks from Trash.
+    RestoreTasks {
+        task_ids: Vec<TaskId>,
+        urgency_config: UrgencyConfig,
+    },
+    /// Create a subtask under `parent_id`.
+    CreateSubtask {
+        parent_id: TaskId,
+        title: String,
+        workspace_id: WorkspaceId,
+        project_id: Option<ProjectId>,
+        urgency_config: UrgencyConfig,
+    },
+    /// Undo a previous mutation batch via its [`UndoToken`].
+    Undo {
+        token: UndoToken,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Redo a previously undone mutation batch via its [`UndoToken`].
+    Redo {
+        token: UndoToken,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Load audit timeline records for a task (displayed in the Detail pane).
+    LoadTaskAudit(TaskId),
+    /// Gracefully stop the worker thread.
+    Shutdown,
+}
+
+/// Responses sent from the background DB worker back to the UI thread.
+#[derive(Debug, Clone)]
+pub enum DbResponse {
+    SnapshotLoaded(StoreSnapshot),
+    MutationApplied {
+        snapshot: StoreSnapshot,
+        undo_token: UndoToken,
+        summary: String,
+        created_task_id: Option<TaskId>,
+        open_detail: bool,
+    },
+    UndoApplied {
+        snapshot: StoreSnapshot,
+        summary: String,
+    },
+    RedoApplied {
+        snapshot: StoreSnapshot,
+        summary: String,
+    },
+    TaskAuditLoaded {
+        task_id: TaskId,
+        records: Vec<AuditLogRecord>,
+    },
+    TimerStopped {
+        stopped: bool,
+    },
+    Error(String),
+}
+
+/// Handle to the dedicated off-thread SQLite worker.
+pub struct DbWorker {
+    tx: Sender<DbRequest>,
+    rx: Receiver<DbResponse>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl DbWorker {
+    /// Spawn a background worker connected to a SQLite database file (creating parent dirs as needed).
+    pub fn spawn_path(db_path: PathBuf) -> Result<Self> {
+        if let Some(parent) = db_path.parent() {
+            std::fs::create_dir_all(parent).with_context(|| {
+                format!("failed to create data directory `{}`", parent.display())
+            })?;
+        }
+        Self::spawn_with(move || Store::open(&db_path).map_err(|e| anyhow::anyhow!("{e}")))
+    }
+
+    /// Spawn a background worker backed by an in-memory SQLite database (for headless tests).
+    pub fn spawn_in_memory() -> Result<Self> {
+        Self::spawn_with(|| Store::open_in_memory().map_err(|e| anyhow::anyhow!("{e}")))
+    }
+
+    fn spawn_with<F>(open_store: F) -> Result<Self>
+    where
+        F: FnOnce() -> Result<Store> + Send + 'static,
+    {
+        let (req_tx, req_rx) = mpsc::channel::<DbRequest>();
+        let (resp_tx, resp_rx) = mpsc::channel::<DbResponse>();
+
+        let handle = thread::Builder::new()
+            .name("muster-db-worker".to_owned())
+            .spawn(move || {
+                let mut store = match open_store() {
+                    Ok(s) => s,
+                    Err(err) => {
+                        let _ =
+                            resp_tx.send(DbResponse::Error(format!("database open failed: {err}")));
+                        return;
+                    }
+                };
+
+                while let Ok(req) = req_rx.recv() {
+                    if matches!(req, DbRequest::Shutdown) {
+                        break;
+                    }
+                    let resp = handle_request(&mut store, req);
+                    if let Some(r) = resp
+                        && resp_tx.send(r).is_err()
+                    {
+                        break;
+                    }
+                }
+            })
+            .context("failed to spawn muster DB worker thread")?;
+
+        Ok(Self {
+            tx: req_tx,
+            rx: resp_rx,
+            handle: Some(handle),
+        })
+    }
+
+    /// Send a non-blocking request to the worker thread.
+    pub fn send(&self, req: DbRequest) {
+        let _ = self.tx.send(req);
+    }
+
+    /// Drain all currently available responses without blocking the UI thread.
+    pub fn drain_responses(&self) -> Vec<DbResponse> {
+        let mut out = Vec::new();
+        while let Ok(resp) = self.rx.try_recv() {
+            out.push(resp);
+        }
+        out
+    }
+
+    /// Wait for the next response with a timeout (useful in tests and shutdown).
+    pub fn recv_timeout(&self, timeout: std::time::Duration) -> Option<DbResponse> {
+        self.rx.recv_timeout(timeout).ok()
+    }
+}
+
+impl Drop for DbWorker {
+    fn drop(&mut self) {
+        let _ = self.tx.send(DbRequest::Shutdown);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
+    match req {
+        DbRequest::LoadSnapshot => Some(
+            load_snapshot(store)
+                .map(DbResponse::SnapshotLoaded)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::CheckDataVersion(known) => match store.data_version() {
+            Ok(current) if current != known => Some(
+                load_snapshot(store)
+                    .map(DbResponse::SnapshotLoaded)
+                    .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+            ),
+            Ok(_) => None,
+            Err(err) => Some(DbResponse::Error(err.to_string())),
+        },
+        DbRequest::StopRunningTimer => {
+            let result = store.batch(AuditActor::User, Timestamp::now(), |batch| {
+                TimeEntriesRepo::stop_running(batch)
+            });
+            Some(match result {
+                Ok((stopped, _)) => DbResponse::TimerStopped {
+                    stopped: stopped.is_some(),
+                },
+                Err(err) => DbResponse::Error(err.to_string()),
+            })
+        }
+        DbRequest::CreateFromQuickAdd(sub) => Some(
+            create_from_quick_add(store, *sub).unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::UpdateTasks {
+            tasks,
+            summary,
+            urgency_config,
+        } => Some(
+            update_tasks(store, tasks, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::TransitionStatus {
+            task_ids,
+            target,
+            summary,
+            urgency_config,
+        } => Some(
+            transition_status(store, task_ids, target, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::ToggleInProgress {
+            task_ids,
+            urgency_config,
+        } => Some(
+            toggle_in_progress(store, task_ids, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::SetTaskTags {
+            task_ids,
+            tag_names,
+            urgency_config,
+        } => Some(
+            set_task_tags(store, task_ids, tag_names, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::SoftDeleteTasks {
+            task_ids,
+            urgency_config,
+        } => Some(
+            soft_delete_tasks(store, task_ids, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::RestoreTasks {
+            task_ids,
+            urgency_config,
+        } => Some(
+            restore_tasks(store, task_ids, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::CreateSubtask {
+            parent_id,
+            title,
+            workspace_id,
+            project_id,
+            urgency_config,
+        } => Some(
+            create_subtask(
+                store,
+                parent_id,
+                title,
+                workspace_id,
+                project_id,
+                &urgency_config,
+            )
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::Undo {
+            token,
+            summary,
+            urgency_config,
+        } => Some(
+            run_undo(store, &token, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::Redo {
+            token,
+            summary,
+            urgency_config,
+        } => Some(
+            run_redo(store, &token, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::LoadTaskAudit(task_id) => Some(
+            AuditLogRepo::list_by_entity(store.connection(), "task", &task_id.to_string())
+                .map(|records| DbResponse::TaskAuditLoaded { task_id, records })
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::Shutdown => None,
+    }
+}
+
+fn today_local() -> jiff::civil::Date {
+    ts_to_local_zoned(Timestamp::now()).date()
+}
+
+fn create_from_quick_add(store: &mut Store, sub: QuickAddSubmission) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let parsed = sub.parsed;
+    let open_detail = sub.open_detail;
+
+    let (created_task, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        // 1. Resolve or create workspace
+        let ws = if let Some(existing) = WorkspacesRepo::get_by_slug(batch.tx(), &parsed.workspace)?
+        {
+            existing
+        } else if sub.create_workspace {
+            let slug = parsed.workspace.trim().to_ascii_lowercase();
+            let name = capitalize_slug(&slug);
+            let created = Workspace::new(name, slug, WorkspaceKind::Personal, None, now)?;
+            WorkspacesRepo::create(batch, &created)?
+        } else {
+            WorkspacesRepo::get_by_slug(batch.tx(), "personal")?.ok_or_else(|| {
+                muster_store::StoreError::NotFound {
+                    entity: "workspace",
+                    id: parsed.workspace.clone(),
+                }
+            })?
+        };
+
+        // 2. Resolve or create project
+        let project_id = if let Some(proj_name) = &parsed.project {
+            let proj_slug = slugify(proj_name);
+            let existing =
+                ProjectsRepo::get_by_slug(batch.tx(), ws.id, &proj_slug)?.or_else(|| {
+                    ProjectsRepo::list_by_workspace(batch.tx(), ws.id, false)
+                        .ok()
+                        .and_then(|list| {
+                            list.into_iter()
+                                .find(|p| p.name.eq_ignore_ascii_case(proj_name))
+                        })
+                });
+            if let Some(p) = existing {
+                Some(p.id)
+            } else if sub.create_project {
+                let p = Project {
+                    id: ProjectId::new(),
+                    workspace_id: ws.id,
+                    name: proj_name.clone(),
+                    slug: proj_slug,
+                    description: String::new(),
+                    color: None,
+                    icon: None,
+                    archived: false,
+                    position: DEFAULT_STEP,
+                    created_at: now,
+                    updated_at: now,
+                };
+                Some(ProjectsRepo::create(batch, &p)?.id)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        // 3. Resolve or create category
+        let category_id = if let Some(cat_name) = &parsed.category {
+            if let Some(c) = CategoriesRepo::get_by_name(batch.tx(), cat_name)? {
+                Some(c.id)
+            } else if sub.create_category {
+                let c = Category {
+                    id: CategoryId::new(),
+                    name: cat_name.clone(),
+                    color: None,
+                    icon: None,
+                    position: DEFAULT_STEP,
+                };
+                Some(CategoriesRepo::create(batch, &c)?.id)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        // 4. Auto-create tags
+        let mut tag_ids = Vec::new();
+        for pt in &parsed.tags {
+            let tag = TagsRepo::get_or_create(batch, &pt.name, None)?;
+            tag_ids.push(tag.id);
+        }
+
+        // 5. Resolve dependencies by display ID
+        let mut depends_on = Vec::new();
+        for disp_id in &parsed.depends_on {
+            if let Some(dep_task) = TasksRepo::get_by_display_id(batch.tx(), *disp_id)? {
+                depends_on.push(dep_task.id);
+            }
+        }
+
+        // 6. Persist recurrence_series if present
+        let series_id = if let Some(rec) = &parsed.recurrence {
+            let anchor = parsed.due_at.as_ref().map(|z| z.timestamp()).unwrap_or(now);
+            Some(batch.create_recurrence_series(&rec.rrule, rec.mode, anchor)?)
+        } else {
+            None
+        };
+
+        // 7. Create Task
+        let mut input = NewTask::new(parsed.title.clone(), ws.id);
+        input.description = parsed.description.clone().unwrap_or_default();
+        input.status = parsed.status;
+        input.priority = parsed.priority;
+        input.project_id = project_id;
+        input.category_id = category_id;
+        input.tags = tag_ids;
+        input.due_at = parsed.due_at.as_ref().map(|z| z.timestamp());
+        input.due_has_time = parsed.due_has_time;
+        input.scheduled_for = parsed.scheduled_for;
+        if let Some(tb) = &parsed.time_block {
+            input.start_at = Some(tb.start.timestamp());
+            input.end_at = Some(tb.end.timestamp());
+        }
+        input.defer_until = parsed.defer_until.as_ref().map(|z| z.timestamp());
+        input.estimate_min = parsed.estimate_min;
+        input.energy = parsed.energy;
+        input.depends_on = depends_on;
+        input.series_id = series_id;
+        input.waiting_on = parsed.waiting_on.clone();
+
+        TasksRepo::create(batch, input)
+    })?;
+
+    let _ = store.recompute_urgency(now, today_local(), &sub.urgency_config);
+    let snapshot = load_snapshot(store)?;
+    let summary = format!(
+        "Added #{} {}",
+        created_task.display_id.get(),
+        created_task.title
+    );
+
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: Some(created_task.id),
+        open_detail,
+    })
+}
+
+fn update_tasks(
+    store: &mut Store,
+    tasks: Vec<Task>,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        for t in &tasks {
+            TasksRepo::update(batch, t)?;
+        }
+        Ok(())
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn transition_status(
+    store: &mut Store,
+    task_ids: Vec<TaskId>,
+    target: TaskStatus,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        for id in &task_ids {
+            if let Some(task) = TasksRepo::get(batch.tx(), *id)? {
+                if task.status == target {
+                    continue;
+                }
+                // Re-open terminal tasks before transitioning if needed (e.g. Done -> Next).
+                if task.status.is_terminal()
+                    && target != TaskStatus::Todo
+                    && target != TaskStatus::InProgress
+                {
+                    TasksRepo::transition_status(batch, *id, TaskStatus::Todo)?;
+                }
+                TasksRepo::transition_status(batch, *id, target)?;
+            }
+        }
+        Ok(())
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn toggle_in_progress(
+    store: &mut Store,
+    task_ids: Vec<TaskId>,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let mut started_count = 0usize;
+    let mut stopped_count = 0usize;
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        for id in &task_ids {
+            if let Some(task) = TasksRepo::get(batch.tx(), *id)? {
+                let target = if task.status == TaskStatus::InProgress {
+                    stopped_count += 1;
+                    TaskStatus::Todo
+                } else {
+                    started_count += 1;
+                    TaskStatus::InProgress
+                };
+                TasksRepo::transition_status(batch, *id, target)?;
+            }
+        }
+        Ok(())
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    let summary = if started_count > 0 && stopped_count == 0 {
+        format!("Started {started_count} task(s)")
+    } else if stopped_count > 0 && started_count == 0 {
+        format!("Paused {stopped_count} task(s)")
+    } else {
+        format!("Toggled {} task(s)", started_count + stopped_count)
+    };
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn set_task_tags(
+    store: &mut Store,
+    task_ids: Vec<TaskId>,
+    tag_names: Vec<String>,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        let mut tag_ids = Vec::new();
+        for name in &tag_names {
+            let trimmed = name.trim().trim_start_matches('#');
+            if !trimmed.is_empty() {
+                let tag = TagsRepo::get_or_create(batch, trimmed, None)?;
+                tag_ids.push(tag.id);
+            }
+        }
+        for id in &task_ids {
+            TasksRepo::set_tags(batch, *id, tag_ids.clone())?;
+        }
+        Ok(())
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary: format!("Updated tags on {} task(s)", task_ids.len()),
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn soft_delete_tasks(
+    store: &mut Store,
+    task_ids: Vec<TaskId>,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let count = task_ids.len();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        for id in &task_ids {
+            TasksRepo::soft_delete(batch, *id)?;
+        }
+        Ok(())
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    let summary = if count == 1 {
+        "Task deleted - u undo".to_owned()
+    } else {
+        format!("{count} tasks deleted - u undo")
+    };
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn restore_tasks(
+    store: &mut Store,
+    task_ids: Vec<TaskId>,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let count = task_ids.len();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        for id in &task_ids {
+            TasksRepo::restore(batch, *id)?;
+        }
+        Ok(())
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    let summary = format!("Restored {count} task(s) from Trash");
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
+}
+
+fn create_subtask(
+    store: &mut Store,
+    parent_id: TaskId,
+    title: String,
+    workspace_id: WorkspaceId,
+    project_id: Option<ProjectId>,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (created, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        let mut input = NewTask::new(title.clone(), workspace_id);
+        input.status = TaskStatus::Todo;
+        input.parent_id = Some(parent_id);
+        input.project_id = project_id;
+        TasksRepo::create(batch, input)
+    })?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary: format!(
+            "Added subtask #{} {}",
+            created.display_id.get(),
+            created.title
+        ),
+        created_task_id: Some(created.id),
+        open_detail: false,
+    })
+}
+
+fn run_undo(
+    store: &mut Store,
+    token: &UndoToken,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    store.undo(token, &AuditActor::User, now)?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::UndoApplied {
+        snapshot,
+        summary: format!("Undid: {summary}"),
+    })
+}
+
+fn run_redo(
+    store: &mut Store,
+    token: &UndoToken,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    store.redo(token, &AuditActor::User, now)?;
+    let _ = store.recompute_urgency(now, today_local(), urgency_config);
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::RedoApplied {
+        snapshot,
+        summary: format!("Redid: {summary}"),
+    })
+}
+
+fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
+    let conn = store.connection();
+    let workspaces = WorkspacesRepo::list(conn)?;
+    let projects = ProjectsRepo::list_all(conn, false)?;
+    let categories = CategoriesRepo::list(conn)?;
+    let tags = TagsRepo::list(conn)?;
+    let tasks = TasksRepo::list(
+        conn,
+        &TaskFilter {
+            include_deleted: true,
+            ..TaskFilter::default()
+        },
+    )?;
+    let recurrence_rules = store.list_recurrence_rules()?;
+    let running_timer = TimeEntriesRepo::get_running(conn)?;
+    let data_version = store.data_version()?;
+
+    Ok(StoreSnapshot {
+        workspaces,
+        projects,
+        categories,
+        tags,
+        tasks,
+        recurrence_rules,
+        running_timer,
+        data_version,
+    })
+}
+
+fn slugify(raw: &str) -> String {
+    let mut out = String::new();
+    let mut prev_dash = false;
+    for ch in raw.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+            prev_dash = false;
+        } else if !prev_dash && !out.is_empty() {
+            out.push('-');
+            prev_dash = true;
+        }
+    }
+    out.trim_end_matches('-').to_owned()
+}
+
+fn capitalize_slug(slug: &str) -> String {
+    let leaf = slug.rsplit('/').next().unwrap_or(slug);
+    let mut chars = leaf.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
+        None => "Workspace".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn off_thread_worker_loads_seeded_personal_workspace() {
+        let worker = DbWorker::spawn_in_memory().unwrap();
+        worker.send(DbRequest::LoadSnapshot);
+        let resp = worker
+            .recv_timeout(Duration::from_secs(2))
+            .expect("worker should respond");
+        match resp {
+            DbResponse::SnapshotLoaded(snap) => {
+                assert!(!snap.workspaces.is_empty());
+                assert!(snap.workspaces.iter().any(|w| w.slug == "personal"));
+                assert!(!snap.categories.is_empty());
+            }
+            other => panic!("unexpected response: {other:?}"),
+        }
+    }
+}

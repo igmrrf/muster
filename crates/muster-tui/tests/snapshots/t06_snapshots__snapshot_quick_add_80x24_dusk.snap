@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t06_snapshots.rs
+expression: "render_buf(&m, 80, 24)"
+---
+ M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (4)                                                                
+ 2 ☀ │▍ ◐ Ship webhook retry backoff  in 2h ~45m [GH]                           
+ 3 ╭ Quick-Add ─────────────────────────────────────────────────────────────╮   
+ 4 │+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│   
+ 5 │────────────────────────────────────────────────────────────────────────│   
+ 6 │Title: Audit webhook retries                                            │   
+ 7 │[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │   
+ , │+new]                                                                   │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │enter save  S-enter +detail  C-enter +next  tab complete  esc close     │   
+   ╰────────────────────────────────────────────────────────────────────────╯   
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

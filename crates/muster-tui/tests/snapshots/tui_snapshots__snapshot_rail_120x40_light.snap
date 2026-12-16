@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/tui_snapshots.rs
+expression: "render_to_string(&model, 120, 40)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Pages:  Home  News   ([] switch Home)                                                           
+ 2 Today              │ Next Up                                              Agenda                                     
+ 3 Inbox (1)          │ ◐ Ship webhook retry backoff  @acme/core-api !3     No scheduled events today.                  
+ 4 Tasks              │ ◎ Review Q1 roadmap draft  @acme !2                                                             
+ 5 Calendar           │ ◇ Book dentist appointment  @personal !1            Press `2` for Today or `5` for Calendar.    
+ 6 Feeds              │ ⊘ Deploy database migration  @acme/core-api !4                                                  
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
+ ● Acme Corp          │                                                                                                 
+   ● Core API         │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │4 open · 1 inbox                                                       ctrl-k cmd  ? help  q quit

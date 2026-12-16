@@ -1,0 +1,82 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH muster 1  "muster 0.1.0" 
+.SH NAME
+muster \- Terminal\-first personal command centre for tasks, calendar, summaries, and feeds
+.SH SYNOPSIS
+\fBmuster\fR [\fB\-\-no\-color\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIsubcommands\fR]
+.SH DESCRIPTION
+Muster is a local\-first terminal command centre uniting tasks, calendar, summaries, and curated news/work feeds.
+.SH OPTIONS
+.TP
+\fB\-\-no\-color\fR
+Disable coloured output (also honours NO_COLOR)
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH SUBCOMMANDS
+.TP
+muster\-launch(1)
+Open the configured terminal application running Muster
+.TP
+muster\-add(1)
+Capture a task using quick\-add syntax
+.TP
+muster\-ls(1)
+List tasks matching an optional query
+.TP
+muster\-today(1)
+Print today\*(Aqs agenda and scheduled tasks
+.TP
+muster\-next(1)
+Print the single highest\-urgency next task
+.TP
+muster\-done(1)
+Mark one or more tasks as done
+.TP
+muster\-start(1)
+Start working on a task and begin its timer
+.TP
+muster\-stop(1)
+Stop the active task timer
+.TP
+muster\-edit(1)
+Edit a task in $EDITOR with front\-matter
+.TP
+muster\-plan(1)
+Run the deterministic planner (optionally with AI assistance)
+.TP
+muster\-summary(1)
+Generate a daily, weekly, or standup summary
+.TP
+muster\-cal(1)
+Print calendar agenda
+.TP
+muster\-feed(1)
+Print feed headlines
+.TP
+muster\-sync(1)
+Force external provider sync or inspect sync health
+.TP
+muster\-daemon(1)
+Manage the optional background daemon
+.TP
+muster\-auth(1)
+Configure or inspect integration and AI credentials
+.TP
+muster\-doctor(1)
+Run read\-only environment, config, SQLite, and integration diagnostics
+.TP
+muster\-init(1)
+Run first\-run onboarding wizard (or headless `\-\-defaults` bootstrap)
+.TP
+muster\-completions(1)
+Print or install shell completions for `muster` (and `mr` when available)
+.TP
+muster\-help(1)
+Print this message or the help of the given subcommand(s)
+.SH VERSION
+v0.1.0

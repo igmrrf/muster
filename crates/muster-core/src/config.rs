@@ -1,0 +1,853 @@
+//! Typed configuration schemas and pure TOML parsing/validation for Muster.
+//!
+//! Covers `config.toml`, `home.toml`, `keys.toml`, and `feeds.toml`.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use thiserror::Error;
+
+/// Structured configuration parsing and validation errors.
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    /// Invalid TOML syntax or schema mismatch with file path and 1-based line context.
+    #[error("{path}{}: {message}", format_location(*.line, *.column))]
+    Parse {
+        /// Display path of the offending configuration file.
+        path: String,
+        /// 1-based line number, when available from the TOML parser span.
+        line: Option<usize>,
+        /// 1-based column number, when available from the TOML parser span.
+        column: Option<usize>,
+        /// Underlying parser diagnostic message.
+        message: String,
+    },
+
+    /// Semantically invalid configuration value.
+    #[error("{path}: invalid value for `{field}`: {message}")]
+    Validation {
+        /// Display path of the offending configuration file.
+        path: String,
+        /// Dotted field path.
+        field: String,
+        /// Explanation of why the value is invalid.
+        message: String,
+    },
+}
+
+fn format_location(line: Option<usize>, column: Option<usize>) -> String {
+    match (line, column) {
+        (Some(l), Some(c)) => format!(":{l}:{c}"),
+        (Some(l), None) => format!(":{l}"),
+        _ => String::new(),
+    }
+}
+
+/// Complete set of Muster configuration documents.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MusterConfig {
+    /// Main application settings (`config.toml`).
+    pub config: Config,
+    /// Home dashboard pages and widget grid (`home.toml`).
+    pub home: HomeConfig,
+    /// Scoped keybinding overrides (`keys.toml`).
+    pub keys: KeysConfig,
+    /// News/discovery feed sources, interests, and mutes (`feeds.toml`).
+    pub feeds: FeedsConfig,
+}
+
+// ---------------------------------------------------------------------------
+// config.toml
+// ---------------------------------------------------------------------------
+
+/// Top-level `config.toml` schema.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    /// Visual preset, theme, icon set, and motion settings.
+    pub ui: UiConfig,
+    /// Terminal launcher and autostart settings.
+    pub launch: LaunchConfig,
+    /// Multi-provider AI settings, privacy, and monthly token budget.
+    pub ai: AiConfig,
+    /// Urgency score coefficients (§5.5).
+    pub urgency: UrgencyConfig,
+    /// Per-workspace overrides keyed by workspace slug.
+    pub workspaces: BTreeMap<String, WorkspaceConfig>,
+    /// User shell shortcuts (`!1`–`!9`) keyed by `"1"`..`"9"` (§11 #16).
+    /// Executed with `MR_TASK_ID` and `MR_TASK_URL` environment variables.
+    pub shell_shortcuts: BTreeMap<String, String>,
+}
+
+impl Config {
+    /// Parse `config.toml` content with structured diagnostics and validate it.
+    pub fn parse_toml(content: &str, path: impl Into<String>) -> Result<Self, ConfigError> {
+        let path = path.into();
+        let cfg: Self = parse_toml_with_context(content, &path)?;
+        cfg.validate(&path)?;
+        Ok(cfg)
+    }
+
+    /// Validate semantic invariants on `Config`.
+    pub fn validate(&self, path: &str) -> Result<(), ConfigError> {
+        if self.ui.theme.trim().is_empty() {
+            return Err(ConfigError::Validation {
+                path: path.to_owned(),
+                field: "ui.theme".to_owned(),
+                message: "theme name must not be empty".to_owned(),
+            });
+        }
+        if !(0.0..=1.0).contains(&self.ai.cache_read_weight) {
+            return Err(ConfigError::Validation {
+                path: path.to_owned(),
+                field: "ai.cache_read_weight".to_owned(),
+                message: "must be between 0.0 and 1.0".to_owned(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// UI preset options (§12.1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiPreset {
+    /// Borderless, calm left-rail layout (default).
+    #[default]
+    Rail,
+    /// Rounded card grid.
+    Bento,
+    /// High-density shared-wall grid.
+    Cockpit,
+}
+
+/// Icon glyph fallback mode (§12.1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IconSet {
+    /// Nerd Font glyphs (default).
+    #[default]
+    Nerd,
+    /// Standard Unicode geometric glyphs.
+    Unicode,
+    /// Plain ASCII fallback.
+    Ascii,
+}
+
+/// `[ui]` section of `config.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiConfig {
+    /// Active UI preset (`rail`, `bento`, or `cockpit`).
+    pub preset: UiPreset,
+    /// Active theme name (`dusk`, `light`, `terminal`, etc.).
+    pub theme: String,
+    /// Glyph rendering set (`nerd`, `unicode`, or `ascii`).
+    pub icons: IconSet,
+    /// Enable subtle ≤200 ms `tachyonfx` transitions.
+    pub animations: bool,
+    /// Disable colour output when `true`.
+    pub no_color: bool,
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self {
+            preset: UiPreset::Rail,
+            theme: "dusk".to_owned(),
+            icons: IconSet::Nerd,
+            animations: true,
+            no_color: false,
+        }
+    }
+}
+
+/// `[launch]` section of `config.toml` (§13.2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LaunchConfig {
+    /// Install login LaunchAgent to launch the TUI automatically (default `false`).
+    pub autostart_tui: bool,
+    /// Optional macOS terminal application name (e.g. `"Ghostty"`, `"WezTerm"`).
+    pub terminal_app: Option<String>,
+    /// Optional arguments passed to the terminal application.
+    pub terminal_args: Vec<String>,
+}
+
+/// `[ai]` section of `config.toml` (§10.2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiConfig {
+    /// Master toggle for on-demand AI features when credentials are present.
+    pub enabled: bool,
+    /// Active provider (`"auto"`, `"anthropic"`, `"openai"`, `"gemini"`, etc.).
+    pub provider: String,
+    /// Optional global model override.
+    pub model: Option<String>,
+    /// Global monthly cloud token budget (default 5,000,000).
+    pub monthly_token_budget: u64,
+    /// Weight applied to `cache_read_tokens` against the monthly budget (default 0.1).
+    pub cache_read_weight: f64,
+    /// Automatically generate Daily Brief on launch (default `false`).
+    pub brief_on_launch: bool,
+    /// Automatically generate Feed Digest in background (default `false`).
+    pub digest_auto: bool,
+    /// Always show redacted payload preview before sending (default `false`).
+    pub always_preview: bool,
+    /// Custom or overridden provider definitions (`[ai.providers.<id>]`).
+    pub providers: BTreeMap<String, AiProviderConfig>,
+    /// Per-feature overrides (`[ai.features.<name>]`).
+    pub features: BTreeMap<String, AiFeatureConfig>,
+}
+
+impl Default for AiConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            provider: "auto".to_owned(),
+            model: None,
+            monthly_token_budget: 5_000_000,
+            cache_read_weight: 0.1,
+            brief_on_launch: false,
+            digest_auto: false,
+            always_preview: false,
+            providers: BTreeMap::new(),
+            features: BTreeMap::new(),
+        }
+    }
+}
+
+/// `[ai.providers.<id>]` entry (§10.2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiProviderConfig {
+    /// Wire protocol adapter (`anthropic`, `openai_compat`, `gemini`).
+    pub kind: Option<String>,
+    /// Optional base URL override.
+    pub base_url: Option<String>,
+    /// Authentication mode (`api_key` or `none`).
+    pub auth: Option<String>,
+    /// Optional environment variable name holding the API key.
+    pub api_key_env: Option<String>,
+    /// Default model identifier for this provider.
+    pub default_model: Option<String>,
+    /// Whether token usage counts toward the global monthly budget.
+    pub count_toward_budget: Option<bool>,
+    /// Structured output mode (`json_schema` or `json_object`).
+    pub structured_outputs: Option<String>,
+    /// Whether this endpoint accepts `reasoning_effort`.
+    pub supports_reasoning_effort: Option<bool>,
+}
+
+/// `[ai.features.<name>]` entry (§10.2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiFeatureConfig {
+    /// Whether this specific AI feature is enabled.
+    pub enabled: Option<bool>,
+    /// Logical reasoning effort (`low`, `medium`, `high`).
+    pub effort: Option<String>,
+    /// Optional provider override for this feature.
+    pub provider: Option<String>,
+    /// Optional model override for this feature.
+    pub model: Option<String>,
+}
+
+/// `[urgency]` coefficients (§5.5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UrgencyConfig {
+    pub priority: f64,
+    pub due_proximity: f64,
+    pub is_next: f64,
+    pub is_scheduled_today: f64,
+    pub age: f64,
+    pub has_estimate: f64,
+    pub is_blocking: f64,
+    pub is_blocked: f64,
+    pub is_waiting: f64,
+    pub external_assigned: f64,
+    pub tag_coefficients: BTreeMap<String, f64>,
+}
+
+impl Default for UrgencyConfig {
+    fn default() -> Self {
+        Self {
+            priority: 6.0,
+            due_proximity: 12.0,
+            is_next: 4.0,
+            is_scheduled_today: 3.0,
+            age: 2.0,
+            has_estimate: 1.0,
+            is_blocking: 5.0,
+            is_blocked: -5.0,
+            is_waiting: -3.0,
+            external_assigned: 1.5,
+            tag_coefficients: BTreeMap::new(),
+        }
+    }
+}
+
+/// `[workspaces.<slug>]` privacy and display settings (§5.3, §10.2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WorkspaceConfig {
+    /// Workspace kind (`personal`, `company`, `product`, `client`).
+    pub kind: Option<String>,
+    /// Whether AI features may include tasks/events from this workspace.
+    pub ai: Option<bool>,
+    /// Optional AI provider pin (e.g. `"ollama"`).
+    pub ai_provider: Option<String>,
+    /// Accent color name or hex code.
+    pub color: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// home.toml
+// ---------------------------------------------------------------------------
+
+/// Top-level `home.toml` schema (§7.1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HomeConfig {
+    /// Ordered list of Home dashboard pages (`[[page]]`).
+    pub page: Vec<HomePageConfig>,
+}
+
+impl Default for HomeConfig {
+    fn default() -> Self {
+        Self {
+            page: vec![
+                HomePageConfig {
+                    name: "Home".to_owned(),
+                    context: None,
+                    widget: vec![
+                        WidgetConfig::new("brief", 0, 0, 8, 4),
+                        WidgetConfig::new("agenda", 8, 0, 4, 8),
+                        WidgetConfig {
+                            view: Some("Next up".to_owned()),
+                            ..WidgetConfig::new("tasks", 0, 4, 8, 6)
+                        },
+                        WidgetConfig {
+                            since: Some("daily".to_owned()),
+                            ..WidgetConfig::new("github_trending", 0, 10, 6, 6)
+                        },
+                        WidgetConfig {
+                            sources: vec![
+                                "hn:top".to_owned(),
+                                "lobsters:hottest".to_owned(),
+                                "devto:top".to_owned(),
+                            ],
+                            ..WidgetConfig::new("feed", 6, 10, 6, 6)
+                        },
+                    ],
+                },
+                HomePageConfig {
+                    name: "News".to_owned(),
+                    context: None,
+                    widget: vec![
+                        WidgetConfig::new("digest", 0, 0, 12, 4),
+                        WidgetConfig {
+                            sources: vec![
+                                "hn:top".to_owned(),
+                                "lobsters:hottest".to_owned(),
+                                "devto:top".to_owned(),
+                            ],
+                            ..WidgetConfig::new("feed", 0, 4, 6, 8)
+                        },
+                        WidgetConfig::new("oss_news", 6, 4, 6, 8),
+                        WidgetConfig {
+                            since: Some("daily".to_owned()),
+                            ..WidgetConfig::new("github_trending", 0, 12, 12, 6)
+                        },
+                    ],
+                },
+            ],
+        }
+    }
+}
+
+impl HomeConfig {
+    /// Parse `home.toml` content with structured diagnostics and validate it.
+    pub fn parse_toml(content: &str, path: impl Into<String>) -> Result<Self, ConfigError> {
+        let path = path.into();
+        let cfg: Self = parse_toml_with_context(content, &path)?;
+        cfg.validate(&path)?;
+        Ok(cfg)
+    }
+
+    /// Validate widget coordinates on the 12-column grid.
+    pub fn validate(&self, path: &str) -> Result<(), ConfigError> {
+        for (pi, page) in self.page.iter().enumerate() {
+            if page.name.trim().is_empty() {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: format!("page[{pi}].name"),
+                    message: "page name must not be empty".to_owned(),
+                });
+            }
+            for (wi, widget) in page.widget.iter().enumerate() {
+                if widget.w == 0 || widget.h == 0 {
+                    return Err(ConfigError::Validation {
+                        path: path.to_owned(),
+                        field: format!("page[{pi}].widget[{wi}]"),
+                        message: "widget width and height must be greater than 0".to_owned(),
+                    });
+                }
+                if widget.col + widget.w > 12 {
+                    return Err(ConfigError::Validation {
+                        path: path.to_owned(),
+                        field: format!("page[{pi}].widget[{wi}]"),
+                        message: format!(
+                            "widget exceeds 12-column grid (col={} + w={})",
+                            widget.col, widget.w
+                        ),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A single Home page (`[[page]]`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HomePageConfig {
+    /// Display name of the page.
+    pub name: String,
+    /// Optional workspace context bound to this page.
+    pub context: Option<String>,
+    /// Widgets placed on this page (`[[page.widget]]`).
+    pub widget: Vec<WidgetConfig>,
+}
+
+/// A single Home widget entry (`[[page.widget]]`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WidgetConfig {
+    /// Widget type identifier (`brief`, `agenda`, `tasks`, `feed`, `oss_news`, `github_trending`, `digest`, etc.).
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Optional display title override.
+    pub title: Option<String>,
+    /// 0-based grid column (0..12).
+    pub col: u16,
+    /// 0-based grid row.
+    pub row: u16,
+    /// Width in grid columns (1..=12).
+    pub w: u16,
+    /// Height in grid rows.
+    pub h: u16,
+    /// Optional refresh interval override in seconds.
+    pub refresh: Option<u64>,
+    /// Optional saved view name (for `tasks` widget).
+    pub view: Option<String>,
+    /// Optional language filter (for `github_trending` widget).
+    pub language: Vec<String>,
+    /// Optional trending window (`daily`, `weekly`, `monthly`).
+    pub since: Option<String>,
+    /// Optional source list (for `feed` widget).
+    pub sources: Vec<String>,
+}
+
+impl WidgetConfig {
+    /// Construct a widget with basic grid coordinates.
+    pub fn new(kind: impl Into<String>, col: u16, row: u16, w: u16, h: u16) -> Self {
+        Self {
+            kind: kind.into(),
+            col,
+            row,
+            w,
+            h,
+            ..Self::default()
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// keys.toml
+// ---------------------------------------------------------------------------
+
+/// Same-scope keybinding collision detected during validation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyCollision {
+    /// Keymap scope name (e.g. `"global"`, `"lists"`).
+    pub scope: &'static str,
+    /// Conflicting key chord.
+    pub key: String,
+    /// Action names bound to the same key chord.
+    pub actions: Vec<String>,
+}
+
+/// Top-level `keys.toml` schema (§12.4).
+///
+/// Each table maps `action_name -> key_chord` (`""` unbinds the action).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeysConfig {
+    pub global: BTreeMap<String, String>,
+    pub lists: BTreeMap<String, String>,
+    pub today: BTreeMap<String, String>,
+    pub calendar: BTreeMap<String, String>,
+    pub home: BTreeMap<String, String>,
+    pub feeds: BTreeMap<String, String>,
+    pub proposal: BTreeMap<String, String>,
+    pub triage: BTreeMap<String, String>,
+    pub layout_editor: BTreeMap<String, String>,
+}
+
+impl KeysConfig {
+    /// Parse `keys.toml` content with structured diagnostics.
+    pub fn parse_toml(content: &str, path: impl Into<String>) -> Result<Self, ConfigError> {
+        let path = path.into();
+        parse_toml_with_context(content, &path)
+    }
+
+    /// Detect any duplicate non-empty key bindings within the same scope.
+    pub fn find_collisions(&self) -> Vec<KeyCollision> {
+        let scopes: [(&'static str, &BTreeMap<String, String>); 9] = [
+            ("global", &self.global),
+            ("lists", &self.lists),
+            ("today", &self.today),
+            ("calendar", &self.calendar),
+            ("home", &self.home),
+            ("feeds", &self.feeds),
+            ("proposal", &self.proposal),
+            ("triage", &self.triage),
+            ("layout_editor", &self.layout_editor),
+        ];
+
+        let mut collisions = Vec::new();
+        for (scope, map) in scopes {
+            let mut by_key: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+            for (action, key) in map {
+                let trimmed = key.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                by_key.entry(trimmed).or_default().push(action.clone());
+            }
+            for (key, actions) in by_key {
+                if actions.len() > 1 {
+                    collisions.push(KeyCollision {
+                        scope,
+                        key: key.to_owned(),
+                        actions,
+                    });
+                }
+            }
+        }
+        collisions
+    }
+}
+
+// ---------------------------------------------------------------------------
+// feeds.toml
+// ---------------------------------------------------------------------------
+
+/// Top-level `feeds.toml` schema (§7.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedsConfig {
+    /// Interest keywords boosted and badged in merged feeds (default `["ai", "tui"]`).
+    pub interests: Vec<String>,
+    /// Enabled public aggregator presets.
+    pub aggregators: Vec<String>,
+    /// GitHub Trending scraper settings.
+    pub github_trending: GithubTrendingConfig,
+    /// Curated open-source RSS/Atom bundle (`oss_news`).
+    pub oss_news: Vec<FeedSourceConfig>,
+    /// User-added custom RSS/Atom/JSON Feed sources.
+    pub custom: Vec<FeedSourceConfig>,
+    /// Watched GitHub release repositories (`"owner/repo"`).
+    pub releases: Vec<String>,
+    /// Whether the opt-in arXiv preset is enabled (default `false`).
+    pub arxiv_enabled: bool,
+    /// Mute rules (`[[mute]]`).
+    pub mute: Vec<FeedMuteConfig>,
+    /// Refresh intervals, fetch caps, and retention settings.
+    pub refresh: FeedRefreshConfig,
+}
+
+impl Default for FeedsConfig {
+    fn default() -> Self {
+        Self {
+            interests: vec!["ai".to_owned(), "tui".to_owned()],
+            aggregators: vec![
+                "hn:top".to_owned(),
+                "lobsters:hottest".to_owned(),
+                "devto:top".to_owned(),
+            ],
+            github_trending: GithubTrendingConfig::default(),
+            oss_news: vec![
+                FeedSourceConfig::new("This Week in Rust", "https://this-week-in-rust.org/rss.xml"),
+                FeedSourceConfig::new("The Rust Blog", "https://blog.rust-lang.org/feed.xml"),
+                FeedSourceConfig::new("GitHub Blog", "https://github.blog/feed/"),
+                FeedSourceConfig::new("Changelog News", "https://changelog.com/news/feed"),
+                FeedSourceConfig::new("LWN Headlines", "https://lwn.net/headlines/rss"),
+                FeedSourceConfig::new("OpenSSF Blog", "https://openssf.org/feed/"),
+            ],
+            custom: Vec::new(),
+            releases: Vec::new(),
+            arxiv_enabled: false,
+            mute: Vec::new(),
+            refresh: FeedRefreshConfig::default(),
+        }
+    }
+}
+
+impl FeedsConfig {
+    /// Parse `feeds.toml` content with structured diagnostics and validate it.
+    pub fn parse_toml(content: &str, path: impl Into<String>) -> Result<Self, ConfigError> {
+        let path = path.into();
+        let cfg: Self = parse_toml_with_context(content, &path)?;
+        cfg.validate(&path)?;
+        Ok(cfg)
+    }
+
+    /// Validate feed refresh intervals and trending window settings.
+    pub fn validate(&self, path: &str) -> Result<(), ConfigError> {
+        match self.github_trending.since.as_str() {
+            "daily" | "weekly" | "monthly" => {}
+            other => {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: "github_trending.since".to_owned(),
+                    message: format!("expected daily|weekly|monthly, got `{other}`"),
+                });
+            }
+        }
+        if self.refresh.aggregator_minutes < 5 {
+            return Err(ConfigError::Validation {
+                path: path.to_owned(),
+                field: "refresh.aggregator_minutes".to_owned(),
+                message: "must be at least 5 minutes".to_owned(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// `[github_trending]` section of `feeds.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GithubTrendingConfig {
+    pub enabled: bool,
+    pub languages: Vec<String>,
+    pub since: String,
+}
+
+impl Default for GithubTrendingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            languages: Vec::new(),
+            since: "daily".to_owned(),
+        }
+    }
+}
+
+/// A single RSS/Atom/JSON feed source entry.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedSourceConfig {
+    pub name: String,
+    pub url: String,
+    pub enabled: bool,
+    pub refresh_minutes: Option<u64>,
+}
+
+impl FeedSourceConfig {
+    /// Construct an enabled feed source entry.
+    pub fn new(name: impl Into<String>, url: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            url: url.into(),
+            enabled: true,
+            refresh_minutes: None,
+        }
+    }
+}
+
+/// A feed mute rule (`[[mute]]`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedMuteConfig {
+    /// Rule type: `"source"`, `"domain"`, or `"keyword"`.
+    pub kind: String,
+    /// Value matched by the rule.
+    pub value: String,
+}
+
+/// `[refresh]` section of `feeds.toml` (§7.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedRefreshConfig {
+    /// Aggregator refresh interval in minutes when TUI is open (default 15, floor 5).
+    pub aggregator_minutes: u64,
+    /// RSS/Atom & GitHub releases refresh interval in minutes (default 60).
+    pub rss_minutes: u64,
+    /// Daemon-only minimum floor in minutes (default 30).
+    pub daemon_floor_minutes: u64,
+    /// Maximum items ingested per source per poll (default 50).
+    pub max_items_per_poll: usize,
+    /// Retention in days for unsaved items (default 30).
+    pub retention_days: u64,
+    /// Readability cache retention in days for unsaved items (default 7).
+    pub readability_cache_days: u64,
+}
+
+impl Default for FeedRefreshConfig {
+    fn default() -> Self {
+        Self {
+            aggregator_minutes: 15,
+            rss_minutes: 60,
+            daemon_floor_minutes: 30,
+            max_items_per_poll: 50,
+            retention_days: 30,
+            readability_cache_days: 7,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Internal TOML parsing helper with 1-based line/column diagnostics
+// ---------------------------------------------------------------------------
+
+fn parse_toml_with_context<T>(content: &str, path: &str) -> Result<T, ConfigError>
+where
+    T: for<'de> Deserialize<'de>,
+{
+    toml::from_str(content).map_err(|err| {
+        let (line, column) = err
+            .span()
+            .map(|span| byte_offset_to_line_col(content, span.start))
+            .map_or((None, None), |(l, c)| (Some(l), Some(c)));
+
+        ConfigError::Parse {
+            path: path.to_owned(),
+            line,
+            column,
+            message: err.message().to_owned(),
+        }
+    })
+}
+
+fn byte_offset_to_line_col(content: &str, byte_offset: usize) -> (usize, usize) {
+    let clamped = byte_offset.min(content.len());
+    let prefix = &content[..clamped];
+    let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
+    let col = prefix
+        .rfind('\n')
+        .map_or(prefix.chars().count() + 1, |idx| {
+            prefix[idx + 1..].chars().count() + 1
+        });
+    (line, col)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_are_valid() {
+        let config = Config::default();
+        config.validate("config.toml").unwrap();
+        assert_eq!(config.ui.preset, UiPreset::Rail);
+        assert_eq!(config.ui.theme, "dusk");
+        assert!(!config.launch.autostart_tui);
+        assert_eq!(config.ai.provider, "auto");
+        assert_eq!(config.ai.monthly_token_budget, 5_000_000);
+
+        let home = HomeConfig::default();
+        home.validate("home.toml").unwrap();
+        assert_eq!(home.page.len(), 2);
+        assert_eq!(home.page[0].name, "Home");
+        assert_eq!(home.page[1].name, "News");
+
+        let feeds = FeedsConfig::default();
+        feeds.validate("feeds.toml").unwrap();
+        assert_eq!(feeds.interests, vec!["ai", "tui"]);
+        assert_eq!(feeds.oss_news.len(), 6);
+    }
+
+    #[test]
+    fn partial_toml_fills_defaults() {
+        let cfg = Config::parse_toml(
+            r#"
+[ui]
+preset = "cockpit"
+animations = false
+"#,
+            "/tmp/config.toml",
+        )
+        .unwrap();
+
+        assert_eq!(cfg.ui.preset, UiPreset::Cockpit);
+        assert!(!cfg.ui.animations);
+        assert_eq!(cfg.ui.theme, "dusk");
+        assert_eq!(cfg.ai.provider, "auto");
+    }
+
+    #[test]
+    fn invalid_toml_reports_path_and_line() {
+        let bad_toml = "[ui]\npreset = \"rail\"\ntheme = [unclosed\n";
+        let err = Config::parse_toml(bad_toml, "/etc/muster/config.toml").unwrap_err();
+        match &err {
+            ConfigError::Parse { path, line, .. } => {
+                assert_eq!(path, "/etc/muster/config.toml");
+                assert_eq!(*line, Some(3));
+            }
+            other => panic!("expected Parse error, got {other:?}"),
+        }
+        let rendered = err.to_string();
+        assert!(rendered.contains("/etc/muster/config.toml:3:"));
+    }
+
+    #[test]
+    fn validation_catches_bad_values() {
+        let err = Config::parse_toml(
+            r#"
+[ai]
+cache_read_weight = 1.5
+"#,
+            "config.toml",
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Validation { field, .. } if field == "ai.cache_read_weight")
+        );
+
+        let err = FeedsConfig::parse_toml(
+            r#"
+[refresh]
+aggregator_minutes = 2
+"#,
+            "feeds.toml",
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Validation { field, .. } if field == "refresh.aggregator_minutes")
+        );
+    }
+
+    #[test]
+    fn keymap_detects_same_scope_collisions_and_ignores_unbinds() {
+        let keys = KeysConfig::parse_toml(
+            r#"
+[global]
+quit = "q"
+quick_add = "q"
+help = ""
+settings = ""
+"#,
+            "keys.toml",
+        )
+        .unwrap();
+
+        let collisions = keys.find_collisions();
+        assert_eq!(collisions.len(), 1);
+        assert_eq!(collisions[0].scope, "global");
+        assert_eq!(collisions[0].key, "q");
+        assert_eq!(collisions[0].actions, vec!["quick_add", "quit"]);
+    }
+}

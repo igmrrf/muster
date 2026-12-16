@@ -1,0 +1,3 @@
+# Recurrence series with at most one open instance
+
+Recurring tasks are modelled as a hidden series template with materialised task instances linked by `series_id` and skipped/deleted dates recorded as `EXDATE` exceptions. Each series materialises at most one open instance at a time (generating the next on completion or skip, anchored to the RRULE for `fixed` or completion date for `after_completion`), and edits offer "this instance" or "this and following" (splitting the series) without retroactively mutating past completed instances. This prevents overdue pile-ups after time away while keeping historical completions immutable; future occurrences on calendar views can be projected virtually from the template.

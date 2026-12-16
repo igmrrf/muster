@@ -1,0 +1,3 @@
+# Fixed v1 status set and derived-only blocked state
+
+Muster v1 uses a single fixed set of 8 stored statuses (`inbox`, `todo`, `next`, `in_progress`, `waiting`, `someday`, `done`, `cancelled`) across all workspaces, and computes `blocked` strictly as a read-only derived state from open `depends_on` tasks. Human or external blockers use `waiting` with `waiting_on`, avoiding stale manual `blocked` flags that never auto-clear. Per-workspace custom statuses are deferred to keep cross-workspace `@all` queries, Kanban rendering, and Linear/Jira state mapping simple; external providers map their remote states onto Muster's fixed statuses.

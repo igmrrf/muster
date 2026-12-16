@@ -1,0 +1,211 @@
+//! Pure synchronous SQLite storage layer for Muster.
+//!
+//! Strictly free of `tokio` and async runtime dependencies (SPEC §13.1, §13.2, ADR-0005).
+
+pub mod audit;
+pub mod error;
+pub mod housekeeping;
+pub mod migrations;
+pub mod repo;
+pub mod seed;
+
+use std::path::Path;
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use muster_core::{AuditActor, UrgencyConfig};
+use rusqlite::Connection;
+
+pub use audit::UndoToken;
+pub use error::StoreError;
+pub use housekeeping::{AUDIT_LOG_RETENTION_DAYS, TRASH_RETENTION_DAYS};
+pub use migrations::{LATEST_VERSION, MIGRATIONS, Migration};
+pub use repo::BatchTx;
+pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
+pub use repo::categories::CategoriesRepo;
+pub use repo::events::EventsRepo;
+pub use repo::projects::ProjectsRepo;
+pub use repo::saved_views::SavedViewsRepo;
+pub use repo::tags::TagsRepo;
+pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
+pub use repo::time_entries::TimeEntriesRepo;
+pub use repo::workspaces::WorkspacesRepo;
+pub use seed::{DEFAULT_WORKSPACE_SLUG, SeedReport};
+
+/// Synchronous SQLite database handle configured for Muster's WAL runtime model.
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    /// Open (or create) a SQLite database at `path`, configure WAL pragmas, run all pending
+    /// schema migrations, and idempotently seed the default `Personal` workspace and 8 categories.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
+        let mut store = Self::open_unmigrated(path)?;
+        store.migrate()?;
+        store.seed_defaults(Timestamp::now())?;
+        Ok(store)
+    }
+
+    /// Open an in-memory SQLite database, run all pending migrations, and seed defaults.
+    pub fn open_in_memory() -> Result<Self, StoreError> {
+        let mut store = Self::open_in_memory_unmigrated()?;
+        store.migrate()?;
+        store.seed_defaults(Timestamp::now())?;
+        Ok(store)
+    }
+
+    /// Open a SQLite database at `path` with WAL pragmas configured, without running migrations
+    /// or seeding (useful for step-by-step migration tests and fixture DBs).
+    pub fn open_unmigrated(path: impl AsRef<Path>) -> Result<Self, StoreError> {
+        let conn = Connection::open(path)?;
+        configure_pragmas(&conn)?;
+        Ok(Self { conn })
+    }
+
+    /// Open an in-memory SQLite database with pragmas configured, without running migrations
+    /// or seeding.
+    pub fn open_in_memory_unmigrated() -> Result<Self, StoreError> {
+        let conn = Connection::open_in_memory()?;
+        configure_pragmas(&conn)?;
+        Ok(Self { conn })
+    }
+
+    /// Borrow the underlying [`rusqlite::Connection`].
+    #[must_use]
+    pub fn connection(&self) -> &Connection {
+        &self.conn
+    }
+
+    /// Mutably borrow the underlying [`rusqlite::Connection`].
+    #[must_use]
+    pub fn connection_mut(&mut self) -> &mut Connection {
+        &mut self.conn
+    }
+
+    /// Read SQLite's `PRAGMA data_version` counter for multi-process WAL change detection (§13.2).
+    pub fn data_version(&self) -> Result<i64, StoreError> {
+        Ok(self
+            .conn
+            .query_row("PRAGMA data_version;", [], |row| row.get(0))?)
+    }
+
+    /// Read the database's current `PRAGMA user_version` schema version.
+    pub fn user_version(&self) -> Result<i32, StoreError> {
+        migrations::current_user_version(&self.conn)
+    }
+
+    /// Run all pending forward migrations up to [`LATEST_VERSION`].
+    pub fn migrate(&mut self) -> Result<i32, StoreError> {
+        migrations::migrate(&mut self.conn)
+    }
+
+    /// Run pending forward migrations up to `target_version` (inclusive).
+    pub fn migrate_to(&mut self, target_version: i32) -> Result<i32, StoreError> {
+        migrations::migrate_to(&mut self.conn, target_version)
+    }
+
+    /// Idempotently seed the default `Personal` workspace and 8 default categories.
+    pub fn seed_defaults(&mut self, now: Timestamp) -> Result<SeedReport, StoreError> {
+        seed::seed_defaults(&mut self.conn, now)
+    }
+
+    /// Execute one or more repository mutations inside a single SQLite transaction, sharing one
+    /// `AuditLog` batch ID and returning an [`UndoToken`].
+    ///
+    /// If `f` returns `Err`, the SQLite transaction rolls back automatically and neither entity
+    /// writes nor `AuditLog` entries are persisted.
+    pub fn batch<T, F>(
+        &mut self,
+        actor: AuditActor,
+        now: Timestamp,
+        f: F,
+    ) -> Result<(T, UndoToken), StoreError>
+    where
+        F: FnOnce(&mut BatchTx<'_>) -> Result<T, StoreError>,
+    {
+        let mut batch = BatchTx::new(&mut self.conn, actor, now)?;
+        let value = f(&mut batch)?;
+        let batch_id = batch.commit()?;
+        Ok((value, UndoToken::new(batch_id)))
+    }
+
+    /// Undo all mutations recorded under `token` atomically.
+    pub fn undo(
+        &mut self,
+        token: &UndoToken,
+        actor: &AuditActor,
+        now: Timestamp,
+    ) -> Result<usize, StoreError> {
+        audit::undo(&mut self.conn, token, actor, now)
+    }
+
+    /// Redo all mutations recorded under `token` atomically.
+    pub fn redo(
+        &mut self,
+        token: &UndoToken,
+        actor: &AuditActor,
+        now: Timestamp,
+    ) -> Result<usize, StoreError> {
+        audit::redo(&mut self.conn, token, actor, now)
+    }
+
+    /// Hard-purge soft-deleted tasks older than 30 days (leaving `cancelled` tasks untouched).
+    pub fn purge_trash(&mut self, now: Timestamp) -> Result<usize, StoreError> {
+        housekeeping::purge_trash(&mut self.conn, now)
+    }
+
+    /// Prune `audit_log` rows older than 90 days.
+    pub fn prune_audit_log(&mut self, now: Timestamp) -> Result<usize, StoreError> {
+        housekeeping::prune_audit_log(&mut self.conn, now)
+    }
+
+    /// Recompute and persist cached §5.5 urgency scores for all non-deleted tasks.
+    pub fn recompute_urgency(
+        &mut self,
+        now: Timestamp,
+        today: Date,
+        config: &UrgencyConfig,
+    ) -> Result<usize, StoreError> {
+        housekeeping::recompute_urgency(&mut self.conn, now, today, config)
+    }
+
+    /// Load a map of `series_id -> "every:<rrule>"` (or `"every!:<rrule>"`) for display.
+    pub fn list_recurrence_rules(
+        &self,
+    ) -> Result<std::collections::HashMap<muster_core::SeriesId, String>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, mode, rrule FROM recurrence_series;")?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (id_str, mode, rrule) = row?;
+            if let Ok(sid) = muster_core::SeriesId::parse(&id_str) {
+                let prefix = if mode == "after_completion" {
+                    "every!:"
+                } else {
+                    "every:"
+                };
+                out.insert(sid, format!("{prefix}{rrule}"));
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn configure_pragmas(conn: &Connection) -> Result<(), StoreError> {
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA busy_timeout = 5000;
+         PRAGMA foreign_keys = ON;
+         PRAGMA synchronous = NORMAL;",
+    )?;
+    Ok(())
+}

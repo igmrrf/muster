@@ -1,0 +1,3 @@
+# jiff for date/time with Recurrence trait isolating rrule
+
+Muster uses `jiff` as its canonical date, time, and timezone library across `muster-core`, `muster-store`, and `muster-tui` (paired with `interim` using its `jiff_1` feature for natural-language date parsing) rather than `chrono`, because `jiff` provides first-class IANA timezone and DST semantics without silent ambiguity. Because the `rrule` crate (0.14) only speaks `chrono`, it is isolated behind an internal `Recurrence` trait in `muster-core` that converts boundary types to and from `jiff`. This keeps `chrono` out of Muster's public domain model and lets us swap `rrule` for a native `jiff` implementation later without touching callers.

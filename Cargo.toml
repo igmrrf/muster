@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/muster-core",
+    "crates/muster-store",
+    "crates/muster-sync",
+    "crates/muster-feeds",
+    "crates/muster-ai",
+    "crates/muster-daemon",
+    "crates/muster-tui",
+    "crates/muster-cli",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Muster Contributors"]
+repository = "https://github.com/muster-app/muster"
+rust-version = "1.89"
+
+[workspace.dependencies]
+# Internal workspace crates
+muster-core = { path = "crates/muster-core" }
+muster-store = { path = "crates/muster-store" }
+muster-sync = { path = "crates/muster-sync" }
+muster-feeds = { path = "crates/muster-feeds" }
+muster-ai = { path = "crates/muster-ai" }
+muster-daemon = { path = "crates/muster-daemon" }
+muster-tui = { path = "crates/muster-tui" }
+muster-cli = { path = "crates/muster-cli" }
+
+# Pinned key dependencies (SPEC §13.3)
+ratatui = "0.30.2"
+crossterm = "0.29.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal", "io-util"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "jiff"] }
+jiff = { version = "1.1.1", features = ["serde"] }
+interim = { version = "0.2.3", features = ["jiff_1"] }
+feed-rs = "3.1.0"
+octocrab = "0.55.5"
+tui-textarea-2 = "0.14.1"
+
+# Core utilities, serialization, CLI, logging & file watching
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
+toml_edit = "0.25.21"
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+clap_mangen = "0.3.4"
+clap_complete = "4.6.12"
+notify = "8.2.0"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt", "registry"] }
+tracing-appender = "0.2.6"
+ulid = { version = "3.0.0", features = ["serde"] }
+tempfile = "3.27.0"
+proptest = "1.6.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

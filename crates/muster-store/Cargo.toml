@@ -1,0 +1,24 @@
+[package]
+name = "muster-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Synchronous SQLite storage layer for Muster (rusqlite, WAL mode, no tokio)"
+
+[dependencies]
+jiff.workspace = true
+muster-core.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ulid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

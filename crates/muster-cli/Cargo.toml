@@ -1,0 +1,25 @@
+[package]
+name = "muster-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Muster single-binary CLI, TUI launcher, and daemon entry point"
+
+[[bin]]
+name = "muster"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+muster-core.workspace = true
+muster-daemon.workspace = true
+muster-store.workspace = true
+muster-tui.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

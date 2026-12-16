@@ -1,0 +1,264 @@
+//! Tasks list grouping (`ctrl-g`), inline edit prompt state, and relative/input date helpers.
+
+use jiff::civil::{Date, Time};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
+use muster_core::{Task, TaskId};
+
+/// Grouping modes for Tasks list view cycled via `ctrl-g` (SPEC §6.4).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GroupBy {
+    #[default]
+    None,
+    Status,
+    DueBucket,
+    Project,
+    Workspace,
+    Category,
+    Tag,
+}
+
+impl GroupBy {
+    /// Cycle to the next grouping mode.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        match self {
+            Self::None => Self::Status,
+            Self::Status => Self::DueBucket,
+            Self::DueBucket => Self::Project,
+            Self::Project => Self::Workspace,
+            Self::Workspace => Self::Category,
+            Self::Category => Self::Tag,
+            Self::Tag => Self::None,
+        }
+    }
+
+    /// Short display label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Status => "Status",
+            Self::DueBucket => "Due bucket",
+            Self::Project => "Project",
+            Self::Workspace => "Workspace",
+            Self::Category => "Category",
+            Self::Tag => "Tag",
+        }
+    }
+}
+
+/// Kind of inline prompt modal used for fast §6.2 edits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InlinePromptKind {
+    EditTitle,
+    SetDue,
+    SetScheduled,
+    EditTags,
+    MoveWorkspaceProject,
+    SetCategory,
+    SnoozeCustom,
+    SetEstimate,
+    AddSubtask,
+    AddDependency,
+    FilterTasks,
+}
+
+impl InlinePromptKind {
+    #[must_use]
+    pub const fn title(&self) -> &'static str {
+        match self {
+            Self::EditTitle => "Edit Title (e)",
+            Self::SetDue => "Set Due Date (d) - YYYY-MM-DD, tomorrow, +3d, or empty to clear",
+            Self::SetScheduled => "Set Scheduled Date (D) - YYYY-MM-DD, tomorrow, +1d, or empty",
+            Self::EditTags => "Edit Tags (t) - comma or space separated (auto-creates new)",
+            Self::MoveWorkspaceProject => "Move (@workspace +project) (m)",
+            Self::SetCategory => "Set Category (c) - name or empty to clear",
+            Self::SnoozeCustom => "Snooze / Defer Until (zd) - YYYY-MM-DD, tomorrow, +3d",
+            Self::SetEstimate => "Set Estimate (minutes, e.g. 45 or 1h30m, empty to clear)",
+            Self::AddSubtask => "New Subtask Title",
+            Self::AddDependency => "Add Dependency (display ID, e.g. #1 or 1)",
+            Self::FilterTasks => "Filter Tasks (/) - clear to show all",
+        }
+    }
+}
+
+/// State of an inline edit / filter prompt.
+#[derive(Debug, Clone)]
+pub struct InlinePromptState {
+    pub kind: InlinePromptKind,
+    pub target_ids: Vec<TaskId>,
+    pub input: String,
+    pub hint: String,
+}
+
+/// Parse a flexible user date string (`today`, `tomorrow`, `+3d`, `+1w`, `YYYY-MM-DD`) into a [`Date`].
+#[must_use]
+pub fn parse_date_input(raw: &str, today: Date) -> Option<Date> {
+    let s = raw.trim().to_ascii_lowercase();
+    if s.is_empty() {
+        return None;
+    }
+    match s.as_str() {
+        "tod" | "today" => return Some(today),
+        "tom" | "tmr" | "tomorrow" => return today.tomorrow().ok(),
+        "next week" | "1w" | "+1w" => return shift_days(today, 7),
+        "next month" | "1m" | "+1m" => return shift_days(today, 30),
+        _ => {}
+    }
+    if let Some(rest) = s.strip_prefix('+') {
+        if let Some(d_str) = rest.strip_suffix('d')
+            && let Ok(n) = d_str.parse::<i64>()
+        {
+            return shift_days(today, n);
+        }
+        if let Some(w_str) = rest.strip_suffix('w')
+            && let Ok(n) = w_str.parse::<i64>()
+        {
+            return shift_days(today, n * 7);
+        }
+    }
+    s.parse::<Date>().ok()
+}
+
+/// Parse a flexible estimate string (`45`, `45m`, `2h`, `1h30m`) into minutes.
+#[must_use]
+pub fn parse_estimate_input(raw: &str) -> Option<u32> {
+    let s = raw.trim().to_ascii_lowercase();
+    if s.is_empty() {
+        return None;
+    }
+    if let Ok(mins) = s.parse::<u32>() {
+        return Some(mins);
+    }
+    let mut total: u32 = 0;
+    let mut num = String::new();
+    let mut matched = false;
+    for ch in s.chars() {
+        if ch.is_ascii_digit() {
+            num.push(ch);
+        } else if ch == 'h' && !num.is_empty() {
+            total = total.saturating_add(num.parse::<u32>().ok()?.saturating_mul(60));
+            num.clear();
+            matched = true;
+        } else if ch == 'm' && !num.is_empty() {
+            total = total.saturating_add(num.parse::<u32>().ok()?);
+            num.clear();
+            matched = true;
+        } else {
+            return None;
+        }
+    }
+    if !num.is_empty() && matched {
+        total = total.saturating_add(num.parse::<u32>().ok()?);
+    }
+    if matched && total > 0 {
+        Some(total)
+    } else {
+        None
+    }
+}
+
+/// Shift a civil [`Date`] by `days` (positive or negative).
+#[must_use]
+pub fn shift_days(date: Date, days: i64) -> Option<Date> {
+    let mut cur = date;
+    if days >= 0 {
+        for _ in 0..days {
+            cur = cur.tomorrow().ok()?;
+        }
+    } else {
+        for _ in 0..(-days) {
+            cur = cur.yesterday().ok()?;
+        }
+    }
+    Some(cur)
+}
+
+/// Convert a [`Timestamp`] to the local system [`ZonedDateTime`].
+#[must_use]
+pub fn ts_to_local_zoned(ts: Timestamp) -> ZonedDateTime {
+    ZonedDateTime::new(ts, TimeZone::system())
+}
+
+/// Convert a civil [`Date`] + `(hour, minute)` in local timezone to a [`Timestamp`].
+#[must_use]
+pub fn date_time_to_timestamp(date: Date, hour: i8, minute: i8) -> Option<Timestamp> {
+    let time = Time::new(hour, minute, 0, 0).ok()?;
+    TimeZone::system()
+        .to_ambiguous_zoned_datetime(date.to_datetime(time))
+        .compatible()
+        .ok()
+        .map(|z| z.timestamp())
+}
+
+/// Convert a [`Date`] to a local EOD (`17:00`) [`Timestamp`].
+#[must_use]
+pub fn date_to_eod_timestamp(date: Date) -> Option<Timestamp> {
+    date_time_to_timestamp(date, 17, 0)
+}
+
+/// Format a relative due label (`-2d`, `today`, `in 3h`, `tom`, `Dec 20`) and whether it is overdue.
+#[must_use]
+pub fn format_relative_due(task: &Task, now: Timestamp) -> Option<(String, bool)> {
+    let due = task.due_at?;
+    let diff_secs = due.as_second() - now.as_second();
+    let overdue = diff_secs < 0 && task.status.is_open();
+
+    let label = if diff_secs < 0 {
+        let abs = -diff_secs;
+        if abs < 3600 {
+            format!("-{}m", (abs / 60).max(1))
+        } else if abs < 86_400 {
+            format!("-{}h", abs / 3600)
+        } else {
+            format!("-{}d", abs / 86_400)
+        }
+    } else if diff_secs < 3600 {
+        format!("in {}m", (diff_secs / 60).max(1))
+    } else if diff_secs < 86_400 {
+        format!("in {}h", diff_secs / 3600)
+    } else {
+        let days = diff_secs / 86_400;
+        if days == 1 {
+            "tom".to_owned()
+        } else if days <= 7 {
+            format!("in {days}d")
+        } else {
+            let d = ts_to_local_zoned(due).date();
+            format!("{}-{:02}-{:02}", d.year(), d.month(), d.day())
+        }
+    };
+
+    Some((label, overdue))
+}
+
+/// Compute due bucket name for `GroupBy::DueBucket`.
+#[must_use]
+pub fn due_bucket_label(task: &Task, now: Timestamp) -> &'static str {
+    let Some(due) = task.due_at else {
+        return "No Due Date";
+    };
+    let diff_secs = due.as_second() - now.as_second();
+    if diff_secs < 0 && task.status.is_open() {
+        "Overdue"
+    } else if diff_secs < 86_400 {
+        "Due Today"
+    } else if diff_secs < 7 * 86_400 {
+        "This Week"
+    } else {
+        "Later"
+    }
+}
+
+/// Format estimate minutes as `~45m` or `~1h30m`.
+#[must_use]
+pub fn format_estimate(mins: u32) -> String {
+    if mins < 60 {
+        format!("~{mins}m")
+    } else if mins.is_multiple_of(60) {
+        format!("~{}h", mins / 60)
+    } else {
+        format!("~{}h{}m", mins / 60, mins % 60)
+    }
+}

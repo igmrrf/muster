@@ -1,0 +1,30 @@
+[package]
+name = "muster-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Shared runtime services, config loader/watcher, rotating file logging, and scheduler engine for Muster"
+
+[dependencies]
+muster-ai.workspace = true
+muster-core.workspace = true
+muster-feeds.workspace = true
+muster-store.workspace = true
+muster-sync.workspace = true
+notify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

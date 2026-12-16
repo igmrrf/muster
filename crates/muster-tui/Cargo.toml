@@ -1,0 +1,33 @@
+[package]
+name = "muster-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Ratatui terminal interface for Muster"
+
+[dependencies]
+anyhow.workspace = true
+crossterm.workspace = true
+jiff.workspace = true
+muster-core.workspace = true
+muster-daemon.workspace = true
+muster-store.workspace = true
+nucleo-matcher = "0.3.1"
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tachyonfx = "0.25.3"
+tempfile.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tui-textarea-2.workspace = true
+
+[dev-dependencies]
+insta = "1.49.0"
+
+[lints]
+workspace = true

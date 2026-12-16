@@ -1,0 +1,235 @@
+//! Crossterm terminal lifecycle, 60 fps capped Elm event loop, off-thread DB worker wiring,
+//! `$EDITOR` suspend/resume, OSC 52 clipboard output, shell shortcuts, and safe `ctrl-z`
+//! suspend/resume (SPEC §6.2, §11 #16, §12.3, §13.2).
+
+use std::io::{self, Stdout, Write};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, Result};
+use crossterm::event::{self, Event, KeyEventKind};
+use crossterm::execute;
+use crossterm::terminal::{
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+};
+use muster_core::{MusterConfig, MusterPaths};
+use ratatui::Terminal;
+use ratatui::backend::CrosstermBackend;
+
+use crate::db::{DbRequest, DbWorker};
+use crate::editor::{
+    ShellShortcutResult, encode_osc52, open_external_url, run_external_editor, run_shell_shortcut,
+};
+use crate::model::{EffectCmd, Message, Model};
+use crate::motion::MotionEngine;
+use crate::theme::ColorCapability;
+use crate::view;
+
+/// 60 fps frame interval (~16 ms).
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+
+/// Idle poll interval when no animations or pending prefixes are active (keeps idle CPU < 1%).
+const IDLE_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+/// Run the interactive Muster TUI shell.
+pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) -> Result<()> {
+    let color_cap = ColorCapability::detect(no_color_flag || config.config.ui.no_color);
+    let now = Instant::now();
+    let mut model = Model::new(config.clone(), Some(paths.themes_dir()), color_cap, now);
+    let mut motion = MotionEngine::new(config.config.ui.animations);
+
+    let db = DbWorker::spawn_path(paths.db_file())?;
+    db.send(DbRequest::LoadSnapshot);
+
+    install_panic_hook();
+    let mut terminal = enter_terminal()?;
+    let loop_result = run_event_loop(&mut terminal, &mut model, &mut motion, &db);
+    let restore_result = leave_terminal(&mut terminal);
+
+    db.send(DbRequest::Shutdown);
+
+    loop_result?;
+    restore_result?;
+    Ok(())
+}
+
+fn run_event_loop(
+    terminal: &mut Terminal<CrosstermBackend<Stdout>>,
+    model: &mut Model,
+    motion: &mut MotionEngine,
+    db: &DbWorker,
+) -> Result<()> {
+    let mut last_frame = Instant::now();
+
+    loop {
+        let now = Instant::now();
+
+        // Drain off-thread DB responses without blocking the UI thread.
+        for resp in db.drain_responses() {
+            let cmds = model.update(Message::Db(resp), now);
+            handle_effects(terminal, model, motion, db, cmds)?;
+        }
+
+        if model.should_quit {
+            break;
+        }
+
+        // Render only on state change or active animation tick, capped at 60 fps.
+        let elapsed = now.saturating_duration_since(last_frame);
+        let should_render = model.dirty || (motion.is_active() && elapsed >= FRAME_INTERVAL);
+        if should_render && (model.dirty || elapsed >= FRAME_INTERVAL) {
+            terminal.draw(|frame| {
+                let area = frame.area();
+                view::render(frame, model);
+                if motion.is_active() {
+                    motion.process(elapsed, frame.buffer_mut(), area);
+                }
+            })?;
+            model.dirty = false;
+            last_frame = now;
+        }
+
+        // Compute adaptive poll timeout: 16ms during animation, 50ms when idle.
+        let poll_wait = if motion.is_active() || model.pending_prefix.is_some() {
+            FRAME_INTERVAL
+        } else {
+            IDLE_POLL_INTERVAL
+        };
+
+        if event::poll(poll_wait).context("crossterm event poll failed")? {
+            let ev = event::read().context("crossterm event read failed")?;
+            let ev_now = Instant::now();
+            match ev {
+                Event::Key(key) if key.kind == KeyEventKind::Press => {
+                    let cmds = model.update(Message::Key(key), ev_now);
+                    handle_effects(terminal, model, motion, db, cmds)?;
+                }
+                Event::Resize(w, h) => {
+                    let cmds = model.update(Message::Resize(w, h), ev_now);
+                    handle_effects(terminal, model, motion, db, cmds)?;
+                }
+                _ => {}
+            }
+        }
+
+        // Periodic tick for 300ms which-key, toast expiry, and 2s WAL data_version check.
+        let tick_now = Instant::now();
+        let tick_cmds = model.update(Message::Tick(tick_now), tick_now);
+        handle_effects(terminal, model, motion, db, tick_cmds)?;
+
+        if model.should_quit {
+            break;
+        }
+    }
+
+    Ok(())
+}
+
+fn handle_effects(
+    terminal: &mut Terminal<CrosstermBackend<Stdout>>,
+    model: &mut Model,
+    motion: &mut MotionEngine,
+    db: &DbWorker,
+    cmds: Vec<EffectCmd>,
+) -> Result<()> {
+    for cmd in cmds {
+        match cmd {
+            EffectCmd::Db(req) => db.send(req),
+            EffectCmd::TriggerMotion(ev) => {
+                motion.trigger(
+                    model.preset,
+                    ev,
+                    model.theme.tokens.bg,
+                    model.theme.tokens.accent,
+                );
+            }
+            EffectCmd::OpenExternalEditor(task) => {
+                leave_terminal(terminal)?;
+                let res = run_external_editor(&task, None).map_err(|e| e.to_string());
+                reenter_terminal(terminal)?;
+                let follow_up =
+                    model.update(Message::EditorFinished(Box::new(res)), Instant::now());
+                handle_effects(terminal, model, motion, db, follow_up)?;
+            }
+            EffectCmd::RunShellShortcut {
+                slot,
+                command,
+                task,
+            } => {
+                let res = match run_shell_shortcut(slot, &command, &task) {
+                    Ok(r) => r,
+                    Err(e) => ShellShortcutResult {
+                        slot,
+                        success: false,
+                        output: e.to_string(),
+                    },
+                };
+                let follow_up = model.update(Message::ShellFinished(res), Instant::now());
+                handle_effects(terminal, model, motion, db, follow_up)?;
+            }
+            EffectCmd::CopyOsc52(text) => {
+                let seq = encode_osc52(&text);
+                let _ = io::stdout().write_all(seq.as_bytes());
+                let _ = io::stdout().flush();
+            }
+            EffectCmd::OpenUrl(url) => {
+                let _ = open_external_url(&url);
+            }
+            EffectCmd::Suspend => {
+                suspend_terminal(terminal)?;
+                model.dirty = true;
+            }
+            EffectCmd::Quit => {
+                model.should_quit = true;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn enter_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {
+    enable_raw_mode().context("failed to enable raw terminal mode")?;
+    let mut stdout = io::stdout();
+    execute!(stdout, EnterAlternateScreen).context("failed to enter alternate screen")?;
+    let backend = CrosstermBackend::new(stdout);
+    let mut terminal = Terminal::new(backend).context("failed to initialize ratatui terminal")?;
+    terminal.clear().context("failed to clear terminal")?;
+    Ok(terminal)
+}
+
+fn leave_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
+    disable_raw_mode().context("failed to disable raw terminal mode")?;
+    execute!(terminal.backend_mut(), LeaveAlternateScreen)
+        .context("failed to leave alternate screen")?;
+    terminal.show_cursor().context("failed to restore cursor")?;
+    Ok(())
+}
+
+fn reenter_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
+    enable_raw_mode().context("failed to re-enable raw mode after resume")?;
+    execute!(terminal.backend_mut(), EnterAlternateScreen)
+        .context("failed to re-enter alternate screen after resume")?;
+    terminal.clear().context("failed to redraw after resume")?;
+    Ok(())
+}
+
+/// Suspend to the parent shell on `ctrl-z` without using any `unsafe` code.
+fn suspend_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
+    leave_terminal(terminal)?;
+    #[cfg(unix)]
+    {
+        let pid = std::process::id().to_string();
+        let _ = std::process::Command::new("kill")
+            .args(["-TSTP", &pid])
+            .status();
+    }
+    reenter_terminal(terminal)
+}
+
+fn install_panic_hook() {
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = disable_raw_mode();
+        let _ = execute!(io::stdout(), LeaveAlternateScreen);
+        prev(info);
+    }));
+}

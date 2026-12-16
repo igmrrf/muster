@@ -1,0 +1,56 @@
+//! Pure domain types, configuration schemas, XDG path resolution, and secret redaction.
+//!
+//! `muster-core` enforces a strict zero-I/O boundary: no filesystem access, no network
+//! access, and no async runtime dependencies.
+
+pub mod config;
+pub mod entities;
+pub mod error;
+pub mod id;
+pub mod paths;
+pub mod position;
+pub mod quick_add;
+pub mod recurrence;
+pub mod secret;
+pub mod status;
+pub mod task;
+pub mod urgency;
+pub mod workspace;
+
+pub use config::{
+    Config, ConfigError, FeedsConfig, HomeConfig, KeysConfig, MusterConfig, UrgencyConfig,
+};
+pub use entities::{
+    AttachmentKind, AttachmentRef, AuditActor, AuditLog, Category, CategorySeed, Event,
+    EventAttendee, EventStatus, EventTransparency, FeedItem, FeedSource, FeedSourceKind, Habit,
+    JournalEntry, Project, SEEDED_CATEGORIES, SavedView, Summary, SummaryGenerator, SummaryKind,
+    Tag, TaskNote, Template, TimeEntry, TimeEntrySource, ViewLayout,
+};
+pub use error::DomainError;
+pub use id::{
+    AttachmentId, AuditLogId, CategoryId, DisplayId, EventId, FeedItemId, FeedSourceId, HabitId,
+    JournalEntryId, NoteId, ProjectId, SavedViewId, SeriesId, SummaryId, TagId, TaskId, TemplateId,
+    TimeEntryId, WorkspaceId,
+};
+pub use paths::{MusterPaths, PathError};
+pub use position::{
+    DEFAULT_STEP, MIN_GAP, needs_rebalance, position_after, position_before, position_between,
+    position_first, rebalance_positions,
+};
+pub use quick_add::{
+    DEFAULT_EOD_TIME, KnownProject, KnownWorkspace, ParsedQuickAdd, ParsedTag, ParsedTimeBlock,
+    QuickAddContext, QuickAddError, QuickAddWarning, RecurrenceSpec, TokenKind, TokenSpan,
+    UnresolvedEntities, UnresolvedEntity, parse_quick_add,
+};
+pub use recurrence::{Recurrence, RecurrenceMode, RecurrenceSeries};
+pub use secret::SecretString;
+pub use status::{TaskStatus, is_blocked, is_blocked_by_statuses, open_task_ids};
+pub use task::{Energy, ExternalRef, Priority, Task};
+pub use urgency::{
+    AGE_SATURATION_DAYS, DUE_PROXIMITY_HORIZON_DAYS, UrgencyBreakdown, UrgencyContext, age_norm,
+    blocking_task_ids, compute_urgency, due_proximity,
+};
+pub use workspace::{
+    Context, DaySchedule, LinkedAccountRef, ResolvedWorkspaceSettings, TimeWindow, Weekday,
+    WorkHours, Workspace, WorkspaceKind, validate_slug, validate_workspace_hierarchy,
+};

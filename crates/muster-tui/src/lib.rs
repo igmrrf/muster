@@ -1,0 +1,60 @@
+//! Ratatui terminal interface for Muster.
+//!
+//! Implements the Elm architecture (`Model` -> `Message` -> `update` -> `view`),
+//! 4-layer scoped keymap engine, token-based themes, 3 UI presets (`rail`, `bento`, `cockpit`),
+//! preset-tuned `tachyonfx` motion, floating Quick-add modal, editable Detail pane,
+//! `$EDITOR` round-trip, shell shortcuts, unlimited AuditLog undo/redo, and off-thread SQLite
+//! worker (SPEC §4, §6.1, §6.2, §12, §13.2).
+
+pub mod db;
+pub mod detail;
+pub mod editor;
+pub mod icons;
+pub mod keymap;
+pub mod model;
+pub mod motion;
+pub mod quick_add;
+pub mod runtime;
+pub mod tasks_state;
+pub mod theme;
+pub mod view;
+
+use anyhow::Result;
+use muster_core::{MusterConfig, MusterPaths};
+use tracing::info;
+
+pub use db::{DbRequest, DbResponse, DbWorker, QuickAddSubmission, StoreSnapshot};
+pub use detail::{DetailField, DetailState};
+pub use editor::{
+    ShellShortcutResult, apply_task_frontmatter, encode_osc52, format_yank_line, open_external_url,
+    run_external_editor, run_shell_shortcut, serialize_task_frontmatter,
+};
+pub use icons::Glyphs;
+pub use keymap::{Action, DispatchContext, DispatchOutcome, KeyChord, KeyScope, KeyStroke, Keymap};
+pub use model::{
+    ContextSwitcherState, EffectCmd, FocusPane, HelpState, Message, Model, Overlay, PaletteCommand,
+    PaletteItem, PaletteState, PendingPrefix, Screen, Toast, ToastLevel, UndoEntry,
+    WHICH_KEY_DELAY,
+};
+pub use motion::{MotionEngine, MotionEvent};
+pub use quick_add::{
+    AutocompleteItem, AutocompleteKind, PendingEntityConfirm, QuickAddSaveMode, QuickAddState,
+};
+pub use tasks_state::{
+    GroupBy, InlinePromptKind, InlinePromptState, due_bucket_label, format_estimate,
+    format_relative_due, parse_date_input, parse_estimate_input,
+};
+pub use theme::{BUILTIN_THEMES, ColorCapability, Theme, ThemeTokens};
+pub use view::Breakpoint;
+
+/// Launch the interactive Muster TUI shell.
+pub fn run(config: &MusterConfig, paths: &MusterPaths, no_color: bool) -> Result<()> {
+    info!(
+        preset = ?config.config.ui.preset,
+        theme = %config.config.ui.theme,
+        icons = ?config.config.ui.icons,
+        no_color,
+        "starting muster TUI"
+    );
+    runtime::run_tui(config, paths, no_color)
+}

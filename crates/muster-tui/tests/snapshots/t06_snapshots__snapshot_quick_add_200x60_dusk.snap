@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t06_snapshots.rs
+expression: "render_buf(&m, 200, 60)"
+---
+ Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Tasks (4)                                                                                               Detail                                                              
+ 2 Today                  │▍ ◐ Ship webhook retry backoff  in 2h ~45m [GH]                                                         #1 Ship webhook retry backoff                                        
+ 3 Inbox                  │    @acme · #1 · +Payments API · #backend · #review · in_progress                                                                                                            
+ 4 Tasks                  │▌ ⊘ Deploy database migration  -1d                                                                      Status:    ◐ in_progress                                             
+ 5 Calendar               │    @acme · #2 · +Payments API · blocked                                                                Priority:  high                                                      
+ 6 Feeds                  │▎ ● Renew domain certificates                                                                           Workspace: @acme                                                     
+ 7 Review                 │    @personal · #3 · +Home Admin · done                                                                 Project:   +Payments API                                             
+ , Settings               │  ○ Add unit tests for jitter                                                                           Category:  ^Technical                                                
+                          │    @acme · #4 · +Payments API · todo                                                                   Due:       2026-12-15T11:12:00Z (in 2h)                              
+ WORKSPACES               │                                                                                                        Scheduled: -                                                         
+──────────────────────────│                                                                                                        Estimate:  ~45m                                                      
+ ◉ All                    │                                                                                                        Tags:      #backend #review                                          
+ ● Personal               │                                                                                                        Urgency:   15.4 (press i for breakdown)                              
+ ● Acme Corp              │                                                                                                        External:  github acme/api#482 (https://github.com/acme/api/pull/482)
+                          │                                                                                                        [o open]                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Goal                                                               
+                          │                                                                                                          • Exponential backoff                                              
+                          │                                                                                                          • Dead-letter queue                                                
+                          │                                    ╭ Quick-Add ─────────────────────────────────────────────────────────────╮                                                               
+                          │                                    │+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│ks (1) [a add]:                                                
+                          │                                    │────────────────────────────────────────────────────────────────────────│ Add unit tests for jitter                                     
+                          │                                    │Title: Audit webhook retries                                            │                                                               
+                          │                                    │[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │encies (0):                                                    
+                          │                                    │+new]                                                                   │e)                                                             
+                          │                                    │                                                                        │                                                               
+                          │                                    │                                                                        │                                                               
+                          │                                    │                                                                        │                                                               
+                          │                                    │                                                                        │                                                               
+                          │                                    │                                                                        │                                                               
+                          │                                    │                                                                        │                                                               
+                          │                                    │                                                                        │                                                               
+                          │                                    │enter save  S-enter +detail  C-enter +next  tab complete  esc close     │                                                               
+                          │                                    ╰────────────────────────────────────────────────────────────────────────╯                                                               
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
