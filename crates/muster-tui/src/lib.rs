@@ -17,10 +17,12 @@ pub mod keymap;
 pub mod mac_shortcut;
 pub mod model;
 pub mod motion;
+pub mod onboarding;
 pub mod opener;
 pub mod quick_add;
 pub mod recurrence_ui;
 pub mod runtime;
+pub mod shell_setup;
 pub mod task_views;
 pub mod tasks_state;
 pub mod theme;
@@ -34,7 +36,10 @@ use tracing::info;
 pub use calendar_state::{
     BlockRef, CalendarData, CalendarUi, CalendarView, HitMap, TimelineBlock, TodayBucket,
 };
-pub use db::{DbRequest, DbResponse, DbWorker, NewBlockKind, QuickAddSubmission, StoreSnapshot};
+pub use db::{
+    DbRequest, DbResponse, DbWorker, NewBlockKind, QuickAddSubmission, StoreSnapshot,
+    apply_status_transition, persist_quick_add,
+};
 pub use detail::{DetailField, DetailState};
 pub use editor::{
     ShellShortcutResult, apply_task_frontmatter, encode_osc52, format_yank_line, open_external_url,

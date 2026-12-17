@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 1/4 · ● Appearance - ○ - ○ - ○                              
+                                                                                
+ Pick a look                                                                    
+ > Preset < rail >  rail / bento / cockpit                                      
+   Theme  < light >  2/9                                                        
+   Icons  < unicode >  nerd / unicode / ascii                                   
+   Sample ○ todo  ◎ next  ◐ doing  ◷ waiting  ● done                            
+   Boxes or blanks above? Switch Icons to unicode or ascii.                     
+                                                                                
+ ┌ Live preview ──────────────────────────────────────────────────────────────┐ 
+ │ M   │ Tasks                             ◉ All · ⟳ local · Mon 15 Dec 09:00 │ 
+ │─────│──────────────────────────────────────────────────────────────────────│ 
+ │ 1 ⌂ │ Tasks (4)                                                            │ 
+ │ 2 ☀ │▍ ◐ Learn Muster shortcuts                                            │ 
+ │ 3 ◇ │    @personal · #1 · in_progress                                      │ 
+ │ 4 ☑ │▎ ◎ Plan the week                                                     │ 
+ │ 5 ▦ │    @personal · #2 · next                                             │ 
+ │ 6 ▤ │  ○ Review open pull requests                                         │ 
+ │ 7 ◈ │    @personal · #3 · todo                                             │ 
+ │ , ⚙ │▏ ◇ Book dentist                                                      │ 
+ │     │──────────────────────────────────────────────────────────────────────│ 
+ │     │4 open · 1 inbox                            ctrl-k cmd  ? help  q quit│ 
+ └────────────────────────────────────────────────────────────────────────────┘ 
+ j/k row  h/l change  enter next  esc skip setup

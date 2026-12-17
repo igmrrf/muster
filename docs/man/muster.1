@@ -4,13 +4,20 @@
 .SH NAME
 muster \- Terminal\-first personal command centre for tasks, calendar, summaries, and feeds
 .SH SYNOPSIS
-\fBmuster\fR [\fB\-\-no\-color\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIsubcommands\fR]
+\fBmuster\fR [\fB\-\-no\-color\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIsubcommands\fR]
 .SH DESCRIPTION
 Muster is a local\-first terminal command centre uniting tasks, calendar, summaries, and curated news/work feeds.
+.PP
+Run `muster` with no arguments to open the TUI (the first run shows a 4\-step setup wizard). Local commands open SQLite directly and never block on the wizard: the first command silently creates muster.db (Personal workspace) and default config.toml / feeds.toml / home.toml.
+.PP
+Exit codes: 0 ok, 1 user error (bad arguments, unknown entity, invalid query), 2 not found (unknown task id), 3 sync/network error. With \-\-json, errors are printed as a JSON object {"error": {...}} on stdout.
 .SH OPTIONS
 .TP
 \fB\-\-no\-color\fR
 Disable coloured output (also honours NO_COLOR)
+.TP
+\fB\-\-json\fR
+Output machine\-readable JSON (errors become {"error": {...}} objects)
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -20,63 +27,65 @@ Print version
 .SH SUBCOMMANDS
 .TP
 muster\-launch(1)
-Open the configured terminal application running Muster
+Open the configured terminal application running Muster ([launch] terminal_app / terminal_args)
 .TP
 muster\-add(1)
-Capture a task using quick\-add syntax
+Capture a task using quick\-add syntax; prints the new task id
 .TP
 muster\-ls(1)
-List tasks matching an optional query
+List tasks matching an optional query (default: open tasks by urgency)
 .TP
 muster\-today(1)
-Print today\*(Aqs agenda and scheduled tasks
+Print today\*(Aqs agenda as a single status\-bar line (full buckets with \-\-json)
 .TP
 muster\-next(1)
-Print the single highest\-urgency next task
+Print the single highest\-urgency next task as one line
 .TP
 muster\-done(1)
-Mark one or more tasks as done
+Mark one or more tasks as done (ids like 12 or #12)
 .TP
 muster\-start(1)
-Start working on a task and begin its timer
+Start working on a task: sets it in progress and starts its timer (auto\-stops any other)
 .TP
 muster\-stop(1)
-Stop the active task timer
+Stop the running task timer (no\-op when none is running)
 .TP
 muster\-edit(1)
-Edit a task in $EDITOR with front\-matter
+Edit a task in $VISUAL / $EDITOR with YAML front\-matter
 .TP
 muster\-plan(1)
-Run the deterministic planner (optionally with AI assistance)
+Run the deterministic planner (optionally with AI assistance). Not available in this build
 .TP
 muster\-summary(1)
-Generate a daily, weekly, or standup summary
+Generate a daily, weekly, or standup summary from local data (template mode)
 .TP
 muster\-cal(1)
-Print calendar agenda
+Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week
 .TP
 muster\-feed(1)
-Print feed headlines
+Print feed headlines. Not available in this build
 .TP
 muster\-sync(1)
-Force external provider sync or inspect sync health
+Force external provider sync or inspect sync health. Not available in this build
 .TP
 muster\-daemon(1)
-Manage the optional background daemon
+Manage the optional background daemon. Not available in this build
 .TP
 muster\-auth(1)
-Configure or inspect integration and AI credentials
+Configure or inspect integration and AI credentials. Not available in this build
 .TP
 muster\-doctor(1)
-Run read\-only environment, config, SQLite, and integration diagnostics
+Read\-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)
 .TP
 muster\-init(1)
-Run first\-run onboarding wizard (or headless `\-\-defaults` bootstrap)
+Run the first\-run setup wizard (or headless `\-\-defaults` bootstrap); idempotent
 .TP
 muster\-completions(1)
-Print or install shell completions for `muster` (and `mr` when available)
+Print or install shell completions for `muster` (and `mr` when it is free)
 .TP
 muster\-help(1)
 Print this message or the help of the given subcommand(s)
+.SH EXTRA
+Alias: install `mr` as a shorter name with `muster init` or `muster completions <shell> \-\-install` (never overrides an existing `mr`).
 .SH VERSION
 v0.1.0

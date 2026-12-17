@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 3/4 · ✓ Appearance - ✓ Workspaces - ● Shell & setup - ○ First task                                  
+                                                                                                                        
+ Shell alias & completions                                                                                              
+   Shell zsh   rc ~/.zshrc                                                                                              
+   `mr` is free                                                                                                         
+ > --no-shell: rc files will not be touched                                                                             
+   [ ] Background daemon (mr daemon install) - optional, TUI works standalone                                           
+                                                                                                                        
+ Detected (passive, nothing is sent anywhere)                                                                           
+   ANTHROPIC_API_KEY ready  OPENAI_API_KEY -                                                                            
+   gh CLI ready   Full auth later: Settings (,) or `muster auth <provider>`                                             
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+ j/k row  space toggle  enter next  shift-tab back  esc skip setup

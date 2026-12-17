@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 1/4 | [x] Appearance - [ ] Workspaces - [ ] Shell & setup - [ ] First task                          
+                                                                                                                        
+ Pick a look                                                                                                            
+ > Preset < bento >  rail / bento / cockpit                                                                             
+   Theme  < dusk >  1/9                                                                                                 
+   Icons  < ascii >  nerd / unicode / ascii                                                                             
+   Sample o todo  > next  * doing  ~ waiting  x done                                                                    
+   Boxes or blanks above? Switch Icons to unicode or ascii.                                                             
+                                                                                                                        
+ ┌ Live preview ──────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
+ │+ Muster | Mon 15 Dec 09:00 | @ All | ~ local ---------------------------------------------------------------------+│ 
+ │| 1 Home   2 Today   3 Inbox(1)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                           |│ 
+ │+------------------------------------------------------------------------------------------------------------------+│ 
+ │+ Tasks (4) -------------------------------------------------------------------------------------------------------+│ 
+ │| * Learn Muster shortcuts  @personal !3                                                                           |│ 
+ │| > Plan the week  @personal !2                                                                                    |│ 
+ │| o Review open pull requests  @personal                                                                           |│ 
+ │| ? Book dentist  @personal !1                                                                                     |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │|                                                                                                                  |│ 
+ │+------------------------------------------------------------------------------------------------------------------+│ 
+ │4 open | 1 inbox                                                                     @ ctx ctrl-k cmd ? help q quit │ 
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ j/k row  h/l change  enter next  esc skip setup

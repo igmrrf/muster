@@ -16,6 +16,7 @@ _muster() {
     local context curcontext="$curcontext" state line
     _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \
@@ -31,18 +32,22 @@ _muster() {
         case $line[1] in
             (launch)
 _arguments "${_arguments_options[@]}" : \
+'--dry-run[Print the command that would be run instead of opening a terminal window]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (add)
 _arguments "${_arguments_options[@]}" : \
-'--provider=[Override AI provider for this call]:PROVIDER:_default' \
-'--model=[Override AI model for this call]:MODEL:_default' \
-'--ai[Use AI fallback for natural-language parsing]' \
+'--provider=[Override AI provider for this call (requires --ai)]:PROVIDER:_default' \
+'--model=[Override AI model for this call (requires --ai)]:MODEL:_default' \
+'--create[Create unknown +project / @workspace / ^category instead of failing]' \
+'--ai[Use AI fallback for natural-language parsing (not available in this build)]' \
 '--preview[Preview parsed fields without saving]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':text -- Quick-add task text (e.g. "Ship release @acme +v1 #ops tomorrow !3"):_default' \
@@ -50,25 +55,25 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (ls)
 _arguments "${_arguments_options[@]}" : \
-'--json[Output machine-readable JSON]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
-'::query -- Filter query expression:_default' \
+'::query -- Filter query expression (SPEC §6.5):_default' \
 && ret=0
 ;;
 (today)
 _arguments "${_arguments_options[@]}" : \
-'--json[Output machine-readable JSON]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (next)
 _arguments "${_arguments_options[@]}" : \
-'--json[Output machine-readable JSON]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -76,6 +81,7 @@ _arguments "${_arguments_options[@]}" : \
 (done)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '*::ids -- Task IDs to complete:_default' \
@@ -84,6 +90,7 @@ _arguments "${_arguments_options[@]}" : \
 (start)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':id -- Task ID to start:_default' \
@@ -92,6 +99,7 @@ _arguments "${_arguments_options[@]}" : \
 (stop)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -99,6 +107,7 @@ _arguments "${_arguments_options[@]}" : \
 (edit)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':id -- Task ID to edit:_default' \
@@ -109,37 +118,40 @@ _arguments "${_arguments_options[@]}" : \
 '--day=[Target date (YYYY-MM-DD)]:DAY:_default' \
 '--week[Plan across the full week]' \
 '--apply[Apply the generated proposal to the calendar]' \
-'--json[Output machine-readable JSON]' \
 '--ai[Enable AI plan re-roll]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (summary)
 _arguments "${_arguments_options[@]}" : \
-'--daily[Generate a daily summary]' \
-'--weekly[Generate a weekly summary]' \
-'--standup[Generate a standup summary]' \
-'--json[Output machine-readable JSON]' \
+'--daily[Summarise today (default)]' \
+'--weekly[Summarise the current week]' \
+'--standup[Yesterday / today / blockers standup format]' \
+'--no-ai[Use the deterministic template (default; no AI, no network)]' \
+'--ai[Use AI summarisation (not available in this build)]' \
+'--copy[Copy the summary text to the clipboard (pbcopy, or \$MUSTER_COPY_COMMAND)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (cal)
 _arguments "${_arguments_options[@]}" : \
-'--week[Show the full week]' \
-'--json[Output machine-readable JSON]' \
+'--week[Show the full week (Monday-Sunday)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (feed)
 _arguments "${_arguments_options[@]}" : \
-'--json[Output machine-readable JSON]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::source -- Optional feed source filter:_default' \
@@ -150,6 +162,7 @@ _arguments "${_arguments_options[@]}" : \
 '--full[Perform a full reconciliation]' \
 '--status[Inspect sync and outbox status]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::provider -- Optional provider name:_default' \
@@ -158,6 +171,7 @@ _arguments "${_arguments_options[@]}" : \
 (daemon)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::action -- Action\: install, start, stop, or status:_default' \
@@ -166,6 +180,7 @@ _arguments "${_arguments_options[@]}" : \
 (auth)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::provider -- Provider name or `status`:_default' \
@@ -174,6 +189,7 @@ _arguments "${_arguments_options[@]}" : \
 (doctor)
 _arguments "${_arguments_options[@]}" : \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -182,16 +198,18 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--defaults[Run headlessly and write safe defaults]' \
 '--no-shell[Skip shell alias and completion setup]' \
-'--force[Overwrite existing config files after backing them up to \`*.bak\`]' \
+'--force[Rewrite existing config files after backing them up to \`*.bak\`]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (completions)
 _arguments "${_arguments_options[@]}" : \
-'--install[Install into the shell configuration]' \
+'--install[Install into the shell rc (conflict-aware; never overrides an existing \`mr\`)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':shell -- Target shell:(zsh bash fish)' \
@@ -301,25 +319,25 @@ esac
 (( $+functions[_muster_commands] )) ||
 _muster_commands() {
     local commands; commands=(
-'launch:Open the configured terminal application running Muster' \
-'add:Capture a task using quick-add syntax' \
-'ls:List tasks matching an optional query' \
-'today:Print today'\''s agenda and scheduled tasks' \
-'next:Print the single highest-urgency next task' \
-'done:Mark one or more tasks as done' \
-'start:Start working on a task and begin its timer' \
-'stop:Stop the active task timer' \
-'edit:Edit a task in \$EDITOR with front-matter' \
-'plan:Run the deterministic planner (optionally with AI assistance)' \
-'summary:Generate a daily, weekly, or standup summary' \
-'cal:Print calendar agenda' \
-'feed:Print feed headlines' \
-'sync:Force external provider sync or inspect sync health' \
-'daemon:Manage the optional background daemon' \
-'auth:Configure or inspect integration and AI credentials' \
-'doctor:Run read-only environment, config, SQLite, and integration diagnostics' \
-'init:Run first-run onboarding wizard (or headless \`--defaults\` bootstrap)' \
-'completions:Print or install shell completions for \`muster\` (and \`mr\` when available)' \
+'launch:Open the configured terminal application running Muster (\[launch\] terminal_app / terminal_args)' \
+'add:Capture a task using quick-add syntax; prints the new task id' \
+'ls:List tasks matching an optional query (default\: open tasks by urgency)' \
+'today:Print today'\''s agenda as a single status-bar line (full buckets with --json)' \
+'next:Print the single highest-urgency next task as one line' \
+'done:Mark one or more tasks as done (ids like 12 or #12)' \
+'start:Start working on a task\: sets it in progress and starts its timer (auto-stops any other)' \
+'stop:Stop the running task timer (no-op when none is running)' \
+'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
+'plan:Run the deterministic planner (optionally with AI assistance). Not available in this build' \
+'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
+'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
+'feed:Print feed headlines. Not available in this build' \
+'sync:Force external provider sync or inspect sync health. Not available in this build' \
+'daemon:Manage the optional background daemon. Not available in this build' \
+'auth:Configure or inspect integration and AI credentials. Not available in this build' \
+'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)' \
+'init:Run the first-run setup wizard (or headless \`--defaults\` bootstrap); idempotent' \
+'completions:Print or install shell completions for \`muster\` (and \`mr\` when it is free)' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'muster commands' commands "$@"
@@ -372,25 +390,25 @@ _muster__subcmd__feed_commands() {
 (( $+functions[_muster__subcmd__help_commands] )) ||
 _muster__subcmd__help_commands() {
     local commands; commands=(
-'launch:Open the configured terminal application running Muster' \
-'add:Capture a task using quick-add syntax' \
-'ls:List tasks matching an optional query' \
-'today:Print today'\''s agenda and scheduled tasks' \
-'next:Print the single highest-urgency next task' \
-'done:Mark one or more tasks as done' \
-'start:Start working on a task and begin its timer' \
-'stop:Stop the active task timer' \
-'edit:Edit a task in \$EDITOR with front-matter' \
-'plan:Run the deterministic planner (optionally with AI assistance)' \
-'summary:Generate a daily, weekly, or standup summary' \
-'cal:Print calendar agenda' \
-'feed:Print feed headlines' \
-'sync:Force external provider sync or inspect sync health' \
-'daemon:Manage the optional background daemon' \
-'auth:Configure or inspect integration and AI credentials' \
-'doctor:Run read-only environment, config, SQLite, and integration diagnostics' \
-'init:Run first-run onboarding wizard (or headless \`--defaults\` bootstrap)' \
-'completions:Print or install shell completions for \`muster\` (and \`mr\` when available)' \
+'launch:Open the configured terminal application running Muster (\[launch\] terminal_app / terminal_args)' \
+'add:Capture a task using quick-add syntax; prints the new task id' \
+'ls:List tasks matching an optional query (default\: open tasks by urgency)' \
+'today:Print today'\''s agenda as a single status-bar line (full buckets with --json)' \
+'next:Print the single highest-urgency next task as one line' \
+'done:Mark one or more tasks as done (ids like 12 or #12)' \
+'start:Start working on a task\: sets it in progress and starts its timer (auto-stops any other)' \
+'stop:Stop the running task timer (no-op when none is running)' \
+'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
+'plan:Run the deterministic planner (optionally with AI assistance). Not available in this build' \
+'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
+'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
+'feed:Print feed headlines. Not available in this build' \
+'sync:Force external provider sync or inspect sync health. Not available in this build' \
+'daemon:Manage the optional background daemon. Not available in this build' \
+'auth:Configure or inspect integration and AI credentials. Not available in this build' \
+'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)' \
+'init:Run the first-run setup wizard (or headless \`--defaults\` bootstrap); idempotent' \
+'completions:Print or install shell completions for \`muster\` (and \`mr\` when it is free)' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'muster help commands' commands "$@"

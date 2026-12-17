@@ -744,10 +744,37 @@ pub(crate) fn today_local() -> jiff::civil::Date {
 
 fn create_from_quick_add(store: &mut Store, sub: QuickAddSubmission) -> Result<DbResponse> {
     let now = Timestamp::now();
-    let parsed = sub.parsed;
     let open_detail = sub.open_detail;
+    let (created_task, undo_token) = persist_quick_add(store, &sub, now)?;
 
-    let (created_task, undo_token) = store.batch(AuditActor::User, now, |batch| {
+    let _ = store.recompute_urgency(now, today_local(), &sub.urgency_config);
+    let snapshot = load_snapshot(store)?;
+    let summary = format!(
+        "Added #{} {}",
+        created_task.display_id.get(),
+        created_task.title
+    );
+
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: Some(created_task.id),
+        open_detail,
+    })
+}
+
+/// Persist a parsed Quick-add capture in one audited transaction (resolving or creating the
+/// workspace / project / category per the submission's confirm flags, auto-creating tags, and
+/// materialising recurring captures as a series + first instance). Shared by the TUI worker and
+/// the synchronous `mr add` CLI path (SPEC §6.1, §13.2).
+pub fn persist_quick_add(
+    store: &mut Store,
+    sub: &QuickAddSubmission,
+    now: Timestamp,
+) -> Result<(Task, UndoToken)> {
+    let parsed = &sub.parsed;
+    let result = store.batch(AuditActor::User, now, |batch| {
         // 1. Resolve or create workspace
         let ws = if let Some(existing) = WorkspacesRepo::get_by_slug(batch.tx(), &parsed.workspace)?
         {
@@ -871,22 +898,7 @@ fn create_from_quick_add(store: &mut Store, sub: QuickAddSubmission) -> Result<D
             TasksRepo::create(batch, input)
         }
     })?;
-
-    let _ = store.recompute_urgency(now, today_local(), &sub.urgency_config);
-    let snapshot = load_snapshot(store)?;
-    let summary = format!(
-        "Added #{} {}",
-        created_task.display_id.get(),
-        created_task.title
-    );
-
-    Ok(DbResponse::MutationApplied {
-        snapshot,
-        undo_token,
-        summary,
-        created_task_id: Some(created_task.id),
-        open_detail,
-    })
+    Ok(result)
 }
 
 fn update_tasks(
@@ -921,11 +933,30 @@ fn transition_status(
     urgency_config: &UrgencyConfig,
 ) -> Result<DbResponse> {
     let now = Timestamp::now();
+    let (next_dates, undo_token) = apply_status_transition(store, &task_ids, target, now)?;
+    let summary = match next_dates.as_slice() {
+        [] => summary,
+        [Some(d)] => format!("{summary} - next {d}"),
+        many => format!("{summary} - {} next instance(s)", many.len()),
+    };
+    mutation_response(store, now, urgency_config, undo_token, summary)
+}
+
+/// Transition `task_ids` to `target` in one audited batch with the §5.4 / §6.7 rules shared by the
+/// TUI and the `mr done` CLI path: completing a recurring instance materialises exactly one next
+/// instance, reopening detaches conflicting series instances, cancelling ends the series.
+/// Returns the next-instance dates (one per completed recurring instance) and the undo token.
+pub fn apply_status_transition(
+    store: &mut Store,
+    task_ids: &[TaskId],
+    target: TaskStatus,
+    now: Timestamp,
+) -> Result<(Vec<Option<jiff::civil::Date>>, UndoToken)> {
     let today = today_local();
     let tz = local_tz();
-    let (next_dates, undo_token) = store.batch(AuditActor::User, now, |batch| {
+    let result = store.batch(AuditActor::User, now, |batch| {
         let mut next_dates: Vec<Option<jiff::civil::Date>> = Vec::new();
-        for id in &task_ids {
+        for id in task_ids {
             if let Some(task) = TasksRepo::get(batch.tx(), *id)? {
                 if task.status == target {
                     continue;
@@ -959,12 +990,7 @@ fn transition_status(
         }
         Ok(next_dates)
     })?;
-    let summary = match next_dates.as_slice() {
-        [] => summary,
-        [Some(d)] => format!("{summary} - next {d}"),
-        many => format!("{summary} - {} next instance(s)", many.len()),
-    };
-    mutation_response(store, now, urgency_config, undo_token, summary)
+    Ok(result)
 }
 
 fn toggle_in_progress(
