@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t07_snapshots.rs
+expression: "render_buf(& m, 120, 40)"
+---
+ Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (11) [Tree]                                                                               
+ 2 Today              │▾ +Payments API  (2)                                                                             
+ 3 Inbox (2)          │  ▾ ◐ Ship webhook retry backoff  #1 in 2h                                                       
+ 4 Tasks              │    ▸ ○ Add unit tests for jitter  #4 [+1]                                                       
+ 5 Calendar           │    ⊘ Deploy database migration  #2 -1d                                                          
+ 6 Feeds              │▾ +Home Admin  (2)                                                                               
+ 7 Review             │    ● Renew domain certificates  #3                                                              
+ , Settings           │    ◷ Waiting on vendor quote  #11                                                               
+                      │▾ No project  (5)                                                                                
+ WORKSPACES           │    ◐ Review PR 482  #6                                                                          
+──────────────────────│    ◐ Pair on onboarding flow  #7                                                                
+ ◉ All                │    ◎ Draft Q1 roadmap  #8                                                                       
+ ● Personal           │    ◇ Call the bank about card  #9                                                               
+ ● Acme Corp          │    ◇ Idea: weekly review template  #10                                                          
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │10 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit

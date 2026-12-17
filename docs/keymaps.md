@@ -19,10 +19,10 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `1`–`7` | Switch screens (Home, Today, Inbox, Tasks, Calendar, Feeds, Review) |
 | `tab` / `shift-tab` | Cycle focused panes |
 | `ctrl-b` | Collapse / expand left navigation rail (`rail` preset) |
-| `ctrl-k` / `:` | Open command palette (`nucleo` fuzzy search) |
+| `ctrl-k` / `:` | Open command palette (`nucleo` fuzzy search); type `/words` for global FTS5 search over tasks, events, and feed items |
 | `a` | Context-aware quick-add |
 | `A` | Bare quick-add |
-| `/` | Filter current view |
+| `/` | Live filter using the query language ([`queries.md`](queries.md)); malformed queries show an inline error |
 | `?` | Help overlay |
 | `,` | Settings |
 | `@` / `gc` | Switch workspace context |
@@ -37,6 +37,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `Q` | Quit immediately |
 | `ctrl-z` | Suspend to shell |
 | `gg` / `gt` / `gi` / `gp` / `gw` / `gd` / `gr` / `gc` | Go-to: top / today / inbox / projects / workspace / date / review / context |
+| `gv` | Go to saved views / smart lists (palette pre-filtered to `View:`) |
 
 ### Lists (`[lists]`) — Tasks, Inbox list, Today task pane
 
@@ -58,7 +59,8 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `zt` / `zw` / `zm` / `zd` | Snooze: tomorrow / next week / next month / custom date |
 | `za` / `zo` / `zc` | Toggle / open / close folds (Tree view) |
 | `v` / `V` | Visual select / select all |
-| `J` / `K` (`H` / `L`) | Reorder items (move across board columns) |
+| `J` / `K` (`H` / `L`) | Reorder items in List layout (Board: move the card to the previous / next status column, undoable) |
+| `w` | Cycle Tasks layout: List → Board → Tree |
 | `y` | Yank task (OSC 52 clipboard) |
 | `o` | Open external URL |
 | `#` | Soft-delete task (with undo toast) |
@@ -67,6 +69,30 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `i` | Show urgency score breakdown |
 | `B` | AI task breakdown |
 | `!1`–`!9` | Run configured shell shortcuts (`MR_TASK_ID`, `MR_TASK_URL`) |
+
+### Tasks Layouts (`w` on Tasks)
+
+**Board** — Kanban columns `INBOX`, `TODO`, `NEXT`, `IN PROGRESS`, `WAITING`, `DONE` (someday / cancelled are hidden). Optional WIP limits come from `[board] wip_limits` in `config.toml` (default `in_progress = 3`); an exceeded column header turns amber and shows `WIP!`.
+
+| Key | Action |
+|-----|--------|
+| `h` / `l` (or `←` / `→`) | Focus previous / next column |
+| `j` / `k` | Move within the column |
+| `H` / `L` | Move the card (or visual selection) to the previous / next status column — persisted and undoable with `u` |
+| `enter` | Open task detail |
+| mouse | Click a card to select it; drag it onto another column to change its status (best-effort) |
+
+**Tree** — project → task → subtask outline; three levels are expanded by default and deeper levels start folded (`[+N]`).
+
+| Key | Action |
+|-----|--------|
+| `za` | Toggle the fold under the cursor (on a leaf: its parent) |
+| `zo` | Open the fold under the cursor |
+| `zc` | Close the fold under the cursor (on a leaf: its parent, cursor jumps to it) |
+
+### Saved Views & Smart Lists (command palette)
+
+`gv` (or `ctrl-k` then `View:`) lists the 11 built-in smart lists — **Next up**, **Today**, **Overdue**, **This week**, **Waiting**, **Someday**, **No due date**, **Quick wins**, **Low energy**, **Assigned to me (external)**, **Recently completed** — plus your saved views. Palette actions: `View: Save current filter as view...` (captures the active view, the `/` filter, and the layout), `View: Edit active view query...`, `View: Rename active view...`, `View: Delete active view` (custom views only; undo with `u`), and `Layout: List / Board / Tree`. `esc` on the Tasks list clears the `/` filter first, then the active view.
 
 ### Quick-Add Modal (`a` context-aware / `A` bare)
 
@@ -158,8 +184,11 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 
 ### Inbox Triage (`[triage]`, modal via `T` on Inbox)
 
+The Inbox screen (`3`) uses the standard list bindings; `T` (`[triage] enter`) starts one-at-a-time Triage mode. Every action is persisted immediately and can be undone with `u` (the restored item becomes the current card again). When the inbox is empty an "Inbox zero" celebration is shown.
+
 | Key | Action |
 |-----|--------|
+| `T` | Enter Triage mode (Inbox screen) |
 | `t` | Move to `todo` |
 | `n` | Move to `next` |
 | `s` | Move to `someday` |
@@ -167,6 +196,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `m` | Move workspace / project |
 | `#` | Delete |
 | `→` | Skip item |
+| `u` | Undo last action |
 | `esc` | Exit triage |
 
 ### Layout Editor (`[layout_editor]`, modal via `e` on Home)
@@ -188,6 +218,10 @@ scramble = "" # empty string unbinds the action
 
 [lists]
 mark_done = "x"
+cycle_layout = "w"
+
+[triage]
+enter = "T"
 ```
 
 Same-scope collisions are validated on startup; conflicting keys emit a warning toast and fall back to their default bindings. See `man 5 muster-keys` for the man-page reference.

@@ -92,7 +92,7 @@ pub struct TaskFilter {
     pub only_deleted: bool,
 }
 
-const TASK_SELECT_COLS: &str = "
+pub(crate) const TASK_SELECT_COLS: &str = "
     t.id, t.short_id, t.title, t.description, t.status, t.priority,
     t.workspace_id, t.project_id, t.category_id,
     t.due_at, t.due_has_time, t.scheduled_for, t.start_at, t.end_at,
@@ -162,7 +162,7 @@ fn replace_task_deps(
     Ok(())
 }
 
-fn map_task_row(conn: &Connection, row: &rusqlite::Row<'_>) -> Result<Task, StoreError> {
+pub(crate) fn map_task_row(conn: &Connection, row: &rusqlite::Row<'_>) -> Result<Task, StoreError> {
     let id_str: String = row.get(0)?;
     let short_id_raw: i64 = row.get(1)?;
     let short_id = u64::try_from(short_id_raw).map_err(|_| StoreError::InvalidData {

@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t07_snapshots.rs
+expression: "render_buf(& m, 200, 60)"
+---
+ Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Tasks (11) [Tree]                                                                                       Detail                                                              
+ 2 Today                  │▾ +Payments API  (2)                                                                                    #4 Add unit tests for jitter                                         
+ 3 Inbox (2)              │  ▾ ◐ Ship webhook retry backoff  #1 in 2h                                                                                                                                   
+ 4 Tasks                  │    ▸ ○ Add unit tests for jitter  #4 [+1]                                                              Status:    ○ todo                                                    
+ 5 Calendar               │    ⊘ Deploy database migration  #2 -1d                                                                 Priority:  none                                                      
+ 6 Feeds                  │▾ +Home Admin  (2)                                                                                      Workspace: @acme                                                     
+ 7 Review                 │    ● Renew domain certificates  #3                                                                     Project:   +Payments API                                             
+ , Settings               │    ◷ Waiting on vendor quote  #11                                                                      Category:  -                                                         
+                          │▾ No project  (5)                                                                                       Due:       -                                                         
+ WORKSPACES               │    ◐ Review PR 482  #6                                                                                 Scheduled: -                                                         
+──────────────────────────│    ◐ Pair on onboarding flow  #7                                                                       Estimate:  -                                                         
+ ◉ All                    │    ◎ Draft Q1 roadmap  #8                                                                              Tags:      -                                                         
+ ● Personal               │    ◇ Call the bank about card  #9                                                                      Urgency:   0.0 (press i for breakdown)                               
+ ● Acme Corp              │    ◇ Idea: weekly review template  #10                                                                                                                                      
+                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          (empty)                                                            
+                          │                                                                                                                                                                             
+                          │                                                                                                        Subtasks (1) [a add]:                                                
+                          │                                                                                                          ○ #5 Write jitter property test                                    
+                          │                                                                                                                                                                             
+                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          (none)                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │10 open · 2 inbox                                                                                                                                  ctrl-k cmd  ? help  q quit

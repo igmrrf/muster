@@ -180,15 +180,22 @@ fn ac1_step_by_step_migration_idempotent_and_preserves_data() {
     let v = apply_migrations(store.connection_mut(), &step_migrations, None).unwrap();
     assert_eq!(v, 2);
 
-    // Step 4: opening a v2 DB against a binary that only knows v1 returns UnsupportedSchemaVersion.
+    // Step 4: opening a DB newer than this binary returns UnsupportedSchemaVersion.
+    let newer = LATEST_VERSION + 1;
+    store
+        .connection()
+        .pragma_update(None, "user_version", newer)
+        .unwrap();
     let err = store.migrate().unwrap_err();
     assert!(matches!(
         err,
-        StoreError::UnsupportedSchemaVersion {
-            current: 2,
-            latest: 1
-        }
+        StoreError::UnsupportedSchemaVersion { current, latest }
+            if current == newer && latest == LATEST_VERSION
     ));
+    store
+        .connection()
+        .pragma_update(None, "user_version", 2)
+        .unwrap();
 
     // Step 5: a failing migration rolls back cleanly without advancing user_version.
     let failing = [

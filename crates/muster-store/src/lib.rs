@@ -6,6 +6,7 @@ pub mod audit;
 pub mod error;
 pub mod housekeeping;
 pub mod migrations;
+pub mod query;
 pub mod repo;
 pub mod seed;
 
@@ -20,6 +21,10 @@ pub use audit::UndoToken;
 pub use error::StoreError;
 pub use housekeeping::{AUDIT_LOG_RETENTION_DAYS, TRASH_RETENTION_DAYS};
 pub use migrations::{LATEST_VERSION, MIGRATIONS, Migration};
+pub use query::{
+    CompiledQuery, QueryClock, QueryOptions, SearchHit, SearchKind, compile_task_query,
+    fts5_all_terms, fts5_phrase, global_search, query_tasks,
+};
 pub use repo::BatchTx;
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::categories::CategoriesRepo;

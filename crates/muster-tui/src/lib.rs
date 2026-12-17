@@ -15,6 +15,7 @@ pub mod model;
 pub mod motion;
 pub mod quick_add;
 pub mod runtime;
+pub mod task_views;
 pub mod tasks_state;
 pub mod theme;
 pub mod view;
@@ -39,6 +40,10 @@ pub use model::{
 pub use motion::{MotionEngine, MotionEvent};
 pub use quick_add::{
     AutocompleteItem, AutocompleteKind, PendingEntityConfirm, QuickAddSaveMode, QuickAddState,
+};
+pub use task_views::{
+    BOARD_COLUMNS, BoardState, FoldMode, TREE_DEFAULT_LEVELS, TaskLayout, TaskViewState, TreeKey,
+    TreeRow, TreeRowKind, TriageState,
 };
 pub use tasks_state::{
     GroupBy, InlinePromptKind, InlinePromptState, due_bucket_label, format_estimate,

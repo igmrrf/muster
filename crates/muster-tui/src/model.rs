@@ -5,16 +5,16 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 use jiff::Timestamp;
 use muster_core::config::{IconSet, UiPreset};
 use muster_core::{
-    Category, CategoryId, Context, DisplayId, MusterConfig, Priority, Project, ProjectId, SeriesId,
-    Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyBreakdown, UrgencyContext, Workspace,
-    blocking_task_ids, compute_urgency, is_blocked, open_task_ids, position_between,
-    rebalance_positions,
+    Category, CategoryId, Context, DisplayId, MusterConfig, Priority, Project, ProjectId,
+    SavedViewId, SeriesId, Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyBreakdown,
+    UrgencyContext, Workspace, blocking_task_ids, compute_urgency, is_blocked, open_task_ids,
+    position_between, rebalance_positions,
 };
-use muster_store::UndoToken;
+use muster_store::{SearchHit, UndoToken};
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config as MatcherConfig, Matcher, Utf32Str};
 
@@ -25,6 +25,7 @@ use crate::icons::Glyphs;
 use crate::keymap::{Action, DispatchContext, DispatchOutcome, KeyScope, Keymap};
 use crate::motion::MotionEvent;
 use crate::quick_add::{AutocompleteKind, QuickAddSaveMode, QuickAddState};
+use crate::task_views::{TaskLayout, TaskViewState};
 use crate::tasks_state::{
     GroupBy, InlinePromptKind, InlinePromptState, date_time_to_timestamp, date_to_eod_timestamp,
     due_bucket_label, parse_date_input, parse_estimate_input, shift_days, ts_to_local_zoned,
@@ -187,6 +188,16 @@ pub enum PaletteCommand {
     OpenHelp,
     RefreshNow,
     QuitPrompt,
+    // Ticket 07: saved views / smart lists, layouts, and global FTS5 search.
+    ApplyView(SavedViewId),
+    ClearView,
+    SetLayout(TaskLayout),
+    SaveViewPrompt,
+    EditViewPrompt,
+    RenameViewPrompt,
+    DeleteActiveView,
+    StartSearch,
+    OpenSearchHit(Box<SearchHit>),
 }
 
 /// One searchable item in the Command Palette (`ctrl-k` / `:`).
@@ -205,11 +216,34 @@ pub struct PaletteState {
     pub selected: usize,
     pub items: Vec<PaletteItem>,
     pub filtered: Vec<usize>,
+    /// Global FTS5 search results shown while `query` starts with `/`.
+    pub search_items: Vec<PaletteItem>,
 }
 
 impl PaletteState {
+    /// Whether the palette is in global-search mode (`/words`).
+    #[must_use]
+    pub fn in_search_mode(&self) -> bool {
+        self.query.starts_with('/')
+    }
+
+    /// Items currently being listed (search hits in search mode, commands otherwise).
+    #[must_use]
+    pub fn active_items(&self) -> &[PaletteItem] {
+        if self.in_search_mode() {
+            &self.search_items
+        } else {
+            &self.items
+        }
+    }
+
     /// Re-filter `items` using `nucleo-matcher` fuzzy matching against `query`.
     pub fn refilter(&mut self) {
+        if self.in_search_mode() {
+            self.filtered = (0..self.search_items.len()).collect();
+            self.selected = self.selected.min(self.filtered.len().saturating_sub(1));
+            return;
+        }
         if self.query.trim().is_empty() {
             self.filtered = (0..self.items.len()).collect();
             self.selected = self.selected.min(self.filtered.len().saturating_sub(1));
@@ -238,7 +272,7 @@ impl PaletteState {
     #[must_use]
     pub fn current_item(&self) -> Option<&PaletteItem> {
         let idx = *self.filtered.get(self.selected)?;
-        self.items.get(idx)
+        self.active_items().get(idx)
     }
 }
 
@@ -296,6 +330,8 @@ pub enum Message {
     Db(DbResponse),
     EditorFinished(Box<Result<Task, String>>),
     ShellFinished(ShellShortcutResult),
+    /// Mouse input (best-effort Board click / drag, wheel scroll).
+    Mouse(MouseEvent),
 }
 
 /// Complete Elm application state for Muster TUI.
@@ -330,6 +366,8 @@ pub struct Model {
     pub visual_selected: HashSet<TaskId>,
     pub detail: Option<DetailState>,
     pub last_yanked: Option<String>,
+    /// Query filter, saved views, layouts, triage, and search state (Ticket 07).
+    pub views: TaskViewState,
 
     // Session undo / redo stacks (unlimited within session, backed by AuditLog)
     pub undo_stack: Vec<UndoEntry>,
@@ -399,6 +437,7 @@ impl Model {
             visual_selected: HashSet::new(),
             detail: None,
             last_yanked: None,
+            views: TaskViewState::default(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             active_context: Context::All,
@@ -466,6 +505,13 @@ impl Model {
     /// Return the active [`DispatchContext`] for 4-layer keymap resolution.
     #[must_use]
     pub fn dispatch_context(&self) -> DispatchContext {
+        if self.triage_active() {
+            return DispatchContext {
+                modal: Some(KeyScope::Triage),
+                focused_pane: None,
+                screen: None,
+            };
+        }
         let focused_pane = if self.focus == FocusPane::Primary && self.screen.has_list_pane() {
             Some(KeyScope::Lists)
         } else {
@@ -505,8 +551,7 @@ impl Model {
     #[must_use]
     pub fn visible_tasks(&self) -> Vec<&Task> {
         let now = self.now_timestamp();
-        let filter_q = self.text_filter.trim().to_ascii_lowercase();
-        let mut out: Vec<&Task> = self
+        let out: Vec<&Task> = self
             .tasks
             .iter()
             .filter(|t| {
@@ -533,22 +578,11 @@ impl Model {
                 {
                     return false;
                 }
-                if !filter_q.is_empty() {
-                    let in_title = t.title.to_ascii_lowercase().contains(&filter_q);
-                    let in_desc = t.description.to_ascii_lowercase().contains(&filter_q);
-                    if !in_title && !in_desc {
-                        return false;
-                    }
-                }
                 true
             })
             .collect();
-        out.sort_by(|a, b| {
-            a.position
-                .total_cmp(&b.position)
-                .then_with(|| a.display_id.cmp(&b.display_id))
-        });
-        out
+        // §6.5 query filter (`/` + active saved view) and view sort order.
+        self.apply_query_and_sort(out)
     }
 
     /// Group `visible_tasks()` according to `self.group_by` (`ctrl-g`).
@@ -599,6 +633,9 @@ impl Model {
     /// Currently selected task in the active list view.
     #[must_use]
     pub fn selected_task(&self) -> Option<&Task> {
+        if let Some(pick) = self.layout_selected_task() {
+            return pick;
+        }
         self.ordered_visible_tasks()
             .get(self.selected_index)
             .copied()
@@ -789,6 +826,7 @@ impl Model {
         }
         self.screen = target;
         self.selected_index = 0;
+        self.views.triage = None;
         self.visual_mode = false;
         self.visual_selected.clear();
         if target != Screen::Tasks {
@@ -810,6 +848,7 @@ impl Model {
             Message::Tick(ts) => self.handle_tick(ts),
             Message::Db(resp) => self.handle_db(resp, now),
             Message::Key(key) => self.handle_key(key, now),
+            Message::Mouse(ev) => self.handle_mouse(ev, now),
             Message::EditorFinished(res) => match *res {
                 Ok(updated) => {
                     let summary = format!("Edited #{} in $EDITOR", updated.display_id.get());
@@ -900,13 +939,7 @@ impl Model {
 
                 let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
                 if let Some(tid) = created_task_id {
-                    if let Some(idx) = self
-                        .ordered_visible_tasks()
-                        .iter()
-                        .position(|t| t.id == tid)
-                    {
-                        self.selected_index = idx;
-                    }
+                    self.select_task(tid);
                     if open_detail && let Some(task) = self.task_by_id(tid).cloned() {
                         self.screen = Screen::Tasks;
                         self.detail = Some(DetailState::for_task(&task));
@@ -962,7 +995,12 @@ impl Model {
                 }
                 vec![EffectCmd::Quit]
             }
+            DbResponse::SearchResults { seq, hits } => {
+                self.apply_search_results(seq, hits);
+                Vec::new()
+            }
             DbResponse::Error(err) => {
+                self.views.pending_view_name = None;
                 self.push_toast(ToastLevel::Error, format!("DB error: {err}"), now);
                 Vec::new()
             }
@@ -979,8 +1017,9 @@ impl Model {
         self.recurrence_rules = snap.recurrence_rules;
         self.running_timer = snap.running_timer;
         self.data_version = snap.data_version;
+        self.after_snapshot(snap.saved_views);
 
-        let max_idx = self.ordered_visible_tasks().len().saturating_sub(1);
+        let max_idx = self.cursor_len().saturating_sub(1);
         self.selected_index = self.selected_index.min(max_idx);
         let max_proj = self.visible_projects().len().saturating_sub(1);
         self.project_selected_index = self.project_selected_index.min(max_proj);
@@ -1090,6 +1129,37 @@ impl Model {
             }
         }
 
+        // Inbox screen: `[triage] enter` (`T`) starts Triage mode unless a list binding claims it.
+        if prefix.is_none() && self.screen == Screen::Inbox && !self.triage_active() {
+            let triage_ctx = DispatchContext {
+                modal: Some(KeyScope::Triage),
+                focused_pane: None,
+                screen: None,
+            };
+            let enters = matches!(
+                self.keymap.dispatch(triage_ctx, None, key),
+                DispatchOutcome::Action(Action::EnterTriage, KeyScope::Triage)
+            );
+            let claimed = matches!(
+                self.keymap.dispatch(ctx, None, key),
+                DispatchOutcome::Action(_, scope) if scope != KeyScope::Global
+            );
+            if enters && !claimed {
+                return self.enter_triage(now);
+            }
+        }
+
+        // Board layout: `l` / `→` move between columns (`enter` still opens detail).
+        if prefix.is_none()
+            && self.focus == FocusPane::Primary
+            && self.layout_active(TaskLayout::Board)
+            && key.modifiers.is_empty()
+            && matches!(key.code, KeyCode::Char('l') | KeyCode::Right)
+        {
+            self.board_focus_column(1);
+            return Vec::new();
+        }
+
         match self.keymap.dispatch(ctx, prefix, key) {
             DispatchOutcome::Prefix(ch) => {
                 self.pending_prefix = Some(PendingPrefix {
@@ -1115,6 +1185,9 @@ impl Model {
     }
 
     fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+        if let Some(cmds) = self.execute_view_action(action, now) {
+            return cmds;
+        }
         match action {
             Action::ScreenHome => self.navigate_to(Screen::Home),
             Action::ScreenToday | Action::GoToday => self.navigate_to(Screen::Today),
@@ -2234,6 +2307,9 @@ impl Model {
                     state.query.pop();
                     state.refilter();
                     self.dirty = true;
+                    if let Some(text) = state.query.strip_prefix('/').map(str::to_owned) {
+                        return self.request_global_search(&text);
+                    }
                     Vec::new()
                 }
                 KeyCode::Enter => {
@@ -2253,6 +2329,9 @@ impl Model {
                     state.query.push(c);
                     state.refilter();
                     self.dirty = true;
+                    if let Some(text) = state.query.strip_prefix('/').map(str::to_owned) {
+                        return self.request_global_search(&text);
+                    }
                     Vec::new()
                 }
                 _ => Vec::new(),
@@ -2470,17 +2549,30 @@ impl Model {
 
         match key.code {
             KeyCode::Esc => {
+                if prompt.kind == InlinePromptKind::FilterTasks
+                    && let Some(before) = self.views.filter_before_prompt.take()
+                {
+                    self.set_filter_text(&before);
+                }
                 self.overlay = Overlay::None;
                 self.dirty = true;
                 Vec::new()
             }
             KeyCode::Backspace => {
                 prompt.input.pop();
+                self.live_filter_update(&mut prompt);
                 self.overlay = Overlay::InlinePrompt(prompt);
                 self.dirty = true;
                 Vec::new()
             }
             KeyCode::Enter => {
+                if prompt.kind == InlinePromptKind::FilterTasks && self.views.filter_error.is_some()
+                {
+                    // Malformed query: keep the prompt open with the inline error.
+                    self.overlay = Overlay::InlinePrompt(prompt);
+                    self.dirty = true;
+                    return Vec::new();
+                }
                 self.overlay = Overlay::None;
                 self.dirty = true;
                 self.submit_inline_prompt(prompt, now)
@@ -2490,6 +2582,7 @@ impl Model {
                     && !key.modifiers.contains(KeyModifiers::ALT) =>
             {
                 prompt.input.push(c);
+                self.live_filter_update(&mut prompt);
                 self.overlay = Overlay::InlinePrompt(prompt);
                 self.dirty = true;
                 Vec::new()
@@ -2508,10 +2601,16 @@ impl Model {
 
         match prompt.kind {
             InlinePromptKind::FilterTasks => {
-                self.text_filter = raw;
+                self.views.filter_before_prompt = None;
+                self.set_filter_text(&raw);
                 self.selected_index = 0;
                 self.dirty = true;
                 Vec::new()
+            }
+            InlinePromptKind::SaveView
+            | InlinePromptKind::EditViewQuery
+            | InlinePromptKind::RenameView => {
+                self.submit_view_prompt(&prompt, now).unwrap_or_default()
             }
             InlinePromptKind::EditTitle => {
                 if raw.is_empty() {
@@ -2812,6 +2911,33 @@ impl Model {
             PaletteCommand::OpenHelp => self.execute_action(Action::OpenHelp, now),
             PaletteCommand::RefreshNow => self.execute_action(Action::RefreshNow, now),
             PaletteCommand::QuitPrompt => self.execute_action(Action::QuitPrompt, now),
+            PaletteCommand::ApplyView(id) => self.apply_view(id, now),
+            PaletteCommand::ClearView => self.clear_view(now),
+            PaletteCommand::SetLayout(layout) => {
+                if self.screen != Screen::Tasks {
+                    self.navigate_to(Screen::Tasks);
+                }
+                self.set_layout(layout, now)
+            }
+            PaletteCommand::SaveViewPrompt => {
+                self.open_view_prompt(InlinePromptKind::SaveView, now)
+            }
+            PaletteCommand::EditViewPrompt => {
+                self.open_view_prompt(InlinePromptKind::EditViewQuery, now)
+            }
+            PaletteCommand::RenameViewPrompt => {
+                self.open_view_prompt(InlinePromptKind::RenameView, now)
+            }
+            PaletteCommand::DeleteActiveView => self.delete_active_view(now),
+            PaletteCommand::StartSearch => {
+                let mut state = self.build_palette_state();
+                state.query = "/".to_owned();
+                state.refilter();
+                self.overlay = Overlay::CommandPalette(state);
+                self.dirty = true;
+                Vec::new()
+            }
+            PaletteCommand::OpenSearchHit(hit) => self.open_search_hit(&hit, now),
         }
     }
 
@@ -2821,7 +2947,7 @@ impl Model {
         filter_contexts(&self.workspaces, query)
     }
 
-    fn build_palette_state(&self) -> PaletteState {
+    pub(crate) fn build_palette_state(&self) -> PaletteState {
         let mut items = Vec::new();
         for screen in [
             Screen::Home,
@@ -2916,11 +3042,14 @@ impl Model {
             command: PaletteCommand::QuitPrompt,
         });
 
+        items.extend(self.view_palette_items());
+
         let mut state = PaletteState {
             query: String::new(),
             selected: 0,
             items,
             filtered: Vec::new(),
+            search_items: Vec::new(),
         };
         state.refilter();
         state

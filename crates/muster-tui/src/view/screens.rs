@@ -13,6 +13,7 @@ use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table, Wrap};
 
 use crate::detail::DetailField;
 use crate::model::{FocusPane, Model, Screen};
+use crate::task_views::TaskLayout;
 use crate::tasks_state::{GroupBy, format_estimate, format_relative_due};
 use crate::view::Breakpoint;
 
@@ -250,23 +251,39 @@ fn render_today(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint
 }
 
 fn render_inbox(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
-    let block = panel_block(
-        model,
-        format!("Inbox ({})", model.inbox_count()),
-        model.focus == FocusPane::Primary,
-    );
+    let mut title = format!("Inbox ({})", model.inbox_count());
+    if model.triage_active() {
+        title.push_str(" - Triage");
+    } else if model.inbox_count() > 0 && !model.show_trash {
+        title.push_str(" - T triage");
+    }
+    if !model.text_filter.is_empty() {
+        title.push_str(&format!(" [/{}]", model.text_filter));
+    }
+    let block = panel_block(model, title, model.focus == FocusPane::Primary);
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    render_task_list(frame, model, inner, bp);
+    if model.triage_active() {
+        crate::view::triage::render_triage(frame, model, inner);
+    } else if !model.show_trash && model.text_filter.is_empty() && model.inbox_count() == 0 {
+        crate::view::triage::render_inbox_zero(frame, model, inner);
+    } else {
+        render_task_list(frame, model, inner, bp);
+    }
 }
 
 fn render_tasks(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let count = model.ordered_visible_tasks().len();
     let mut title = if model.show_trash {
         format!("Trash ({count}) [r restore, X exit]")
+    } else if let Some(view) = model.active_view() {
+        format!("{} ({count})", view.name)
     } else {
         format!("Tasks ({count})")
     };
+    if !model.show_trash && model.views.layout != TaskLayout::List {
+        title.push_str(&format!(" [{}]", model.views.layout.label()));
+    }
     if let Some(pid) = model.project_filter {
         title.push_str(&format!(" +{}", model.project_name(pid)));
     }
@@ -276,11 +293,17 @@ fn render_tasks(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint
     if !model.text_filter.is_empty() {
         title.push_str(&format!(" [/{}]", model.text_filter));
     }
+    if model.views.filter_error.is_some() {
+        // The list shows the filter from before `/` while the text is invalid.
+        title.push_str(" [query error: previous filter]");
+    }
     if !model.visual_selected.is_empty() {
         title.push_str(&format!(" [VISUAL {}]", model.visual_selected.len()));
     }
 
-    if bp == Breakpoint::Wide {
+    // The Board uses the full width until a detail pane is opened.
+    let board_full = model.layout_active(TaskLayout::Board) && model.detail.is_none();
+    if bp == Breakpoint::Wide && !board_full {
         let cols = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
@@ -288,17 +311,28 @@ fn render_tasks(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint
         let list_block = panel_block(model, title, model.focus == FocusPane::Primary);
         let inner = list_block.inner(cols[0]);
         frame.render_widget(list_block, cols[0]);
-        render_task_list(frame, model, inner, bp);
+        render_tasks_body(frame, model, inner, bp);
         render_task_detail_pane(frame, model, cols[1], model.focus == FocusPane::Secondary);
     } else {
         let list_block = panel_block(model, title, model.focus == FocusPane::Primary);
         let inner = list_block.inner(area);
         frame.render_widget(list_block, area);
-        render_task_list(frame, model, inner, bp);
+        render_tasks_body(frame, model, inner, bp);
     }
 }
 
 /// Projects screen (`gp`) grouped by workspace with task counts, progress bars, and drill-down.
+/// Render the Tasks screen body in the active layout (List / Board / Tree, SPEC §6.4).
+fn render_tasks_body(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
+    if model.layout_active(TaskLayout::Board) {
+        crate::view::board::render_board(frame, model, area);
+    } else if model.layout_active(TaskLayout::Tree) {
+        crate::view::tree::render_tree(frame, model, area);
+    } else {
+        render_task_list(frame, model, area, bp);
+    }
+}
+
 fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let projects = model.visible_projects();
     let block = panel_block(
@@ -1154,7 +1188,11 @@ fn render_placeholder(
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
-fn status_color_style(model: &Model, status: TaskStatus, blocked: bool) -> ratatui::style::Style {
+pub(crate) fn status_color_style(
+    model: &Model,
+    status: TaskStatus,
+    blocked: bool,
+) -> ratatui::style::Style {
     if blocked && status.is_open() {
         return model.theme.danger_style();
     }
@@ -1168,7 +1206,7 @@ fn status_color_style(model: &Model, status: TaskStatus, blocked: bool) -> ratat
     }
 }
 
-fn priority_style(model: &Model, priority: Priority) -> ratatui::style::Style {
+pub(crate) fn priority_style(model: &Model, priority: Priority) -> ratatui::style::Style {
     match priority {
         Priority::Urgent => model.theme.danger_style(),
         Priority::High => model.theme.warn_style(),

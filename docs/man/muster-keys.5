@@ -29,13 +29,13 @@ Switch screens (Home, Today, Inbox, Tasks, Calendar, Feeds, Review).
 Cycle focused panes / toggle left navigation rail.
 .TP
 .B ctrl-k / :
-Open command palette (fuzzy search).
+Open command palette (fuzzy search); type /words for global FTS5 search over tasks, events and feed items.
 .TP
 .B a / A
 Context-aware quick-add / bare quick-add.
 .TP
 .B / / ? / , / @ (or gc) / b
-Filter / help / settings / switch context / Daily Brief.
+Live query filter (see QUERY LANGUAGE) / help / settings / switch context / Daily Brief.
 .TP
 .B R / u / ctrl-r / f / ctrl-s
 Sync & refresh now / undo / redo / focus timer / scramble mode.
@@ -44,9 +44,13 @@ Sync & refresh now / undo / redo / focus timer / scramble mode.
 History back / close overlay / quit prompt / quit immediately / suspend.
 .TP
 .B g prefix
-Go-to chords: gg (top), gt (today), gi (inbox), gp (projects screen), gw (workspace), gd (date), gr (review), gc (context switcher).
+Go-to chords: gg (top), gt (today), gi (inbox), gp (projects screen), gw (workspace), gd (date), gr (review), gc (context switcher), gv (saved views / smart lists).
 .SS [lists]
-j/k move, G bottom, enter/l open detail, x mark done, space toggle in_progress/todo, e/E edit title or $EDITOR front-matter round-trip, d/D due or scheduled, >/< push due +/-1d, t tags, m move, c category, p0\-p4 priority, st/sn/sp/sw/ss/sc status (todo/next/in-progress/waiting/someday/cancelled), zt/zw/zm/zd snooze (za/zo/zc folds in Tree view), v/V visual select, J/K fractional reorder (H/L board columns), y OSC 52 yank, o open external URL, # soft-delete (with undo toast), X toggle Trash view (r restores in Trash), ctrl-g cycle group-by (status/due/project/workspace/category/tag), i urgency breakdown, B AI task breakdown, !1\-!9 shell shortcuts (MR_TASK_ID, MR_TASK_URL).
+j/k move, G bottom, enter/l open detail, x mark done, space toggle in_progress/todo, e/E edit title or $EDITOR front-matter round-trip, d/D due or scheduled, >/< push due +/-1d, t tags, m move, c category, p0\-p4 priority, st/sn/sp/sw/ss/sc status (todo/next/in-progress/waiting/someday/cancelled), zt/zw/zm/zd snooze (za/zo/zc folds in Tree view), v/V visual select, J/K fractional reorder (H/L move the card to the previous/next Board status column, undoable), w cycle Tasks layout (List / Board / Tree), y OSC 52 yank, o open external URL, # soft-delete (with undo toast), X toggle Trash view (r restores in Trash), ctrl-g cycle group-by (status/due/project/workspace/category/tag), i urgency breakdown, B AI task breakdown, !1\-!9 shell shortcuts (MR_TASK_ID, MR_TASK_URL).
+.SS Tasks layouts (w)
+Board: columns inbox, todo, next, in_progress, waiting, done; h/l focus column, j/k move in column, H/L move card (persisted, undo with u), mouse click selects and drag moves a card. WIP limits come from [board] wip_limits in config.toml (default in_progress = 3); an exceeded column header turns amber and shows WIP!. Tree: project -> task -> subtask outline, three levels expanded by default; za toggle, zo open, zc close fold.
+.SS Saved views and smart lists (gv / command palette)
+Apply one of the 11 built-in smart lists (Next up, Today, Overdue, This week, Waiting, Someday, No due date, Quick wins, Low energy, Assigned to me (external), Recently completed) or a saved view; save the current filter as a view, edit its query, rename or delete it (undoable). esc clears the / filter, then the active view.
 .SS Quick-Add Modal (a / A)
 enter save and close, shift-enter save and open detail, ctrl-enter save and keep open, tab/up/down fuzzy autocomplete (@workspace, +project, #tag, ^category), y/s/n confirm create or accept suggestion on unknown entity, esc close.
 .SS Task Detail Pane (enter / l)
@@ -64,9 +68,11 @@ o open in browser, s save to read-later, a turn item into task, c comments, m mu
 .SS [proposal]
 enter accept all, x reject selected ghost block, r AI re-roll, w toggle Day/Week, esc cancel.
 .SS [triage]
-t todo, n next, s someday, d due, m move, # delete, right-arrow skip, esc exit.
+T (enter, on the Inbox screen) starts one-at-a-time Triage mode; t todo, n next, s someday, d due, m move, # delete, right-arrow skip, u undo, esc exit. An empty inbox shows an inbox-zero celebration.
 .SS [layout_editor]
 hjkl move widget, HJKL resize widget, a add widget from catalog, # remove widget, esc save & exit.
+.SH QUERY LANGUAGE
+Used by the / filter, saved views, smart lists, the CLI and MCP. Terms: field:value with operators : :> :< :>= :<=; sigils @workspace +project #tag ^category; - or not to negate; and / or / parentheses (and binds tighter; juxtaposition means and). Fields: status (open, closed, blocked or a status), priority, due, sched, created, updated, completed (today, tomorrow, yesterday, sow, eow, som, eom, -3d, +1w, +2m, YYYY-MM-DD, none, any), est (15m, 1h30m, none), energy, ext (provider, any, none), is (assigned, blocked, overdue, external, recurring, subtask, deferred), text "phrase". Bare words search title and description. See docs/queries.md.
 .SH FILES
 .I ~/.config/muster/keys.toml
 (or

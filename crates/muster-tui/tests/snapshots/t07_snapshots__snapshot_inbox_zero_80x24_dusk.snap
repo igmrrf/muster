@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t07_snapshots.rs
+expression: "render_buf(& m, 80, 24)"
+---
+ M   │ Inbox                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Inbox (0) - Triage                                                       
+ 2 ☀ │                                                                          
+ 3 ◇ │                                                                          
+ 4 ☑ │                                                                          
+ 5 ▦ │                                                                          
+ 6 ▤ │                                                                          
+ 7 ◈ │                                     ✓                                    
+ , ⚙ │                                                                          
+     │                                Inbox zero                                
+     │                Everything captured has a home. Nice work.                
+     │                                                                          
+     │                  Triage session: 2 processed, 0 skipped                  
+     │                                                                          
+     │                   a capture  4 tasks  esc exit triage                    
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │10 open · 0 inbox                               ctrl-k cmd  ? help  q quit

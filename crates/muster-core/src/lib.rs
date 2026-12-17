@@ -9,6 +9,7 @@ pub mod error;
 pub mod id;
 pub mod paths;
 pub mod position;
+pub mod query;
 pub mod quick_add;
 pub mod recurrence;
 pub mod secret;
@@ -18,7 +19,8 @@ pub mod urgency;
 pub mod workspace;
 
 pub use config::{
-    Config, ConfigError, FeedsConfig, HomeConfig, KeysConfig, MusterConfig, UrgencyConfig,
+    BoardConfig, Config, ConfigError, FeedsConfig, HomeConfig, KeysConfig, MusterConfig,
+    UrgencyConfig,
 };
 pub use entities::{
     AttachmentKind, AttachmentRef, AuditActor, AuditLog, Category, CategorySeed, Event,
@@ -36,6 +38,11 @@ pub use paths::{MusterPaths, PathError};
 pub use position::{
     DEFAULT_STEP, MIN_GAP, needs_rebalance, position_after, position_before, position_between,
     position_first, rebalance_positions,
+};
+pub use query::{
+    BUILTIN_SMART_LISTS, CmpOp, DateField, DateMatch, DateValue, EstMatch, EvalContext, Expr,
+    ExtMatch, IsFlag, OffsetUnit, Predicate, Query, QueryError, SmartListDef, SortKey, StatusMatch,
+    is_builtin_smart_list, parse_query,
 };
 pub use quick_add::{
     DEFAULT_EOD_TIME, KnownProject, KnownWorkspace, ParsedQuickAdd, ParsedTag, ParsedTimeBlock,

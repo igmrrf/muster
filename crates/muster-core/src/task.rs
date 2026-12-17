@@ -5,6 +5,7 @@ use std::str::FromStr;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::error::DomainError;
@@ -237,6 +238,26 @@ impl Task {
     #[must_use]
     pub fn is_deferred_at(&self, now: Timestamp) -> bool {
         self.defer_until.is_some_and(|until| until > now)
+    }
+
+    /// Return `true` if the task is overdue (SPEC §6.1).
+    ///
+    /// Only open tasks with a due date can be overdue. A timed due (`due_has_time`) is overdue
+    /// once `due_at < now`. A date-only due is overdue from `00:00` local time on the day after
+    /// its due date, i.e. when its calendar date in `tz` is before `today`.
+    #[must_use]
+    pub fn is_overdue_at(&self, now: Timestamp, today: Date, tz: &TimeZone) -> bool {
+        if !self.status.is_open() {
+            return false;
+        }
+        let Some(due) = self.due_at else {
+            return false;
+        };
+        if self.due_has_time {
+            due < now
+        } else {
+            due.to_zoned_datetime(tz.clone()).date() < today
+        }
     }
 
     /// Transition the task to `target` using §5.4 workflow validation, updating timestamps.

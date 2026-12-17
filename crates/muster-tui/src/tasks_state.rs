@@ -62,6 +62,9 @@ pub enum InlinePromptKind {
     AddSubtask,
     AddDependency,
     FilterTasks,
+    SaveView,
+    EditViewQuery,
+    RenameView,
 }
 
 impl InlinePromptKind {
@@ -78,7 +81,10 @@ impl InlinePromptKind {
             Self::SetEstimate => "Set Estimate (minutes, e.g. 45 or 1h30m, empty to clear)",
             Self::AddSubtask => "New Subtask Title",
             Self::AddDependency => "Add Dependency (display ID, e.g. #1 or 1)",
-            Self::FilterTasks => "Filter Tasks (/) - clear to show all",
+            Self::FilterTasks => "Filter (/) - e.g. status:open #review due:<=eow",
+            Self::SaveView => "Save current filter as view - name",
+            Self::EditViewQuery => "Edit view query",
+            Self::RenameView => "Rename view",
         }
     }
 }
@@ -198,14 +204,23 @@ pub fn date_to_eod_timestamp(date: Date) -> Option<Timestamp> {
     date_time_to_timestamp(date, 17, 0)
 }
 
+/// SPEC §6.1 overdue rule in the system time zone (see [`Task::is_overdue_at`]).
+#[must_use]
+pub fn is_overdue_local(task: &Task, now: Timestamp) -> bool {
+    task.is_overdue_at(now, ts_to_local_zoned(now).date(), &TimeZone::system())
+}
+
 /// Format a relative due label (`-2d`, `today`, `in 3h`, `tom`, `Dec 20`) and whether it is overdue.
 #[must_use]
 pub fn format_relative_due(task: &Task, now: Timestamp) -> Option<(String, bool)> {
     let due = task.due_at?;
     let diff_secs = due.as_second() - now.as_second();
-    let overdue = diff_secs < 0 && task.status.is_open();
+    let overdue = is_overdue_local(task, now);
 
-    let label = if diff_secs < 0 {
+    let label = if diff_secs < 0 && !task.due_has_time && !overdue {
+        // Date-only due today (stored at local midnight): not overdue until tomorrow (§6.1).
+        "today".to_owned()
+    } else if diff_secs < 0 {
         let abs = -diff_secs;
         if abs < 3600 {
             format!("-{}m", (abs / 60).max(1))
@@ -240,7 +255,7 @@ pub fn due_bucket_label(task: &Task, now: Timestamp) -> &'static str {
         return "No Due Date";
     };
     let diff_secs = due.as_second() - now.as_second();
-    if diff_secs < 0 && task.status.is_open() {
+    if is_overdue_local(task, now) {
         "Overdue"
     } else if diff_secs < 86_400 {
         "Due Today"

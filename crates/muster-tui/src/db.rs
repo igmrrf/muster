@@ -9,12 +9,14 @@ use std::thread::{self, JoinHandle};
 use anyhow::{Context as _, Result};
 use jiff::Timestamp;
 use muster_core::{
-    AuditActor, Category, CategoryId, DEFAULT_STEP, ParsedQuickAdd, Project, ProjectId, SeriesId,
-    Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyConfig, Workspace, WorkspaceId, WorkspaceKind,
+    AuditActor, Category, CategoryId, DEFAULT_STEP, ParsedQuickAdd, Project, ProjectId, SavedView,
+    SavedViewId, SeriesId, Tag, Task, TaskId, TaskStatus, TimeEntry, UrgencyConfig, Workspace,
+    WorkspaceId, WorkspaceKind,
 };
 use muster_store::{
-    AuditLogRecord, AuditLogRepo, CategoriesRepo, NewTask, ProjectsRepo, Store, TagsRepo,
-    TaskFilter, TasksRepo, TimeEntriesRepo, UndoToken, WorkspacesRepo,
+    AuditLogRecord, AuditLogRepo, CategoriesRepo, NewTask, ProjectsRepo, SavedViewsRepo, SearchHit,
+    Store, TagsRepo, TaskFilter, TasksRepo, TimeEntriesRepo, UndoToken, WorkspacesRepo,
+    global_search,
 };
 
 use crate::tasks_state::ts_to_local_zoned;
@@ -32,6 +34,8 @@ pub struct StoreSnapshot {
     pub recurrence_rules: HashMap<SeriesId, String>,
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
+    /// Saved views incl. the 11 built-in smart lists (§6.5).
+    pub saved_views: Vec<SavedView>,
 }
 
 /// Payload submitted by the floating Quick-add modal for transactional SQLite persistence.
@@ -117,6 +121,20 @@ pub enum DbRequest {
     },
     /// Load audit timeline records for a task (displayed in the Detail pane).
     LoadTaskAudit(TaskId),
+    /// Global FTS5 search over tasks, events, and feed items (palette `/`).
+    GlobalSearch { seq: u64, text: String },
+    /// Create a custom saved view (undoable).
+    SaveView {
+        view: Box<SavedView>,
+        summary: String,
+    },
+    /// Update a saved view's name / query / layout (undoable).
+    UpdateView {
+        view: Box<SavedView>,
+        summary: String,
+    },
+    /// Delete a custom saved view (undoable).
+    DeleteView { id: SavedViewId, summary: String },
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -146,6 +164,11 @@ pub enum DbResponse {
     },
     TimerStopped {
         stopped: bool,
+    },
+    /// Results for a [`DbRequest::GlobalSearch`].
+    SearchResults {
+        seq: u64,
+        hits: Vec<SearchHit>,
     },
     Error(String),
 }
@@ -356,8 +379,44 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
                 .map(|records| DbResponse::TaskAuditLoaded { task_id, records })
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
+        DbRequest::GlobalSearch { seq, text } => Some(
+            global_search(store.connection(), &text, 8)
+                .map(|hits| DbResponse::SearchResults { seq, hits })
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::SaveView { view, summary } => Some(
+            mutate_views(store, summary, |batch| {
+                SavedViewsRepo::create(batch, &view).map(|_| ())
+            })
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::UpdateView { view, summary } => Some(
+            mutate_views(store, summary, |batch| {
+                SavedViewsRepo::update(batch, &view).map(|_| ())
+            })
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::DeleteView { id, summary } => Some(
+            mutate_views(store, summary, |batch| SavedViewsRepo::delete(batch, id))
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
         DbRequest::Shutdown => None,
     }
+}
+
+fn mutate_views<F>(store: &mut Store, summary: String, f: F) -> Result<DbResponse>
+where
+    F: FnOnce(&mut muster_store::BatchTx<'_>) -> Result<(), muster_store::StoreError>,
+{
+    let (_, undo_token) = store.batch(AuditActor::User, Timestamp::now(), f)?;
+    let snapshot = load_snapshot(store)?;
+    Ok(DbResponse::MutationApplied {
+        snapshot,
+        undo_token,
+        summary,
+        created_task_id: None,
+        open_detail: false,
+    })
 }
 
 fn today_local() -> jiff::civil::Date {
@@ -548,10 +607,7 @@ fn transition_status(
                     continue;
                 }
                 // Re-open terminal tasks before transitioning if needed (e.g. Done -> Next).
-                if task.status.is_terminal()
-                    && target != TaskStatus::Todo
-                    && target != TaskStatus::InProgress
-                {
+                if task.status.is_terminal() && !task.status.can_transition_to(target) {
                     TasksRepo::transition_status(batch, *id, TaskStatus::Todo)?;
                 }
                 TasksRepo::transition_status(batch, *id, target)?;
@@ -776,6 +832,7 @@ fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let recurrence_rules = store.list_recurrence_rules()?;
     let running_timer = TimeEntriesRepo::get_running(conn)?;
     let data_version = store.data_version()?;
+    let saved_views = SavedViewsRepo::list(conn)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -786,6 +843,7 @@ fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         recurrence_rules,
         running_timer,
         data_version,
+        saved_views,
     })
 }
 
