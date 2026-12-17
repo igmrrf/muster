@@ -195,6 +195,7 @@ fn f06_bang_count_priority_shorthands() {
     assert_eq!(p.title, "Check staging alerts");
     assert_eq!(p.priority, Priority::Medium);
     assert_eq!(p.estimate_min, Some(90));
+    assert_eq!(p.status, TaskStatus::Inbox);
 }
 
 #[test]
@@ -205,6 +206,7 @@ fn f07_word_priority_aliases_case_insensitive() {
     assert_eq!(p.title, "Patch auth middleware");
     assert_eq!(p.priority, Priority::Urgent);
     assert_eq!(p.energy, Some(Energy::Medium));
+    assert_eq!(p.status, TaskStatus::Inbox);
 }
 
 #[test]
@@ -215,6 +217,7 @@ fn f08_explicit_zero_priority() {
     assert_eq!(p.title, "Clean desk");
     assert_eq!(p.priority, Priority::None);
     assert_eq!(p.estimate_min, Some(15));
+    assert_eq!(p.status, TaskStatus::Inbox);
 }
 
 // ============================================================================
@@ -263,10 +266,8 @@ fn f11_relative_offset_and_defer() {
         Some(Date::constant(2026, 12, 18))
     );
     assert!(!p.due_has_time);
-    assert_eq!(
-        p.defer_until.as_ref().map(ZonedDateTime::date),
-        Some(Date::constant(2026, 12, 21))
-    );
+    // Full instant, not just the date: a date-only `defer:` is the start of that day.
+    assert_eq!(p.defer_until, Some(ref_zoned(2026, 12, 21, 0, 0)));
 }
 
 #[test]

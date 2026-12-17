@@ -82,6 +82,7 @@ Unless a fixture specifies otherwise:
   - `title`: `"Check staging alerts"`
   - `priority`: `2`
   - `estimate_min`: `90`
+  - `status`: `inbox`
 
 #### F07 — Word priority aliases (case-insensitive)
 - **Input**: `Patch auth middleware !URGENT energy:MED`
@@ -89,6 +90,7 @@ Unless a fixture specifies otherwise:
   - `title`: `"Patch auth middleware"`
   - `priority`: `4`
   - `energy`: `med`
+  - `status`: `inbox`
 
 #### F08 — Explicit zero priority
 - **Input**: `Clean desk !0 ~15m`
@@ -96,6 +98,7 @@ Unless a fixture specifies otherwise:
   - `title`: `"Clean desk"`
   - `priority`: `0`
   - `estimate_min`: `15`
+  - `status`: `inbox`
 
 ---
 
@@ -123,7 +126,7 @@ Unless a fixture specifies otherwise:
   - `title`: `"Follow up on KYB docs"`
   - `tags`: `["kyb"]`
   - `due_at`: `2026-12-18` (`due_has_time = false`)
-  - `defer_until`: `2026-12-21`
+  - `defer_until`: `2026-12-21T00:00:00+01:00` (date-only `defer:` is the start of that day)
 
 #### F12 — `due:eod` uses workspace work-hours end
 - **Input**: `Reply to legal @umbrella due:eod`
@@ -314,3 +317,32 @@ Unless a fixture specifies otherwise:
   - `title`: `"Investigate latency spike sometime next sprint"`
   - `workspace`: `umbrella/api-service`
   - `ai_fallback_allowed`: `false` (`ctrl-a` in TUI disabled with privacy indicator; `mr add --ai` fails with privacy error)
+
+---
+
+## Hardening Regression Cases (ticket 27)
+
+These cases come from the ticket 04 audit. They are not part of the 34 canonical fixtures above; they are encoded in `crates/muster-core/tests/quick_add_hardening.rs` and the grammar-aware property tests in `crates/muster-core/tests/quick_add_grammar_props.rs`. Same reference environment.
+
+| Input | Expected |
+|-------|----------|
+| `Task due:next week 9AM` (also `sched:`, `on:`, `defer:`) | `title`: `"Task"`; `due_at`: `2026-12-22T09:00` (`due_has_time = true`); never panics, including while typed character by character |
+| `Task due:m0A` | `title`: `"Task due:m0A"`; no date (not date vocabulary) |
+| `Task due:next week 5abcdefghijklmnop` | `title`: `"Task 5abcdefghijklmnop"`; `due_at`: `2026-12-22` (date only) |
+| `Task due:5pm Call bank` | `title`: `"Task Call bank"`; `due_at`: `2026-12-15T17:00` |
+| `due:5pm Call bank` | `title`: `"Call bank"`; `due_at`: `2026-12-15T17:00` |
+| `Task due:5 pm tomorrow` | `title`: `"Task"`; `due_at`: `2026-12-16T17:00` |
+| `Call bank due:tomorrow 5 PM` | `title`: `"Call bank"`; `due_at`: `2026-12-16T17:00` |
+| `Task due:friday next week 9AM` | `title`: `"Task"`; `due_at`: `2026-12-25T09:00` |
+| `Task due:9` | `title`: `"Task due:9"`; no date (a bare number is not a year) |
+| `Task due:9am next week` (also `sched:`, `on:`, `defer:`; `9 am`, `at 9am`, `noon`) | `title`: `"Task"`; `due_at`: `2026-12-22T09:00` (a time before a date phrase takes the phrase's date) |
+| `Task due:5pm last friday` | `title`: `"Task"`; `due_at`: `2026-12-11T17:00` |
+| `Task due:5pm week` | `title`: `"Task week"`; `due_at`: `2026-12-15T17:00` (a bare unit after a time is not a date) |
+| `Task due:friday last week` | `title`: `"Task"`; `due_at`: `2026-12-11` (date only) |
+| `Task due:next week at 9am` | `title`: `"Task"`; `due_at`: `2026-12-22T09:00` |
+| `Pay rent every:month on 32` | `title`: `"Pay rent"`; `recurrence`: none; `has_ambiguity = true`; warning `Unrecognised recurrence expression: 'month on 32' …` |
+| `Task tomorrow 2:00-3:00` (US Eastern, now `2027-03-13`) | block starts `03:00`; `has_ambiguity = true`; warning `Local time 2027-03-14 02:00 does not exist (DST change); using 03:00` |
+| `Task //` | `title`: `"Task"`; `description`: none |
+| `Call mom in 2h` | `title`: `"Call mom in 2h"`; no date (bare dates accept only `in N d/w`; `due:in 2h` still works) |
+
+Greedy date values hand only leading date-vocabulary words to `interim` (weekday and month names, clock times, numbers, numeric dates, and `now`, `today`, `tomorrow`, `yesterday`, `next`, `last`, `this`, `ago`, `am`, `pm` and unit words). They stop at the first other word.

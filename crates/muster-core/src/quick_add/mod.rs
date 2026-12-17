@@ -59,6 +59,14 @@ pub enum QuickAddWarning {
         /// Referenced task display ID.
         display_id: DisplayId,
     },
+    /// A time-block endpoint falls in a DST gap (the local time does not exist that day), so it
+    /// was shifted forward to the next valid instant (`compatible` disambiguation).
+    NonexistentLocalTime {
+        /// Requested local date and time, e.g. `"2027-03-14 02:00"`.
+        requested: String,
+        /// Local time actually used, e.g. `"03:00"`.
+        resolved: String,
+    },
 }
 
 impl fmt::Display for QuickAddWarning {
@@ -79,6 +87,13 @@ impl fmt::Display for QuickAddWarning {
             Self::UnknownDependency { display_id } => {
                 write!(f, "Unknown dependency task {display_id}")
             }
+            Self::NonexistentLocalTime {
+                requested,
+                resolved,
+            } => write!(
+                f,
+                "Local time {requested} does not exist (DST change); using {resolved}"
+            ),
         }
     }
 }
@@ -303,13 +318,14 @@ pub fn parse_quick_add(
     let mut warnings: Vec<QuickAddWarning> = Vec::new();
     let mut has_ambiguity = false;
 
-    let description = lexed.description.map(|(desc, start, end)| {
+    // An empty description (`Task //`) is `None`; the `//` marker keeps its span (ticket 27 F-08).
+    let description = lexed.description.and_then(|(desc, start, end)| {
         spans.push(TokenSpan {
             kind: TokenKind::Description,
             start,
             end,
         });
-        desc.to_owned()
+        (!desc.is_empty()).then(|| desc.to_owned())
     });
 
     // Determine effective workspace EOD ahead of date parsing so `due:eod` works regardless of token order.
@@ -632,6 +648,21 @@ pub fn parse_quick_add(
                             RecurrenceMode::Fixed
                         };
                         let candidates = collect_greedy_candidates(rest, words, i + 1);
+                        // Out-of-range `month on <D>` (F-05): warn and consume only that phrase.
+                        if let Some(consumed) = recurrence::invalid_month_on_len(&candidates) {
+                            let end = words[i + consumed - 1].end;
+                            warnings.push(QuickAddWarning::UnrecognisedRecurrence {
+                                expression: candidates[..consumed].join(" "),
+                            });
+                            has_ambiguity = true;
+                            spans.push(TokenSpan {
+                                kind: TokenKind::Recurrence,
+                                start: word.start,
+                                end,
+                            });
+                            i += consumed;
+                            continue;
+                        }
                         if let Some((rrule, consumed)) =
                             recurrence::parse_recurrence_words(&candidates)
                         {
@@ -733,6 +764,16 @@ pub fn parse_quick_add(
             date::make_zoned(block_date, tb.start_time, ctx.now.time_zone()),
             date::make_zoned(block_date, tb.end_time, ctx.now.time_zone()),
         ) {
+            // DST gap (F-06): a nonexistent local time shifts forward; tell the user.
+            for (requested, resolved) in [(tb.start_time, &start), (tb.end_time, &end)] {
+                if resolved.time() != requested {
+                    has_ambiguity = true;
+                    warnings.push(QuickAddWarning::NonexistentLocalTime {
+                        requested: format!("{block_date} {}", requested.strftime("%H:%M")),
+                        resolved: resolved.time().strftime("%H:%M").to_string(),
+                    });
+                }
+            }
             time_block = Some(ParsedTimeBlock { start, end });
         }
 
