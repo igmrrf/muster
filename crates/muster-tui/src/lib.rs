@@ -6,6 +6,8 @@
 //! `$EDITOR` round-trip, shell shortcuts, unlimited AuditLog undo/redo, and off-thread SQLite
 //! worker (SPEC §4, §6.1, §6.2, §12, §13.2).
 
+pub mod calendar_state;
+pub mod calendar_ui;
 pub mod db;
 pub mod detail;
 pub mod editor;
@@ -13,6 +15,7 @@ pub mod icons;
 pub mod keymap;
 pub mod model;
 pub mod motion;
+pub mod opener;
 pub mod quick_add;
 pub mod recurrence_ui;
 pub mod runtime;
@@ -24,7 +27,10 @@ use anyhow::Result;
 use muster_core::{MusterConfig, MusterPaths};
 use tracing::info;
 
-pub use db::{DbRequest, DbResponse, DbWorker, QuickAddSubmission, StoreSnapshot};
+pub use calendar_state::{
+    BlockRef, CalendarData, CalendarUi, CalendarView, HitMap, TimelineBlock, TodayBucket,
+};
+pub use db::{DbRequest, DbResponse, DbWorker, NewBlockKind, QuickAddSubmission, StoreSnapshot};
 pub use detail::{DetailField, DetailState};
 pub use editor::{
     ShellShortcutResult, apply_task_frontmatter, encode_osc52, format_yank_line, open_external_url,
@@ -38,6 +44,7 @@ pub use model::{
     WHICH_KEY_DELAY,
 };
 pub use motion::{MotionEngine, MotionEvent};
+pub use opener::{RecordingOpener, SystemOpener, UrlOpenError, UrlOpener, validate_open_url};
 pub use quick_add::{
     AutocompleteItem, AutocompleteKind, PendingEntityConfirm, QuickAddSaveMode, QuickAddState,
 };

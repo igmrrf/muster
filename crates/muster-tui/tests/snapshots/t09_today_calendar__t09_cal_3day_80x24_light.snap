@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t09_today_calendar.rs
+expression: "render(& m, 80, 24)"
+---
+ M   │ Calendar                              ◉ All · ⟳ local · Tue 15 Dec 12:05 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Calendar · 3-day                                                         
+ 2 ☀ │ Tue 15 Dec – Thu 17 Dec 2026  v Week · [ ] period · T today · a add · m m
+ 3 ◇ │      │Tue 15               │Wed 16               │Thu 17 ⚑1              
+ 4 ☑ │allday│▇▇ Release freeze    │                     │▇▇ Team offsite        
+ 5 ▦ │06:30 │                     │                     │                       
+ 6 ▤ │07:00 │                     │                     │                       
+ 7 ◈ │07:30 │                     │                     │                       
+ , ⚙ │08:00 │                     │                     │                       
+     │08:30 │                     │                     │                       
+     │09:00▸│▇▇ Standup (Meet)    │                     │                       
+     │09:30 │░░ Fix webhook retry │                     │                       
+     │10:00 │░░                   │▇▇ Architecture works│                       
+     │10:30 │                     │▇▇                   │                       
+     │11:00 │▇▇ 1:1 che           │▇▇                   │                       
+     │11:30 │▇▇        ▇▇ Design s│▇▇                   │                       
+     │12:00 │── now ───▇▇         │                     │                       
+     │12:30 │                     │                     │                       
+     │13:00 │░░ Review PR 482 ~30m│                     │                       
+     │13:30 │                     │                     │                       
+     │ Standup Tue 15 Dec 09:00-09:30 · o join · m move · +/- resize · u undo   
+     │──────────────────────────────────────────────────────────────────────────
+     │6 open · 0 inbox                                ctrl-k cmd  ? help  q quit

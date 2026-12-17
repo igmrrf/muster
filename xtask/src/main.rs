@@ -135,9 +135,16 @@ i this instance only, f this and following (splits the series; completed instanc
 .SS Projects Screen (gp)
 j/k move between projects grouped by workspace, enter/l drill down into project tasks (esc clears project filter).
 .SS [today]
-[ / ] prev/next day, T jump to today, S schedule selected task at next free slot, P run planner.
+[ / ] prev/next day, T jump to today, gd jump to date, S schedule selected task at next free slot (task pane), P run planner. The task pane (default focus) keeps [lists] bindings and is bucketed into OVERDUE, DUE TODAY, SCHEDULED and UNSCHEDULED NEXT; tab focuses the timeline, where j/k move the cursor by 30-minute rows, h/l cycle overlapping blocks, a creates an event at the cursor slot (t: prefix creates a time-blocked task), enter opens the block, m moves it (hjkl in 15-minute / 1-day steps, +/- resize, enter or m save, esc cancel), +/- resize by 15 minutes, and o joins the meeting (http/https links only).
 .SS [calendar]
-[ / ] or n/N prev/next period, T today, v cycle view, a new event/task at cursor slot, enter open, m move block, +/- resize, o open link / join call, P run planner.
+[ / ] or N/n prev/next period, T today, gd jump to date, v cycle view (3-day, Week, Month, Year heatmap), hjkl move the cursor, a new event/task at cursor slot, enter open (Month drills into the day, Year opens Month), m move block (hjkl 15-minute / 1-day steps), +/- resize by 15 minutes, o open link / join call (http/https only), P run planner. Every create, move and resize is undoable with u. Mouse: click selects, drag moves (drag the last row to resize), wheel scrolls time.
+.SH ENVIRONMENT
+.TP
+.B MUSTER_URL_OPENER
+Command used instead of the platform launcher (open on macOS, xdg-open elsewhere) when o opens a link.
+.TP
+.B TZ
+Time zone used to display the Today timeline and Calendar views (defaults to the system zone).
 .SS [home]
 [ / ] or H/L switch pages, tab widget focus, enter expand / open, e edit layout, r refresh widget, o open link, s save to read-later, a turn item into task.
 .SS [feeds]

@@ -17,13 +17,13 @@ use crate::repo::{
 
 pub const ENTITY_EVENT: &str = "event";
 
-const EVENT_SELECT_COLS: &str = "
+pub(crate) const EVENT_SELECT_COLS: &str = "
     e.id, e.workspace_id, e.calendar_id, e.provider_id, e.etag, e.title,
     e.start_at, e.end_at, e.all_day, e.location, e.meet_url, e.attendees_json,
     e.status, e.transparency, e.blocks_planner, e.linked_task_id, e.updated_at
 ";
 
-fn map_event_row(row: &rusqlite::Row<'_>) -> Result<Event, StoreError> {
+pub(crate) fn map_event_row(row: &rusqlite::Row<'_>) -> Result<Event, StoreError> {
     let id_str: String = row.get(0)?;
     let ws_str: String = row.get(1)?;
     let calendar_id: String = row.get(2)?;

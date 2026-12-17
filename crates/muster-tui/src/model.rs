@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 use jiff::Timestamp;
 use muster_core::config::{IconSet, UiPreset};
 use muster_core::{
@@ -293,6 +293,8 @@ pub enum EffectCmd {
 #[allow(clippy::large_enum_variant)]
 pub enum Message {
     Key(KeyEvent),
+    /// Mouse click / scroll / drag (Today & Calendar timelines, list scrolling; §12.3).
+    Mouse(MouseEvent),
     Tick(Instant),
     Resize(u16, u16),
     Db(DbResponse),
@@ -363,6 +365,9 @@ pub struct Model {
     pub dirty: bool,
     pub should_quit: bool,
     pub last_db_poll: Instant,
+
+    /// Today timeline + local Calendar state and data (§6.3, §8.1).
+    pub calendar: crate::calendar_state::CalendarUi,
 }
 
 impl Model {
@@ -427,6 +432,7 @@ impl Model {
             dirty: true,
             should_quit: false,
             last_db_poll: now,
+            calendar: crate::calendar_state::CalendarUi::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -598,6 +604,10 @@ impl Model {
     /// Flattened task order matching the currently rendered grouped list.
     #[must_use]
     pub fn ordered_visible_tasks(&self) -> Vec<&Task> {
+        if self.screen == Screen::Today && !self.show_trash {
+            // Today right pane: OVERDUE / DUE TODAY / SCHEDULED / UNSCHEDULED NEXT (§6.3).
+            return self.today_flat_tasks();
+        }
         self.grouped_visible_tasks()
             .into_iter()
             .flat_map(|(_, list)| list)
@@ -815,6 +825,7 @@ impl Model {
                 self.dirty = true;
                 Vec::new()
             }
+            Message::Mouse(ev) => self.handle_mouse(ev, now),
             Message::Tick(ts) => self.handle_tick(ts),
             Message::Db(resp) => self.handle_db(resp, now),
             Message::Key(key) => {
@@ -1001,6 +1012,7 @@ impl Model {
         self.recurrence_series = snap.recurrence_series;
         self.running_timer = snap.running_timer;
         self.data_version = snap.data_version;
+        self.calendar.data = snap.calendar;
 
         let max_idx = self.ordered_visible_tasks().len().saturating_sub(1);
         self.selected_index = self.selected_index.min(max_idx);
@@ -1029,6 +1041,11 @@ impl Model {
             self.pending_prefix = None;
             self.dirty = true;
             return Vec::new();
+        }
+
+        // Today / Calendar move mode and timeline cursor keys (§8.1).
+        if let Some(cmds) = self.calendar_pre_key(key, now) {
+            return cmds;
         }
 
         let ctx = self.dispatch_context();
@@ -1136,7 +1153,10 @@ impl Model {
         }
     }
 
-    fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+    pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+        if let Some(cmds) = self.calendar_action(action, now) {
+            return cmds;
+        }
         match action {
             Action::ScreenHome => self.navigate_to(Screen::Home),
             Action::ScreenToday | Action::GoToday => self.navigate_to(Screen::Today),
@@ -2545,6 +2565,8 @@ impl Model {
             InlinePromptKind::SetRecurrence => {
                 self.submit_recurrence_prompt(&prompt.target_ids, &raw, now)
             }
+            InlinePromptKind::NewTimeBlock => self.submit_new_block(&raw, now),
+            InlinePromptKind::JumpToDate => self.submit_jump_date(&raw, now),
             InlinePromptKind::FilterTasks => {
                 self.text_filter = raw;
                 self.selected_index = 0;
@@ -2993,7 +3015,8 @@ fn filter_contexts(workspaces: &[Workspace], query: &str) -> Vec<Context> {
 }
 
 fn current_clock_label() -> String {
-    let now = jiff::Timestamp::now();
+    // Local (TZ-aware) wall clock, never UTC (§6.3 display rule).
+    let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
     now.strftime("%a %d %b %H:%M").to_string()
 }
 

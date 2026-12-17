@@ -114,26 +114,46 @@ Editing a field of an open recurring instance (title, dates, priority, project, 
 
 ### Today (`[today]`)
 
+The Today screen (`2`) has two panes: the **task pane** (right, focused by default — it keeps all
+`[lists]` bindings and is bucketed into OVERDUE / DUE TODAY / SCHEDULED / UNSCHEDULED NEXT) and the
+**timeline** (left; `tab` to focus). Keys marked *timeline* act on the block under the timeline
+cursor. See [calendar.md](calendar.md) for details.
+
 | Key | Action |
 |-----|--------|
 | `[` / `]` | Previous / next day |
 | `T` | Jump to today |
-| `S` | Schedule selected task at next free slot |
-| `P` | Run deterministic planner |
+| `gd` | Jump to date (`YYYY-MM-DD`, `today`, `tomorrow`, `+3d`, …) |
+| `S` | Schedule selected task at the next free slot (task pane; undo with `u`) |
+| `P` | Run deterministic planner (arrives with the planner, ticket 21) |
+| `j` / `k` (`↓` / `↑`) | *timeline* — move the cursor by 30-minute rows |
+| `h` / `l` (`←` / `→`) | *timeline* — cycle between overlapping blocks under the cursor |
+| `a` | *timeline* — new event at the cursor slot (`t:` prefix creates a time-blocked task) |
+| `enter` | *timeline* — open block (task → Detail, event → summary toast) |
+| `m` | *timeline* — move block (then `hjkl`: 15-minute / 1-day steps, `+`/`-` resize, `enter` or `m` save, `esc` cancel) |
+| `+` / `-` | *timeline* — grow / shrink block by 15 minutes (never below 15 minutes) |
+| `o` | *timeline* — join meeting / open link (`http`/`https` only) |
 
 ### Calendar (`[calendar]`)
 
 | Key | Action |
 |-----|--------|
-| `[` / `]` or `n` / `N` | Previous / next period |
+| `[` / `]` or `N` / `n` | Previous / next period (3 days, week, month, or year) |
 | `T` | Jump to today |
-| `v` | Cycle calendar view |
-| `a` | New event or task at cursor slot |
-| `enter` | Open selected event / time block |
-| `m` | Move time block |
-| `+` / `-` | Resize time block |
-| `o` | Open link / join call |
+| `gd` | Jump to date |
+| `v` | Cycle view: 3-day → Week → Month → Year → 3-day |
+| `j` / `k`, `h` / `l` | Move the cursor (30-min rows / days on time grids, weeks / days on Month, days / weeks on Year) |
+| `a` | New event or task at cursor slot (`t:` prefix = task; an `https://` word becomes the meeting link) |
+| `enter` | Open selected block; on Month drill into that day (Today timeline); on Year open Month |
+| `m` | Move time block (`hjkl` in 15-min / 1-day steps, `enter` save, `esc` cancel) |
+| `+` / `-` | Resize time block by 15 minutes |
+| `o` | Open link / join call (`http`/`https` only) |
 | `P` | Run deterministic planner |
+| `u` / `ctrl-r` | Undo / redo the last create, move, or resize |
+
+**Mouse** (Today and Calendar): click selects a block or slot (clicking the selected Month/Year
+cell drills in), drag a block to move it in 15-minute steps (drag its last row to resize), and the
+scroll wheel moves the time cursor (weeks / days on Month / Year). Task lists scroll with the wheel.
 
 ### Home (`[home]`)
 

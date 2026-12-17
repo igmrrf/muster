@@ -123,4 +123,11 @@ pub enum DomainError {
         /// Offending actor string.
         value: String,
     },
+
+    /// Invalid time block (e.g. `end <= start`, below the minimum length, or out of range).
+    #[error("invalid time block: {reason}")]
+    InvalidTimeBlock {
+        /// Explanation of the invalid block.
+        reason: String,
+    },
 }

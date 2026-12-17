@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t09_today_calendar.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Calendar · Year                                                                                 
+ 2 Today              │ 2026  v 3-day · [ ] period · T today · a add · m move · +/- resize                              
+ 3 Inbox              │    Jan Feb Mar  Apr May  Jun Jul Aug  Sep Oct Nov  Dec                                          
+ 4 Tasks              │Mon  ····················································                                        
+ 5 Calendar           │     ·················································▒··                                        
+ 6 Feeds              │Wed  ········▓···········································                                        
+ 7 Review             │    ·····················································                                        
+ , Settings           │Fri ····················································                                         
+                      │    ····················································                                         
+ WORKSPACES           │Sun ····················································                                         
+──────────────────────│                                                                                                 
+ ◉ All                │    Less · ░ ▒ ▓ █ More   (completed tasks + focus hours per day)                                
+ ● Personal           │                                                                                                 
+ ● Acme Corp          │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ Tue 15 Dec: 1 done, 1h20m focus · 2026: 2 done, 4h20m focus · enter month                       
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

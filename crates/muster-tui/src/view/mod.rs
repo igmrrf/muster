@@ -2,11 +2,14 @@
 //! all screens (`1`–`7` + `,`), and global overlays (SPEC §4.1–§4.3, §12.1).
 
 pub mod bento;
+pub mod calendar;
 pub mod cockpit;
 pub mod overlays;
 pub mod rail;
 pub mod recurrence;
 pub mod screens;
+pub mod timeline;
+pub mod today;
 
 use muster_core::config::UiPreset;
 use ratatui::Frame;

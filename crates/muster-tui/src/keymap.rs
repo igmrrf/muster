@@ -1429,6 +1429,47 @@ fn default_action_specs() -> Vec<ActionSpec> {
             default_primary: Single(KeyStroke::char('P')),
             default_aliases: vec![],
         },
+        // Today timeline pane (focused with `tab`; the task pane keeps `[lists]` bindings).
+        ActionSpec {
+            scope: KeyScope::Today,
+            name: "open_block",
+            description: "Open block at cursor (timeline)",
+            action: Action::OpenDetail,
+            default_primary: Single(KeyStroke::key(KC::Enter)),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Today,
+            name: "move_block",
+            description: "Move time block (timeline)",
+            action: Action::MoveBlock,
+            default_primary: Single(KeyStroke::char('m')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Today,
+            name: "resize_grow",
+            description: "Grow time block 15m",
+            action: Action::ResizeBlockGrow,
+            default_primary: Single(KeyStroke::char('+')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Today,
+            name: "resize_shrink",
+            description: "Shrink time block 15m",
+            action: Action::ResizeBlockShrink,
+            default_primary: Single(KeyStroke::char('-')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Today,
+            name: "open_url",
+            description: "Join meeting / open link (timeline)",
+            action: Action::OpenExternalUrl,
+            default_primary: Single(KeyStroke::char('o')),
+            default_aliases: vec![],
+        },
         // ---------------- [calendar] ----------------
         ActionSpec {
             scope: KeyScope::Calendar,

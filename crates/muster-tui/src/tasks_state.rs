@@ -64,6 +64,10 @@ pub enum InlinePromptKind {
     FilterTasks,
     /// Detail "Repeat" field: set / change / clear the recurrence rule (§6.7).
     SetRecurrence,
+    /// Title for a new time block created with `a` at the cursor slot (§8.1).
+    NewTimeBlock,
+    /// `gd` jump to date on Today / Calendar (§6.3).
+    JumpToDate,
 }
 
 impl InlinePromptKind {
@@ -82,6 +86,8 @@ impl InlinePromptKind {
             Self::AddDependency => "Add Dependency (display ID, e.g. #1 or 1)",
             Self::FilterTasks => "Filter Tasks (/) - clear to show all",
             Self::SetRecurrence => "Repeat - every:<phrase>, every!:<phrase>, blank clears",
+            Self::NewTimeBlock => "New block - title (t: prefix = task, https:// link = meeting)",
+            Self::JumpToDate => "Jump to date (gd) - YYYY-MM-DD, today, tomorrow, +3d",
         }
     }
 }
