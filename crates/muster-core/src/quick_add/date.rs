@@ -154,28 +154,154 @@ pub(crate) fn parse_prefixed_date(
         return Some(res);
     }
 
-    // 2. Fallback to `interim` (`jiff_1`), trying longest contiguous slice first (up to 4 words).
-    let max_len = words.len().min(4);
-    for len in (1..=max_len).rev() {
-        let candidate = words[..len].join(" ");
-        // Guard against bare 4-digit years or single ambiguous words being accepted by interim.
-        if len == 1 && is_bare_four_digit_year(words[0]) {
-            continue;
-        }
-        if let Ok(parsed) =
-            interim::parse_date_string(&candidate, now.clone(), interim::Dialect::Us)
-        {
-            let has_time = candidate_has_explicit_time(&words[..len]);
-            let zoned = if has_time {
-                parsed
-            } else {
-                make_zoned(parsed.date(), Time::constant(0, 0, 0, 0), now.time_zone())?
-            };
-            return Some((ParsedDateTime { zoned, has_time }, len));
-        }
+    // 2. Fallback to `interim` (`jiff_1`) over the leading run of date-vocabulary words only.
+    if let Some(res) = parse_interim_fallback(words, now) {
+        return Some(res);
+    }
+
+    // 3. A connecting `at` before a bare clock time (`due:at 5pm`): today at that time.
+    if words[0].eq_ignore_ascii_case("at") && parse_time_words(words).is_some() {
+        return parse_interim_fallback(&words[1..], now).map(|(dt, len)| (dt, len + 1));
     }
 
     None
+}
+
+/// Longest leading slice (up to this many words) handed to `interim`.
+const INTERIM_MAX_WORDS: usize = 4;
+
+/// Words this long or longer are never date vocabulary. `interim` 0.2.3 also asserts that
+/// identifiers it inspects are shorter than 16 bytes, so this doubles as a panic guard.
+const INTERIM_MAX_WORD_BYTES: usize = 16;
+
+/// `interim` fallback for prefixed date values (§6.1 greedy rule, ticket 27 F-01/F-02).
+///
+/// - Only the leading run of date-vocabulary words is considered, so the value stops at the
+///   first non-date word and title words are never swallowed.
+/// - Candidates are lowercased ASCII before reaching `interim` (it panics on uppercase
+///   identifiers after an hour, e.g. `9AM`), and the call is wrapped in `catch_unwind`.
+/// - A slice is rejected when `interim` returns the same instant without its last word,
+///   because `interim` silently ignores trailing tokens after a time-only expression
+///   (`5 pm tomorrow` would otherwise resolve to today 17:00 and consume `tomorrow`).
+fn parse_interim_fallback(words: &[&str], now: &ZonedDateTime) -> Option<(ParsedDateTime, usize)> {
+    let vocab_len = words
+        .iter()
+        .take(INTERIM_MAX_WORDS)
+        .take_while(|w| is_interim_vocab(w))
+        .count();
+
+    for len in (1..=vocab_len).rev() {
+        // Bare numbers (`9`, `2026`) are years to `interim`, never a useful due date.
+        if len == 1 && words[0].bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let Some(parsed) = interim_parse(&words[..len], now) else {
+            continue;
+        };
+        if len > 1 && interim_parse(&words[..len - 1], now).as_ref() == Some(&parsed) {
+            continue;
+        }
+        let has_time = candidate_has_explicit_time(&words[..len]);
+        if has_time {
+            return Some((
+                ParsedDateTime {
+                    zoned: parsed,
+                    has_time,
+                },
+                len,
+            ));
+        }
+        // A date-only phrase may still be followed by a clock time outside the vocabulary
+        // run, e.g. `next week at 9am` (R1-5): combine them like the alias layer does.
+        return finish_date_with_optional_time(parsed.date(), &words[len..], len, now.time_zone());
+    }
+
+    None
+}
+
+/// Call `interim` on lowercased, vocabulary-checked words; any error or panic yields `None`.
+fn interim_parse(words: &[&str], now: &ZonedDateTime) -> Option<ZonedDateTime> {
+    if !words.iter().all(|w| is_interim_vocab(w)) {
+        return None;
+    }
+    let candidate = words.join(" ").to_ascii_lowercase();
+    let now = now.clone();
+    // Defensive layer: `interim` asserts on some inputs. The vocabulary gate and lowercasing
+    // above avoid every known trigger; a panic here must still never reach the caller (TUI).
+    // Limitation: `catch_unwind` stops the unwind but the process panic hook still runs first.
+    // The TUI's hook restores the terminal, so a caught panic here would leave the TUI with
+    // raw mode off. No reachable trigger is known (vocab gate + lowercasing; fuzzed).
+    std::panic::catch_unwind(move || {
+        interim::parse_date_string(&candidate, now, interim::Dialect::Us).ok()
+    })
+    .ok()
+    .flatten()
+}
+
+/// Whether `word` is date vocabulary that may be handed to `interim` (§6.1 greedy rule).
+fn is_interim_vocab(word: &str) -> bool {
+    if word.is_empty() || word.len() >= INTERIM_MAX_WORD_BYTES || !word.is_ascii() {
+        return false;
+    }
+    let lower = word.to_ascii_lowercase();
+    // `interim` resolves `midnight` to the current instant, so never hand it over.
+    if lower == "midnight" {
+        return false;
+    }
+    if parse_weekday(&lower).is_some()
+        || parse_month(&lower).is_some()
+        || parse_clock_time(&lower).is_some()
+        || parse_day_number(&lower).is_some()
+    {
+        return true;
+    }
+    if matches!(
+        lower.as_str(),
+        "now"
+            | "today"
+            | "tomorrow"
+            | "yesterday"
+            | "next"
+            | "last"
+            | "this"
+            | "ago"
+            | "am"
+            | "pm"
+            | "day"
+            | "days"
+            | "week"
+            | "weeks"
+            | "month"
+            | "months"
+            | "year"
+            | "years"
+            | "hour"
+            | "hours"
+            | "minute"
+            | "minutes"
+    ) {
+        return true;
+    }
+    // Plain numbers and numeric dates (`2026`, `12/20`, `12/20/2026`, `20.12.2026`).
+    lower.bytes().any(|b| b.is_ascii_digit())
+        && lower
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'/' | b'-' | b'.'))
+}
+
+/// Whether `word` pins a date on its own (weekday, month, relative day, `next`/`last`/`this`,
+/// `ago`, or a numeric date with separators), unlike bare units and numbers (`day`, `2 hours`)
+/// that `interim` resolves to today. Used to keep `5pm week` from swallowing `week`.
+fn is_date_anchor(word: &str) -> bool {
+    let lower = word.to_ascii_lowercase();
+    parse_weekday(&lower).is_some()
+        || parse_month(&lower).is_some()
+        || matches!(
+            lower.as_str(),
+            "now" | "today" | "tomorrow" | "yesterday" | "next" | "last" | "this" | "ago"
+        )
+        || (lower.bytes().any(|b| b.is_ascii_digit())
+            && lower.bytes().any(|b| matches!(b, b'/' | b'-' | b'.')))
 }
 
 /// Parse a conservative bare date at the start of `words` (§6.1).
@@ -228,24 +354,55 @@ fn parse_muster_alias(
     let w0 = words[0].to_ascii_lowercase();
 
     // A. `in <N><m|h|d|w>` (2 words) or `in <N> <unit>` (3 words)
+    // Conservative bare dates only accept `in N d/w` (§6.1); minute/hour offsets need a prefix.
     if w0 == "in" {
+        let allowed = |unit: OffsetUnit| {
+            allow_prefixed_aliases || matches!(unit, OffsetUnit::Day | OffsetUnit::Week)
+        };
         if words.len() >= 3
             && let Ok(n) = words[1].parse::<i64>()
             && n > 0
             && let Some(unit) = parse_relative_unit(&words[2].to_ascii_lowercase())
+            && allowed(unit)
         {
             return apply_relative_offset(now, n, unit, &words[3..], 3);
         }
         if words.len() >= 2
             && let Some((n, unit)) = parse_compact_offset(&words[1].to_ascii_lowercase())
+            && allowed(unit)
         {
             return apply_relative_offset(now, n, unit, &words[2..], 2);
         }
         return None;
     }
 
-    // B. Prefixed-only aliases: `+<N><d|w|h|m>`, `eod`, `eow`, `eom`, `noon`
+    // B. Prefixed-only aliases: `<time> <date>`, `+<N><d|w|h|m>`, `eod`, `eow`, `eom`, `noon`
     if allow_prefixed_aliases {
+        // Time-first order (`5pm tomorrow`, `9am next week`): combine the time with a following
+        // date-only phrase, from the alias layer or else the `interim` fallback (R1-1; `interim`
+        // itself ignores every token after a time). A bare time with no date-only phrase after it
+        // falls through to `interim` (today at that time).
+        if let Some((time, time_len)) = parse_time_words(words)
+            && let Some((date_dt, date_len)) = {
+                let rest = &words[time_len..];
+                parse_muster_alias(rest, now, eod_time, true)
+                    .filter(|(dt, _)| !dt.has_time)
+                    .or_else(|| {
+                        parse_interim_fallback(rest, now).filter(|(dt, len)| {
+                            !dt.has_time && rest[..*len].iter().any(|w| is_date_anchor(w))
+                        })
+                    })
+            }
+        {
+            let zoned = make_zoned(date_dt.zoned.date(), time, tz)?;
+            return Some((
+                ParsedDateTime {
+                    zoned,
+                    has_time: true,
+                },
+                time_len + date_len,
+            ));
+        }
         if let Some(rest) = w0.strip_prefix('+')
             && let Some((n, unit)) = parse_compact_offset(rest)
         {
@@ -305,8 +462,26 @@ fn parse_muster_alias(
         return finish_date_with_optional_time(date, &words[2..], 2, tz);
     }
 
-    // E. Bare weekday (`mon`–`sun`, `monday`–`sunday`)
+    // E. Bare weekday (`mon`–`sun`, `monday`–`sunday`); prefixed values also accept
+    //    `<weekday> next week` / `<weekday> last week` (that weekday in the following or
+    //    preceding Monday-based week).
     if let Some(wd) = parse_weekday(&w0) {
+        if allow_prefixed_aliases
+            && words.len() >= 3
+            && words[1].eq_ignore_ascii_case("next")
+            && words[2].eq_ignore_ascii_case("week")
+        {
+            let date = weekday_in_next_week(today, wd)?;
+            return finish_date_with_optional_time(date, &words[3..], 3, tz);
+        }
+        if allow_prefixed_aliases
+            && words.len() >= 3
+            && words[1].eq_ignore_ascii_case("last")
+            && words[2].eq_ignore_ascii_case("week")
+        {
+            let date = weekday_in_last_week(today, wd)?;
+            return finish_date_with_optional_time(date, &words[3..], 3, tz);
+        }
         let date = next_weekday_strictly_after(today, wd)?;
         return finish_date_with_optional_time(date, &words[1..], 1, tz);
     }
@@ -339,30 +514,15 @@ fn finish_date_with_optional_time(
     base_consumed: usize,
     tz: &TimeZone,
 ) -> Option<(ParsedDateTime, usize)> {
-    if let Some(&first) = trailing.first() {
-        if let Some(time) = parse_clock_time(first) {
-            let zoned = make_zoned(date, time, tz)?;
-            return Some((
-                ParsedDateTime {
-                    zoned,
-                    has_time: true,
-                },
-                base_consumed + 1,
-            ));
-        }
-        if first.eq_ignore_ascii_case("at")
-            && let Some(&second) = trailing.get(1)
-            && let Some(time) = parse_clock_time(second)
-        {
-            let zoned = make_zoned(date, time, tz)?;
-            return Some((
-                ParsedDateTime {
-                    zoned,
-                    has_time: true,
-                },
-                base_consumed + 2,
-            ));
-        }
+    if let Some((time, time_len)) = parse_time_words(trailing) {
+        let zoned = make_zoned(date, time, tz)?;
+        return Some((
+            ParsedDateTime {
+                zoned,
+                has_time: true,
+            },
+            base_consumed + time_len,
+        ));
     }
 
     let zoned = make_zoned(date, Time::constant(0, 0, 0, 0), tz)?;
@@ -373,6 +533,27 @@ fn finish_date_with_optional_time(
         },
         base_consumed,
     ))
+}
+
+/// Parse a clock time at the start of `words`, returning `(time, words_consumed)`.
+///
+/// Accepts `5pm`, `17:00`, `noon`, the split forms `5 pm` / `5:30 PM`, and any of those
+/// preceded by `at`. Matching is case-insensitive.
+fn parse_time_words(words: &[&str]) -> Option<(Time, usize)> {
+    let (offset, rest) = match words.first() {
+        Some(first) if first.eq_ignore_ascii_case("at") => (1, &words[1..]),
+        _ => (0, words),
+    };
+    let first = rest.first()?;
+    // Split meridiem first, so `5:30 pm` is not read as `05:30` followed by a stray `pm`.
+    if let Some(meridiem) = rest.get(1)
+        && (meridiem.eq_ignore_ascii_case("am") || meridiem.eq_ignore_ascii_case("pm"))
+        && first.bytes().all(|b| b.is_ascii_digit() || b == b':')
+        && let Some(time) = parse_clock_time(&format!("{first}{meridiem}"))
+    {
+        return Some((time, offset + 2));
+    }
+    parse_clock_time(first).map(|time| (time, offset + 1))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -491,6 +672,22 @@ fn parse_weekday(s: &str) -> Option<Weekday> {
     }
 }
 
+/// `target` weekday within the Monday-based week after the one containing `from`.
+fn weekday_in_next_week(from: Date, target: Weekday) -> Option<Date> {
+    let from_offset = i64::from(from.weekday().to_monday_zero_offset());
+    let target_offset = i64::from(target.to_monday_zero_offset());
+    from.checked_add((7 - from_offset + target_offset).days())
+        .ok()
+}
+
+/// `target` weekday within the Monday-based week before the one containing `from`.
+fn weekday_in_last_week(from: Date, target: Weekday) -> Option<Date> {
+    let from_offset = i64::from(from.weekday().to_monday_zero_offset());
+    let target_offset = i64::from(target.to_monday_zero_offset());
+    from.checked_sub((from_offset + 7 - target_offset).days())
+        .ok()
+}
+
 fn next_weekday_strictly_after(from: Date, target: Weekday) -> Option<Date> {
     let from_num = i64::from(from.weekday().to_monday_zero_offset());
     let target_num = i64::from(target.to_monday_zero_offset());
@@ -552,10 +749,6 @@ fn resolve_month_day(today: Date, month: i8, day: i8) -> Option<Date> {
     } else {
         Some(this_year)
     }
-}
-
-fn is_bare_four_digit_year(w: &str) -> bool {
-    w.len() == 4 && w.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn candidate_has_explicit_time(words: &[&str]) -> bool {
