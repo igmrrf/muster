@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 2/4 · ✓ - ● Workspaces - ○ - ○                              
+                                                                                
+ Your workspaces                                                                
+   ◉ Personal          personal  ai on   pre-created                            
+   ◉ Acme Corp         company   ai off  @acme-corp                             
+                                                                                
+ Add a workspace (optional)                                                     
+   Name  _                                                                      
+   Kind   company   product   client                                            
+   AI privacy default: ai off                                                   
+     company workspaces never send data to AI features                          
+                                                                                
+   Press enter on an empty name to continue.                                    
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ type name  <-/-> kind  enter add / next  shift-tab back  esc skip setup

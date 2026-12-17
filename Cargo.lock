@@ -1800,10 +1800,16 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "clap_complete",
+ "jiff",
  "muster-core",
  "muster-daemon",
  "muster-store",
  "muster-tui",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "toml",
  "tracing",
 ]
 

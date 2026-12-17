@@ -1,27 +1,11 @@
-use anyhow::Result;
-use clap::Parser;
-use muster_cli::{Cli, Commands};
-use muster_daemon::{init_file_logging, load_all, resolve_paths};
+//! `muster` binary entry point: parses arguments and maps results to stable exit codes
+//! (0 ok, 1 user error, 2 not found, 3 sync/network error). Local commands run synchronously on
+//! the main thread with no async runtime (SPEC §13.2).
 
-fn main() -> Result<()> {
-    let cli = Cli::parse();
-    let paths = resolve_paths()?;
-    let _log_guard = init_file_logging(paths.logs_dir(), Vec::new()).ok();
-    let config = load_all(&paths)?;
+use std::process::ExitCode;
 
-    match cli.command {
-        None => muster_tui::run(&config, &paths, cli.no_color),
-        Some(Commands::Doctor) => {
-            println!("config_dir: {}", paths.config_dir.display());
-            println!("data_dir:   {}", paths.data_dir.display());
-            println!("state_dir:  {}", paths.state_dir.display());
-            println!("preset:     {:?}", config.config.ui.preset);
-            println!("theme:      {}", config.config.ui.theme);
-            Ok(())
-        }
-        Some(other) => {
-            println!("subcommand not yet implemented in Phase 0 scaffold: {other:?}");
-            Ok(())
-        }
-    }
+fn main() -> ExitCode {
+    ExitCode::from(muster_cli::app::main_with_args(
+        std::env::args_os().collect(),
+    ))
 }

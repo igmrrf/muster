@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: "step4_unknown_entities(\"dusk\", 80, 24)"
+---
+ Muster setup  Step 4/4 · ✓ - ✓ - ✓ - ● First task                              
+                                                                                
+ Capture your first task                                                        
+                                                                                
+   > Invoice client @acme-crp +billing ^Admn today_                             
+     [Invoice client] [@personal] [+billing (new)] [due:2026-12-15]             
+     Unknown @acme-crp - not created; filed under @personal                     
+       did you mean @acme-corp? Add workspaces on step 2 (shift-tab)            
+     Unknown ^Admn - not created; saved without a category                      
+       did you mean ^Admin?                                                     
+     New project +billing will be created in @personal                          
+                                                                                
+   Enter creates the task, then Muster opens Home.                              
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ enter create & open Home  tab skip task  shift-tab back  esc skip setup

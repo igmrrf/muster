@@ -1,0 +1,145 @@
+# Muster CLI
+
+`muster` (aliased as `mr` when you opt in) is one binary: with no arguments it opens the TUI, and its
+subcommands are local, scriptable commands. Every local command opens SQLite
+(`$XDG_DATA_HOME/muster/muster.db`) directly on the main thread. No async runtime starts and no
+network calls are made, so the commands are fast enough for shell prompts and status bars.
+
+Generated references: `muster(1)` (`docs/man/muster.1`), `muster-keys(5)`, and the shell completions
+in `docs/completions/` are regenerated with `cargo xtask man && cargo xtask completions`.
+
+## First run
+
+| You run | What happens |
+|---------|--------------|
+| `muster` with no `config.toml` **and** no `muster.db` (interactive terminal) | The 4-step setup wizard runs (Appearance with live preview, Workspaces, Shell & optional setup, First task), then Home opens. |
+| `muster` when `config.toml` already exists (e.g. dotfiles) | No wizard. Missing `muster.db` / `feeds.toml` / `home.toml` are created silently, then the TUI opens. |
+| Any subcommand (`muster add`, `muster ls`, ...) before setup | Never blocks. It silently creates `muster.db` (with the `Personal` workspace) and default `config.toml`, `feeds.toml` and `home.toml`. It never edits shell rc files or installs `launchd` jobs. |
+| `muster init` (interactive) | The same wizard. Re-runs are idempotent. |
+| `muster init --defaults`, or `muster init` without a TTY | Headless: writes missing files, prints a summary and copy-paste alias directives, exits `0`. |
+
+`muster init` never drops or overwrites `muster.db` and only creates missing files. `--force` first
+copies each existing `config.toml` / `feeds.toml` / `home.toml` to `*.bak`, then rewrites it.
+`--no-shell` skips all shell setup.
+
+In the wizard, `Esc` on any step saves safe defaults plus the choices made so far. It never touches
+your shell rc or `launchd`. The daemon checkbox only records your opt-in: the background daemon ships
+in a later release, so nothing is installed.
+
+The wizard's first task (step 4) follows the quick-add rules for unknown names, and its preview
+shows exactly what `Enter` will save:
+
+- A new `+project` is created in the workspace the task is filed under. The preview labels it
+  `(new)` before you press `Enter`. New `#tags` are created too.
+- An unknown `@workspace` is never created. Workspaces are added on step 2, which sets their kind
+  and AI privacy. The task is filed under `@personal`, and the preview warns and suggests the
+  closest match.
+- An unknown `^category` is never created. The task is saved without a category, and the preview
+  warns and suggests the closest match.
+- Either way, onboarding still completes. The summary of an interactive `muster init` lists what
+  was left out.
+
+On an interactive `muster init` re-run against an existing `muster.db`, the untouched starter task
+is not created again. The summary says `starter skipped`. `Enter` on step 4 finishes setup and
+prints the summary; it does not open Home.
+
+### The `mr` alias
+
+Muster installs only the `muster` binary. `mr` is an optional alias, and Muster never overrides an
+existing one:
+
+- The wizard and `muster completions <shell> --install` check `PATH` for an `mr` executable
+  (`myrepos`, for example) and your rc file (`$ZDOTDIR/.zshrc` or `~/.zshrc`, `~/.bashrc`, or
+  `$XDG_CONFIG_HOME/fish/config.fish`) for an existing `mr` alias or shell function (`mr() {`,
+  `function mr`). They also read common sourced files without running your shell: `.zshenv` and
+  `.zsh_aliases` (zsh), `~/.bash_aliases` and `~/.bash_profile` (bash), `~/.aliases`, and fish's
+  `functions/mr.fish` and `conf.d/*.fish`. Definitions in other sourced files are not detected.
+  Some uncommon forms are also missed: `alias -g mr=…` (an option before the name), several
+  aliases on one `alias` line, and a definition after another command on the same line
+  (`true; mr() { … }`). If you use one of these, leave the wizard's alias toggle off or run `muster init --no-shell`.
+- If `mr` is free, the wizard shows the exact lines and adds them only after you explicitly toggle
+  the confirmation. The lines go in a marked block, written once:
+
+  ```sh
+  # >>> muster shell setup >>>
+  alias mr=muster
+  command -v muster >/dev/null && source <(muster completions zsh)
+  (( $+functions[compdef] )) && compdef mr=muster
+  # <<< muster shell setup <<<
+  ```
+
+- If `mr` is taken, Muster leaves it alone and prints copy-paste directives instead (for example,
+  `alias mst=muster`). `completions --install` still wires completions for `muster`.
+
+## Commands
+
+| Command | Purpose |
+|---------|---------|
+| `muster` | Launch the TUI (first-run wizard when nothing is set up). |
+| `muster add "<text>" [--create] [--preview]` | Capture a task with quick-add syntax and print `Added #<id> <title>`. If `+project`, `@workspace` or `^category` is unknown, it fails with exit `1` and suggests the closest match, unless you pass `--create`. Unknown `#tags` are created automatically. `--preview` shows the parsed fields without saving. |
+| `muster ls [query]` | List tasks by urgency. Uses the §6.5 query language (see `docs/queries.md`). Without a `status:` term, only open tasks are listed. |
+| `muster today` | One status-bar line, e.g. `Today Thu 17 Dec: 1 overdue · 2 due · 1 event · next #4 Write spec !3 (due today)`. `--json` returns the full buckets (`overdue`, `due_today`, `scheduled`, `events`, `next`). |
+| `muster next` | One line for the highest-urgency actionable task (open, not waiting / someday / deferred / blocked), or `No next task`. |
+| `muster done <id>...` | Complete tasks (`12`, `#12` or a ULID). Every id is validated first: one unknown id exits `2` and changes nothing. Completing a recurring instance creates the next one. |
+| `muster start <id>` | Set the task in progress and start its timer. Any other running timer stops automatically. |
+| `muster stop` | Stop the running timer. With no timer running, it reports `stopped: false` and exits `0`. |
+| `muster edit <id>` | Open the task in `$VISUAL` / `$EDITOR` as YAML front-matter plus a markdown description, and save your changes. A date-only due is shown as `due_at: YYYY-MM-DD` and a timed due as an RFC 3339 timestamp; a `due_at` you leave unchanged keeps its stored value. |
+| `muster cal [--week]` | Agenda for today, or this week (Monday to Sunday): events, time-blocked tasks, scheduled tasks. |
+| `muster summary [--daily\|--weekly\|--standup] [--no-ai] [--copy]` | Template summary built from local data: done, in progress, due, blockers, time tracked. `--copy` pipes the text to `pbcopy`, or to `$MUSTER_COPY_COMMAND` when set. `--ai` is not available yet (exit `1`). |
+| `muster launch [--dry-run]` | Open `[launch] terminal_app` running `muster`. There are built-in arguments for Ghostty, WezTerm, Alacritty, iTerm and Terminal, and `terminal_args` replaces them. Without a configured app, Muster uses `$TERM_PROGRAM`, then Terminal. `--dry-run` prints the command instead of running it. |
+| `muster completions <zsh\|bash\|fish> [--install]` | Print a completion script, or install it (conflict-aware, see above). |
+| `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, daemon socket, log errors. |
+| `muster init [--defaults] [--no-shell] [--force]` | Setup wizard or headless bootstrap (see above). |
+| `muster plan`, `feed`, `sync`, `daemon`, `auth` | Not available in this build yet. They exit `1` with a hint. |
+
+`--json` and `--no-color` are global flags and work with every command.
+
+## `--json` and exit codes
+
+| Exit | Meaning |
+|------|---------|
+| `0` | OK |
+| `1` | User error: malformed arguments (the usage line is printed), unknown entity, invalid query, unavailable feature, editor failure |
+| `2` | Not found: unknown task id |
+| `3` | Sync / network error (reserved for the sync commands) |
+
+With `--json`, a successful command prints its data on stdout: a task object (`add`, `next`), an
+array (`ls`), or an object (`today`, `cal`, `summary`, `doctor`, ...). Every error prints an error
+object on stdout:
+
+```json
+{ "error": { "kind": "not_found", "code": 2, "message": "task 99 not found", "hint": "run `muster ls` to see task ids" } }
+```
+
+`kind` is one of `user_error`, `not_found`, `sync_error` or `internal_error`.
+
+Task objects contain `id`, `ulid`, `title`, `description`, `status`, `priority` (0-4), `workspace`,
+`project`, `category`, `tags`, `due_at`, `due_has_time`, `scheduled_for`, `start_at`, `end_at`,
+`estimate_min`, `waiting_on`, `urgency`, `overdue` and `completed_at`.
+
+## `muster doctor`
+
+Doctor never creates or modifies anything:
+
+- It does not create directories or the database.
+- It opens SQLite read-only, or with `immutable=1` when no WAL is active, so no `-wal` / `-shm` files
+  appear.
+- It never prints secret values. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
+  `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `GH_TOKEN` and `GITHUB_TOKEN` are reported as
+  `set ([REDACTED])` or `not set`.
+- It does not run `gh auth status`, which makes network calls. Instead it checks that the `gh`
+  binary and its hosts file exist, without reading the file.
+
+Doctor exits `1` only when a check fails, such as an invalid TOML file or a schema newer than the
+binary. Warnings, such as a missing alias, still exit `0`.
+
+## Environment
+
+| Variable | Used by |
+|----------|---------|
+| `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_STATE_HOME` / `HOME` | Config, data and state roots |
+| `SHELL`, `ZDOTDIR` | Shell detection and the rc file location for alias / completion setup |
+| `VISUAL` / `EDITOR` | `muster edit` |
+| `MUSTER_COPY_COMMAND` | `muster summary --copy` clipboard command (default `pbcopy`) |
+| `TERM_PROGRAM` | `muster launch` fallback terminal |
+| `TZ` | Local day boundaries for `today`, `cal` and `summary` |

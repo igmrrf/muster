@@ -291,6 +291,22 @@ The Inbox screen (`3`) uses the standard list bindings; `T` (`[triage] enter`) s
 | `#` | Remove widget |
 | `esc` | Save and exit |
 
+### Onboarding Wizard (`muster` first run / `muster init`, fixed keys)
+
+Shown by `muster` only when neither `config.toml` nor `muster.db` exists, and by interactive `muster init`. These keys are fixed (the wizard runs before `keys.toml` exists).
+
+| Key | Action |
+|-----|--------|
+| `enter` | Next step (step 2: add the typed workspace; step 4: create the task and open Home, or finish with a summary under `muster init`) |
+| `shift-tab` | Previous step |
+| `esc` / `ctrl-c` | Skip setup: save safe defaults plus choices so far; never edits shell rc files or `launchd` |
+| `j` / `k` (`up` / `down`) | Step 1: select Preset / Theme / Icons row; step 3: select alias or daemon row |
+| `h` / `l` (`left` / `right`, `space`) | Step 1: change the selected value (live preview updates) |
+| `left` / `right` | Step 2: workspace kind (`company` / `product` / `client`, automatic `ai` default) |
+| `space` | Step 3: toggle the explicit "add alias + completions" confirmation (only when `mr` is free and `--no-shell` is absent) or the daemon opt-in |
+| type / `backspace` / `ctrl-u` | Step 2: workspace name; step 4: quick-add text (first character replaces the starter) |
+| `tab` | Step 4: skip task creation and finish |
+
 ## Customizing (`keys.toml`)
 
 ```toml

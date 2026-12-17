@@ -1,6 +1,22 @@
-//! Clap CLI definition for the `muster` binary (shared with `xtask` for man pages and completions).
+//! Clap CLI definition for the `muster` binary (shared with `xtask` for man pages and completions)
+//! plus the synchronous local command layer (SPEC §13.2, §14).
+//!
+//! Local commands (`add`, `ls`, `today`, `next`, `done`, `start`, `stop`, `edit`, `cal`,
+//! `summary --no-ai`, `launch`, `completions`, `doctor`, `init`) open SQLite directly on the main
+//! thread through `muster-store`; no async runtime is ever constructed on these paths.
 
-use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
+pub mod app;
+pub mod bootstrap;
+pub mod doctor;
+pub mod error;
+pub mod launch;
+pub mod output;
+pub mod summary;
+pub mod tasks;
+
+use clap::{ArgGroup, CommandFactory, Parser, Subcommand, ValueEnum};
+
+pub use error::{CliError, ErrorKind};
 
 /// Muster — terminal-first personal command centre for tasks, calendar, summaries, and feeds.
 #[derive(Debug, Parser)]
@@ -8,12 +24,17 @@ use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
     name = "muster",
     version,
     about = "Terminal-first personal command centre for tasks, calendar, summaries, and feeds",
-    long_about = "Muster is a local-first terminal command centre uniting tasks, calendar, summaries, and curated news/work feeds."
+    long_about = "Muster is a local-first terminal command centre uniting tasks, calendar, summaries, and curated news/work feeds.\n\nRun `muster` with no arguments to open the TUI (the first run shows a 4-step setup wizard). Local commands open SQLite directly and never block on the wizard: the first command silently creates muster.db (Personal workspace) and default config.toml / feeds.toml / home.toml.\n\nExit codes: 0 ok, 1 user error (bad arguments, unknown entity, invalid query), 2 not found (unknown task id), 3 sync/network error. With --json, errors are printed as a JSON object {\"error\": {...}} on stdout.",
+    after_help = "Alias: install `mr` as a shorter name with `muster init` or `muster completions <shell> --install` (never overrides an existing `mr`)."
 )]
 pub struct Cli {
     /// Disable coloured output (also honours NO_COLOR).
     #[arg(long, global = true)]
     pub no_color: bool,
+
+    /// Output machine-readable JSON (errors become {"error": {...}} objects).
+    #[arg(long, global = true)]
+    pub json: bool,
 
     /// Subcommand to execute (defaults to launching the TUI when omitted).
     #[command(subcommand)]
@@ -21,7 +42,7 @@ pub struct Cli {
 }
 
 /// Supported shell targets for completion generation.
-#[derive(Debug, Clone, Copy, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ShellTarget {
     Zsh,
     Bash,
@@ -31,73 +52,75 @@ pub enum ShellTarget {
 /// Top-level CLI subcommands (SPEC §14).
 #[derive(Debug, Subcommand)]
 pub enum Commands {
-    /// Open the configured terminal application running Muster.
-    Launch,
+    /// Open the configured terminal application running Muster ([launch] terminal_app / terminal_args).
+    Launch {
+        /// Print the command that would be run instead of opening a terminal window.
+        #[arg(long)]
+        dry_run: bool,
+    },
 
-    /// Capture a task using quick-add syntax.
+    /// Capture a task using quick-add syntax; prints the new task id.
+    #[command(
+        after_help = "Unknown +project, @workspace or ^category tokens fail with exit code 1 and a closest-match suggestion unless --create is passed. Unknown #tags are created automatically."
+    )]
     Add {
         /// Quick-add task text (e.g. "Ship release @acme +v1 #ops tomorrow !3").
         text: String,
-        /// Use AI fallback for natural-language parsing.
+        /// Create unknown +project / @workspace / ^category instead of failing.
+        #[arg(long)]
+        create: bool,
+        /// Use AI fallback for natural-language parsing (not available in this build).
         #[arg(long)]
         ai: bool,
-        /// Override AI provider for this call.
-        #[arg(long)]
+        /// Override AI provider for this call (requires --ai).
+        #[arg(long, requires = "ai")]
         provider: Option<String>,
-        /// Override AI model for this call.
-        #[arg(long)]
+        /// Override AI model for this call (requires --ai).
+        #[arg(long, requires = "ai")]
         model: Option<String>,
         /// Preview parsed fields without saving.
         #[arg(long)]
         preview: bool,
     },
 
-    /// List tasks matching an optional query.
+    /// List tasks matching an optional query (default: open tasks by urgency).
+    #[command(
+        after_help = "Query language: status:open @acme +payments #review due:<=eow -#someday priority:>=high text:\"phrase\". Without a status: term only open tasks are listed. See docs/queries.md."
+    )]
     Ls {
-        /// Filter query expression.
+        /// Filter query expression (SPEC §6.5).
         query: Option<String>,
-        /// Output machine-readable JSON.
-        #[arg(long)]
-        json: bool,
     },
 
-    /// Print today's agenda and scheduled tasks.
-    Today {
-        /// Output machine-readable JSON.
-        #[arg(long)]
-        json: bool,
-    },
+    /// Print today's agenda as a single status-bar line (full buckets with --json).
+    Today,
 
-    /// Print the single highest-urgency next task.
-    Next {
-        /// Output machine-readable JSON.
-        #[arg(long)]
-        json: bool,
-    },
+    /// Print the single highest-urgency next task as one line.
+    Next,
 
-    /// Mark one or more tasks as done.
+    /// Mark one or more tasks as done (ids like 12 or #12).
     Done {
         /// Task IDs to complete.
         #[arg(required = true)]
         ids: Vec<String>,
     },
 
-    /// Start working on a task and begin its timer.
+    /// Start working on a task: sets it in progress and starts its timer (auto-stops any other).
     Start {
         /// Task ID to start.
         id: String,
     },
 
-    /// Stop the active task timer.
+    /// Stop the running task timer (no-op when none is running).
     Stop,
 
-    /// Edit a task in $EDITOR with front-matter.
+    /// Edit a task in $VISUAL / $EDITOR with YAML front-matter.
     Edit {
         /// Task ID to edit.
         id: String,
     },
 
-    /// Run the deterministic planner (optionally with AI assistance).
+    /// Run the deterministic planner (optionally with AI assistance). Not available in this build.
     Plan {
         /// Target date (YYYY-MM-DD).
         #[arg(long)]
@@ -108,50 +131,49 @@ pub enum Commands {
         /// Apply the generated proposal to the calendar.
         #[arg(long)]
         apply: bool,
-        /// Output machine-readable JSON.
-        #[arg(long)]
-        json: bool,
         /// Enable AI plan re-roll.
         #[arg(long)]
         ai: bool,
     },
 
-    /// Generate a daily, weekly, or standup summary.
+    /// Generate a daily, weekly, or standup summary from local data (template mode).
+    #[command(group(ArgGroup::new("period").args(["daily", "weekly", "standup"])))]
+    #[command(group(ArgGroup::new("mode").args(["ai", "no_ai"])))]
     Summary {
-        /// Generate a daily summary.
+        /// Summarise today (default).
         #[arg(long)]
         daily: bool,
-        /// Generate a weekly summary.
+        /// Summarise the current week.
         #[arg(long)]
         weekly: bool,
-        /// Generate a standup summary.
+        /// Yesterday / today / blockers standup format.
         #[arg(long)]
         standup: bool,
-        /// Output machine-readable JSON.
+        /// Use the deterministic template (default; no AI, no network).
         #[arg(long)]
-        json: bool,
+        no_ai: bool,
+        /// Use AI summarisation (not available in this build).
+        #[arg(long)]
+        ai: bool,
+        /// Copy the summary text to the clipboard (pbcopy, or $MUSTER_COPY_COMMAND).
+        #[arg(long)]
+        copy: bool,
     },
 
-    /// Print calendar agenda.
+    /// Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week.
     Cal {
-        /// Show the full week.
+        /// Show the full week (Monday-Sunday).
         #[arg(long)]
         week: bool,
-        /// Output machine-readable JSON.
-        #[arg(long)]
-        json: bool,
     },
 
-    /// Print feed headlines.
+    /// Print feed headlines. Not available in this build.
     Feed {
         /// Optional feed source filter.
         source: Option<String>,
-        /// Output machine-readable JSON.
-        #[arg(long)]
-        json: bool,
     },
 
-    /// Force external provider sync or inspect sync health.
+    /// Force external provider sync or inspect sync health. Not available in this build.
     Sync {
         /// Optional provider name.
         provider: Option<String>,
@@ -163,22 +185,25 @@ pub enum Commands {
         status: bool,
     },
 
-    /// Manage the optional background daemon.
+    /// Manage the optional background daemon. Not available in this build.
     Daemon {
         /// Action: install, start, stop, or status.
         action: Option<String>,
     },
 
-    /// Configure or inspect integration and AI credentials.
+    /// Configure or inspect integration and AI credentials. Not available in this build.
     Auth {
         /// Provider name or `status`.
         provider: Option<String>,
     },
 
-    /// Run read-only environment, config, SQLite, and integration diagnostics.
+    /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted).
     Doctor,
 
-    /// Run first-run onboarding wizard (or headless `--defaults` bootstrap).
+    /// Run the first-run setup wizard (or headless `--defaults` bootstrap); idempotent.
+    #[command(
+        after_help = "Interactive terminals get the 4-step wizard; --defaults or a non-TTY run is headless and prints copy-paste alias directives. Re-runs never overwrite muster.db and only create missing files; --force backs up existing TOML files to *.bak before rewriting them. The `mr` alias is only added after explicit confirmation and never over an existing `mr` binary or alias."
+    )]
     Init {
         /// Run headlessly and write safe defaults.
         #[arg(long)]
@@ -186,16 +211,16 @@ pub enum Commands {
         /// Skip shell alias and completion setup.
         #[arg(long)]
         no_shell: bool,
-        /// Overwrite existing config files after backing them up to `*.bak`.
+        /// Rewrite existing config files after backing them up to `*.bak`.
         #[arg(long)]
         force: bool,
     },
 
-    /// Print or install shell completions for `muster` (and `mr` when available).
+    /// Print or install shell completions for `muster` (and `mr` when it is free).
     Completions {
         /// Target shell.
         shell: ShellTarget,
-        /// Install into the shell configuration.
+        /// Install into the shell rc (conflict-aware; never overrides an existing `mr`).
         #[arg(long)]
         install: bool,
     },
@@ -213,5 +238,39 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         build_cli().debug_assert();
+    }
+
+    /// The CLI crate must not depend on an async runtime: local commands run synchronously on the
+    /// main thread (SPEC §13.2). This guards the manifest and every source file of this crate.
+    #[test]
+    fn cli_crate_has_no_async_runtime() {
+        let manifest = include_str!("../Cargo.toml");
+        assert!(
+            !manifest.contains("tokio"),
+            "muster-cli must not depend on tokio"
+        );
+        let needle_rt = concat!("tok", "io::");
+        let needle_async = concat!("async", " fn");
+        for (name, src) in [
+            ("lib.rs", include_str!("lib.rs")),
+            ("app.rs", include_str!("app.rs")),
+            ("bootstrap.rs", include_str!("bootstrap.rs")),
+            ("doctor.rs", include_str!("doctor.rs")),
+            ("error.rs", include_str!("error.rs")),
+            ("tasks.rs", include_str!("tasks.rs")),
+            ("summary.rs", include_str!("summary.rs")),
+            ("launch.rs", include_str!("launch.rs")),
+            ("output.rs", include_str!("output.rs")),
+            ("main.rs", include_str!("main.rs")),
+        ] {
+            assert!(
+                !src.contains(needle_rt),
+                "{name} references an async runtime"
+            );
+            assert!(
+                !src.contains(needle_async),
+                "{name} defines an async function"
+            );
+        }
     }
 }

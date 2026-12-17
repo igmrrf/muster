@@ -6,6 +6,7 @@ pub mod board;
 pub mod calendar;
 pub mod cockpit;
 pub mod focus;
+pub mod onboarding;
 pub mod overlays;
 pub mod rail;
 pub mod recurrence;

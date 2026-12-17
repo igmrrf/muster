@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 1/4 · ● Appearance - ○ Workspaces - ○ Shell & setup - ○ First task                                  
+                                                                                                                        
+ Pick a look                                                                                                            
+ > Preset < rail >  rail / bento / cockpit                                                                              
+   Theme  < dusk >  1/9                                                                                                 
+   Icons  < unicode >  nerd / unicode / ascii                                                                           
+   Sample ○ todo  ◎ next  ◐ doing  ◷ waiting  ● done                                                                    
+   Boxes or blanks above? Switch Icons to unicode or ascii.                                                             
+                                                                                                                        
+ ┌ Live preview ──────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
+ │ Muster  [rail]       │ Tasks                                                    ◉ All · ⟳ local · Mon 15 Dec 09:00 │ 
+ │──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────│ 
+ │ 1 Home               │ Tasks (4)                                                                                   │ 
+ │ 2 Today              │▍ ◐ Learn Muster shortcuts                                                                   │ 
+ │ 3 Inbox (1)          │    @personal · #1 · in_progress                                                             │ 
+ │ 4 Tasks              │▎ ◎ Plan the week                                                                            │ 
+ │ 5 Calendar           │    @personal · #2 · next                                                                    │ 
+ │ 6 Feeds              │  ○ Review open pull requests                                                                │ 
+ │ 7 Review             │    @personal · #3 · todo                                                                    │ 
+ │ , Settings           │▏ ◇ Book dentist                                                                             │ 
+ │                      │    @personal · #4 · inbox                                                                   │ 
+ │ WORKSPACES           │                                                                                             │ 
+ │──────────────────────│                                                                                             │ 
+ │ ◉ All                │                                                                                             │ 
+ │ ● Personal           │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │                                                                                             │ 
+ │                      │─────────────────────────────────────────────────────────────────────────────────────────────│ 
+ │                      │4 open · 1 inbox                                                   ctrl-k cmd  ? help  q quit│ 
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ j/k row  h/l change  enter next  esc skip setup

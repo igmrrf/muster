@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 4/4 · ✓ - ✓ - ✓ - ● First task                              
+                                                                                
+ Capture your first task                                                        
+                                                                                
+   > Learn Muster shortcuts @personal #muster today_                            
+     [Learn Muster shortcuts] [@personal] [due:2026-12-15] [#muster]            
+                                                                                
+   Existing database: Enter skips the starter task; type to add your own.       
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ enter create & finish  tab skip task  shift-tab back  esc skip setup

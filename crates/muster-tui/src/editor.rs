@@ -18,11 +18,7 @@ pub fn serialize_task_frontmatter(task: &Task) -> String {
     out.push_str(&format!("title: {}\n", yaml_escape(&task.title)));
     out.push_str(&format!("status: {}\n", task.status.as_str()));
     out.push_str(&format!("priority: {}\n", task.priority.as_str()));
-    if let Some(due) = task.due_at {
-        out.push_str(&format!("due_at: {due}\n"));
-    } else {
-        out.push_str("due_at:\n");
-    }
+    out.push_str(&format!("due_at: {}\n", due_frontmatter_value(task)));
     if let Some(sched) = task.scheduled_for {
         out.push_str(&format!("scheduled_for: {sched}\n"));
     } else {
@@ -44,6 +40,18 @@ pub fn serialize_task_frontmatter(task: &Task) -> String {
         out.push('\n');
     }
     out
+}
+
+/// Front-matter `due_at` value: RFC3339 for a timed due, local `YYYY-MM-DD` for a date-only due
+/// (`due_has_time = false`), empty when unset.
+fn due_frontmatter_value(task: &Task) -> String {
+    match task.due_at {
+        Some(due) if task.due_has_time => due.to_string(),
+        Some(due) => crate::tasks_state::ts_to_local_zoned(due)
+            .date()
+            .to_string(),
+        None => String::new(),
+    }
 }
 
 /// Parse edited YAML/TOML front-matter + markdown body back into an updated [`Task`].
@@ -106,7 +114,9 @@ pub fn apply_task_frontmatter(original: &Task, edited: &str) -> Result<Task> {
     }
     if let Some(due_raw) = kv.get("due_at") {
         let s = due_raw.trim();
-        if s.is_empty() || s == "null" || s == "~" {
+        if s == due_frontmatter_value(original) {
+            // Untouched: keep the stored instant and `due_has_time` exactly as they were.
+        } else if s.is_empty() || s == "null" || s == "~" {
             updated.due_at = None;
             updated.due_has_time = false;
         } else if let Ok(ts) = s.parse::<Timestamp>() {
@@ -358,4 +368,69 @@ fn base64_encode(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use muster_core::{DisplayId, WorkspaceId};
+
+    fn task_due(due_has_time: bool) -> Task {
+        let now: Timestamp = "2026-12-17T09:00:00Z".parse().unwrap();
+        let mut t = Task::new(
+            DisplayId::new(1).unwrap(),
+            "Write report",
+            WorkspaceId::new(),
+            now,
+        )
+        .unwrap();
+        t.due_at = Some("2026-12-17T17:00:00Z".parse().unwrap());
+        t.due_has_time = due_has_time;
+        t
+    }
+
+    #[test]
+    fn date_only_due_round_trips_unchanged() {
+        let task = task_due(false);
+        let fm = serialize_task_frontmatter(&task);
+        let due_line = fm.lines().find(|l| l.starts_with("due_at:")).unwrap();
+        assert!(
+            !due_line.contains('T'),
+            "date-only due serialized as date: {due_line}"
+        );
+        let edited = fm.replace("title: Write report", "title: Write the report");
+        let back = apply_task_frontmatter(&task, &edited).unwrap();
+        assert_eq!(back.title, "Write the report");
+        assert!(!back.due_has_time);
+        assert_eq!(back.due_at, task.due_at);
+    }
+
+    #[test]
+    fn timed_due_round_trips_unchanged() {
+        let task = task_due(true);
+        let back = apply_task_frontmatter(&task, &serialize_task_frontmatter(&task)).unwrap();
+        assert!(back.due_has_time);
+        assert_eq!(back, task);
+    }
+
+    #[test]
+    fn changed_due_values_still_parse() {
+        let task = task_due(false);
+        let fm = serialize_task_frontmatter(&task);
+        let line = fm
+            .lines()
+            .find(|l| l.starts_with("due_at:"))
+            .unwrap()
+            .to_owned();
+        let timed =
+            apply_task_frontmatter(&task, &fm.replace(&line, "due_at: 2026-12-20T10:00:00Z"))
+                .unwrap();
+        assert!(timed.due_has_time);
+        let dated =
+            apply_task_frontmatter(&task, &fm.replace(&line, "due_at: 2026-12-21")).unwrap();
+        assert!(!dated.due_has_time);
+        assert_ne!(dated.due_at, task.due_at);
+        let cleared = apply_task_frontmatter(&task, &fm.replace(&line, "due_at:")).unwrap();
+        assert_eq!(cleared.due_at, None);
+    }
 }

@@ -1,0 +1,469 @@
+//! `muster doctor`: strictly read-only health report (SPEC §13.2, §14).
+//!
+//! Never creates directories, files, or the database; opens SQLite read-only (or `immutable=1`
+//! when no WAL is active so no `-wal`/`-shm` side files appear); never prints secret values —
+//! environment keys are reported as `set ([REDACTED])` / `not set`.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+use muster_core::{Config, FeedsConfig, HomeConfig, KeysConfig, MusterPaths};
+use muster_store::LATEST_VERSION;
+use muster_tui::shell_setup::{AI_KEY_VARS, GhSignal, MrStatus, ShellEnv, ShellProbe};
+use rusqlite::{Connection, OpenFlags};
+use serde_json::{Value, json};
+
+use crate::output::Output;
+
+/// Severity of one check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Info,
+    Warn,
+    Fail,
+}
+
+impl Status {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::Info => "info",
+            Self::Warn => "warn",
+            Self::Fail => "fail",
+        }
+    }
+}
+
+/// One doctor finding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Check {
+    pub group: &'static str,
+    pub name: String,
+    pub status: Status,
+    pub detail: String,
+}
+
+fn check(
+    group: &'static str,
+    name: impl Into<String>,
+    status: Status,
+    detail: impl Into<String>,
+) -> Check {
+    Check {
+        group,
+        name: name.into(),
+        status,
+        detail: detail.into(),
+    }
+}
+
+/// Database facts gathered read-only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DbFacts {
+    pub journal_mode: String,
+    pub user_version: i32,
+    pub quick_check: String,
+    pub tasks: i64,
+    pub immutable: bool,
+}
+
+/// Inspect `db` without writing: read-only connection when a WAL is active, otherwise
+/// `immutable=1` (the DB is fully checkpointed, so nothing is missed and no side files appear).
+pub fn inspect_db(db: &Path) -> Result<DbFacts, String> {
+    let wal = {
+        let mut p = db.as_os_str().to_owned();
+        p.push("-wal");
+        Path::new(&p).exists()
+    };
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_URI
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = if wal {
+        Connection::open_with_flags(db, flags).map_err(|e| e.to_string())?
+    } else {
+        let uri = format!("file:{}?immutable=1", uri_escape(&db.display().to_string()));
+        Connection::open_with_flags(uri, flags).map_err(|e| e.to_string())?
+    };
+    let journal_mode: String = conn
+        .query_row("PRAGMA journal_mode;", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    let user_version: i32 = conn
+        .query_row("PRAGMA user_version;", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    let quick_check: String = conn
+        .query_row("PRAGMA quick_check;", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    let tasks: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM tasks WHERE deleted_at IS NULL;",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(-1);
+    // A header of 2/2 at offsets 18/19 marks WAL mode even when opened immutable.
+    let header_wal = fs::read(db)
+        .ok()
+        .is_some_and(|b| b.len() > 19 && b[18] == 2 && b[19] == 2);
+    let journal_mode = if !wal && header_wal {
+        "wal".to_owned()
+    } else {
+        journal_mode
+    };
+    Ok(DbFacts {
+        journal_mode,
+        user_version,
+        quick_check,
+        tasks,
+        immutable: !wal,
+    })
+}
+
+fn uri_escape(path: &str) -> String {
+    path.replace('%', "%25")
+        .replace('?', "%3f")
+        .replace('#', "%23")
+}
+
+fn toml_check(name: &str, path: &Path, parse: impl Fn(&str, &str) -> Result<(), String>) -> Check {
+    match fs::read_to_string(path) {
+        Ok(text) => match parse(&text, &path.display().to_string()) {
+            Ok(()) => check(
+                "config",
+                name,
+                Status::Ok,
+                format!("{} (valid)", path.display()),
+            ),
+            Err(e) => check("config", name, Status::Fail, e),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => check(
+            "config",
+            name,
+            Status::Warn,
+            format!(
+                "{} missing - built-in defaults in use (created by the first command or `muster init`)",
+                path.display()
+            ),
+        ),
+        Err(e) => check(
+            "config",
+            name,
+            Status::Fail,
+            format!("{}: {e}", path.display()),
+        ),
+    }
+}
+
+/// Collect every check.
+#[must_use]
+pub fn collect(paths: &MusterPaths, env: &ShellEnv, lookup: &dyn Fn(&str) -> bool) -> Vec<Check> {
+    let mut out = vec![
+        check(
+            "paths",
+            "config_dir",
+            Status::Info,
+            paths.config_dir.display().to_string(),
+        ),
+        check(
+            "paths",
+            "data_dir",
+            Status::Info,
+            paths.data_dir.display().to_string(),
+        ),
+        check(
+            "paths",
+            "state_dir",
+            Status::Info,
+            paths.state_dir.display().to_string(),
+        ),
+    ];
+
+    out.push(toml_check("config.toml", &paths.config_file(), |t, p| {
+        Config::parse_toml(t, p)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }));
+    out.push(toml_check("feeds.toml", &paths.feeds_file(), |t, p| {
+        FeedsConfig::parse_toml(t, p)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }));
+    out.push(toml_check("home.toml", &paths.home_file(), |t, p| {
+        HomeConfig::parse_toml(t, p)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }));
+    let keys_path = paths.keys_file();
+    if keys_path.exists() {
+        out.push(toml_check("keys.toml", &keys_path, |t, p| {
+            let keys = KeysConfig::parse_toml(t, p).map_err(|e| e.to_string())?;
+            let collisions = keys.find_collisions();
+            if collisions.is_empty() {
+                Ok(())
+            } else {
+                Err(format!(
+                    "{} key collision(s), e.g. [{}] {}",
+                    collisions.len(),
+                    collisions[0].scope,
+                    collisions[0].key
+                ))
+            }
+        }));
+    } else {
+        out.push(check(
+            "config",
+            "keys.toml",
+            Status::Info,
+            "not present - default keybindings",
+        ));
+    }
+
+    let db = paths.db_file();
+    if !db.exists() {
+        out.push(check(
+            "database",
+            "muster.db",
+            Status::Warn,
+            format!(
+                "{} missing - created on the first command or `muster init`",
+                db.display()
+            ),
+        ));
+    } else {
+        match inspect_db(&db) {
+            Ok(f) => {
+                out.push(check(
+                    "database",
+                    "muster.db",
+                    Status::Ok,
+                    format!("{} ({} tasks)", db.display(), f.tasks),
+                ));
+                out.push(if f.journal_mode.eq_ignore_ascii_case("wal") {
+                    check("database", "journal_mode", Status::Ok, "wal")
+                } else {
+                    check(
+                        "database",
+                        "journal_mode",
+                        Status::Warn,
+                        format!("{} (expected wal; fixed on next open)", f.journal_mode),
+                    )
+                });
+                let v = f.user_version;
+                out.push(match v.cmp(&LATEST_VERSION) {
+                    std::cmp::Ordering::Equal => check("database", "migrations", Status::Ok, format!("schema v{v} (latest)")),
+                    std::cmp::Ordering::Less => check("database", "migrations", Status::Warn, format!("schema v{v}, latest v{LATEST_VERSION}: pending migrations run on next open")),
+                    std::cmp::Ordering::Greater => check("database", "migrations", Status::Fail, format!("schema v{v} is newer than this build (v{LATEST_VERSION}); upgrade muster")),
+                });
+                out.push(if f.quick_check == "ok" {
+                    check("database", "integrity", Status::Ok, "quick_check ok")
+                } else {
+                    check(
+                        "database",
+                        "integrity",
+                        Status::Fail,
+                        format!("quick_check: {}", f.quick_check),
+                    )
+                });
+            }
+            Err(e) => out.push(check(
+                "database",
+                "muster.db",
+                Status::Fail,
+                format!("cannot open read-only: {e}"),
+            )),
+        }
+    }
+
+    let probe = ShellProbe::probe(env);
+    let shell = probe.shell.map_or("unknown", |s| s.name());
+    out.push(match &probe.mr {
+        MrStatus::Muster => check(
+            "shell",
+            "mr alias",
+            Status::Ok,
+            format!("`mr` runs muster ({shell}, {})", probe.rc_display),
+        ),
+        MrStatus::Free => check(
+            "shell",
+            "mr alias",
+            Status::Warn,
+            format!("not set up - run `muster completions {shell} --install` or `muster init`"),
+        ),
+        MrStatus::Binary(p) => check(
+            "shell",
+            "mr alias",
+            Status::Warn,
+            format!(
+                "`mr` is taken by {} (left untouched); consider `alias mst=muster`",
+                p.display()
+            ),
+        ),
+        MrStatus::Alias { line, .. } => check(
+            "shell",
+            "mr alias",
+            Status::Warn,
+            format!("`mr` already defined ({line}); left untouched"),
+        ),
+    });
+    out.push(if probe.block_installed {
+        check(
+            "shell",
+            "completions",
+            Status::Ok,
+            format!("managed block in {}", probe.rc_display),
+        )
+    } else {
+        check(
+            "shell",
+            "completions",
+            Status::Warn,
+            format!(
+                "not wired in {} - `muster completions {shell} --install`",
+                probe.rc_display
+            ),
+        )
+    });
+
+    out.push(keychain_check());
+
+    for name in AI_KEY_VARS {
+        out.push(if lookup(name) {
+            check("env", name, Status::Ok, "set ([REDACTED])")
+        } else {
+            check("env", name, Status::Info, "not set")
+        });
+    }
+    for name in ["GH_TOKEN", "GITHUB_TOKEN"] {
+        if lookup(name) {
+            out.push(check("env", name, Status::Ok, "set ([REDACTED])"));
+        }
+    }
+    let gh = GhSignal::probe(env);
+    out.push(if gh.ready() {
+        check(
+            "env",
+            "gh CLI",
+            Status::Ok,
+            "installed and signed in (hosts file present)",
+        )
+    } else if gh.binary.is_some() {
+        check("env", "gh CLI", Status::Info, "installed, not signed in")
+    } else {
+        check("env", "gh CLI", Status::Info, "not found")
+    });
+
+    let sock = paths.state_dir.join("muster.sock");
+    out.push(if sock.exists() {
+        check("daemon", "muster.sock", Status::Ok, "socket present")
+    } else {
+        check(
+            "daemon",
+            "muster.sock",
+            Status::Info,
+            "daemon not running (optional; TUI works standalone)",
+        )
+    });
+    out.push(log_check(&paths.logs_dir()));
+    out
+}
+
+fn keychain_check() -> Check {
+    if !cfg!(target_os = "macos") {
+        return check(
+            "secrets",
+            "keychain",
+            Status::Info,
+            "macOS Keychain not available on this platform",
+        );
+    }
+    match Command::new("security").arg("default-keychain").output() {
+        Ok(o) if o.status.success() => check(
+            "secrets",
+            "keychain",
+            Status::Ok,
+            "accessible (default keychain found)",
+        ),
+        Ok(_) => check(
+            "secrets",
+            "keychain",
+            Status::Warn,
+            "no default keychain; credentials cannot be stored yet",
+        ),
+        Err(e) => check(
+            "secrets",
+            "keychain",
+            Status::Warn,
+            format!("`security` tool unavailable: {e}"),
+        ),
+    }
+}
+
+fn log_check(dir: &Path) -> Check {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return check(
+            "logs",
+            "logs",
+            Status::Info,
+            format!("{} (no logs yet)", dir.display()),
+        );
+    };
+    let latest = entries
+        .filter_map(Result::ok)
+        .filter(|e| e.path().is_file())
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
+    let Some(latest) = latest else {
+        return check(
+            "logs",
+            "logs",
+            Status::Info,
+            format!("{} (no logs yet)", dir.display()),
+        );
+    };
+    let errors = fs::read_to_string(latest.path())
+        .map(|t| t.lines().filter(|l| l.contains("ERROR")).count())
+        .unwrap_or(0);
+    let status = if errors > 0 { Status::Warn } else { Status::Ok };
+    check(
+        "logs",
+        "logs",
+        status,
+        format!(
+            "{}: {errors} error line(s) in latest log",
+            latest.path().display()
+        ),
+    )
+}
+
+/// Render checks; returns the output and whether any check failed.
+#[must_use]
+pub fn render(checks: &[Check]) -> (Output, bool) {
+    let count = |s: Status| checks.iter().filter(|c| c.status == s).count();
+    let (ok, warn, fail) = (count(Status::Ok), count(Status::Warn), count(Status::Fail));
+    let mut lines = vec!["muster doctor (read-only; secrets redacted)".to_owned()];
+    let mut group = "";
+    for c in checks {
+        if c.group != group {
+            group = c.group;
+            lines.push(format!("[{group}]"));
+        }
+        lines.push(format!(
+            "  {:<5} {:<18} {}",
+            c.status.as_str(),
+            c.name,
+            c.detail
+        ));
+    }
+    lines.push(format!("Summary: {ok} ok, {warn} warn, {fail} fail"));
+    let j: Value = json!({
+        "read_only": true,
+        "checks": checks.iter().map(|c| json!({
+            "group": c.group,
+            "name": c.name,
+            "status": c.status.as_str(),
+            "detail": c.detail,
+        })).collect::<Vec<_>>(),
+        "summary": { "ok": ok, "warn": warn, "fail": fail },
+    });
+    (Output::new(lines.join("\n"), j), fail > 0)
+}

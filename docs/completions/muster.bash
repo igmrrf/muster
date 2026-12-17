@@ -143,7 +143,7 @@ _muster() {
 
     case "${cmd}" in
         muster)
-            opts="-h -V --no-color --help --version launch add ls today next done start stop edit plan summary cal feed sync daemon auth doctor init completions help"
+            opts="-h -V --no-color --json --help --version launch add ls today next done start stop edit plan summary cal feed sync daemon auth doctor init completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -157,7 +157,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__add)
-            opts="-h --ai --provider --model --preview --no-color --help"
+            opts="-h --create --ai --provider --model --preview --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -179,7 +179,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__auth)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -193,7 +193,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__cal)
-            opts="-h --week --json --no-color --help"
+            opts="-h --week --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -207,7 +207,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__completions)
-            opts="-h --install --no-color --help zsh bash fish"
+            opts="-h --install --no-color --json --help zsh bash fish"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -221,7 +221,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__daemon)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -235,7 +235,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__doctor)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -249,7 +249,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__done)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -263,7 +263,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__edit)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -277,7 +277,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__feed)
-            opts="-h --json --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -585,7 +585,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__init)
-            opts="-h --defaults --no-shell --force --no-color --help"
+            opts="-h --defaults --no-shell --force --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -599,7 +599,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__launch)
-            opts="-h --no-color --help"
+            opts="-h --dry-run --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -613,7 +613,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__ls)
-            opts="-h --json --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -627,7 +627,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__next)
-            opts="-h --json --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -641,7 +641,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__plan)
-            opts="-h --day --week --apply --json --ai --no-color --help"
+            opts="-h --day --week --apply --ai --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -659,7 +659,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__start)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -673,7 +673,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__stop)
-            opts="-h --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -687,7 +687,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__summary)
-            opts="-h --daily --weekly --standup --json --no-color --help"
+            opts="-h --daily --weekly --standup --no-ai --ai --copy --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -701,7 +701,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__sync)
-            opts="-h --full --status --no-color --help"
+            opts="-h --full --status --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -715,7 +715,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__today)
-            opts="-h --json --no-color --help"
+            opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

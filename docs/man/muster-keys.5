@@ -79,6 +79,12 @@ enter accept all, x reject selected ghost block, r AI re-roll, w toggle Day/Week
 T (enter, on the Inbox screen) starts one-at-a-time Triage mode; t todo, n next, s someday, d due, m move, # delete, right-arrow skip, u undo, esc exit. An empty inbox shows an inbox-zero celebration.
 .SS [layout_editor]
 hjkl move widget, HJKL resize widget, a add widget from catalog, # remove widget, esc save & exit.
+.SS Onboarding wizard (muster first run / muster init)
+Shown by
+.B muster
+only when neither config.toml nor muster.db exists, and by interactive
+.BR "muster init" .
+enter next step, shift-tab previous step, esc skip setup on any step (persists safe defaults plus choices so far; never edits shell rc files or launchd), ctrl-c same as esc. Step 1 Appearance: j/k (or up/down) select Preset / Theme / Icons, h/l (or left/right, space) change the value; the preview pane renders the real preset live. Step 2 Workspaces: type a name, left/right pick kind (company / product / client, with automatic ai privacy default), enter adds, enter on an empty name continues. Step 3 Shell: j/k select row, space toggles the explicit "add alias + completions to rc" confirmation (offered only when mr is free and --no-shell is absent) or the optional daemon checkbox. Step 4 First task: real quick-add input pre-filled with a starter task; typing replaces it, backspace / ctrl-u edit, enter creates the task and opens Home (interactive muster init: finishes setup and prints a summary), tab skips task creation. A new +project is created (previewed as (new)); an unknown @workspace or ^category is never created: the task is filed under @personal or saved without a category, and the preview warns before enter.
 .SH QUERY LANGUAGE
 Used by the / filter, saved views, smart lists, the CLI and MCP. Terms: field:value with operators : :> :< :>= :<=; sigils @workspace +project #tag ^category; - or not to negate; and / or / parentheses (and binds tighter; juxtaposition means and). Fields: status (open, closed, blocked or a status), priority, due, sched, created, updated, completed (today, tomorrow, yesterday, sow, eow, som, eom, -3d, +1w, +2m, YYYY-MM-DD, none, any), est (15m, 1h30m, none), energy, ext (provider, any, none), is (assigned, blocked, overdue, external, recurring, subtask, deferred), text "phrase". Bare words search title and description. See docs/queries.md.
 .SH ENVIRONMENT

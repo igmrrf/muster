@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
+expression: out
+---
+ Muster setup  Step 1/4 · ● Appearance - ○ Workspaces - ○ Shell & setup - ○ First task                                                                                                                  
+                                                                                                                                                                                                        
+ Pick a look                                 ┌ Live preview ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
+ > Preset < rail >  rail / bento / cockpit   │ Muster  [rail]       │ Tasks                                                                                        ◉ All · ⟳ local · Mon 15 Dec 09:00 │ 
+   Theme  < light >  2/9                     │──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│ 
+   Icons  < unicode >  nerd / unicode / ascii│ 1 Home               │ Tasks (4)                                                                                                                       │ 
+   Sample ○ todo  ◎ next  ◐ doing  ◷ waiting │ 2 Today              │▍ ◐ Learn Muster shortcuts                                                                                                       │ 
+ ● done                                      │ 3 Inbox (1)          │    @personal · #1 · in_progress                                                                                                 │ 
+   Boxes or blanks above? Switch Icons to    │ 4 Tasks              │▎ ◎ Plan the week                                                                                                                │ 
+ unicode or ascii.                           │ 5 Calendar           │    @personal · #2 · next                                                                                                        │ 
+                                             │ 6 Feeds              │  ○ Review open pull requests                                                                                                    │ 
+                                             │ 7 Review             │    @personal · #3 · todo                                                                                                        │ 
+                                             │ , Settings           │▏ ◇ Book dentist                                                                                                                 │ 
+                                             │                      │    @personal · #4 · inbox                                                                                                       │ 
+                                             │ WORKSPACES           │                                                                                                                                 │ 
+                                             │──────────────────────│                                                                                                                                 │ 
+                                             │ ◉ All                │                                                                                                                                 │ 
+                                             │ ● Personal           │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │                                                                                                                                 │ 
+                                             │                      │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│ 
+                                             │                      │4 open · 1 inbox                                                                                       ctrl-k cmd  ? help  q quit│ 
+                                             └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ 
+ j/k row  h/l change  enter next  esc skip setup
