@@ -10,6 +10,7 @@ pub mod saved_views;
 pub mod series;
 pub mod tags;
 pub mod tasks;
+pub mod time_blocks;
 pub mod time_entries;
 pub mod workspaces;
 

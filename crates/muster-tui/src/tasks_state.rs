@@ -71,6 +71,10 @@ pub enum InlinePromptKind {
     SaveView,
     EditViewQuery,
     RenameView,
+    /// Title for a new time block created with `a` at the cursor slot (§8.1).
+    NewTimeBlock,
+    /// `gd` jump to date on Today / Calendar (§6.3).
+    JumpToDate,
 }
 
 impl InlinePromptKind {
@@ -94,6 +98,8 @@ impl InlinePromptKind {
             Self::SaveView => "Save current filter as view - name",
             Self::EditViewQuery => "Edit view query",
             Self::RenameView => "Rename view",
+            Self::NewTimeBlock => "New block - title (t: prefix = task, https:// link = meeting)",
+            Self::JumpToDate => "Jump to date (gd) - YYYY-MM-DD, today, tomorrow, +3d",
         }
     }
 }

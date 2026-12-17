@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t09_today_calendar.rs
+expression: "render(& m, 80, 24)"
+---
+ M   │ Today                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Today · Tue 15 Dec                       Tasks                           
+ 2 ☀ │allday▇▇ Release freeze                  OVERDUE (1)                      
+ 3 ◇ │09:30 ░░ Fix webhook retry ~45m          ▸ ○ !4 Renew SSL cert         -1d
+ 4 ☑ │10:00 ░░                                 DUE TODAY (1)                    
+ 5 ▦ │10:30                                      ◐ !3 Fix webhook retry    14:00
+ 6 ▤ │11:00 ▇▇ 1:1 check-in                    SCHEDULED (2)                    
+ 7 ◈ │11:30 ▇▇               ▇▇ Design sync      ○ !3 Review PR 482        13:00
+ , ⚙ │12:00▸── now ──────────▇▇                  ○    Write Q1 plan          ~2h
+     │12:30                                    UNSCHEDULED NEXT (1)             
+     │13:00 ░░ Review PR 482 ~30m                ◎    Book flights          ~30m
+     │13:30                                                                     
+     │14:00                                                                     
+     │14:30                                                                     
+     │15:00 ▇▇ Phishy call (Meet)                                               
+     │15:30                                                                     
+     │16:00                                                                     
+     │16:30                                                                     
+     │17:00                                                                     
+     │17:30                                                                     
+     │ Cap 3h15m/9h45m · 5 mtg · 1h20m focus                                    
+     │──────────────────────────────────────────────────────────────────────────
+     │6 open · 0 inbox                                ctrl-k cmd  ? help  q quit

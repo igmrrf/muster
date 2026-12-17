@@ -20,6 +20,9 @@ use muster_store::{
     SavedViewsRepo, SearchHit, SeriesEditScope, SeriesRepo, Store, TagsRepo, TaskFilter, TasksRepo,
     TimeEntriesRepo, UndoToken, WorkspacesRepo, global_search,
 };
+use muster_store::{NewLocalEvent, TimeBlocksRepo};
+
+use crate::calendar_state::{BlockRef, CalendarData, TIME_ENTRY_LOOKBACK_DAYS};
 
 use crate::tasks_state::ts_to_local_zoned;
 
@@ -44,6 +47,20 @@ pub struct StoreSnapshot {
     pub data_version: i64,
     /// Saved views incl. the 11 built-in smart lists (§6.5).
     pub saved_views: Vec<SavedView>,
+    /// Events and recent time entries for Today / Calendar (§6.3, §8.1).
+    pub calendar: CalendarData,
+}
+
+/// Kind of time block created with `a` at the cursor slot (§8.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NewBlockKind {
+    /// Local calendar event (optional meeting link).
+    Event {
+        title: String,
+        meet_url: Option<String>,
+    },
+    /// Time-blocked task.
+    Task { title: String },
 }
 
 /// Payload submitted by the floating Quick-add modal for transactional SQLite persistence.
@@ -169,6 +186,23 @@ pub enum DbRequest {
     },
     /// Delete a custom saved view (undoable).
     DeleteView { id: SavedViewId, summary: String },
+    /// Create a local event or time-blocked task at the cursor slot (`a`, §8.1).
+    CreateTimeBlock {
+        kind: NewBlockKind,
+        workspace_id: WorkspaceId,
+        block: muster_core::Interval,
+        date: Date,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Move / resize an event or task block (`m` + `hjkl`, `+`/`-`, drag, `S`).
+    SetTimeBlock {
+        target: BlockRef,
+        block: muster_core::Interval,
+        scheduled_for: Option<Date>,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -477,6 +511,42 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             mutate_views(store, summary, |batch| SavedViewsRepo::delete(batch, id))
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
+        DbRequest::CreateTimeBlock {
+            kind,
+            workspace_id,
+            block,
+            date,
+            summary,
+            urgency_config,
+        } => Some(
+            create_time_block(
+                store,
+                kind,
+                workspace_id,
+                block,
+                date,
+                summary,
+                &urgency_config,
+            )
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::SetTimeBlock {
+            target,
+            block,
+            scheduled_for,
+            summary,
+            urgency_config,
+        } => Some(
+            set_time_block(
+                store,
+                target,
+                block,
+                scheduled_for,
+                summary,
+                &urgency_config,
+            )
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
         DbRequest::Shutdown => None,
     }
 }
@@ -494,6 +564,64 @@ where
         created_task_id: None,
         open_detail: false,
     })
+}
+
+fn create_time_block(
+    store: &mut Store,
+    kind: NewBlockKind,
+    workspace_id: WorkspaceId,
+    block: muster_core::Interval,
+    date: Date,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (created_task_id, undo_token) =
+        store.batch(AuditActor::User, now, |batch| match &kind {
+            NewBlockKind::Event { title, meet_url } => {
+                TimeBlocksRepo::create_local_event(
+                    batch,
+                    &NewLocalEvent {
+                        workspace_id,
+                        title: title.clone(),
+                        block,
+                        meet_url: meet_url.clone(),
+                    },
+                )?;
+                Ok(None)
+            }
+            NewBlockKind::Task { title } => {
+                TimeBlocksRepo::create_task_block(batch, workspace_id, title, block, date)
+                    .map(|t| Some(t.id))
+            }
+        })?;
+    let mut resp = mutation_response(store, now, urgency_config, undo_token, summary)?;
+    if let DbResponse::MutationApplied {
+        created_task_id: slot,
+        ..
+    } = &mut resp
+    {
+        *slot = created_task_id;
+    }
+    Ok(resp)
+}
+
+fn set_time_block(
+    store: &mut Store,
+    target: BlockRef,
+    block: muster_core::Interval,
+    scheduled_for: Option<Date>,
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (_, undo_token) = store.batch(AuditActor::User, now, |batch| match target {
+        BlockRef::Event(id) => TimeBlocksRepo::set_event_block(batch, id, block).map(|_| ()),
+        BlockRef::Task(id) => {
+            TimeBlocksRepo::set_task_block(batch, id, block, scheduled_for).map(|_| ())
+        }
+    })?;
+    mutation_response(store, now, urgency_config, undo_token, summary)
 }
 
 fn local_tz() -> TimeZone {
@@ -1065,6 +1193,15 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     {
         *total -= muster_store::entry_secs(run, now);
     }
+    let since = Timestamp::now()
+        .checked_sub(jiff::SignedDuration::from_hours(
+            24 * TIME_ENTRY_LOOKBACK_DAYS,
+        ))
+        .unwrap_or(Timestamp::UNIX_EPOCH);
+    let calendar = CalendarData {
+        events: TimeBlocksRepo::list_events(conn)?,
+        time_entries: TimeBlocksRepo::list_time_entries_since(conn, since)?,
+    };
     let data_version = store.data_version()?;
     let saved_views = SavedViewsRepo::list(conn)?;
 
@@ -1081,6 +1218,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         tracked_secs,
         data_version,
         saved_views,
+        calendar,
     })
 }
 

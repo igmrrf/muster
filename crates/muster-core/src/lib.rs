@@ -17,6 +17,7 @@ pub mod rollover;
 pub mod secret;
 pub mod status;
 pub mod task;
+pub mod timeblock;
 pub mod urgency;
 pub mod workspace;
 
@@ -61,6 +62,12 @@ pub use rollover::{
 pub use secret::SecretString;
 pub use status::{TaskStatus, is_blocked, is_blocked_by_statuses, open_task_ids};
 pub use task::{Energy, ExternalRef, Priority, Task};
+pub use timeblock::{
+    BLOCK_STEP_MIN, Capacity, DEFAULT_NEW_BLOCK_MIN, EVENT_BUFFER_MIN, Interval, LaneSlot,
+    MIN_BLOCK_MIN, SLOT_ALIGN_MIN, day_bounds, format_duration_min, layout_overlap_columns,
+    next_free_slot, resize_block, shift_block, shift_block_days, subtract_busy,
+    work_windows_for_day,
+};
 pub use urgency::{
     AGE_SATURATION_DAYS, DUE_PROXIMITY_HORIZON_DAYS, UrgencyBreakdown, UrgencyContext, age_norm,
     blocking_task_ids, compute_urgency, due_proximity,

@@ -3,12 +3,15 @@
 
 pub mod bento;
 pub mod board;
+pub mod calendar;
 pub mod cockpit;
 pub mod focus;
 pub mod overlays;
 pub mod rail;
 pub mod recurrence;
 pub mod screens;
+pub mod timeline;
+pub mod today;
 pub mod tree;
 pub mod triage;
 

@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t09_today_calendar.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Tue 15 Dec 12:05 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Today · Tue 15 Dec                                    Tasks                                     
+ 2 Today              │allday▇▇ Release freeze                               OVERDUE (1)                                
+ 3 Inbox              │06:30                                                 ▸ ○ !4 Renew SSL cert                   -1d
+ 4 Tasks              │07:00                                                 DUE TODAY (1)                              
+ 5 Calendar           │07:30                                                   ◐ !3 Fix webhook retry              14:00
+ 6 Feeds              │08:00                                                 SCHEDULED (2)                              
+ 7 Review             │08:30                                                   ○ !3 Review PR 482                  13:00
+ , Settings           │09:00                                                   ○    Write Q1 plan                    ~2h
+                      │09:30▸░░ Fix webhook retry ~45▇▇ Standup (Meet)       UNSCHEDULED NEXT (1)  S schedule           
+ WORKSPACES           │10:00 ░░                                                ◎    Book flights                    ~30m
+──────────────────────│10:30                                                                                            
+ ◉ All                │11:00 ▇▇ 1:1 check-in                                                                            
+ ● Personal           │11:30 ▇▇                      ▇▇ Design sync                                                     
+ ● Acme Corp          │12:00 ── now ─────────────────▇▇                                                                 
+                      │12:30                                                                                            
+                      │13:00 ░░ Review PR 482 ~30m                                                                      
+                      │13:30                                                                                            
+                      │14:00                                                                                            
+                      │14:30                                                                                            
+                      │15:00 ▇▇ Phishy call (Meet)                                                                      
+                      │15:30                                                                                            
+                      │16:00                                                                                            
+                      │16:30                                                                                            
+                      │17:00                                                                                            
+                      │17:30                                                                                            
+                      │18:00                                                                                            
+                      │18:30                                                                                            
+                      │19:00                                                                                            
+                      │19:30                                                                                            
+                      │20:00                                                                                            
+                      │20:30                                                                                            
+                      │21:00                                                                                            
+                      │21:30                                                                                            
+                      │22:00                                                                                            
+                      │22:30                         ╭────────────────────────────────────────────────────────────────╮ 
+                      │ MOVE  09:30-10:00  hjkl 15m/d│Move: hjkl 15m / day steps, +/- resize, enter save, esc cancel  │ 
+                      │──────────────────────────────╰────────────────────────────────────────────────────────────────╯─
+                      │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

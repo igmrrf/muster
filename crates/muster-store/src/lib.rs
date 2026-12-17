@@ -40,6 +40,7 @@ pub use repo::series::{
 };
 pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
+pub use repo::time_blocks::{LOCAL_CALENDAR_ID, NewLocalEvent, TimeBlocksRepo};
 pub use repo::time_entries::{TimeEntriesRepo, entry_secs};
 pub use repo::workspaces::WorkspacesRepo;
 pub use report::{ReportEntry, TimeBucket, TimeReport, csv_field, time_entries_csv, time_report};

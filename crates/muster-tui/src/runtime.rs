@@ -16,11 +16,10 @@ use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
 use crate::db::{DbRequest, DbWorker};
-use crate::editor::{
-    ShellShortcutResult, encode_osc52, open_external_url, run_external_editor, run_shell_shortcut,
-};
+use crate::editor::{ShellShortcutResult, encode_osc52, run_external_editor, run_shell_shortcut};
 use crate::model::{EffectCmd, Message, Model};
 use crate::motion::MotionEngine;
+use crate::opener::{SystemOpener, UrlOpener};
 use crate::theme::ColorCapability;
 use crate::view;
 
@@ -179,7 +178,14 @@ fn handle_effects(
                 let _ = io::stdout().flush();
             }
             EffectCmd::OpenUrl(url) => {
-                let _ = open_external_url(&url);
+                // Injectable opener: `MUSTER_URL_OPENER` swaps the platform launcher; http(s) only.
+                if let Err(err) = SystemOpener::from_env().open(&url) {
+                    model.push_toast(
+                        crate::model::ToastLevel::Error,
+                        format!("Open link failed: {err}"),
+                        Instant::now(),
+                    );
+                }
             }
             EffectCmd::Suspend => {
                 suspend_terminal(terminal)?;

@@ -145,9 +145,9 @@ j/k move, a log time (45m note, 09:00-10:30 note, 09:00 45m, YYYY-MM-DD 09:00-10
 .SS Projects Screen (gp)
 j/k move between projects grouped by workspace, enter/l drill down into project tasks (esc clears project filter).
 .SS [today]
-[ / ] prev/next day, T jump to today, S schedule selected task at next free slot, P run planner.
+[ / ] prev/next day, T jump to today, gd jump to date, S schedule selected task at next free slot (task pane), P run planner. The task pane (default focus) keeps [lists] bindings and is bucketed into OVERDUE, DUE TODAY, SCHEDULED and UNSCHEDULED NEXT; tab focuses the timeline, where j/k move the cursor by 30-minute rows, h/l cycle overlapping blocks, a creates an event at the cursor slot (t: prefix creates a time-blocked task), enter opens the block, m moves it (hjkl in 15-minute / 1-day steps, +/- resize, enter or m save, esc cancel), +/- resize by 15 minutes, and o joins the meeting (http/https links only).
 .SS [calendar]
-[ / ] or n/N prev/next period, T today, v cycle view, a new event/task at cursor slot, enter open, m move block, +/- resize, o open link / join call, P run planner.
+[ / ] or N/n prev/next period, T today, gd jump to date, v cycle view (3-day, Week, Month, Year heatmap), hjkl move the cursor, a new event/task at cursor slot, enter open (Month drills into the day, Year opens Month), m move block (hjkl 15-minute / 1-day steps), +/- resize by 15 minutes, o open link / join call (http/https only), P run planner. Every create, move and resize is undoable with u. Mouse: click selects, drag moves (drag the last row to resize), wheel scrolls time.
 .SS [home]
 [ / ] or H/L switch pages, tab widget focus, enter expand / open, e edit layout, r refresh widget, o open link, s save to read-later, a turn item into task.
 .SS [feeds]
@@ -160,6 +160,13 @@ T (enter, on the Inbox screen) starts one-at-a-time Triage mode; t todo, n next,
 hjkl move widget, HJKL resize widget, a add widget from catalog, # remove widget, esc save & exit.
 .SH QUERY LANGUAGE
 Used by the / filter, saved views, smart lists, the CLI and MCP. Terms: field:value with operators : :> :< :>= :<=; sigils @workspace +project #tag ^category; - or not to negate; and / or / parentheses (and binds tighter; juxtaposition means and). Fields: status (open, closed, blocked or a status), priority, due, sched, created, updated, completed (today, tomorrow, yesterday, sow, eow, som, eom, -3d, +1w, +2m, YYYY-MM-DD, none, any), est (15m, 1h30m, none), energy, ext (provider, any, none), is (assigned, blocked, overdue, external, recurring, subtask, deferred), text "phrase". Bare words search title and description. See docs/queries.md.
+.SH ENVIRONMENT
+.TP
+.B MUSTER_URL_OPENER
+Command used instead of the platform launcher (open on macOS, xdg-open elsewhere) when o opens a link.
+.TP
+.B TZ
+Time zone used to display the Today timeline and Calendar views (defaults to the system zone).
 .SH FILES
 .I ~/.config/muster/keys.toml
 (or

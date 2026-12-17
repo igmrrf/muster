@@ -33,7 +33,7 @@ fn validate_entry(entry: &TimeEntry) -> Result<(), StoreError> {
     Ok(())
 }
 
-fn map_time_entry_row(row: &rusqlite::Row<'_>) -> Result<TimeEntry, StoreError> {
+pub(crate) fn map_time_entry_row(row: &rusqlite::Row<'_>) -> Result<TimeEntry, StoreError> {
     let id_str: String = row.get(0)?;
     let task_str: String = row.get(1)?;
     let start_str: String = row.get(2)?;

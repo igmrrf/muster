@@ -344,7 +344,8 @@ pub enum Message {
     Db(DbResponse),
     EditorFinished(Box<Result<Task, String>>),
     ShellFinished(ShellShortcutResult),
-    /// Mouse input (best-effort Board click / drag, wheel scroll).
+    /// Mouse input: Today & Calendar timelines (click / drag / resize / wheel, §12.3), plus
+    /// best-effort Board click / drag and list wheel scroll on the other screens.
     Mouse(MouseEvent),
 }
 
@@ -415,6 +416,9 @@ pub struct Model {
     pub dirty: bool,
     pub should_quit: bool,
     pub last_db_poll: Instant,
+
+    /// Today timeline + local Calendar state and data (§6.3, §8.1).
+    pub calendar: crate::calendar_state::CalendarUi,
 }
 
 impl Model {
@@ -481,6 +485,7 @@ impl Model {
             dirty: true,
             should_quit: false,
             last_db_poll: now,
+            calendar: crate::calendar_state::CalendarUi::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -647,6 +652,10 @@ impl Model {
     /// Flattened task order matching the currently rendered grouped list.
     #[must_use]
     pub fn ordered_visible_tasks(&self) -> Vec<&Task> {
+        if self.screen == Screen::Today && !self.show_trash {
+            // Today right pane: OVERDUE / DUE TODAY / SCHEDULED / UNSCHEDULED NEXT (§6.3).
+            return self.today_flat_tasks();
+        }
         self.grouped_visible_tasks()
             .into_iter()
             .flat_map(|(_, list)| list)
@@ -1069,6 +1078,7 @@ impl Model {
         self.running_timer = snap.running_timer;
         self.apply_time_snapshot(snap.focus_session, snap.tracked_secs);
         self.data_version = snap.data_version;
+        self.calendar.data = snap.calendar;
         self.after_snapshot(snap.saved_views);
 
         let max_idx = self.cursor_len().saturating_sub(1);
@@ -1104,6 +1114,11 @@ impl Model {
             self.pending_prefix = None;
             self.dirty = true;
             return Vec::new();
+        }
+
+        // Today / Calendar move mode and timeline cursor keys (§8.1).
+        if let Some(cmds) = self.calendar_pre_key(key, now) {
+            return cmds;
         }
 
         let ctx = self.dispatch_context();
@@ -1244,6 +1259,9 @@ impl Model {
 
     pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
         if let Some(cmds) = self.execute_view_action(action, now) {
+            return cmds;
+        }
+        if let Some(cmds) = self.calendar_action(action, now) {
             return cmds;
         }
         match action {
@@ -2688,6 +2706,8 @@ impl Model {
             InlinePromptKind::AddTimeEntry | InlinePromptKind::EditTimeEntry(_) => {
                 self.submit_time_entry_prompt(prompt, now)
             }
+            InlinePromptKind::NewTimeBlock => self.submit_new_block(&raw, now),
+            InlinePromptKind::JumpToDate => self.submit_jump_date(&raw, now),
             InlinePromptKind::FilterTasks => {
                 self.views.filter_before_prompt = None;
                 self.set_filter_text(&raw);
@@ -3186,7 +3206,8 @@ fn filter_contexts(workspaces: &[Workspace], query: &str) -> Vec<Context> {
 }
 
 fn current_clock_label() -> String {
-    let now = jiff::Timestamp::now();
+    // Local (TZ-aware) wall clock, never UTC (§6.3 display rule).
+    let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
     now.strftime("%a %d %b %H:%M").to_string()
 }
 

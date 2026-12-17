@@ -20,18 +20,11 @@ use crate::view::Breakpoint;
 pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     match model.screen {
         Screen::Home => render_home(frame, model, area, bp),
-        Screen::Today => render_today(frame, model, area, bp),
+        Screen::Today => super::today::render_today(frame, model, area, bp),
         Screen::Inbox => render_inbox(frame, model, area, bp),
         Screen::Tasks => render_tasks(frame, model, area, bp),
         Screen::Projects => render_projects(frame, model, area),
-        Screen::Calendar => render_placeholder(
-            frame,
-            model,
-            area,
-            "Calendar",
-            "Day / 3-Day / Week / Month views arrive in Ticket 09.",
-            "[ ] prev/next period  T today  v cycle view  P planner",
-        ),
+        Screen::Calendar => super::calendar::render_calendar(frame, model, area, bp),
         Screen::Feeds => render_placeholder(
             frame,
             model,
@@ -225,29 +218,6 @@ fn render_agenda_widget(frame: &mut Frame<'_>, model: &Model, area: Rect, focuse
         )),
     ];
     frame.render_widget(Paragraph::new(lines), inner);
-}
-
-fn render_today(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
-    if bp == Breakpoint::Wide {
-        let cols = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
-            .split(area);
-        let list_block = panel_block(
-            model,
-            "Today - Tasks".to_owned(),
-            model.focus == FocusPane::Primary,
-        );
-        let inner = list_block.inner(cols[0]);
-        frame.render_widget(list_block, cols[0]);
-        render_task_list(frame, model, inner, bp);
-        render_agenda_widget(frame, model, cols[1], model.focus == FocusPane::Secondary);
-    } else {
-        let list_block = panel_block(model, "Today".to_owned(), model.focus == FocusPane::Primary);
-        let inner = list_block.inner(area);
-        frame.render_widget(list_block, area);
-        render_task_list(frame, model, inner, bp);
-    }
 }
 
 fn render_inbox(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {

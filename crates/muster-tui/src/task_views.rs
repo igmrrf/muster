@@ -1371,6 +1371,9 @@ impl Model {
         if !matches!(self.overlay, Overlay::None) {
             return Vec::new();
         }
+        if matches!(self.screen, Screen::Today | Screen::Calendar) {
+            return self.calendar_mouse(ev, now);
+        }
         match ev.kind {
             MouseEventKind::ScrollDown => {
                 if self.layout_active(TaskLayout::Board) {

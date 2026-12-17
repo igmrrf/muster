@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t09_today_calendar.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Tue 15 Dec 12:05 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Today · Tue 15 Dec                                    Tasks                                     
+ 2 Today              │allday▇▇ Release freeze                               OVERDUE (1)                                
+ 3 Inbox              │07:30                                                 ▸ ○ !4 Renew SSL cert                   -1d
+ 4 Tasks              │08:00                                                 DUE TODAY (1)                              
+ 5 Calendar           │08:30                                                   ◐ !3 Fix webhook retry              14:00
+ 6 Feeds              │09:00 ▇▇ Standup (Meet)                               SCHEDULED (2)                              
+ 7 Review             │09:30 ░░ Fix webhook retry ~45m                         ○ !3 Review PR 482                  13:00
+ , Settings           │10:00 ░░                                                ○    Write Q1 plan                    ~2h
+                      │10:30                                                 UNSCHEDULED NEXT (1)  S schedule           
+ WORKSPACES           │11:00 ▇▇ 1:1 check-in                                   ◎    Book flights                    ~30m
+──────────────────────│11:30 ▇▇                      ▇▇ Design sync                                                     
+ ◉ All                │12:00▸── now ─────────────────▇▇                                                                 
+ ● Personal           │12:30                                                                                            
+ ● Acme Corp          │13:00 ░░ Review PR 482 ~30m                                                                      
+                      │13:30                                                                                            
+                      │14:00                                                                                            
+                      │14:30                                                                                            
+                      │15:00 ▇▇ Phishy call (Meet)                                                                      
+                      │15:30                                                                                            
+                      │16:00                                                                                            
+                      │16:30                                                                                            
+                      │17:00                                                                                            
+                      │17:30                                                                                            
+                      │18:00                                                                                            
+                      │18:30                                                                                            
+                      │19:00                                                                                            
+                      │19:30                                                                                            
+                      │20:00                                                                                            
+                      │20:30                                                                                            
+                      │21:00                                                                                            
+                      │21:30                                                                                            
+                      │22:00                                                                                            
+                      │22:30                                                                                            
+                      │23:00 ▇▇ Deploy window                                                                           
+                      │23:30 ▇▇                                                                                         
+                      │ Capacity: 3h15m planned / 9h45m available · 5 meetings · focus 1h20m logged                     
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
