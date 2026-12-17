@@ -16,11 +16,19 @@ pub struct Migration {
 }
 
 /// Ordered list of all embedded Muster SQLite migrations.
+///
+/// Versions are strictly ascending but need not be contiguous (parallel feature branches reserve
+/// their own version numbers).
 pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 1,
         name: "0001_initial",
         sql: include_str!("../migrations/0001_initial.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "0002_smart_lists",
+        sql: include_str!("../migrations/0002_smart_lists.sql"),
     },
     Migration {
         version: 3,

@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t07_snapshots.rs
+expression: "render_buf(& m, 120, 40)"
+---
+ Muster  [rail]       │ Inbox                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Inbox (0) - Triage                                                                              
+ 2 Today              │                                                                                                 
+ 3 Inbox              │                                                                                                 
+ 4 Tasks              │                                                                                                 
+ 5 Calendar           │                                                                                                 
+ 6 Feeds              │                                                                                                 
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
+ ● Acme Corp          │                                                                                                 
+                      │                                                ✓                                                
+                      │                                                                                                 
+                      │                                           Inbox zero                                            
+                      │                           Everything captured has a home. Nice work.                            
+                      │                                                                                                 
+                      │                             Triage session: 2 processed, 0 skipped                              
+                      │                                                                                                 
+                      │                              a capture  4 tasks  esc exit triage                                
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │10 open · 0 inbox                                                      ctrl-k cmd  ? help  q quit

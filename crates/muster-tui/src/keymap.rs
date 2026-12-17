@@ -274,6 +274,7 @@ pub enum Action {
     GoWorkspace,
     GoDate,
     GoReview,
+    GoViews,
     // Lists
     MoveDown,
     MoveUp,
@@ -314,6 +315,7 @@ pub enum Action {
     ReorderUp,
     BoardLeft,
     BoardRight,
+    CycleLayout,
     YankTask,
     OpenExternalUrl,
     DeleteTask,
@@ -356,6 +358,7 @@ pub enum Action {
     TriageNext,
     TriageSomeday,
     TriageSkip,
+    EnterTriage,
     // Layout editor (modal)
     LayoutAddWidget,
     LayoutRemoveWidget,
@@ -928,6 +931,14 @@ fn default_action_specs() -> Vec<ActionSpec> {
             default_primary: Prefix('g', KeyStroke::char('r')),
             default_aliases: vec![],
         },
+        ActionSpec {
+            scope: KeyScope::Global,
+            name: "go_views",
+            description: "Go to saved views / smart lists",
+            action: Action::GoViews,
+            default_primary: Prefix('g', KeyStroke::char('v')),
+            default_aliases: vec![],
+        },
         // ---------------- [lists] ----------------
         ActionSpec {
             scope: KeyScope::Lists,
@@ -1258,6 +1269,14 @@ fn default_action_specs() -> Vec<ActionSpec> {
             description: "Move board column right",
             action: Action::BoardRight,
             default_primary: Single(KeyStroke::char('L')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Lists,
+            name: "cycle_layout",
+            description: "Cycle Tasks layout (List / Board / Tree)",
+            action: Action::CycleLayout,
+            default_primary: Single(KeyStroke::char('w')),
             default_aliases: vec![],
         },
         ActionSpec {
@@ -1736,6 +1755,14 @@ fn default_action_specs() -> Vec<ActionSpec> {
             description: "Exit triage",
             action: Action::CloseOrBack,
             default_primary: Single(KeyStroke::key(KC::Esc)),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Triage,
+            name: "enter",
+            description: "Enter Triage mode (Inbox screen)",
+            action: Action::EnterTriage,
+            default_primary: Single(KeyStroke::char('T')),
             default_aliases: vec![],
         },
         // ---------------- [layout_editor] (modal) ----------------

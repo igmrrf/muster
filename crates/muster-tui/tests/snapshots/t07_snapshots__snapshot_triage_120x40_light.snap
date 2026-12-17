@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t07_snapshots.rs
+expression: "render_buf(& m, 120, 40)"
+---
+ Muster  [rail]       │ Inbox                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Inbox (2) - Triage                                                                              
+ 2 Today              │TRIAGE 1/2   0 processed this session                                                            
+ 3 Inbox (2)          │─────────────────────────────────────────────────────────────────────────────────────────────────
+ 4 Tasks              │◇ Call the bank about card                                                                       
+ 5 Calendar           │                                                                                                 
+ 6 Feeds              │@personal · #9 · ~15m                                                                            
+ 7 Review             │captured 3d ago                                                                                  
+ , Settings           │                                                                                                 
+                      │Ask about the replacement card.                                                                  
+ WORKSPACES           │Confirm the new PIN by mail.                                                                     
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
+ ● Acme Corp          │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │t todo  n next  s someday  d due  m move  # delete  → skip  u undo  esc exit                     
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │10 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit

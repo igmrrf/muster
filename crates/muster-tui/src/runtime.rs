@@ -6,7 +6,7 @@ use std::io::{self, Stdout, Write};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result};
-use crossterm::event::{self, Event, KeyEventKind};
+use crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind};
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -104,6 +104,10 @@ fn run_event_loop(
             match ev {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
                     let cmds = model.update(Message::Key(key), ev_now);
+                    handle_effects(terminal, model, motion, db, cmds)?;
+                }
+                Event::Mouse(mouse) => {
+                    let cmds = model.update(Message::Mouse(mouse), ev_now);
                     handle_effects(terminal, model, motion, db, cmds)?;
                 }
                 Event::Resize(w, h) => {
@@ -214,7 +218,8 @@ fn post_notifications(
 fn enter_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {
     enable_raw_mode().context("failed to enable raw terminal mode")?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen).context("failed to enter alternate screen")?;
+    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)
+        .context("failed to enter alternate screen")?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend).context("failed to initialize ratatui terminal")?;
     terminal.clear().context("failed to clear terminal")?;
@@ -223,16 +228,24 @@ fn enter_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {
 
 fn leave_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
     disable_raw_mode().context("failed to disable raw terminal mode")?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)
-        .context("failed to leave alternate screen")?;
+    execute!(
+        terminal.backend_mut(),
+        DisableMouseCapture,
+        LeaveAlternateScreen
+    )
+    .context("failed to leave alternate screen")?;
     terminal.show_cursor().context("failed to restore cursor")?;
     Ok(())
 }
 
 fn reenter_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
     enable_raw_mode().context("failed to re-enable raw mode after resume")?;
-    execute!(terminal.backend_mut(), EnterAlternateScreen)
-        .context("failed to re-enter alternate screen after resume")?;
+    execute!(
+        terminal.backend_mut(),
+        EnterAlternateScreen,
+        EnableMouseCapture
+    )
+    .context("failed to re-enter alternate screen after resume")?;
     terminal.clear().context("failed to redraw after resume")?;
     Ok(())
 }
@@ -254,7 +267,7 @@ fn install_panic_hook() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let _ = disable_raw_mode();
-        let _ = execute!(io::stdout(), LeaveAlternateScreen);
+        let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
         prev(info);
     }));
 }

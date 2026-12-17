@@ -61,8 +61,19 @@ fn create_recurring(
 fn migration_version_three_applies_with_gap() {
     let (_dir, store) = open_store();
     // v3 is registered; later tickets' migrations (e.g. v4) may follow it.
-    assert!(LATEST_VERSION >= 3);
-    assert!(muster_store::migrations::MIGRATIONS.iter().any(|m| m.version == 3));
+    // LATEST_VERSION is the highest registered version, so it is >= 3.
+    assert_eq!(
+        muster_store::migrations::MIGRATIONS
+            .iter()
+            .map(|m| m.version)
+            .max(),
+        Some(LATEST_VERSION)
+    );
+    assert!(
+        muster_store::migrations::MIGRATIONS
+            .iter()
+            .any(|m| m.version == 3)
+    );
     assert_eq!(store.user_version().unwrap(), LATEST_VERSION);
     let has_index: i64 = store
         .connection()

@@ -313,9 +313,16 @@ fn render_inline_prompt(
             Span::styled("_", model.theme.reversed_accent_style()),
         ]),
         Line::from(""),
-        Line::from(Span::styled(state.hint.clone(), model.theme.muted_style())),
+        Line::from(Span::styled(
+            state.hint.clone(),
+            if state.hint.starts_with("Error: ") {
+                model.theme.danger_style()
+            } else {
+                model.theme.muted_style()
+            },
+        )),
     ];
-    frame.render_widget(Paragraph::new(lines), inner);
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
 }
 
 fn render_urgency_info(frame: &mut Frame<'_>, model: &Model, area: Rect, task_id: TaskId) {
@@ -380,7 +387,11 @@ fn render_command_palette(frame: &mut Frame<'_>, model: &Model, area: Rect, stat
         .border_set(model.glyphs.rounded_borders())
         .border_style(model.theme.border_style(true))
         .title(Span::styled(
-            " Command Palette ",
+            if state.in_search_mode() {
+                " Search (FTS5: tasks, events, feeds) "
+            } else {
+                " Command Palette "
+            },
             model.theme.accent_style(),
         ))
         .style(model.theme.surface_style());
@@ -421,7 +432,7 @@ fn render_command_palette(frame: &mut Frame<'_>, model: &Model, area: Rect, stat
         .skip(scroll)
         .take(visible_rows)
     {
-        if let Some(item) = state.items.get(item_idx) {
+        if let Some(item) = state.active_items().get(item_idx) {
             let selected = row_idx == state.selected;
             let style = if selected {
                 model.theme.selected_style()
@@ -439,10 +450,14 @@ fn render_command_palette(frame: &mut Frame<'_>, model: &Model, area: Rect, stat
         }
     }
     if lines.is_empty() {
-        lines.push(Line::from(Span::styled(
-            "No matching commands.",
-            model.theme.muted_style(),
-        )));
+        let empty = if !state.in_search_mode() {
+            "No matching commands."
+        } else if state.query.len() <= 1 {
+            "Type words to search tasks, events and feed items."
+        } else {
+            "No results."
+        };
+        lines.push(Line::from(Span::styled(empty, model.theme.muted_style())));
     }
     frame.render_widget(Paragraph::new(lines), chunks[2]);
 }

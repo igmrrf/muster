@@ -82,6 +82,37 @@ pub struct Config {
     pub focus: FocusConfig,
     /// Reminder leads and desktop notification delivery (§6.8).
     pub notifications: NotificationsConfig,
+    /// Kanban Board layout settings (§6.4).
+    pub board: BoardConfig,
+}
+
+/// `[board]` section of `config.toml`: optional per-status WIP limits for the Board layout (§6.4).
+///
+/// Keys are stored status names (`todo`, `next`, `in_progress`, `waiting`, ...); a column whose
+/// task count exceeds its limit renders an amber header. A limit of `0` disables the check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BoardConfig {
+    pub wip_limits: BTreeMap<String, u32>,
+}
+
+impl Default for BoardConfig {
+    fn default() -> Self {
+        Self {
+            wip_limits: BTreeMap::from([("in_progress".to_owned(), 3)]),
+        }
+    }
+}
+
+impl BoardConfig {
+    /// Effective WIP limit for `status` (`None` when unset or `0`).
+    #[must_use]
+    pub fn wip_limit(&self, status: crate::status::TaskStatus) -> Option<u32> {
+        self.wip_limits
+            .get(status.as_str())
+            .copied()
+            .filter(|limit| *limit > 0)
+    }
 }
 
 impl Config {
