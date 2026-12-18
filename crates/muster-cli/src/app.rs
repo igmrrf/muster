@@ -19,7 +19,7 @@ use crate::bootstrap::{self, ConfigSeed, FileReport};
 use crate::error::CliError;
 use crate::output::Output;
 use crate::summary::Period;
-use crate::{Cli, Commands, ShellTarget, build_cli, doctor, launch, summary, tasks};
+use crate::{Cli, Commands, ShellTarget, build_cli, doctor, feed, launch, summary, tasks};
 
 /// Parse `args` and run; returns the process exit code. All printing happens here.
 pub fn main_with_args(args: Vec<OsString>) -> u8 {
@@ -122,7 +122,6 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             "plan",
             "the deterministic planner ships in a later release",
         )),
-        Commands::Feed { .. } => Err(not_available("feed", "feeds ship in a later release")),
         Commands::Sync { .. } => Err(not_available(
             "sync",
             "provider sync ships in a later release",
@@ -162,6 +161,24 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 Commands::Stop => tasks::stop(&mut store)?,
                 Commands::Edit { id } => tasks::edit(&mut store, &id, urgency)?,
                 Commands::Cal { week } => tasks::cal(&store, week)?,
+                Commands::Feed {
+                    source,
+                    sort,
+                    limit,
+                    all,
+                    action,
+                } => feed::run(
+                    &paths,
+                    &mut store,
+                    &config.feeds,
+                    feed::FeedArgs {
+                        source,
+                        sort,
+                        limit,
+                        all,
+                        action,
+                    },
+                )?,
                 Commands::Summary {
                     weekly,
                     standup,

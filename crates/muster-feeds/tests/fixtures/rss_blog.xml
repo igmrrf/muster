@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Engineering Blog</title>
+    <link>https://blog.example.com/</link>
+    <description>Posts from a fictional engineering team.</description>
+    <item>
+      <title>Announcing Example 2.0</title>
+      <link>https://blog.example.com/posts/example-2-0/?utm_source=rss</link>
+      <guid>https://blog.example.com/posts/example-2-0/</guid>
+      <pubDate>Wed, 16 Dec 2026 10:00:00 +0000</pubDate>
+      <category>release</category>
+      <description>&lt;p&gt;Today we ship &lt;b&gt;Example 2.0&lt;/b&gt;.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>Why we moved to SQLite</title>
+      <link>https://blog.example.com/posts/sqlite</link>
+      <guid>https://blog.example.com/posts/sqlite</guid>
+      <pubDate>Mon, 14 Dec 2026 09:30:00 +0000</pubDate>
+      <description>Fewer moving parts.</description>
+    </item>
+  </channel>
+</rss>

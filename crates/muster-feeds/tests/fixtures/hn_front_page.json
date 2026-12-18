@@ -1,0 +1,57 @@
+{
+  "hits": [
+    {
+      "_tags": ["story", "author_sample_dev", "story_41000001", "front_page"],
+      "author": "sample_dev",
+      "created_at": "2026-12-17T08:00:00Z",
+      "created_at_i": 1797494400,
+      "num_comments": 128,
+      "objectID": "41000001",
+      "points": 412,
+      "story_id": 41000001,
+      "title": "Widget: a fast terminal UI toolkit",
+      "updated_at": "2026-12-17T09:00:00Z",
+      "url": "https://github.com/acme/widget"
+    },
+    {
+      "_tags": ["story", "author_curious_cat", "story_41000002", "ask_hn", "front_page"],
+      "author": "curious_cat",
+      "created_at": "2026-12-17T07:30:00Z",
+      "created_at_i": 1797492600,
+      "num_comments": 87,
+      "objectID": "41000002",
+      "points": 150,
+      "story_id": 41000002,
+      "story_text": "What do you use for local-first notes?",
+      "title": "Ask HN: What do you use for local-first notes?",
+      "url": null
+    },
+    {
+      "_tags": ["story", "author_vid_fan", "story_41000003", "front_page"],
+      "author": "vid_fan",
+      "created_at": "2026-12-16T22:00:00Z",
+      "created_at_i": 1797458400,
+      "num_comments": 12,
+      "objectID": "41000003",
+      "points": 98,
+      "story_id": 41000003,
+      "title": "On-device AI explained in ten minutes",
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=tracker123"
+    },
+    {
+      "_tags": ["story", "author_rails_person", "story_41000004", "front_page"],
+      "author": "rails_person",
+      "created_at": "2026-12-16T20:00:00Z",
+      "created_at_i": 1797451200,
+      "num_comments": 40,
+      "objectID": "41000004",
+      "points": 77,
+      "story_id": 41000004,
+      "title": "Rails 9 makes email delivery boring again",
+      "url": "https://blog.example.org/rails-9-email?utm_source=hn&utm_medium=social"
+    }
+  ],
+  "hitsPerPage": 50,
+  "nbHits": 4,
+  "page": 0
+}

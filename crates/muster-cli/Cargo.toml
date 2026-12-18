@@ -19,6 +19,7 @@ clap_complete.workspace = true
 jiff.workspace = true
 muster-core.workspace = true
 muster-daemon.workspace = true
+muster-feeds.workspace = true
 muster-store.workspace = true
 muster-tui.workspace = true
 rusqlite.workspace = true

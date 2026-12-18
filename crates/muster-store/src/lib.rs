@@ -31,6 +31,10 @@ pub use repo::BatchTx;
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::categories::CategoriesRepo;
 pub use repo::events::EventsRepo;
+pub use repo::feeds::{
+    FEED_RETENTION_DAYS, FeedItemRecord, FeedItemSourceRecord, FeedMuteRecord, FeedSource,
+    FeedSourceKind, FeedSourceSpec, FeedsRepo, NewFeedItem, SourceReconcileReport, UpsertReport,
+};
 pub use repo::focus::{FocusKind, FocusRepo, FocusSession};
 pub use repo::notification_log::NotificationLogRepo;
 pub use repo::projects::ProjectsRepo;
@@ -173,6 +177,15 @@ impl Store {
     /// Prune `audit_log` rows older than 90 days.
     pub fn prune_audit_log(&mut self, now: Timestamp) -> Result<usize, StoreError> {
         housekeeping::prune_audit_log(&mut self.conn, now)
+    }
+
+    /// Prune unsaved feed items unseen for `retention_days` (saved items are kept forever, §7.3).
+    pub fn prune_feed_items(
+        &mut self,
+        now: Timestamp,
+        retention_days: i64,
+    ) -> Result<usize, StoreError> {
+        FeedsRepo::prune_items(&mut self.conn, now, retention_days)
     }
 
     /// Recompute and persist cached §5.5 urgency scores for all non-deleted tasks.

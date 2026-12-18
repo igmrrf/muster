@@ -1,0 +1,30 @@
+[
+  {
+    "type_of": "article",
+    "id": 2000001,
+    "title": "Building a TUI dashboard with Rust",
+    "description": "A walkthrough of layouts and widgets.",
+    "url": "https://dev.to/sample_writer/building-a-tui-dashboard-with-rust-1a2b",
+    "canonical_url": "https://dev.to/sample_writer/building-a-tui-dashboard-with-rust-1a2b",
+    "comments_count": 14,
+    "public_reactions_count": 230,
+    "positive_reactions_count": 230,
+    "published_at": "2026-12-16T15:00:00Z",
+    "tag_list": ["rust", "tui", "tutorial"],
+    "tags": "rust, tui, tutorial",
+    "user": {"name": "Sample Writer", "username": "sample_writer"}
+  },
+  {
+    "type_of": "article",
+    "id": 2000002,
+    "title": "Cross-posted: the widget toolkit story",
+    "description": "Originally on my blog.",
+    "url": "https://dev.to/another_writer/cross-posted-widget-3c4d",
+    "canonical_url": "https://www.github.com/acme/widget",
+    "comments_count": 2,
+    "positive_reactions_count": 40,
+    "published_at": "2026-12-15T09:00:00Z",
+    "tag_list": "rust, opensource",
+    "user": {"name": "Another Writer", "username": "another_writer"}
+  }
+]

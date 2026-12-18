@@ -1,0 +1,50 @@
+[
+  {
+    "short_id": "abc123",
+    "short_id_url": "https://lobste.rs/s/abc123",
+    "created_at": "2026-12-17T03:00:00.000-06:00",
+    "title": "Widget: a fast terminal UI toolkit",
+    "url": "http://www.github.com/acme/widget/?utm_source=lobsters",
+    "score": 45,
+    "flags": 0,
+    "comment_count": 9,
+    "description": "",
+    "description_plain": "",
+    "comments_url": "https://lobste.rs/s/abc123/widget_fast_terminal_ui_toolkit",
+    "submitter_user": "lobster_one",
+    "user_is_author": false,
+    "tags": ["rust", "programming"]
+  },
+  {
+    "short_id": "def456",
+    "short_id_url": "https://lobste.rs/s/def456",
+    "created_at": "2026-12-17T01:00:00.000-06:00",
+    "title": "What are you working on this week?",
+    "url": "",
+    "score": 12,
+    "flags": 0,
+    "comment_count": 30,
+    "description": "<p>Share your weekly <b>projects</b>.</p>",
+    "description_plain": "Share your weekly projects.",
+    "comments_url": "https://lobste.rs/s/def456/what_are_you_working_on_this_week",
+    "submitter_user": {"username": "lobster_two"},
+    "user_is_author": true,
+    "tags": ["ask"]
+  },
+  {
+    "short_id": "ghi789",
+    "short_id_url": "https://lobste.rs/s/ghi789",
+    "created_at": "2026-12-16T18:00:00.000-06:00",
+    "title": "Crypto wallets considered harmful",
+    "url": "https://news.example.net/crypto-wallets#comments",
+    "score": 20,
+    "flags": 1,
+    "comment_count": 4,
+    "description": "",
+    "description_plain": "",
+    "comments_url": "https://lobste.rs/s/ghi789/crypto_wallets_considered_harmful",
+    "submitter_user": "lobster_three",
+    "user_is_author": false,
+    "tags": ["security"]
+  }
+]

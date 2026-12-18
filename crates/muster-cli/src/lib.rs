@@ -2,13 +2,16 @@
 //! plus the synchronous local command layer (SPEC §13.2, §14).
 //!
 //! Local commands (`add`, `ls`, `today`, `next`, `done`, `start`, `stop`, `edit`, `cal`,
-//! `summary --no-ai`, `launch`, `completions`, `doctor`, `init`) open SQLite directly on the main
-//! thread through `muster-store`; no async runtime is ever constructed on these paths.
+//! `summary --no-ai`, `launch`, `completions`, `doctor`, `init`, and every `feed` subcommand except
+//! `feed refresh`) open SQLite directly on the main thread through `muster-store`; no async runtime
+//! is ever constructed on these paths. `feed refresh` is the only network command: its short-lived
+//! runtime lives inside `muster_feeds::refresh_blocking`.
 
 pub mod app;
 pub mod bootstrap;
 pub mod doctor;
 pub mod error;
+pub mod feed;
 pub mod launch;
 pub mod output;
 pub mod summary;
@@ -167,10 +170,26 @@ pub enum Commands {
         week: bool,
     },
 
-    /// Print feed headlines. Not available in this build.
+    /// Print cached feed headlines (no network); `feed refresh` fetches, other subcommands manage feeds.toml / OPML.
+    #[command(
+        args_conflicts_with_subcommands = true,
+        after_help = "SOURCE is a provider (hn, lobsters, devto, github_trending, rss, releases, arxiv), a source key (hn:top, rss:<url>) or a source name. The merged view sorts by rank (recency + interest + multi-source boosts); a single source sorts newest first. Muted items are hidden unless --all is given; saved items are never hidden. Exit codes: 0 ok, 1 user error (bad feeds.toml, invalid OPML), 2 unknown source, 3 every polled source failed (refresh)."
+    )]
     Feed {
-        /// Optional feed source filter.
+        /// Optional source filter (provider, source key or name).
         source: Option<String>,
+        /// Sort order (default: rank for the merged view, newest for one source).
+        #[arg(long, value_enum)]
+        sort: Option<FeedSortArg>,
+        /// Maximum number of items to print.
+        #[arg(long, default_value_t = 30)]
+        limit: usize,
+        /// Include muted items (marked as muted).
+        #[arg(long)]
+        all: bool,
+        /// Feed management subcommand.
+        #[command(subcommand)]
+        action: Option<FeedAction>,
     },
 
     /// Force external provider sync or inspect sync health. Not available in this build.
@@ -226,6 +245,75 @@ pub enum Commands {
     },
 }
 
+/// `muster feed --sort` values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum FeedSortArg {
+    /// Recency decay + interest / multi-source boosts + popularity tiebreaker.
+    Ranked,
+    /// Newest first.
+    Newest,
+}
+
+/// Mute rule types for `muster feed mute` / `unmute`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum MuteKindArg {
+    /// A source key, provider or name (also pauses polling).
+    Source,
+    /// A host and all its subdomains.
+    Domain,
+    /// A whole word or phrase in titles and tags.
+    Keyword,
+}
+
+/// `muster feed` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum FeedAction {
+    /// Fetch feed sources now (conditional GET, retries, 50 items per source; aggregators at most every 5 minutes).
+    Refresh {
+        /// Only refresh this source (provider, key or name).
+        source: Option<String>,
+        /// Only poll sources whose refresh interval elapsed (scheduler mode).
+        #[arg(long)]
+        due: bool,
+    },
+    /// List feed sources with their fetch status.
+    Sources,
+    /// Reconcile SQLite feed sources and mutes with feeds.toml (feeds.toml is the source of truth).
+    SyncConfig,
+    /// Write SQLite-side feed edits (mutes, enabled flags) back to feeds.toml, keeping comments; old file saved as feeds.toml.bak.
+    ExportConfig {
+        /// Print the resulting feeds.toml instead of writing it.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Import RSS/Atom feeds from an OPML file into feeds.toml ([[custom]]) and sync.
+    Import {
+        /// OPML file to import.
+        file: std::path::PathBuf,
+    },
+    /// Export the RSS/Atom feeds in feeds.toml as OPML (stdout, or FILE).
+    Export {
+        /// Output file (default: stdout).
+        file: Option<std::path::PathBuf>,
+    },
+    /// Add a mute rule in SQLite (persist with `feed export-config`).
+    Mute {
+        /// Rule type.
+        #[arg(value_enum)]
+        kind: MuteKindArg,
+        /// Source, domain or keyword.
+        value: String,
+    },
+    /// Remove a mute rule in SQLite (persist with `feed export-config`).
+    Unmute {
+        /// Rule type.
+        #[arg(value_enum)]
+        kind: MuteKindArg,
+        /// Source, domain or keyword.
+        value: String,
+    },
+}
+
 /// Build the canonical [`clap::Command`] for `muster` (used by CLI execution and `xtask`).
 pub fn build_cli() -> clap::Command {
     Cli::command()
@@ -257,6 +345,7 @@ mod tests {
             ("bootstrap.rs", include_str!("bootstrap.rs")),
             ("doctor.rs", include_str!("doctor.rs")),
             ("error.rs", include_str!("error.rs")),
+            ("feed.rs", include_str!("feed.rs")),
             ("tasks.rs", include_str!("tasks.rs")),
             ("summary.rs", include_str!("summary.rs")),
             ("launch.rs", include_str!("launch.rs")),
