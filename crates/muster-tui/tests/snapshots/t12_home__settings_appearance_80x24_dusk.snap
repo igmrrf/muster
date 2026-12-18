@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Settings                                                                 
+ 2 ☀ │ Appearance   Workspaces   Home layout    h/l or [ ] switch tab           
+ 3 ◇ │                                                                          
+ 4 ☑ │ UI preset    [rail]  rail / bento / cockpit                              
+ 5 ▦ │ Theme        [dusk]  dusk, light, catppuccin, tokyo-night, ...           
+ 6 ▤ │ Icons        [unicode]  nerd / unicode / ascii                           
+ 7 ◈ │ Animations   [off]  subtle transitions (NO_MOTION also disables)         
+ , ⚙ │ Scramble     [off]  mask titles for screen sharing (session only)        
+     │                                                                          
+     │ Status glyphs (8 stored + derived blocked):                              
+     │ ◇ inbox  ○ todo  ◎ next  ◐ active  ◷ waiting  ◌ someday  ● done  × cancel
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │ j/k select  enter/space cycle (live, saved to config.toml)               
+     │──────────────────────────────────────────────────────────────────────────
+     │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit

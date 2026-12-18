@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │  All   · [ ] pages  tab focus  enter open  e edit                        
+ 2 ☀ │ Daily Brief ─────────────────────────────────────────────────────────────
+ 3 ◇ │ Good morning · Monday 15 December                                        
+ 4 ☑ │ Meetings   2 today, next 09:30 Standup                                   
+ 5 ▦ │ Overdue    1  1 due today                                                
+ 6 ▤ │ Wins       1 completed yesterday                                         
+ 7 ◈ │ Agenda next: Standup in 18m                                              
+ , ⚙ │ Next up 4 in Next up · top: Ship webhook retry backoff                   
+     │ Inbox (2) 2 to triage · enter starts triage                              
+     │ Focus 2h focused today                                                   
+     │ Capacity 3h30m planned / 10h45m available today                          
+     │ Countdown Launch: 4 days                                                 
+     │ Clock 09:12 · Mon 15 Dec                                                 
+     │ Weather ☂ 3°C Rain                                                       
+     │ System CPU 18% · mem 8.0/16.0 GiB                                        
+     │ Stats 1 done this week · 2d streak                                       
+     │ $ printf status ✓ main clean                                             
+     │ Notes Q4 goals                                                           
+     │ Tip of the day `gv` opens saved views and smart lists such as Next up and
+     │ mystery_widget unknown widget `mystery_widget`                           
+     │──────────────────────────────────────────────────────────────────────────
+     │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit

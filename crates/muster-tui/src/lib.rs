@@ -12,6 +12,7 @@ pub mod db;
 pub mod detail;
 pub mod editor;
 pub mod focus;
+pub mod home;
 pub mod icons;
 pub mod keymap;
 pub mod mac_shortcut;

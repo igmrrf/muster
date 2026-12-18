@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
+ 2 Today              │ Daily Brief ───────────────────────────────────  Agenda ────────────────────────────────────────
+ 3 Inbox (2)          │ Good morning · Monday 15 December                Next: Standup in 18m                           
+ 4 Tasks              │ Meetings   2 today, next 09:30 Standup             09:30 ● Standup                              
+ 5 Calendar           │ Overdue    1  1 due today                          13:00 ▪ Plan sprint                          
+ 6 Feeds              │ Wins       1 completed yesterday                   15:00 ● Design review                        
+ 7 Review             │ Top 3:                                                                                          
+ , Settings           │  1. Ship webhook retry backoff                                                                  
+                      │  2. Review Q1 roadmap                                                                           
+ WORKSPACES           │                                                                                                 
+──────────────────────│ Next up ───────────────────────────────────────                                                 
+ ◉ All                │ ◐ Ship webhook retry backoff  @acme                                                             
+ ● Personal           │ ◎ Review Q1 roadmap  @acme                                                                      
+ ● Acme Corp          │ ○ Renew passport  @personal                                                                     
+                      │ ○ Plan sprint  @acme                                                                            
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                  GitHub Trending ───────────────────────────────
+                      │                                                  No items yet - news widgets fill in            
+                      │                                                  once the feeds engine is set up.               
+                      │                                                  daily · all languages                          
+                      │ Feed ──────────────────────────────────────────                                                 
+                      │ No items yet - news widgets fill in                                                             
+                      │ once the feeds engine is set up.                                                                
+                      │ Sources: hn:top, lobsters:hottest, devto:top                                                    
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit

@@ -1,0 +1,188 @@
+# Home dashboard and widgets
+
+Home (`1`) is a grid of widgets defined in `~/.config/muster/home.toml` (or
+`$XDG_CONFIG_HOME/muster/home.toml`). It can have several pages. Each widget sits on a
+12-column grid. Widgets read only local data (the SQLite store and your config files).
+Weather and shell commands run in a background worker, so the screen never waits on the
+network.
+
+## Layout file
+
+```toml
+# Comments and unknown keys are kept when the Layout Editor saves.
+[[page]]
+name = "Work"
+context = "acme"        # optional: switching to this page sets the @acme context
+
+  [[page.widget]]
+  type = "brief"
+  col = 0                 # 0..11
+  row = 0                 # grid rows grow downward
+  w = 8                   # 1..12 columns (col + w <= 12)
+  h = 4                   # grid rows
+  # title = "Morning"     # optional tile title
+  # refresh = 60          # optional refresh interval in seconds (async widgets)
+
+  [[page.widget]]
+  type = "tasks"
+  view = "Next up"        # any saved view or smart list
+  col = 0
+  row = 4
+  w = 8
+  h = 6
+```
+
+- If `home.toml` is missing, Home shows the default 2-page layout (`Home` + `News`). The
+  first Layout Editor save writes the file.
+- If `home.toml` is invalid, Home shows the default layout with a warning. Muster still
+  starts, and the editor never overwrites the broken file. `muster doctor` reports the error.
+- If a widget has an unknown `type`, its tile shows "unknown widget". Other tiles are not
+  affected.
+
+## Responsive layout
+
+| Width | Layout |
+|-------|--------|
+| `>= 160` cols | The 12-column grid exactly as configured. Rows stretch to fill the height. |
+| `100..159` | 2-column reflow. Widgets with `w >= 10` span both columns. |
+| `60..99` | 1 column. `bento` shows widget tabs. `cockpit` shows big KPI tiles (open, inbox, due today, focus) above the tabs. `rail` shows the focused widget, with every other widget collapsed to a one-line summary between thin rules. |
+
+## Keys
+
+| Key | Action |
+|-----|--------|
+| `[` / `]` or `H` / `L` | Previous / next page |
+| `tab` / `shift-tab` | Focus next / previous widget (reading order) |
+| `enter` | Open the widget's target (see below), or expand it to fill Home |
+| `esc` | Collapse an expanded widget |
+| `e` | Layout Editor |
+| `r` | Refresh the focused widget now |
+| `a` | Quick-add a task |
+| `b` | Jump to the Daily Brief (expanded) from any screen |
+
+`enter` targets:
+
+| Widget | `enter` does |
+|--------|--------------|
+| `inbox` | Opens Inbox and starts Triage |
+| `tasks` | Opens Tasks with the widget's view applied |
+| `agenda`, `capacity` | Opens Today |
+| `focus` | Opens the running session, or starts one on the top Next up task |
+| `stats` | Opens the weekly time report |
+| any other widget | Expands the widget (press `enter` or `esc` again to collapse) |
+
+## Widget catalog
+
+### Productivity
+
+| Type | Shows | Options |
+|------|-------|---------|
+| `brief` | Daily Brief template: greeting, meetings and the next one, top 3 tasks by urgency, overdue / due today, new external items (last 24 h), yesterday's wins | — |
+| `agenda` | Events and time-blocked tasks, with a countdown to the next item | `days` (default 1) |
+| `tasks` | Any saved view or smart list | `view` (default `Next up`) |
+| `inbox` | Untriaged count and the latest captures | — |
+| `focus` | The running Pomodoro and today's focus total | — |
+| `capacity` | Today's planned vs free hours, the week's totals, and a burndown sparkline (Mon..Sun) | — |
+| `stats` | Tasks completed this week / today, the completion streak, and time per workspace this week | — |
+| `countdown` | Days until named dates | `dates = { launch = "2027-03-01" }` |
+
+### Ambient
+
+| Type | Shows | Options |
+|------|-------|---------|
+| `clock` | Big local clock and world clocks | `timezones = ["Asia/Tokyo"]` |
+| `weather` | Current conditions and today's range (Open-Meteo, no API key) | `latitude`, `longitude`, `location`, `units = "fahrenheit"` |
+| `system` | CPU, memory, and battery, with a CPU sparkline | `refresh` (default 2 s) |
+| `quote` | Quote of the day from your own file. Without a file it shows the key tip. | `path` (one quote per line, or blank-line separated) |
+| `tip` | Muster key tip of the day | — |
+| `command` | Output of a shell command on an interval. ANSI colours are kept. | `command`, `refresh` (default 60 s), `timeout` (default 10 s) |
+| `markdown` | A pinned markdown file (headings, bullets, task boxes, quotes) | `path` (`~/` is expanded) |
+
+Notes:
+
+- **Weather** makes no network call until `latitude` and `longitude` are set. Until then the
+  tile explains how to turn it on. Results are cached for 30 minutes, in memory and in
+  `$XDG_STATE_HOME/muster/weather-cache.json`. When offline, the tile shows the last cached
+  report, or "Offline". `MUSTER_WEATHER_URL` points the client at a self-hosted Open-Meteo.
+- **Command** runs `sh -c <command>` in a background thread. A command that runs past its
+  timeout is killed. Non-zero exits, timeouts, and spawn errors appear inside the tile.
+  Commands run only while their page is visible on Home.
+- A **missing file** for `markdown` or `quote` shows an inline message in the tile.
+
+### News (placeholders)
+
+`feed`, `github_trending`, `oss_news`, and `digest` show a placeholder until the feeds engine
+is set up.
+
+## Layout Editor (`e`)
+
+The editor works on the current page. It is a modal: other keys are ignored while it is open.
+
+| Key | Action |
+|-----|--------|
+| `h` `j` `k` `l` | Move the selected widget one grid cell |
+| `H` `J` `K` `L` | Shrink width / grow height / shrink height / grow width |
+| `tab` / `shift-tab` | Select the next / previous widget |
+| `a` | Widget catalog (`j`/`k`, `enter` adds at the first free slot, `esc` cancels) |
+| `#` | Remove the selected widget |
+| `esc` | Save to `home.toml` and exit |
+
+Widgets cannot overlap or leave the 12-column grid. A blocked move shows a message in the
+footer instead. If the page has no free slot for the widget's default size, `a` adds nothing
+and the footer says so; remove or shrink a widget first.
+
+Saving uses `toml_edit`. Only the changed `col`/`row`/`w`/`h` values and the added or removed
+`[[page.widget]]` tables are touched. Comments, key order, and unknown keys are kept. The file
+is written atomically (temp file + rename). The file keeps its permissions, and a symlinked
+file is written through to its target, so the link survives. If `home.toml` changed on disk
+while you were editing, the save is refused.
+
+## Settings (`,`)
+
+`h`/`l` (or `[`/`]`) switch tabs.
+
+- **Appearance:** `j`/`k` select a row, `enter`/`space` cycle it. UI preset (`rail` / `bento`
+  / `cockpit`), theme, icons, and animations switch live. They are written to the `[ui]`
+  table of `config.toml` with `toml_edit`, so comments are kept. Scramble lasts for the
+  session only. If a write fails, Muster shows an error message and keeps the live change.
+- **Workspaces:** `a` adds a workspace (the slug comes from the name), `r` renames it, and
+  `#` deletes it (confirm with `y`). A workspace that still has tasks or child workspaces
+  cannot be deleted. `enter` edits fields: kind (cycle), parent (cycle top-level workspaces;
+  max 2 levels), work hours (`HH:MM-HH:MM` for Mon–Fri; empty means inherit), and AI
+  (inherit / on / off). Changes go to SQLite as one undoable batch each (`u`). The cursor
+  stays on the workspace you are editing, even when a rename or new parent moves it in the
+  list.
+
+  SQLite is the system of record. Every change, including `u` undo and redo, is also mirrored
+  to `config.toml` with `toml_edit`. This is the same `[workspaces.<slug>]` shape that
+  `muster init` writes, and comments and other keys (`ai_provider`, `color`) are kept:
+
+  ```toml
+  [workspaces.side-gig]
+  kind = "product"          # personal | company | product | client
+  ai = true                 # removed when set to inherit
+  parent = "personal"       # parent slug; removed for top-level workspaces
+  work_hours = "10:00-16:00" # Mon-Fri; removed when set to inherit
+  ```
+
+  The table key is the slug, which a rename does not change. Deleting a workspace removes its
+  whole table. Muster keeps a copy of the table exactly as you had it, including keys it does
+  not manage such as an `ai_provider` pin, comments, key order and its place in the file. The
+  copy is stored in `$XDG_STATE_HOME/muster/workspace-config-trash.toml`, which holds the 64
+  most recent deletes. When `u` brings the workspace back, the table is restored from that
+  copy unchanged.
+
+  Creating a workspace whose slug already has a hand-written table (one with no row in SQLite
+  yet) takes the new workspace's kind, AI setting, parent, work hours and color from that
+  table, so an `ai = false` stays off and the table is left as written. If the table holds a
+  value Settings cannot store without rewriting it, such as an unknown kind or a per-day
+  `work_hours`, the new workspace gets the next free slug (`client-r-2`) and your table is not
+  touched.
+
+  If `config.toml` is not valid TOML, the change is refused with an error message, so
+  SQLite and `config.toml` never disagree. If the file cannot be written after SQLite changed,
+  Muster shows an error message and retries the missed changes on the next data reload.
+- **Home layout:** `j`/`k` preview a preset (Default, Daily driver, Ambient, Minimal). The
+  preview is drawn with the real widgets. `enter` then `y` replaces every page with the
+  preset. The old file is copied to `home.toml.bak` first, and top-of-file comments are kept.
+  `e` opens the Layout Editor on Home.

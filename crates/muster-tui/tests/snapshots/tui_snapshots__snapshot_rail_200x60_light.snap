@@ -4,21 +4,24 @@ expression: "render_to_string(&model, 200, 60)"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │ Pages:  Home  News   ([] switch Home)                                                                                                                                       
- 2 Today                  │ Daily Brief                                                Next Up                                                  Agenda                                                  
- 3 Inbox (1)              │✦ Context: All                                              ◐ Ship webhook retry backoff  @acme/core-api !3         No scheduled events today.                               
- 4 Tasks                  │                                                            ◎ Review Q1 roadmap draft  @acme !2                                                                              
- 5 Calendar               │Open tasks:  4                                              ◇ Book dentist appointment  @personal !1                Press `2` for Today or `5` for Calendar.                 
- 6 Feeds                  │Inbox items: 1                                              ⊘ Deploy database migration  @acme/core-api !4                                                                   
- 7 Review                 │Workspaces:  3                                                                                                                                                               
- , Settings               │                                                                                                                                                                             
-                          │Press `a` to quick-add or `ctrl-k` for palette.                                                                                                                              
- WORKSPACES               │                                                                                                                                                                             
+ 1 Home                   │  Home   News   · [ ] pages  tab focus  enter open  e edit                                                                                                                   
+ 2 Today                  │ Daily Brief ─────────────────────────────────────────────────────────────────────────────────────────────────────  Agenda ──────────────────────────────────────────────────
+ 3 Inbox (1)              │ Good morning · Monday 15 December                                                                                  Nothing else scheduled today                             
+ 4 Tasks                  │ Meetings   0 today                                                                                                 No events or time blocks.                                
+ 5 Calendar               │ Overdue    0  0 due today                                                                                          `2` Today  `5` Calendar                                  
+ 6 Feeds                  │ Wins       0 completed yesterday                                                                                                                                            
+ 7 Review                 │ Top 3:                                                                                                                                                                      
+ , Settings               │  1. Ship webhook retry backoff                                                                                                                                              
+                          │  2. Deploy database migration                                                                                                                                               
+ WORKSPACES               │  3. Review Q1 roadmap draft                                                                                                                                                 
 ──────────────────────────│                                                                                                                                                                             
  ◉ All                    │                                                                                                                                                                             
  ● Personal               │                                                                                                                                                                             
  ● Acme Corp              │                                                                                                                                                                             
    ● Core API             │                                                                                                                                                                             
+                          │ Next up ─────────────────────────────────────────────────────────────────────────────────────────────────────────                                                           
+                          │ ◐ Ship webhook retry backoff  @acme/core-api                                                                                                                                
+                          │ ◎ Review Q1 roadmap draft  @acme                                                                                                                                            
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -36,13 +39,10 @@ expression: "render_to_string(&model, 200, 60)"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
+                          │ GitHub Trending ─────────────────────────────────────────────────────────────────────  Feed ────────────────────────────────────────────────────────────────────────────────
+                          │ No items yet - news widgets fill in                                                    No items yet - news widgets fill in                                                  
+                          │ once the feeds engine is set up.                                                       once the feeds engine is set up.                                                     
+                          │ daily · all languages                                                                  Sources: hn:top, lobsters:hottest, devto:top                                         
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             

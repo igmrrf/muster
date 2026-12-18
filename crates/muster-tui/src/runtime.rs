@@ -17,6 +17,7 @@ use ratatui::backend::CrosstermBackend;
 
 use crate::db::{DbRequest, DbWorker};
 use crate::editor::{ShellShortcutResult, encode_osc52, run_external_editor, run_shell_shortcut};
+use crate::home::worker::WidgetWorker;
 use crate::model::{EffectCmd, Message, Model};
 use crate::motion::MotionEngine;
 use crate::opener::{SystemOpener, UrlOpener};
@@ -35,14 +36,18 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     let now = Instant::now();
     let mut model = Model::new(config.clone(), Some(paths.themes_dir()), color_cap, now);
     model.time.export_dir = paths.db_file().parent().map(|dir| dir.join("exports"));
+    model.init_home(paths.home_file(), paths.config_file(), now);
+    model.home.paths.workspace_trash_file =
+        Some(paths.state_dir.join("workspace-config-trash.toml"));
     let mut motion = MotionEngine::new(config.config.ui.animations);
+    let widgets = WidgetWorker::spawn(Some(paths.state_dir.join("weather-cache.json")));
 
     let db = DbWorker::spawn_path(paths.db_file())?;
     db.send(DbRequest::LoadSnapshot);
 
     install_panic_hook();
     let mut terminal = enter_terminal()?;
-    let loop_result = run_event_loop(&mut terminal, &mut model, &mut motion, &db);
+    let loop_result = run_event_loop(&mut terminal, &mut model, &mut motion, &db, &widgets);
     let restore_result = leave_terminal(&mut terminal);
 
     db.send(DbRequest::Shutdown);
@@ -59,8 +64,10 @@ fn run_event_loop(
     model: &mut Model,
     motion: &mut MotionEngine,
     db: &DbWorker,
+    widgets: &WidgetWorker,
 ) -> Result<()> {
     let mut last_frame = Instant::now();
+    let fx = Fx { db, widgets };
 
     loop {
         let now = Instant::now();
@@ -68,7 +75,20 @@ fn run_event_loop(
         // Drain off-thread DB responses without blocking the UI thread.
         for resp in db.drain_responses() {
             let cmds = model.update(Message::Db(resp), now);
-            handle_effects(terminal, model, motion, db, cmds)?;
+            handle_effects(terminal, model, motion, &fx, cmds)?;
+        }
+        // Async Home widget results (weather, command, system, pinned files).
+        for resp in widgets.drain() {
+            let cmds = model.update(Message::Widget(resp), now);
+            handle_effects(terminal, model, motion, &fx, cmds)?;
+        }
+        // Settings can toggle `ui.animations` live.
+        let want_motion = model.config.config.ui.animations;
+        if want_motion != motion.is_enabled() && (want_motion || motion.is_enabled()) {
+            let next = MotionEngine::new(want_motion);
+            if next.is_enabled() != motion.is_enabled() {
+                *motion = next;
+            }
         }
 
         if model.should_quit {
@@ -103,15 +123,15 @@ fn run_event_loop(
             match ev {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
                     let cmds = model.update(Message::Key(key), ev_now);
-                    handle_effects(terminal, model, motion, db, cmds)?;
+                    handle_effects(terminal, model, motion, &fx, cmds)?;
                 }
                 Event::Mouse(mouse) => {
                     let cmds = model.update(Message::Mouse(mouse), ev_now);
-                    handle_effects(terminal, model, motion, db, cmds)?;
+                    handle_effects(terminal, model, motion, &fx, cmds)?;
                 }
                 Event::Resize(w, h) => {
                     let cmds = model.update(Message::Resize(w, h), ev_now);
-                    handle_effects(terminal, model, motion, db, cmds)?;
+                    handle_effects(terminal, model, motion, &fx, cmds)?;
                 }
                 _ => {}
             }
@@ -120,7 +140,7 @@ fn run_event_loop(
         // Periodic tick for 300ms which-key, toast expiry, and 2s WAL data_version check.
         let tick_now = Instant::now();
         let tick_cmds = model.update(Message::Tick(tick_now), tick_now);
-        handle_effects(terminal, model, motion, db, tick_cmds)?;
+        handle_effects(terminal, model, motion, &fx, tick_cmds)?;
 
         if model.should_quit {
             break;
@@ -130,16 +150,23 @@ fn run_event_loop(
     Ok(())
 }
 
+/// Background workers that effects are dispatched to.
+struct Fx<'a> {
+    db: &'a DbWorker,
+    widgets: &'a WidgetWorker,
+}
+
 fn handle_effects(
     terminal: &mut Terminal<CrosstermBackend<Stdout>>,
     model: &mut Model,
     motion: &mut MotionEngine,
-    db: &DbWorker,
+    fx: &Fx<'_>,
     cmds: Vec<EffectCmd>,
 ) -> Result<()> {
     for cmd in cmds {
         match cmd {
-            EffectCmd::Db(req) => db.send(req),
+            EffectCmd::Db(req) => fx.db.send(req),
+            EffectCmd::Widget(req) => fx.widgets.send(req),
             EffectCmd::TriggerMotion(ev) => {
                 motion.trigger(
                     model.preset,
@@ -154,7 +181,7 @@ fn handle_effects(
                 reenter_terminal(terminal)?;
                 let follow_up =
                     model.update(Message::EditorFinished(Box::new(res)), Instant::now());
-                handle_effects(terminal, model, motion, db, follow_up)?;
+                handle_effects(terminal, model, motion, fx, follow_up)?;
             }
             EffectCmd::RunShellShortcut {
                 slot,
@@ -170,7 +197,7 @@ fn handle_effects(
                     },
                 };
                 let follow_up = model.update(Message::ShellFinished(res), Instant::now());
-                handle_effects(terminal, model, motion, db, follow_up)?;
+                handle_effects(terminal, model, motion, fx, follow_up)?;
             }
             EffectCmd::CopyOsc52(text) => {
                 let seq = encode_osc52(&text);

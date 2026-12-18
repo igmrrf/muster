@@ -4,33 +4,33 @@ expression: "render_to_string(&model, 120, 40)"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ Pages:  Home  News   ([] switch Home)                                                           
- 2 Today              │ Next Up                                              Agenda                                     
- 3 Inbox (1)          │ ◐ Ship webhook retry backoff  @acme/core-api !3     No scheduled events today.                  
- 4 Tasks              │ ◎ Review Q1 roadmap draft  @acme !2                                                             
- 5 Calendar           │ ◇ Book dentist appointment  @personal !1            Press `2` for Today or `5` for Calendar.    
- 6 Feeds              │ ⊘ Deploy database migration  @acme/core-api !4                                                  
- 7 Review             │                                                                                                 
- , Settings           │                                                                                                 
-                      │                                                                                                 
+ 1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
+ 2 Today              │ Daily Brief ───────────────────────────────────  Agenda ────────────────────────────────────────
+ 3 Inbox (1)          │ Good morning · Monday 15 December                Nothing else scheduled today                   
+ 4 Tasks              │ Meetings   0 today                               No events or time blocks.                      
+ 5 Calendar           │ Overdue    0  0 due today                        `2` Today  `5` Calendar                        
+ 6 Feeds              │ Wins       0 completed yesterday                                                                
+ 7 Review             │ Top 3:                                                                                          
+ , Settings           │  1. Ship webhook retry backoff                                                                  
+                      │  2. Deploy database migration                                                                   
  WORKSPACES           │                                                                                                 
-──────────────────────│                                                                                                 
- ◉ All                │                                                                                                 
- ● Personal           │                                                                                                 
+──────────────────────│ Next up ───────────────────────────────────────                                                 
+ ◉ All                │ ◐ Ship webhook retry backoff  @acme/core-api                                                    
+ ● Personal           │ ◎ Review Q1 roadmap draft  @acme                                                                
  ● Acme Corp          │                                                                                                 
    ● Core API         │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
+                      │                                                  GitHub Trending ───────────────────────────────
+                      │                                                  No items yet - news widgets fill in            
+                      │                                                  once the feeds engine is set up.               
+                      │                                                  daily · all languages                          
+                      │ Feed ──────────────────────────────────────────                                                 
+                      │ No items yet - news widgets fill in                                                             
+                      │ once the feeds engine is set up.                                                                
+                      │ Sources: hn:top, lobsters:hottest, devto:top                                                    
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 

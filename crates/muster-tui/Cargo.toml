@@ -9,6 +9,7 @@ rust-version.workspace = true
 description = "Ratatui terminal interface for Muster"
 
 [dependencies]
+ansi-to-tui.workspace = true
 anyhow.workspace = true
 crossterm.workspace = true
 jiff.workspace = true
@@ -17,18 +18,22 @@ muster-daemon.workspace = true
 muster-store.workspace = true
 nucleo-matcher = "0.3.1"
 ratatui.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sysinfo.workspace = true
 tachyonfx = "0.25.3"
 tempfile.workspace = true
 tokio.workspace = true
 toml.workspace = true
+toml_edit.workspace = true
 tracing.workspace = true
 tui-textarea-2.workspace = true
 tui-big-text.workspace = true
 
 [dev-dependencies]
 insta = "1.49.0"
+wiremock.workspace = true
 
 [lints]
 workspace = true
