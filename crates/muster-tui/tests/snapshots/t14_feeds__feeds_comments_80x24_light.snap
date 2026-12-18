@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "{\n    let mut l = m.clone(); l.theme =\n    muster_tui::Theme::load(\"light\", None, ColorCapability::TrueColor);\n    render(&l, 80, 24)\n}"
+---
+ M   │ Feeds                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ All sources  8 items · Ranked  · h/l panes  tab cycle                    
+ 2 ☀ │ Comments · HN ───────────────────────────────────────────────────────────
+ 3 ◇ │ On-device AI inference on a laptop                                       
+ 4 ☑ │ HN · 3 comments                                                          
+ 5 ▦ │                                                                          
+ 6 ▤ │ quiet_otter · 2h                                                         
+ 7 ◈ │ Quantised models run fine on 16 GB.                                      
+ , ⚙ │                                                                          
+     │ Tried three of them.                                                     
+     │                                                                          
+     │ │ amber_finch · 42m                                                      
+     │ │ Which runtime did you use?                                             
+     │                                                                          
+     │ grey_lark · 12m                                                          
+     │ Battery life is the real limit.                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │ enter read  c comments  s save  a task  m mute  o open  r refresh        
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit

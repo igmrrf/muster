@@ -103,7 +103,8 @@ pub fn render_config_toml(seed: &ConfigSeed) -> String {
     ));
     out.push_str(&format!("theme = {}\n", toml_str(&seed.theme)));
     out.push_str(&format!("icons = {}\n", toml_str(icons_name(seed.icons))));
-    out.push_str("animations = true\n\n");
+    out.push_str("animations = true\n");
+    out.push_str("images = true   # inline article images in the Feeds reader (Kitty / Sixel / iTerm2 terminals)\n\n");
     out.push_str("[launch]\n");
     out.push_str("autostart_tui = false\n");
     out.push_str(
@@ -490,6 +491,15 @@ mod tests {
         assert_eq!(cfg.ui.preset, UiPreset::Bento);
         assert_eq!(cfg.ui.theme, "light");
         assert_eq!(cfg.ui.icons, IconSet::Ascii);
+        let rendered = render_config_toml(&seed);
+        assert!(
+            rendered.contains("\nimages = true"),
+            "init template lists [ui] images"
+        );
+        assert_eq!(
+            cfg.ui.images,
+            muster_core::config::UiConfig::default().images
+        );
         assert_eq!(cfg.workspaces["acme"].ai, Some(false));
         assert_eq!(cfg.workspaces["personal"].ai, Some(true));
         let feeds_text = render_feeds_toml().unwrap();

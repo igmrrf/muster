@@ -6,17 +6,17 @@ expression: "render(&m, w, h)"
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
  2 Today              │ Digest ─────────────────────────────────────────────────────────────────────────────────────────
- 3 Inbox (2)          │ No items yet - news widgets fill in                                                             
- 4 Tasks              │ once the feeds engine is set up.                                                                
+ 3 Inbox (2)          │ AI digest of the top items across your feeds                                                    
+ 4 Tasks              │ arrives with the AI features (Phase 5).                                                         
  5 Calendar           │                                                                                                 
  6 Feeds              │                                                                                                 
  7 Review             │                                                                                                 
  , Settings           │                                                                                                 
                       │                                                                                                 
  WORKSPACES           │ Feed ──────────────────────────────────────────  OSS News ──────────────────────────────────────
-──────────────────────│ No items yet - news widgets fill in              No items yet - news widgets fill in            
- ◉ All                │ once the feeds engine is set up.                 once the feeds engine is set up.               
- ● Personal           │ Sources: hn:top, lobsters:hottest, devto:top                                                    
+──────────────────────│ Loading cached items...                          Loading cached items...                        
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
  ● Acme Corp          │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
@@ -29,9 +29,9 @@ expression: "render(&m, w, h)"
                       │                                                                                                 
                       │                                                                                                 
                       │ GitHub Trending ────────────────────────────────────────────────────────────────────────────────
-                      │ No items yet - news widgets fill in                                                             
-                      │ once the feeds engine is set up.                                                                
-                      │ daily · all languages                                                                           
+                      │ Loading cached items...                                                                         
+                      │                                                                                                 
+                      │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 

@@ -1,7 +1,7 @@
 //! Home dashboard renderer (`1`): page strip, responsive 12-column widget grid (true grid at
 //! `>= 160` cols, 2-column reflow at `100..=159`, and at `60..=99` widget tabs in `bento`, big
 //! KPIs + tabs in `cockpit`, borderless rules in `rail`), the 14 Productivity / Ambient widget
-//! tiles, News placeholders, and the Layout Editor modal (SPEC §4.3, §7.1, §7.2, §12.1).
+//! tiles, the News widgets (rendered by [`super::feeds`]), and the Layout Editor modal (SPEC §4.3, §7.1, §7.2, §12.1).
 //!
 //! Every widget renders only from in-memory state; failures render inline inside their tile.
 
@@ -383,7 +383,7 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
         "command" => command_summary(model, w),
         "markdown" => markdown_summary(model, w),
         k if muster_core::config::NEWS_WIDGET_KINDS.contains(&k) => {
-            "waiting for the feeds engine".to_owned()
+            super::feeds::news_summary(model, w)
         }
         other => format!("unknown widget `{other}`"),
     }
@@ -452,7 +452,9 @@ pub fn render_widget(
         "command" => render_command(frame, model, w, inner),
         "markdown" => body(frame, markdown_lines(model, w), inner),
         k if muster_core::config::NEWS_WIDGET_KINDS.contains(&k) => {
-            body(frame, news_placeholder(model, w), inner);
+            // Remember the tile for the refresh fade-in (tachyonfx `fade_from`).
+            model.feeds.news_rects.borrow_mut().push(area);
+            super::feeds::render_news_widget(frame, model, inner, w, focused);
         }
         other => body(
             frame,
@@ -1284,29 +1286,6 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
     }
     if lines.is_empty() {
         lines.push(muted(model, "(empty file)"));
-    }
-    lines
-}
-
-fn news_placeholder(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
-    let mut lines = vec![
-        muted(model, "No items yet - news widgets fill in"),
-        muted(model, "once the feeds engine is set up."),
-    ];
-    if !w.sources.is_empty() {
-        lines.push(muted(model, format!("Sources: {}", w.sources.join(", "))));
-    }
-    if w.kind == "github_trending" {
-        let since = w.since.clone().unwrap_or_else(|| "daily".to_owned());
-        let langs = if w.language.is_empty() {
-            "all languages".to_owned()
-        } else {
-            w.language.join(", ")
-        };
-        lines.push(muted(
-            model,
-            format!("{since} {} {langs}", model.glyphs.sep_dot()),
-        ));
     }
     lines
 }

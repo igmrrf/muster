@@ -239,10 +239,12 @@ after `tab` focuses the timeline.
 | `enter` | Open the widget target (inbox: Triage, tasks: its view, agenda / capacity: Today, focus: start or open the session, stats: weekly time report), otherwise expand the widget |
 | `esc` | Collapse an expanded widget |
 | `e` | Enter layout editor (`tab` selects the next widget inside the editor) |
-| `r` | Refresh focused widget |
+| `r` | Refresh focused widget (news widgets refresh the feeds) |
+| `j` / `k` | Select a row in a focused news widget |
+| `enter` | On a news widget: open the selected item in the Feeds reader |
 | `o` | Open item link in browser (news widgets) |
 | `s` | Save item to read-later (news widgets) |
-| `a` | Turn item into a task (quick-add on the local widgets) |
+| `a` | Turn item into a task (`Read: <title>` on news widgets; quick-add on the local widgets) |
 
 Widgets, options, and the 80×24 behaviour per preset: see [`docs/home-widgets.md`](home-widgets.md).
 
@@ -260,14 +262,27 @@ Widgets, options, and the 80×24 behaviour per preset: see [`docs/home-widgets.m
 
 ### Feeds (`[feeds]`)
 
+Three panes: **sources** (All sources, Read later, then every `feeds.toml` source) →
+**items** (deduplicated rows with combined source badges such as `HN 412 · Lobsters 45`, `✦`
+interest badges and an unread `●`) → **preview** (readability view of the article). Below 90
+content columns the focused pane fills the screen under a one-line source strip.
+
 | Key | Action |
 |-----|--------|
+| `h` / `l`, `←` / `→`, `tab` / `shift-tab` | Move between panes |
+| `j` / `k` | Move the selection (scroll in the preview; `space` / `PageDown` page) |
+| `G` | Last item |
+| `enter` | Load the article (fetched only on open, cached 7 days; forever when saved) |
+| `esc` | Close comments / back to the items |
 | `o` | Open article in browser |
-| `s` | Save to read-later |
-| `a` | Turn item into a task |
-| `c` | Open comments thread |
-| `m` | Mute source / domain / keyword |
-| `r` | Refresh feed |
+| `s` | Save to / remove from read-later (exempt from mutes and retention) |
+| `a` | Turn item into a task (`Read: <title>`, link, `#reading`) |
+| `c` | Open the HN / Lobsters comment tree (picker when both exist) |
+| `m` | Mute picker: source / domain / editable keyword; `enter` mutes now, then `y` saves to `feeds.toml` |
+| `r` | Refresh feed (the selected source, or all) |
+| `t` | Toggle `Ranked` / `Newest` (default `Newest` for one source, `Ranked` merged) |
+
+`R` (global) refreshes every feed from Home or Feeds.
 
 ### Proposal Mode (`[proposal]`, modal)
 

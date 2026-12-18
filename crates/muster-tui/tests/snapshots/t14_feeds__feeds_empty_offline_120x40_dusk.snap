@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "render(&m, 120, 40)"
+---
+ Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Sources ─────────── All sources · Ranked ───────────────── Preview ─────────────────────────────
+ 2 Today              │ All sources       0 Offline — press R to refresh when      Select an item to preview it.        
+ 3 Inbox              │ Read later        0 connected                                                                   
+ 4 Tasks              │                                                                                                 
+ 5 Calendar           │                                                                                                 
+ 6 Feeds              │                                                                                                 
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ Offline — press R to refresh when connected  enter read  c comments  s save  a task  m mute  o …
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

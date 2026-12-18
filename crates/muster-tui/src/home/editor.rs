@@ -37,10 +37,12 @@ pub fn catalog() -> Vec<CatalogEntry> {
             "tip" => ("Muster key tip of the day", 6, 3),
             "command" => ("Shell command output on an interval", 6, 6),
             "markdown" => ("Pinned markdown file", 6, 6),
-            "feed" => ("News feed (feeds engine)", 6, 6),
-            "github_trending" => ("GitHub Trending (feeds engine)", 6, 6),
-            "oss_news" => ("Open-source news bundle (feeds engine)", 6, 6),
-            "digest" => ("AI feed digest (feeds engine)", 12, 4),
+            "feed" => ("Merged news feed (HN, Lobsters, dev.to)", 6, 6),
+            "github_trending" => ("GitHub Trending repositories", 6, 6),
+            "oss_news" => ("Open-source news RSS bundle", 6, 6),
+            "releases" => ("New releases of watched repos", 6, 6),
+            "arxiv" => ("arXiv papers (opt-in categories)", 6, 6),
+            "digest" => ("AI feed digest (AI ticket)", 12, 4),
             _ => ("", 4, 4),
         }
     };

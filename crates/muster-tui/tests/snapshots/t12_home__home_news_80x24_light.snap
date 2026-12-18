@@ -6,8 +6,8 @@ expression: "render(&m, w, h)"
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
  2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
- 3 ◇ │ No items yet - news widgets fill in                                      
- 4 ☑ │ once the feeds engine is set up.                                         
+ 3 ◇ │ AI digest of the top items across your feeds                             
+ 4 ☑ │ arrives with the AI features (Phase 5).                                  
  5 ▦ │                                                                          
  6 ▤ │                                                                          
  7 ◈ │                                                                          
@@ -19,10 +19,10 @@ expression: "render(&m, w, h)"
      │                                                                          
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │ Feed waiting for the feeds engine                                        
+     │ Feed loading cached items...                                             
      │──────────────────────────────────────────────────────────────────────────
-     │ OSS News waiting for the feeds engine                                    
+     │ OSS News loading cached items...                                         
      │──────────────────────────────────────────────────────────────────────────
-     │ GitHub Trending waiting for the feeds engine                             
+     │ GitHub Trending loading cached items...                                  
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit

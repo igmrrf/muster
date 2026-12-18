@@ -334,6 +334,8 @@ pub enum EffectCmd {
     RunMacShortcut(String),
     /// Async Home widget work (weather, command, system, pinned files; ticket 12).
     Widget(crate::home::worker::WidgetRequest),
+    /// Feeds reader / news widget work (refresh, article, comments, flags, mutes; ticket 14).
+    Feed(crate::feeds::worker::FeedRequest),
 }
 
 /// Input events processed by [`Model::update`].
@@ -351,6 +353,8 @@ pub enum Message {
     Mouse(MouseEvent),
     /// Result of async Home widget work (ticket 12).
     Widget(crate::home::worker::WidgetResponse),
+    /// Result of feed worker work (ticket 14).
+    Feed(crate::feeds::worker::FeedResponse),
 }
 
 /// Complete Elm application state for Muster TUI.
@@ -426,6 +430,9 @@ pub struct Model {
 
     /// Home grid, widget runtime, Layout Editor and Settings state (ticket 12).
     pub home: crate::home::HomeUiState,
+
+    /// Feeds reader and Home news widget state (ticket 14).
+    pub feeds: crate::feeds::FeedsUiState,
 }
 
 impl Model {
@@ -494,6 +501,7 @@ impl Model {
             last_db_poll: now,
             calendar: crate::calendar_state::CalendarUi::default(),
             home: crate::home::HomeUiState::default(),
+            feeds: crate::feeds::FeedsUiState::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -890,6 +898,7 @@ impl Model {
                 self.apply_widget_response(resp);
                 Vec::new()
             }
+            Message::Feed(resp) => self.apply_feed_response(resp, now),
             Message::Db(resp) => {
                 let mut cmds = self.handle_db(resp, now);
                 cmds.extend(self.take_time_effects());
@@ -973,6 +982,7 @@ impl Model {
 
         cmds.extend(self.time_tick(now));
         cmds.extend(self.home_tick(now));
+        cmds.extend(self.feeds_tick(now));
         cmds
     }
 
@@ -1111,6 +1121,11 @@ impl Model {
 
         // Layout Editor modal and Settings screen keys (ticket 12).
         if let Some(cmds) = self.home_pre_key(key, now) {
+            return cmds;
+        }
+
+        // Feeds reader panes / pickers and Home news-widget rows (ticket 14).
+        if let Some(cmds) = self.feeds_pre_key(key, now) {
             return cmds;
         }
 
@@ -1253,6 +1268,9 @@ impl Model {
     }
 
     pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+        if let Some(cmds) = self.feeds_action(action, now) {
+            return cmds;
+        }
         if let Some(cmds) = self.home_action(action, now) {
             return cmds;
         }

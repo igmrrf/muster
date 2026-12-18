@@ -4,8 +4,9 @@ Muster collects headlines from public, unauthenticated sources into one local ca
 shows them in a merged, ranked list. `feeds.toml` (`$XDG_CONFIG_HOME/muster/feeds.toml`) is the
 source of truth for which feeds you follow, your interests, and your mute rules.
 
-Reading the cache never touches the network. Only `muster feed refresh` (and, in later releases, the
-TUI and the background daemon) fetches.
+Reading the cache never touches the network. `muster feed refresh` and the TUI (first visit to Home
+or Feeds, `r` / `R`, and a 5-minute due check while those screens are open) fetch; the TUI does it
+in the background, so the screen never waits.
 
 ## Quick start
 
@@ -208,6 +209,70 @@ arxiv = "http://127.0.0.1:8080"        # default https://rss.arxiv.org
 
 The section is left out of the default file. After editing it, run `muster feed sync-config`.
 
+## Feeds reader (`6`)
+
+Three panes: **sources** (All sources, Read later, then each `feeds.toml` source with the number of
+rows it lists: muted items are not counted, saved ones are) → **items** → **preview**. Below 90 content columns the focused pane fills the screen under
+a one-line strip naming the source. Keys: [`docs/keymaps.md`](keymaps.md#feeds-feeds).
+
+- **Items** are deduplicated rows with combined source badges, interest badges and an unread dot.
+  The merged view defaults to `Ranked`, one source and Read later to `Newest`; `t` toggles.
+- **Preview.** Selecting an item shows its summary and link only. `enter` loads the article:
+  Muster fetches the page once, keeps the main content (semantic `<article>` / `<main>`, else the
+  block with the most paragraph text; navigation, sidebars, share and comment widgets dropped) and
+  renders it as markdown: headings, lists, quotes, code blocks, bold / italic / code / links.
+  Images show as `[image: alt]`, with the image itself drawn under the caption in terminals that
+  support graphics (see [Inline images](#inline-images)). Nothing is ever prefetched in the
+  background.
+- **Readability cache.** The extracted article is stored in `feed_readability_cache`: reopening it
+  costs no request. Unsaved items keep it `refresh.readability_cache_days` (default 7); saved items
+  keep it forever, so read-later articles work offline. Expired rows are pruned after a successful
+  refresh, and retention removes a pruned item's article with it.
+- **Failures stay inline.** A non-HTML page (PDF, image), a 404, a timeout (15 s) or a page with no
+  readable content shows a message plus the link in the preview pane (`o` opens it).
+- **Comments (`c`).** Hacker News threads come from the Firebase item API (at most 200 comments,
+  6 levels), Lobsters threads from `/s/<short_id>.json`. The thread renders as an indented tree.
+  An item seen on both shows a picker. A failed thread load stays in the preview pane.
+- **Read later (`s`).** Saved items are exempt from mutes and retention; they appear under Read
+  later.
+- **Task (`a`).** Creates `Read: <title>` tagged `#reading`, with the link as description and task
+  link (`o` on the task opens it). `u` undoes it.
+- **Mute (`m`).** A compact picker offers the item's source (the selected source in the reader),
+  its domain, and an editable keyword (prefilled with the matched interest or first tag). `enter`
+  mutes at once (hidden items disappear; saved items stay); then `y` writes the rule to
+  `feeds.toml` through `export-config` (comments and layout kept, `.bak` backup) and `n` keeps it in
+  SQLite only (`muster feed export-config` can save it later).
+- **Opening links (`o`)** uses the platform launcher; `MUSTER_URL_OPENER` replaces it (for example
+  `MUSTER_URL_OPENER=true` in tests and sandboxes).
+
+### Inline images
+
+Article images are drawn inline (via `ratatui-image`) when the terminal speaks a graphics protocol:
+Kitty (Kitty, Ghostty), Sixel (for example foot, or xterm with Sixel enabled) or iTerm2 (iTerm2,
+WezTerm).
+Everywhere else the clean `[image: alt]` caption stays, so the article reads the same.
+
+- **Detection** runs once at startup, before the TUI takes over the terminal: one capability query
+  (Kitty graphics, device attributes, cell size), finished by a status report that every terminal
+  answers, with a 300 ms ceiling if nothing replies. It is skipped, and text is used, inside tmux or
+  GNU screen (passthrough is unreliable and probing would change tmux options), when stdin or
+  stdout is not a terminal, and with `TERM=dumb`. The halfblock fallback is never used for articles.
+- **Terminal safety.** The query runs in raw mode entered the same way as the TUI's, so quitting
+  restores the exact terminal settings you launched with, even when the terminal never answers.
+  A reply that arrives after the 300 ms ceiling (slow SSH link, slow terminal) is dropped from the
+  key stream for the first minute instead of being read as keystrokes; a real `alt-_` key press is
+  only delayed by a tenth of a second. Set `[ui] images = false` to skip the query entirely.
+- **Loading** happens only for the article you open (`enter`), never in the background: at most 6
+  `http(s)` images, each capped at 2 MiB, `image/*` responses only, 10 s per image. They are decoded
+  (PNG, JPEG, GIF, WebP) with size and allocation limits, downscaled to at most 1024 px, and kept in
+  memory for the open article only; opening another article drops them. Images are not stored in
+  SQLite (the readability cache keeps only the markdown).
+- **Drawing.** Each image sits under its caption, at most 72 columns × 14 rows, and is drawn only
+  while it is entirely inside the preview (scrolling never shows half an image). A missing,
+  oversized or undecodable image keeps the caption.
+- **Turning it off:** `images = false` under `[ui]` in `config.toml`. This is independent of
+  `animations` / `NO_MOTION`.
+
 ## Library API (for the TUI and daemon)
 
 `muster-feeds` exposes:
@@ -218,10 +283,15 @@ The section is left out of the default file. After editing it, run `muster feed 
   - `skip_reason` and `interval_for` for scheduling
 - **Reading:** `list_feed` / `build_views`, which return a `FeedItemView` with the item, its
   domain, matched interests, `muted_by`, rank and source badges.
-- **Comments:** `HnClient::comment_tree` fetches a Hacker News comment thread from the Firebase API.
+- **Engine sharing:** `FeedEngine::with_http` reuses one `HttpClient` (pool and per-host limiter).
+- **Comments:** `HnClient::comment_tree` (Hacker News Firebase), `LobstersClient::comment_tree`
+  (`/s/<id>.json`), `discussions(view)` (one HN / Lobsters discussion per item) and `fetch_thread`,
+  which returns either as a flattened `CommentThread` of depth-annotated `CommentNode`s.
+- **Readability:** `fetch_article` (lazy, HTML only, `reader_policy()` timeouts), `extract_article`
+  (HTML → markdown), `cached_article` / `store_article` over `feed_readability_cache`.
 - **Configuration:** `sync_config`, `export_config`, `parse_opml`, `import_into_config`,
   `config_outlines` and `render_opml`.
 - **Mutes:** `MuteRule` and `MuteSet`.
 
 `muster-store` exposes `FeedsRepo` for sources, items, read and saved flags, mute rules and
-pruning.
+pruning, plus `get_readability` / `put_readability` / `prune_readability` for the article cache.

@@ -15,6 +15,8 @@ pub enum MotionEvent {
     ScreenSwitch,
     TaskComplete,
     ToastAppear,
+    /// New feed items arrived: news widgets fade in (`fade_from`, ticket 14).
+    NewsRefresh,
 }
 
 /// Manages preset-tuned `tachyonfx` effects while respecting `animations = false` and `NO_MOTION`.
@@ -74,6 +76,8 @@ impl MotionEngine {
             (UiPreset::Cockpit, MotionEvent::ScreenSwitch) => 80,
             (UiPreset::Cockpit, MotionEvent::TaskComplete) => 90,
             (UiPreset::Cockpit, MotionEvent::ToastAppear) => 0,
+            (UiPreset::Rail | UiPreset::Bento, MotionEvent::NewsRefresh) => 200,
+            (UiPreset::Cockpit, MotionEvent::NewsRefresh) => 120,
         }
     }
 
@@ -105,8 +109,27 @@ impl MotionEngine {
             (UiPreset::Cockpit, MotionEvent::ScreenSwitch) => fx::fade_from_fg(accent, timer),
             (UiPreset::Cockpit, MotionEvent::TaskComplete) => fx::fade_from_fg(accent, timer),
             (UiPreset::Cockpit, MotionEvent::ToastAppear) => return,
+            (_, MotionEvent::NewsRefresh) => fx::fade_from(bg, bg, timer),
         };
         self.effects.add_effect(effect);
+    }
+
+    /// Queue the news fade-in restricted to `areas` (the news widget tiles); the whole frame when
+    /// `areas` is empty. No-op when motion is disabled.
+    pub fn trigger_news_fade(&mut self, preset: UiPreset, bg: Color, areas: &[Rect]) {
+        if !self.enabled {
+            return;
+        }
+        let ms = Self::duration_ms(preset, MotionEvent::NewsRefresh);
+        let timer = (ms, Interpolation::QuadOut);
+        if areas.is_empty() {
+            self.effects.add_effect(fx::fade_from(bg, bg, timer));
+            return;
+        }
+        for area in areas {
+            self.effects
+                .add_effect(fx::fade_from(bg, bg, timer).with_area(*area));
+        }
     }
 
     /// Advance active effects on the rendered frame buffer.
@@ -154,10 +177,40 @@ mod tests {
                 MotionEvent::ScreenSwitch,
                 MotionEvent::TaskComplete,
                 MotionEvent::ToastAppear,
+                MotionEvent::NewsRefresh,
             ] {
                 assert!(MotionEngine::duration_ms(preset, event) <= 200);
             }
         }
+    }
+
+    #[test]
+    fn news_fade_respects_animations_setting_and_targets_tiles() {
+        let tile = Rect::new(2, 2, 10, 3);
+        let mut off = MotionEngine::from_flags(false, false);
+        off.trigger_news_fade(UiPreset::Rail, Color::Black, &[tile]);
+        assert!(!off.is_active(), "animations = false disables the fade");
+
+        let mut on = MotionEngine::from_flags(true, false);
+        on.trigger_news_fade(UiPreset::Rail, Color::Rgb(0, 0, 0), &[tile]);
+        assert!(on.is_active());
+        let area = Rect::new(0, 0, 20, 8);
+        let mut buf = Buffer::empty(area);
+        buf[(0, 0)].set_fg(Color::Rgb(200, 200, 200));
+        buf[(3, 3)].set_fg(Color::Rgb(200, 200, 200));
+        on.process(Duration::from_millis(20), &mut buf, area);
+        assert_eq!(
+            buf[(0, 0)].fg,
+            Color::Rgb(200, 200, 200),
+            "outside tile untouched"
+        );
+        assert_ne!(
+            buf[(3, 3)].fg,
+            Color::Rgb(200, 200, 200),
+            "tile starts faded"
+        );
+        on.process(Duration::from_millis(220), &mut buf, area);
+        assert!(!on.is_active());
     }
 
     #[test]

@@ -11,29 +11,29 @@ expression: "render(&m, 120, 40)"
  5 Calendar           ││                                                               ││                              │
  6 Feeds              ││                                                               ││                              │
  7 Review             ││                                                               ││                              │
- , Settings           │╰───────────────────────────────────────────────────────────────╯│                              │
-                      │╭ Tasks ────╭ Add widget - enter add, esc cancel ──────────────────────────────────╮            │
- WORKSPACES           ││tasks · col│ brief           Daily Brief: meetings, top-3, overdue, wins          │            │
-──────────────────────││8 x 6      │ agenda          Today's events + time blocks, countdown              │            │
- ◉ All                ││           │ tasks           Any saved view (default: Next up)                    │            │
- ● Personal           ││           │ inbox           Untriaged count + latest captures                    │            │
- ● Acme Corp          ││           │ focus           Pomodoro control + today's focus total               │            │
-                      ││           │ capacity        Planned vs available, week burndown                  │────────────╯
-                      ││           │ stats           Completed this week, streak, time per workspace      │     ┆       
+ , Settings           │╰───────────╭ Add widget - enter add, esc cancel ──────────────────────────────────╮            │
+                      │╭ Tasks ────│ brief           Daily Brief: meetings, top-3, overdue, wins          │            │
+ WORKSPACES           ││tasks · col│ agenda          Today's events + time blocks, countdown              │            │
+──────────────────────││8 x 6      │ tasks           Any saved view (default: Next up)                    │            │
+ ◉ All                ││           │ inbox           Untriaged count + latest captures                    │            │
+ ● Personal           ││           │ focus           Pomodoro control + today's focus total               │            │
+ ● Acme Corp          ││           │ capacity        Planned vs available, week burndown                  │            │
+                      ││           │ stats           Completed this week, streak, time per workspace      │────────────╯
                       ││           │ countdown       Days until named dates                               │     ┆       
-                      │╰───────────│ clock           Big clock + world clocks                             │     ┆       
-                      │╭ GitHub Tre│ weather         Current weather + today (Open-Meteo)                 │────────────╮
-                      ││github_tren│ system          CPU / memory / battery sparkline                     │            │
-                      ││6 x 6      │ quote           Quote of the day (custom file)                       │            │
-                      ││           │ tip             Muster key tip of the day                            │            │
+                      ││           │ clock           Big clock + world clocks                             │     ┆       
+                      │╰───────────│ weather         Current weather + today (Open-Meteo)                 │     ┆       
+                      │╭ GitHub Tre│ system          CPU / memory / battery sparkline                     │────────────╮
+                      ││github_tren│ quote           Quote of the day (custom file)                       │            │
+                      ││6 x 6      │ tip             Muster key tip of the day                            │            │
                       ││           │ command         Shell command output on an interval                  │            │
                       ││           │ markdown        Pinned markdown file                                 │            │
-                      ││           │ feed            News feed (feeds engine)                             │            │
-                      ││           │ github_trending GitHub Trending (feeds engine)                       │            │
-                      ││           │ oss_news        Open-source news bundle (feeds engine)               │            │
-                      ││           │ digest          AI feed digest (feeds engine)                        │            │
-                      │╰───────────╰──────────────────────────────────────────────────────────────────────╯────────────╯
-                      │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
+                      ││           │ feed            Merged news feed (HN, Lobsters, dev.to)              │            │
+                      ││           │ github_trending GitHub Trending repositories                         │            │
+                      ││           │ oss_news        Open-source news RSS bundle                          │            │
+                      ││           │ releases        New releases of watched repos                        │            │
+                      ││           │ arxiv           arXiv papers (opt-in categories)                     │            │
+                      │╰───────────│ digest          AI feed digest (AI ticket)                           │────────────╯
+                      │┆       ┆   ╰──────────────────────────────────────────────────────────────────────╯     ┆       
                       │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
                       │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
                       │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       

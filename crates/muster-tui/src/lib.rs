@@ -11,6 +11,7 @@ pub mod calendar_ui;
 pub mod db;
 pub mod detail;
 pub mod editor;
+pub mod feeds;
 pub mod focus;
 pub mod home;
 pub mod icons;

@@ -21,8 +21,8 @@ expression: "render_to_string(&model, 80, 24)"
      │──────────────────────────────────────────────────────────────────────────
      │ Next up 2 in Next up · top: Ship webhook retry backoff                   
      │──────────────────────────────────────────────────────────────────────────
-     │ GitHub Trending waiting for the feeds engine                             
+     │ GitHub Trending loading cached items...                                  
      │──────────────────────────────────────────────────────────────────────────
-     │ Feed waiting for the feeds engine                                        
+     │ Feed loading cached items...                                             
      │──────────────────────────────────────────────────────────────────────────
      │4 open · 1 inbox                                ctrl-k cmd  ? help  q quit

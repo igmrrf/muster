@@ -17,6 +17,7 @@ use ratatui::backend::CrosstermBackend;
 
 use crate::db::{DbRequest, DbWorker};
 use crate::editor::{ShellShortcutResult, encode_osc52, run_external_editor, run_shell_shortcut};
+use crate::feeds::worker::{FeedRequest, FeedWorker, FeedWorkerConfig};
 use crate::home::worker::WidgetWorker;
 use crate::model::{EffectCmd, Message, Model};
 use crate::motion::MotionEngine;
@@ -41,13 +42,46 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
         Some(paths.state_dir.join("workspace-config-trash.toml"));
     let mut motion = MotionEngine::new(config.config.ui.animations);
     let widgets = WidgetWorker::spawn(Some(paths.state_dir.join("weather-cache.json")));
+    // Feeds: cached rows load at once (no network); the first Home visit schedules a refresh.
+    model.init_feeds(Some(paths.feeds_file()));
+    let feeds = FeedWorker::spawn(FeedWorkerConfig::new(
+        paths.db_file(),
+        config.feeds.clone(),
+        Some(paths.feeds_file()),
+    ));
+    feeds.send(FeedRequest::LoadCache);
 
     let db = DbWorker::spawn_path(paths.db_file())?;
     db.send(DbRequest::LoadSnapshot);
 
+    // Inline reader images: one graphics-capability query (Kitty / Sixel / iTerm2) before the
+    // event loop reads stdin; skipped in tmux / non-ttys, short timeout. It runs inside crossterm
+    // raw mode (pristine termios saved first, restored by `leave_terminal`), and replies that
+    // arrive after the timeout are dropped from the key stream by the reply filter.
+    let probe = crate::feeds::images::probe_terminal_graphics(config.config.ui.images);
+    let mut reply_filter =
+        crate::feeds::images::ProbeReplyFilter::new(probe.queried, Instant::now());
+    model.set_image_picker(probe.picker);
+
     install_panic_hook();
-    let mut terminal = enter_terminal()?;
-    let loop_result = run_event_loop(&mut terminal, &mut model, &mut motion, &db, &widgets);
+    let mut terminal = match enter_terminal() {
+        Ok(terminal) => terminal,
+        Err(err) => {
+            if probe.queried {
+                let _ = disable_raw_mode();
+            }
+            return Err(err);
+        }
+    };
+    let loop_result = run_event_loop(
+        &mut terminal,
+        &mut model,
+        &mut motion,
+        &db,
+        &widgets,
+        &feeds,
+        &mut reply_filter,
+    );
     let restore_result = leave_terminal(&mut terminal);
 
     db.send(DbRequest::Shutdown);
@@ -65,9 +99,11 @@ fn run_event_loop(
     motion: &mut MotionEngine,
     db: &DbWorker,
     widgets: &WidgetWorker,
+    feeds: &FeedWorker,
+    reply_filter: &mut crate::feeds::images::ProbeReplyFilter,
 ) -> Result<()> {
     let mut last_frame = Instant::now();
-    let fx = Fx { db, widgets };
+    let fx = Fx { db, widgets, feeds };
 
     loop {
         let now = Instant::now();
@@ -80,6 +116,11 @@ fn run_event_loop(
         // Async Home widget results (weather, command, system, pinned files).
         for resp in widgets.drain() {
             let cmds = model.update(Message::Widget(resp), now);
+            handle_effects(terminal, model, motion, &fx, cmds)?;
+        }
+        // Feed worker results (cache, refresh, article, comments; ticket 14).
+        for resp in feeds.drain() {
+            let cmds = model.update(Message::Feed(resp), now);
             handle_effects(terminal, model, motion, &fx, cmds)?;
         }
         // Settings can toggle `ui.animations` live.
@@ -110,20 +151,30 @@ fn run_event_loop(
             last_frame = now;
         }
 
+        // A buffered burst that was not a late probe reply is replayed as normal keys.
+        for key in reply_filter.flush_stale(Instant::now()) {
+            let cmds = model.update(Message::Key(key), Instant::now());
+            handle_effects(terminal, model, motion, &fx, cmds)?;
+        }
+
         // Compute adaptive poll timeout: 16ms during animation, 50ms when idle.
-        let poll_wait = if motion.is_active() || model.pending_prefix.is_some() {
-            FRAME_INTERVAL
-        } else {
-            IDLE_POLL_INTERVAL
-        };
+        let poll_wait =
+            if motion.is_active() || model.pending_prefix.is_some() || reply_filter.is_pending() {
+                FRAME_INTERVAL
+            } else {
+                IDLE_POLL_INTERVAL
+            };
 
         if event::poll(poll_wait).context("crossterm event poll failed")? {
             let ev = event::read().context("crossterm event read failed")?;
             let ev_now = Instant::now();
             match ev {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
-                    let cmds = model.update(Message::Key(key), ev_now);
-                    handle_effects(terminal, model, motion, &fx, cmds)?;
+                    // Late replies to the startup graphics probe never reach the model.
+                    for key in reply_filter.push(key, ev_now) {
+                        let cmds = model.update(Message::Key(key), ev_now);
+                        handle_effects(terminal, model, motion, &fx, cmds)?;
+                    }
                 }
                 Event::Mouse(mouse) => {
                     let cmds = model.update(Message::Mouse(mouse), ev_now);
@@ -154,6 +205,7 @@ fn run_event_loop(
 struct Fx<'a> {
     db: &'a DbWorker,
     widgets: &'a WidgetWorker,
+    feeds: &'a FeedWorker,
 }
 
 fn handle_effects(
@@ -167,6 +219,11 @@ fn handle_effects(
         match cmd {
             EffectCmd::Db(req) => fx.db.send(req),
             EffectCmd::Widget(req) => fx.widgets.send(req),
+            EffectCmd::Feed(req) => fx.feeds.send(req),
+            EffectCmd::TriggerMotion(crate::motion::MotionEvent::NewsRefresh) => {
+                let areas = model.feeds.news_rects.borrow().clone();
+                motion.trigger_news_fade(model.preset, model.theme.tokens.bg, &areas);
+            }
             EffectCmd::TriggerMotion(ev) => {
                 motion.trigger(
                     model.preset,

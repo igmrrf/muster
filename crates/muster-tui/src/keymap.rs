@@ -348,6 +348,7 @@ pub enum Action {
     // Feeds
     OpenComments,
     MuteFeed,
+    FeedToggleSort,
     // Proposal (modal)
     ProposalAcceptAll,
     ProposalRejectSelected,
@@ -1690,6 +1691,14 @@ fn default_action_specs() -> Vec<ActionSpec> {
             description: "Refresh feed",
             action: Action::RefreshWidget,
             default_primary: Single(KeyStroke::char('r')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Feeds,
+            name: "toggle_sort",
+            description: "Toggle Ranked / Newest sort",
+            action: Action::FeedToggleSort,
+            default_primary: Single(KeyStroke::char('t')),
             default_aliases: vec![],
         },
         // ---------------- [proposal] (modal) ----------------

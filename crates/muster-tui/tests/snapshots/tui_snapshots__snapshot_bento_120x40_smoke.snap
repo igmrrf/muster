@@ -25,13 +25,13 @@ expression: "render_to_string(&model, 120, 40)"
 │                                                         │ ╰──────────────────────────────────────────────────────────╯
 │                                                         │                                                             
 │                                                         │ ╭ GitHub Trending ─────────────────────────────────────────╮
-│                                                         │ │ No items yet - news widgets fill in                      │
-╰─────────────────────────────────────────────────────────╯ │ once the feeds engine is set up.                         │
-                                                            │ daily · all languages                                    │
+│                                                         │ │ Loading cached items...                                  │
+╰─────────────────────────────────────────────────────────╯ │                                                          │
+                                                            │                                                          │
 ╭ Feed ───────────────────────────────────────────────────╮ │                                                          │
-│ No items yet - news widgets fill in                     │ │                                                          │
-│ once the feeds engine is set up.                        │ │                                                          │
-│ Sources: hn:top, lobsters:hottest, devto:top            │ │                                                          │
+│ Loading cached items...                                 │ │                                                          │
+│                                                         │ │                                                          │
+│                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │

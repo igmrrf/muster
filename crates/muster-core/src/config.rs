@@ -186,6 +186,10 @@ pub struct UiConfig {
     pub animations: bool,
     /// Disable colour output when `true`.
     pub no_color: bool,
+    /// Draw article images inline in the Feeds reader when the terminal supports a graphics
+    /// protocol (Kitty, Sixel or iTerm2). `false` always uses the `[image: alt]` text fallback.
+    /// Independent of `animations` / `NO_MOTION`.
+    pub images: bool,
 }
 
 impl Default for UiConfig {
@@ -196,6 +200,7 @@ impl Default for UiConfig {
             icons: IconSet::Nerd,
             animations: true,
             no_color: false,
+            images: true,
         }
     }
 }
@@ -556,8 +561,16 @@ pub const LOCAL_WIDGET_KINDS: [&str; 15] = [
     "markdown",
 ];
 
-/// News & discovery widget kinds rendered by the feeds tickets (placeholders until then).
-pub const NEWS_WIDGET_KINDS: [&str; 4] = ["feed", "github_trending", "oss_news", "digest"];
+/// News & discovery widget kinds rendered from the feed cache (`digest` stays a placeholder
+/// until the AI digest lands).
+pub const NEWS_WIDGET_KINDS: [&str; 6] = [
+    "feed",
+    "github_trending",
+    "oss_news",
+    "releases",
+    "arxiv",
+    "digest",
+];
 
 impl WidgetConfig {
     /// Construct a widget with basic grid coordinates.
@@ -969,6 +982,14 @@ animations = false
         assert!(!cfg.ui.animations);
         assert_eq!(cfg.ui.theme, "dusk");
         assert_eq!(cfg.ai.provider, "auto");
+        assert!(cfg.ui.images, "inline reader images default on");
+    }
+
+    #[test]
+    fn ui_images_toggle_parses_independently_of_animations() {
+        let cfg = Config::parse_toml("[ui]\nimages = false\n", "/tmp/config.toml").unwrap();
+        assert!(!cfg.ui.images);
+        assert!(cfg.ui.animations);
     }
 
     #[test]

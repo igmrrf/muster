@@ -5,6 +5,7 @@ pub mod bento;
 pub mod board;
 pub mod calendar;
 pub mod cockpit;
+pub mod feeds;
 pub mod focus;
 pub mod home;
 pub mod onboarding;
@@ -55,6 +56,7 @@ impl Breakpoint {
 pub fn render(frame: &mut Frame<'_>, model: &Model) {
     let area = frame.area();
     frame.render_widget(Block::default().style(model.theme.base_style()), area);
+    model.feeds.news_rects.borrow_mut().clear();
 
     let bp = Breakpoint::from_width(area.width);
     if model.time.focus_mode {

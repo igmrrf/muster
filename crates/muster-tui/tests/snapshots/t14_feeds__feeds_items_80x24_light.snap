@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Feeds                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ All sources  8 items · Ranked  · h/l panes  tab cycle                    
+ 2 ☀ │ All sources · Ranked ────────────────────────────────────────────────────
+ 3 ◇ │ ● On-device AI inference on a laptop                                     
+ 4 ☑ │   HN 180  ✦ ai · blog.example · 5h                                       
+ 5 ▦ │ ● Widget: a fast terminal UI toolkit                                     
+ 6 ▤ │   HN 412 · Lobsters 45 · GH Trending 120 · github.com · 3h               
+ 7 ◈ │ ● sample/termdraw                                                        
+ , ⚙ │   GH Trending 80 · github.com · now                                      
+     │ ● Crypto moonshot weekly                                                 
+     │   HN 20 · spam.example · 1h                                              
+     │ ● Building TUI layouts with constraints                                  
+     │   dev.to 33  ✦ tui · dev.example · 20h                                   
+     │   Rails email delivery in practice                                       
+     │   Lobsters 12 · notes.example · 8h                                       
+     │ ● Rust 1.99 is out                                                       
+     │   This Week in Rust · news.example · 1d                                  
+     │ ● Async closures in depth                                                
+     │   This Week in Rust · news.example · 2d · saved                          
+     │                                                                          
+     │ enter read  c comments  s save  a task  m mute  o open  r refresh        
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit

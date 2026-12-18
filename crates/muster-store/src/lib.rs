@@ -31,6 +31,7 @@ pub use repo::BatchTx;
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::categories::CategoriesRepo;
 pub use repo::events::EventsRepo;
+pub use repo::feed_readability::{CachedArticle, READABILITY_CACHE_DAYS};
 pub use repo::feeds::{
     FEED_RETENTION_DAYS, FeedItemRecord, FeedItemSourceRecord, FeedMuteRecord, FeedSource,
     FeedSourceKind, FeedSourceSpec, FeedsRepo, NewFeedItem, SourceReconcileReport, UpsertReport,
