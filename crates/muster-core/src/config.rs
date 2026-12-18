@@ -200,6 +200,21 @@ impl Config {
                 message: "must be between 0.0 and 1.0".to_owned(),
             });
         }
+        for (model, price) in &self.ai.prices {
+            let values = [
+                price.input_per_mtok,
+                price.output_per_mtok,
+                price.cache_read_per_mtok.unwrap_or(0.0),
+            ];
+            if values.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: format!("ai.prices.\"{model}\""),
+                    message: "prices must be non-negative numbers (USD per million tokens)"
+                        .to_owned(),
+                });
+            }
+        }
         self.focus.validate(path)?;
         self.notifications.validate(path)?;
         self.planner.validate(path)?;
@@ -305,6 +320,9 @@ pub struct AiConfig {
     pub providers: BTreeMap<String, AiProviderConfig>,
     /// Per-feature overrides (`[ai.features.<name>]`).
     pub features: BTreeMap<String, AiFeatureConfig>,
+    /// Informational price table overrides per model (`[ai.prices."<model>"]`, USD per
+    /// million tokens; no network price fetches).
+    pub prices: BTreeMap<String, AiPriceConfig>,
 }
 
 impl Default for AiConfig {
@@ -320,8 +338,21 @@ impl Default for AiConfig {
             always_preview: false,
             providers: BTreeMap::new(),
             features: BTreeMap::new(),
+            prices: BTreeMap::new(),
         }
     }
+}
+
+/// `[ai.prices."<model>"]` entry: USD per million tokens (§10.2 static, overridable table).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiPriceConfig {
+    /// Uncached input tokens.
+    pub input_per_mtok: f64,
+    /// Output tokens.
+    pub output_per_mtok: f64,
+    /// Cache-read tokens (defaults to the input price).
+    pub cache_read_per_mtok: Option<f64>,
 }
 
 /// `[ai.providers.<id>]` entry (§10.2).

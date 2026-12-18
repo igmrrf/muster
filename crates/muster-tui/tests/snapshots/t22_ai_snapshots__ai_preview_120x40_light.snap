@@ -1,0 +1,45 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 239
+expression: out
+---
+ Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Settings                                                                                        
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 3 Inbox (╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────────────────────────────╮          
+ 4 Tasks  │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                       │          
+ 5 Calenda│Exact request (redacted; keys shown as [REDACTED]):                                               │          
+ 6 Feeds  │POST https://api.anthropic.com/v1/messages                                                        │          
+ 7 Review │content-type: application/json                                                                    │          
+ , Setting│anthropic-version: 2023-06-01                                                                     │          
+          │x-api-key: [REDACTED]                                                                             │          
+ WORKSPACE│                                                                                                  │          
+──────────│{                                                                                                 │          
+ ◉ All    │  "max_tokens": 200,                                                                              │          
+ ● Persona│  "messages": [                                                                                   │          
+ ● Acme Co│    {                                                                                             │          
+          │      "content": "Context (JSON, redacted by                                                      │          
+          │Muster):\n{\"workspaces\":[\"Personal\"],\"tasks\":[{\"id\":\"#1\",\"title\":\"Renew              │          
+          │passport\",\"workspace\":\"Personal\",\"status\":\"inbox\",\"priority\":0},{\"id\":\"#2\",\"title\│          
+          │":\"Plan weekend                                                                                  │          
+          │hike\",\"workspace\":\"Personal\",\"status\":\"inbox\",\"priority\":0,\"notes\":\"Map at          │          
+          │[path]\"}],\"events\":[],\"busy\":[]}\n\nRequest: Connection test: confirm you can read the       │          
+          │context by stating how many tasks, events and busy intervals it contains.",                       │          
+          │      "role": "user"                                                                              │          
+          │    }                                                                                             │          
+          │  ],                                                                                              │          
+          │  "model": "claude-opus-5-5",                                                                     │          
+          │  "output_config": {                                                                              │          
+          │    "effort": "low"                                                                               │          
+          │  },                                                                                              │          
+          │  "stream": true,                                                                                 │          
+          │  "system": [                                                                                     │          
+          │    {                                                                                             │          
+          │      "cache_control": {                                                                          │          
+          │j/k scroll  enter back  esc back / cancel                                                         │          
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
+                      │                                                                                                 
+                      │ t test request  + / - budget 1M  p always preview  r refresh                                    
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 3 inbox                                                       ctrl-k cmd  ? help  q quit

@@ -28,6 +28,7 @@ pub use query::{
     fts5_all_terms, fts5_phrase, global_search, query_tasks,
 };
 pub use repo::BatchTx;
+pub use repo::ai::{AiConsent, AiRepo, AiUsageTotals, NewAiUsage};
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::calendar_sync::{
     CalendarBinding, CalendarRow, CalendarSyncRepo, EventSyncMeta, OP_DELETE_EVENT,

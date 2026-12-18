@@ -1,0 +1,65 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 303
+expression: out
+---
+ Muster  [rail]           │ Settings                                                                                                                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Settings                                                                                                                                                                    
+ 2 Today                  │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                                                                                  
+ 3 Inbox (3)              │                                                                                                                                                                             
+ 4 Tasks                  │Provider auto → anthropic / claude-opus-5-5                                                                                                                                  
+ 5 Calendar               │AI on  always preview off  auto order anthropic › openai › gemini › xai › deepseek › openrouter                                                                              
+ 6 Feeds                  │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                                                                                                  
+ 7 Review                 │Budget   ████████████████████████░░░░░░ 4.1M / 5M weighted (82%)                                                                                                             
+ , Settings               │                                                                                                                                                                             
+                          │Provider    Kind           Credential                This month in/out/cache       Est.                                                                                      
+ WORKSPACES               │anthropic   anthropic      env (ANTHROPIC_API_KEY)   3.6M/500k/0                   $24.40                                                                                    
+──────────────────────────│openai      openai_compat  none                      —                             —                                                                                         
+ ◉ All                    │gemini      gemini         none                      —                             —                                                                                         
+ ● Personal               │xai         openai_compat  none                      —                             —                                                                                         
+ ● Acme Corp              │deepseek    openai_compat  none                      —                             —                                                                                         
+                          │openrouter  openai_compat  none                      —                             —                                                                                         
+                          │ollama      openai_compat  not required              200k/40k/0                    $0 (local)                                                                                
+                          │                                                                                                                                                                             
+                          │Routing (feature → provider / model / effort)                                                                                                                                
+                          │parse     anthropic / claude-opus-5-5 / low               brief     anthropic / claude-opus-5-5 / medium                                                                     
+                          │summary   anthropic / claude-opus-5-5 / medium            weekly    anthropic / claude-opus-5-5 / medium                                                                     
+                          │plan      anthropic / claude-opus-5-5 / high              breakdown anthropic / claude-opus-5-5 / medium                                                                     
+                          │digest    anthropic / claude-opus-5-5 / low               ask       anthropic / claude-opus-5-5 / medium                                                                     
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ t test request  + / - budget 1M  p always preview  r refresh                                                                                                                
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │3 open · 3 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

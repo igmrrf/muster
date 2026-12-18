@@ -107,6 +107,8 @@ existing one:
 | `muster auth status` (or bare `muster auth`) | Configured accounts with the secret-store key (`<provider>_<id>_token`), whether a credential is present (never its value) and the last auth state. ICS subscriptions show `not needed`. Sign-in is per provider: `muster auth google` and `muster auth github` (below); a provider whose integration is not available yet exits `1`. |
 | `muster auth google [account] [--client-json PATH]` | Sign in to Google Calendar with your own Desktop OAuth client (Personal mode; Muster ships no client id). Opens the browser with PKCE (S256) and a loopback redirect on `127.0.0.1:{random}`, checks the `state`, exchanges the code and stores the refresh token with the client id / secret in the Keychain (`google_<account>_token`); nothing secret is printed. Without `account`: the only configured Google account, else `default`. Later sign-ins reuse the stored client. Exit `1` without a client JSON or on a denied / mismatched redirect, `3` on network errors or a 5-minute timeout. See [`docs/calendar-sync.md`](calendar-sync.md). |
 | `muster auth github [account]` | Sign a GitHub account in. With no account, the only configured `[integrations.github.accounts.<id>]` is used, else `default`. The default account first reuses `gh auth token --hostname <host>` (host from the account's `base_url`, default `github.com`); otherwise, or when GitHub rejects that token, it reads a personal access token from stdin (hidden on a terminal; pipe it in for scripts). The token is verified with `GET /user` and stored in the macOS Keychain as `github_<account>_token`; it is never printed. `--json` returns `account_id`, `login`, `source` (`gh` / `pat`), `key` and `configured`. A rejected or empty token exits `1` and stores nothing. See [`docs/integrations.md`](integrations.md#github). |
+| `muster auth ai` | Every AI provider (seven presets plus custom `[ai.providers.<id>]`) with its credential source (`env (VAR)`, `Keychain`, `not required`, `none`) and the resolved provider / model / effort per feature. Never prints key values. |
+| `muster auth ai <provider> [--no-verify]` | Reads an API key from stdin (hidden on a terminal), verifies it with the provider's model-list endpoint (no tokens spent) and stores it in the macOS Keychain as `ai_<provider>_api_key`. Exit `1` for an unknown provider, an empty key or a rejected key (`401`/`403`; nothing stored); exit `3` when verification fails on the network (nothing stored; `--no-verify` stores without checking). `auth = "none"` providers such as `ollama` need no key. See [`docs/ai.md`](ai.md). |
 | `muster comment <id> <text...>` | Queue a comment on the remote item a synced task mirrors (a GitHub issue or PR). Comments are only ever sent on this explicit action; the next `muster sync` (or the daemon) posts it. A task with no remote link exits `1`; an unknown id exits `2`. |
 
 `muster ls` lines end with the GitHub badge of a synced item (`[PR ✗ acme/web#7]`, `[issue acme/web#1]`), and `--json` task objects carry `external` (`provider`, `account_id`, `id`, `url`, `remote_status`, `badge`).
@@ -157,6 +159,11 @@ Doctor never creates or modifies anything:
   last auth state (`fail` when the provider answered 401/403, `warn` when the credential is
   missing).
 
+- AI (`ai` group): every provider's credential source (env var presence only, or the Keychain
+  item `ai_<id>_api_key`; values never printed), the resolved provider / model / effort per
+  feature, and this month's weighted cloud tokens against `ai.monthly_token_budget` (`warn` from
+  80 %). No inference or network calls.
+
 Doctor exits `1` only when a check fails, such as an invalid TOML file or a schema newer than the
 binary. Warnings, such as a missing alias, still exit `0`.
 
@@ -173,4 +180,5 @@ binary. Warnings, such as a missing alias, still exit `0`.
 | `MUSTER_LAUNCHCTL` | Program run instead of `/bin/launchctl` by `muster daemon install` / `uninstall` |
 | `TZ` | Local day boundaries for `today`, `cal` and `summary` |
 | `MUSTER_GH` | Development builds only: program run as `gh` by `muster auth github` (a sandbox shim). Unset, development builds never run `gh`. Release builds always run `gh` from `PATH`. |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` (or a custom provider's `api_key_env`) | AI credentials; each wins over the Keychain item `ai_<provider>_api_key` (see [`docs/ai.md`](ai.md)) |
 | `MUSTER_SECRET_STORE` | Development builds only (`--features dev-fixtures`): `file:<path>` (sandbox JSON file), `memory` or `keychain`. Release builds ignore it and always use the macOS Keychain. |

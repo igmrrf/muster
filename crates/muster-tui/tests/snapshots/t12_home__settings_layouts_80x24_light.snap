@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
+assertion_line: 1564
 expression: "render(&m, w, h)"
 ---
  M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab    
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync   AI    h/l switch          
  3 ◇ │                                                                          
  4 ☑ │ Layout presets                                                           
  5 ▦ │ Default                                                                  

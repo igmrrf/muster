@@ -47,6 +47,7 @@ pub fn render_settings(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
         SettingsTab::Workspaces => render_workspaces(frame, model, rows[2], bp),
         SettingsTab::HomeLayout => render_layouts(frame, model, rows[2], bp),
         SettingsTab::Sync => crate::view::sync_panel::render_sync_tab(frame, model, rows[2], bp),
+        SettingsTab::Ai => crate::view::ai_panel::render_ai_tab(frame, model, rows[2], bp),
     }
     render_prompt(frame, model, rows[3]);
 }
@@ -62,10 +63,14 @@ fn render_tabs(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         spans.push(Span::styled(format!(" {} ", tab.title()), style));
         spans.push(Span::raw(" "));
     }
-    spans.push(Span::styled(
-        "  h/l or [ ] switch tab",
-        model.theme.muted_style(),
-    ));
+    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
+    // Shorter hint when the full one would be clipped (five tabs at 80 columns).
+    let hint = if used + 23 <= area.width as usize {
+        "  h/l or [ ] switch tab"
+    } else {
+        "  h/l switch"
+    };
+    spans.push(Span::styled(hint, model.theme.muted_style()));
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
@@ -105,6 +110,7 @@ fn render_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             SettingsTab::Sync => {
                 " r retry  R retry all  d discard  enter inspect  1 local  2 remote"
             }
+            SettingsTab::Ai => " t test request  + / - budget 1M  p always preview  r refresh",
         };
         Line::from(Span::styled(hint, model.theme.muted_style()))
     };

@@ -156,6 +156,20 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             action: Some(FeedAction::Refresh { source, due }),
             ..
         } if daemon::connected(&paths) => ok(daemon::delegate_refresh(&paths, source, due)?),
+        // AI provider keys (ticket 22).
+        Commands::Auth {
+            provider: Some(p),
+            account,
+            no_verify,
+            ..
+        } if p == "ai" => ok(crate::ai::auth_ai(
+            &paths,
+            account.as_deref(),
+            no_verify,
+            muster_sync::default_store().as_ref(),
+            &muster_ai::ProcessEnv,
+            &mut crate::ai::read_key_from_stdin,
+        )?),
         Commands::Auth { provider, .. } if provider.as_deref().is_none_or(|p| p == "status") => ok(
             crate::sync::auth_status(&paths, &muster_sync::default_store())?,
         ),
@@ -163,6 +177,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             provider: Some(p),
             account,
             client_json,
+            ..
         } if p == "google" => ok(crate::google_auth::run(
             &paths,
             account,

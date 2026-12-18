@@ -1,0 +1,65 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 252
+expression: out
+---
+ Muster  [rail]           │ Settings                                                                                                                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Settings                                                                                                                                                                    
+ 2 Today                  │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                                                                                  
+ 3 Inbox (3)              │                                                                                                                                                                             
+ 4 Tasks                  │Provider auto → loading…                                                                                                                                                     
+ 5 Calendar               │AI on  always preview off  auto order anthropic › openai › gemini › xai › deepseek › openrouter                                                                              
+ 6 Feeds                  │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                                                                                                  
+ 7 Review                 │Budget   ████████████████████████░░░░░░ 4.1M / 5M weighted (82%)                                                                                                             
+ , Settings               │                                                                                                                                                                             
+                          │Provider    Kind           Credential                This month in/out/cache       Est.                                                                                      
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│Routing (feature → provider / model / effort)                                                                                                                                
+ ◉ All                    │                                                                                                                                                                             
+ ● Personal               │                       ╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────────────────────────────╮                                                  
+ ● Acme Corp              │                       │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                       │                                                  
+                          │                       │Anthropic · claude-opus-5-5 …                                                                     │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │The context has 2 tasks, 0 events and 0 busy intervals.                                           │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │esc cancel                                                                                        │                                                  
+                          │                       ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯                                                  
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ t test request  + / - budget 1M  p always preview  r refresh                                                                                                                
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │3 open · 3 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

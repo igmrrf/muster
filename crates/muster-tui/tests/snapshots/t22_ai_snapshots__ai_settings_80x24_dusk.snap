@@ -1,0 +1,29 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 263
+expression: out
+---
+ M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Settings                                                                 
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync   AI    h/l switch          
+ 3 ◇ │                                                                          
+ 4 ☑ │Provider auto → anthropic / claude-opus-5-5                               
+ 5 ▦ │AI on  always preview off                                                 
+ 6 ▤ │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)               
+ 7 ◈ │Budget   █████████████░░░ 4.1M / 5M weighted (82%)                        
+ , ⚙ │Provider   Credential               Month in/out/cache · est.             
+     │anthropic  env (ANTHROPIC_API_KEY)  3.6M/500k/0 · $24.40                  
+     │ollama     not required             200k/40k/0 · $0 (local)               
+     │Not set:   openai gemini xai deepseek openrouter                          
+     │Routing                                                                   
+     │parse brief summary weekly plan breakdown digest ask → anthropic /        
+     │claude-opus-5-5                                                           
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │ t test request  + / - budget 1M  p always preview  r refresh             
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit

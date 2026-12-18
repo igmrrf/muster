@@ -1,0 +1,1 @@
+{"id":"msg_fixture3","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":"refusal","usage":{"input_tokens":5,"output_tokens":0}}

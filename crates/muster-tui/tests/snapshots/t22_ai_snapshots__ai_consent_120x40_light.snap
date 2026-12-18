@@ -1,0 +1,45 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 335
+expression: out
+---
+ Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Settings                                                                                        
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 3 Inbox (3)          │                                                                                                 
+ 4 Tasks              │Provider auto → loading…                                                                         
+ 5 Calendar           │AI on  always preview off                                                                        
+ 6 Feeds              │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                      
+ 7 Review             │Budget   █████████████░░░ 4.1M / 5M weighted (82%)                                               
+ , Settings           │Provider   Credential               Month in/out/cache · est.                                    
+                      │Routing                                                                                          
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Persona╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────────────────────────────╮          
+ ● Acme Co│⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                       │          
+          │First AI request                                                                                  │          
+          │Test request: this request goes to Anthropic (https://api.anthropic.com).                         │          
+          │                                                                                                  │          
+          │Sent:               2 task(s), 0 event(s) from Personal                                           │          
+          │Excluded:           Acme Corp (AI off)                                                            │          
+          │Never sent:         API keys, file paths, emails, links, audit log                                │          
+          │                                                                                                  │          
+          │y allow & send  ctrl-p preview payload  esc cancel                                                │          
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ t test request  + / - budget 1M  p always preview  r refresh                                    
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 3 inbox                                                       ctrl-k cmd  ? help  q quit

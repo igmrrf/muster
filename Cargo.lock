@@ -2184,13 +2184,20 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 name = "muster-ai"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "muster-core",
+ "muster-store",
+ "muster-sync",
+ "proptest",
  "reqwest",
+ "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]
@@ -2201,6 +2208,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "jiff",
+ "muster-ai",
  "muster-core",
  "muster-daemon",
  "muster-feeds",
@@ -2331,6 +2339,7 @@ dependencies = [
  "image",
  "insta",
  "jiff",
+ "muster-ai",
  "muster-core",
  "muster-daemon",
  "muster-feeds",

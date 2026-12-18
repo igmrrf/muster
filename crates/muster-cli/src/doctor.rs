@@ -336,6 +336,8 @@ pub fn collect_with_secrets(
     });
 
     out.extend(secret_checks(paths, secrets));
+    // AI credentials, per-feature routing and this month's budget (ticket 22).
+    out.extend(crate::ai::doctor_checks(paths, lookup, secrets));
 
     for name in AI_KEY_VARS {
         out.push(if lookup(name) {
@@ -514,22 +516,7 @@ fn account_states(
     if !db.exists() {
         return map;
     }
-    // Same side-file-free open as `inspect_db`: immutable when no WAL is active.
-    let wal = {
-        let mut p = db.as_os_str().to_owned();
-        p.push("-wal");
-        Path::new(&p).exists()
-    };
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-        | OpenFlags::SQLITE_OPEN_URI
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let opened = if wal {
-        Connection::open_with_flags(db, flags)
-    } else {
-        let uri = format!("file:{}?immutable=1", uri_escape(&db.display().to_string()));
-        Connection::open_with_flags(uri, flags)
-    };
-    let Ok(conn) = opened else {
+    let Some(conn) = open_read_only(db) else {
         return map;
     };
     let Ok(mut stmt) =
@@ -548,6 +535,28 @@ fn account_states(
         }
     }
     map
+}
+
+/// Side-file-free read-only open (same as `inspect_db`): immutable when no WAL is active.
+pub(crate) fn open_read_only(db: &Path) -> Option<Connection> {
+    if !db.exists() {
+        return None;
+    }
+    let wal = {
+        let mut p = db.as_os_str().to_owned();
+        p.push("-wal");
+        Path::new(&p).exists()
+    };
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_URI
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let opened = if wal {
+        Connection::open_with_flags(db, flags)
+    } else {
+        let uri = format!("file:{}?immutable=1", uri_escape(&db.display().to_string()));
+        Connection::open_with_flags(uri, flags)
+    };
+    opened.ok()
 }
 
 fn log_check(dir: &Path) -> Check {
