@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  All   · [ ] pages  tab focus  enter open  e edit                                               
+ 2 Today              │ Daily Brief ───────────────────────────────────  Agenda ────────────────────────────────────────
+ 3 Inbox (2)          │ Good morning · Monday 15 December                Next: Standup in 18m                           
+ 4 Tasks              │ Meetings   2 today, next 09:30 Standup             09:30 ● Standup                              
+ 5 Calendar           │ Overdue    1  1 due today                          13:00 ▪ Plan sprint                          
+ 6 Feeds              │ Wins       1 completed yesterday                   15:00 ● Design review                        
+ 7 Review             │                                                                                                 
+ , Settings           │ Inbox (2) ─────────────────────────────────────  Next up ───────────────────────────────────────
+                      │ 2 untriaged  enter: triage                       ◐ Ship webhook retry backoff  @acme            
+ WORKSPACES           │ ◇ Idea: weekly digest                            ◎ Review Q1 roadmap  @acme                     
+──────────────────────│                                                  +2 more - enter opens the view                 
+ ◉ All                │ Focus ─────────────────────────────────────────                                                 
+ ● Personal           │ No focus session running.                        Capacity ──────────────────────────────────────
+ ● Acme Corp          │ enter: focus on Ship webhook retry backoff       Today      3h30m planned / 10h45m free         
+                      │                                                  █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░       
+                      │ Countdown ─────────────────────────────────────                                                 
+                      │ Launch: 4 days                                   Clock ─────────────────────────────────────────
+                      │ Vacation: 46 days                                09:12  Mon 15 Dec                              
+                      │                                                  New York      04:12                            
+                      │ Weather ───────────────────────────────────────  Tokyo         18:12                            
+                      │ ☂ 3.4°C  Rain                                                                                   
+                      │ Berlin                                                                                          
+                      │ H 5° L -1°  rain 80%  wind 14 km/h               System ────────────────────────────────────────
+                      │                                                  CPU        18%                                 
+                      │                                                  Memory     8.0/16.0 GiB                        
+                      │ Stats ─────────────────────────────────────────  Battery    76%                                 
+                      │ This week  1 completed (1 today)                  ▂▁▄▃▁                                         
+                      │ Streak     2 day(s)                                                                             
+                      │                                                  $ printf status ───────────────────────────────
+                      │ Notes ─────────────────────────────────────────  ✓ main clean                                   
+                      │ Q4 goals                                         2 PRs open                                     
+                      │ ☑ Ship v1                                                                                       
+                      │                                                  Tip of the day ────────────────────────────────
+                      │ mystery_widget ────────────────────────────────  `gv` opens saved views and smart lists such as 
+                      │ unknown widget `mystery_widget`                                                                 
+                      │ Check `type` in home.toml (see docs/home-widget                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit

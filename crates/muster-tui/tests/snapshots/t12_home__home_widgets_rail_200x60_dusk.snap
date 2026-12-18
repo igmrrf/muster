@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │  All   · [ ] pages  tab focus  enter open  e edit                                                                                                                           
+ 2 Today                  │ Daily Brief ────────────────────────────────────────────  Agenda ────────────────────────────────────────────────  Next up ─────────────────────────────────────────────────
+ 3 Inbox (2)              │ Good morning · Monday 15 December                         Next: Standup in 18m                                     ◐ Ship webhook retry backoff  @acme                      
+ 4 Tasks                  │ Meetings   2 today, next 09:30 Standup                      09:30 ● Standup                                        ◎ Review Q1 roadmap  @acme                               
+ 5 Calendar               │ Overdue    1  1 due today                                   13:00 ▪ Plan sprint                                    ○ Renew passport  @personal                              
+ 6 Feeds                  │ Wins       1 completed yesterday                            15:00 ● Design review                                  ○ Plan sprint  @acme                                     
+ 7 Review                 │ Top 3:                                                                                                                                                                      
+ , Settings               │  1. Ship webhook retry backoff                                                                                                                                              
+                          │  2. Review Q1 roadmap                                                                                                                                                       
+ WORKSPACES               │  3. Renew passport                                                                                                                                                          
+──────────────────────────│                                                                                                                                                                             
+ ◉ All                    │                                                                                                                                                                             
+ ● Personal               │                                                                                                                                                                             
+ ● Acme Corp              │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ Inbox (2) ─────────────────  Focus ─────────────────────  Capacity ──────────────────────────────────────────────  Countdown ───────────────────────────────────────────────
+                          │ 2 untriaged  enter: triage   No focus session running.    Today      3h30m planned / 10h45m free                   Launch: 4 days                                           
+                          │ ◇ Idea: weekly digest        enter: focus on Ship webhoo  █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░                 Vacation: 46 days                                        
+                          │ ◇ Call the plumber           Today      2h focused        Week       3h30m planned / 74h45m free                                                                            
+                          │                                                           █                                                                                                                 
+                          │                                                           █                                                                                                                 
+                          │                                                           █                                                                                                                 
+                          │                                                           █                                                                                                                 
+                          │                                                           burndown Mon..Sun                                                                                                 
+                          │                                                                                                                                                                             
+                          │ Clock ──────────────────────────────────────────────────  Weather ───────────────────────────────────────────────  System ──────────────────────────────────────────────────
+                          │          █████   ████             ██     ████             ☂ 3.4°C  Rain                                            CPU        18%                                           
+                          │         ██   ██ ██  ██    ██     ███    ██  ██            Berlin                                                   Memory     8.0/16.0 GiB                                  
+                          │         ██  ███ ██  ██    ██      ██        ██            H 5° L -1°  rain 80%  wind 14 km/h                       Battery    76%                                           
+                          │         ██ ████  █████            ██      ███                                                                                                                               
+                          │         ████ ██     ██            ██     ██                                                                                                                                 
+                          │         ███  ██    ██     ██      ██    ██  ██                                                                                                                              
+                          │          █████   ███      ██    ██████  ██████                                                                        ▃                                                     
+                          │                                                                                                                       █                                                     
+                          │                        Mon 15 Dec                                                                                   ▁ █▅                                                    
+                          │ New York      04:12                                                                                                 █ ██                                                    
+                          │ Tokyo         18:12                                                                                                 █▇██▄                                                   
+                          │                                                                                                                    ██████                                                   
+                          │                                                                                                                                                                             
+                          │ Stats ──────────────────────────────────────────────────  $ printf status ───────────────────────────────────────  Notes ───────────────────────────────────────────────────
+                          │ This week  1 completed (1 today)                          ✓ main clean                                             Q4 goals                                                 
+                          │ Streak     2 day(s)                                       2 PRs open                                               ☑ Ship v1                                                
+                          │ Acme Corp  ████████████████████████ 1h30m                                                                          ☐ Write docs                                             
+                          │ Personal   ████████░░░░░░░░░░░░░░░░ 30m                                                                            │ stay calm                                              
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ Tip of the day ──────────────────────────────────────────────────────────────────────  mystery_widget ──────────────────────────────────────────────────────────────────────
+                          │ `gv` opens saved views and smart lists such as Next up and Overdue.                    unknown widget `mystery_widget`                                                      
+                          │                                                                                        Check `type` in home.toml (see docs/home-widgets.md).                                
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │6 open · 2 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

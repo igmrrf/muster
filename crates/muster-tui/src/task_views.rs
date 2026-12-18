@@ -192,7 +192,7 @@ pub struct TaskViewState {
     pub search_seq: u64,
 }
 
-fn sort_tasks(tasks: &mut [&Task], sort: SortKey) {
+pub(crate) fn sort_tasks(tasks: &mut [&Task], sort: SortKey) {
     tasks.sort_by(|a, b| {
         let primary = match sort {
             SortKey::Position => std::cmp::Ordering::Equal,

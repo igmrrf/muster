@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, 120, 40)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Home   News   LAYOUT EDITOR                                                                    
+ 2 Today              │╭ Daily Brief ──────────────────────────────────────────────────╮╭ Agenda ──────────────────────╮
+ 3 Inbox (2)          ││brief · col 0 row 0                                            ││agenda · col 8 row 0          │
+ 4 Tasks              ││8 x 4                                                          ││4 x 8                         │
+ 5 Calendar           ││                                                               ││                              │
+ 6 Feeds              ││                                                               ││                              │
+ 7 Review             ││                                                               ││                              │
+ , Settings           │╰───────────────────────────────────────────────────────────────╯│                              │
+                      │╭ Tasks ────╭ Add widget - enter add, esc cancel ──────────────────────────────────╮            │
+ WORKSPACES           ││tasks · col│ brief           Daily Brief: meetings, top-3, overdue, wins          │            │
+──────────────────────││8 x 6      │ agenda          Today's events + time blocks, countdown              │            │
+ ◉ All                ││           │ tasks           Any saved view (default: Next up)                    │            │
+ ● Personal           ││           │ inbox           Untriaged count + latest captures                    │            │
+ ● Acme Corp          ││           │ focus           Pomodoro control + today's focus total               │            │
+                      ││           │ capacity        Planned vs available, week burndown                  │────────────╯
+                      ││           │ stats           Completed this week, streak, time per workspace      │     ┆       
+                      ││           │ countdown       Days until named dates                               │     ┆       
+                      │╰───────────│ clock           Big clock + world clocks                             │     ┆       
+                      │╭ GitHub Tre│ weather         Current weather + today (Open-Meteo)                 │────────────╮
+                      ││github_tren│ system          CPU / memory / battery sparkline                     │            │
+                      ││6 x 6      │ quote           Quote of the day (custom file)                       │            │
+                      ││           │ tip             Muster key tip of the day                            │            │
+                      ││           │ command         Shell command output on an interval                  │            │
+                      ││           │ markdown        Pinned markdown file                                 │            │
+                      ││           │ feed            News feed (feeds engine)                             │            │
+                      ││           │ github_trending GitHub Trending (feeds engine)                       │            │
+                      ││           │ oss_news        Open-source news bundle (feeds engine)               │            │
+                      ││           │ digest          AI feed digest (feeds engine)                        │            │
+                      │╰───────────╰──────────────────────────────────────────────────────────────────────╯────────────╯
+                      │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
+                      │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
+                      │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
+                      │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
+                      │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
+                      │ EDIT  hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit                      
+                      │ Selected: brief (1 of 5) - 12-column grid                                                       
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit

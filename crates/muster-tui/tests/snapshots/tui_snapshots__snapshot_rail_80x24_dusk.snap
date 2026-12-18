@@ -4,25 +4,25 @@ expression: "render_to_string(&model, 80, 24)"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ Pages:  Home  News   ([] switch Home)                                    
- 2 ☀ │ Next Up                                                                  
- 3 ◇ │▍ ◐ Ship webhook retry backoff                                            
- 4 ☑ │    @acme/core-api · #1 · in_progress                                     
- 5 ▦ │▎ ◎ Review Q1 roadmap draft                                               
- 6 ▤ │    @acme · #2 · next                                                     
- 7 ◈ │▏ ◇ Book dentist appointment                                              
- , ⚙ │    @personal · #3 · inbox                                                
-     │▌ ⊘ Deploy database migration                                             
-     │    @acme/core-api · #4 · blocked                                         
+ 1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
+ 2 ☀ │ Daily Brief ─────────────────────────────────────────────────────────────
+ 3 ◇ │ Good morning · Monday 15 December                                        
+ 4 ☑ │ Meetings   0 today                                                       
+ 5 ▦ │ Overdue    0  0 due today                                                
+ 6 ▤ │ Wins       0 completed yesterday                                         
+ 7 ◈ │ Top 3:                                                                   
+ , ⚙ │  1. Ship webhook retry backoff                                           
+     │  2. Deploy database migration                                            
+     │  3. Review Q1 roadmap draft                                              
      │                                                                          
      │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │ Agenda 0 item(s) today                                                   
+     │──────────────────────────────────────────────────────────────────────────
+     │ Next up 2 in Next up · top: Ship webhook retry backoff                   
+     │──────────────────────────────────────────────────────────────────────────
+     │ GitHub Trending waiting for the feeds engine                             
+     │──────────────────────────────────────────────────────────────────────────
+     │ Feed waiting for the feeds engine                                        
      │──────────────────────────────────────────────────────────────────────────
      │4 open · 1 inbox                                ctrl-k cmd  ? help  q quit

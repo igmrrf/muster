@@ -338,6 +338,11 @@ pub struct WorkspaceConfig {
     pub ai_provider: Option<String>,
     /// Accent color name or hex code.
     pub color: Option<String>,
+    /// Parent workspace slug (child workspaces only). Mirrored from the DB by Settings.
+    pub parent: Option<String>,
+    /// Explicit work hours (`"09:00-17:30"` = Mon–Fri, or per day
+    /// `"mon 09:00-12:00 13:00-17:00, sat 10:00-14:00"`). Mirrored from the DB by Settings.
+    pub work_hours: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -487,7 +492,72 @@ pub struct WidgetConfig {
     pub since: Option<String>,
     /// Optional source list (for `feed` widget).
     pub sources: Vec<String>,
+    /// Pinned file path (`markdown` widget; custom quotes file for `quote`). `~/` expands to `$HOME`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Shell command run on an interval (`command` widget, `sh -c`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// Command timeout in seconds (`command` widget, default 10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<u64>,
+    /// Named dates `name = "YYYY-MM-DD"` (`countdown` widget).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub dates: BTreeMap<String, String>,
+    /// IANA time zones shown as world clocks (`clock` widget, e.g. `"Asia/Tokyo"`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub timezones: Vec<String>,
+    /// Latitude in decimal degrees (`weather` widget; no location ⇒ no network call).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub latitude: Option<Coordinate>,
+    /// Longitude in decimal degrees (`weather` widget).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub longitude: Option<Coordinate>,
+    /// Display label for the weather location (e.g. `"Berlin"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    /// Temperature units for `weather`: `"celsius"` (default) or `"fahrenheit"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub units: Option<String>,
+    /// Number of days shown by `agenda` (default 1 = today only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<u16>,
 }
+
+/// Decimal-degree coordinate stored in `home.toml` (bitwise equality keeps configs `Eq`).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Coordinate(pub f64);
+
+impl PartialEq for Coordinate {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.to_bits() == other.0.to_bits()
+    }
+}
+
+impl Eq for Coordinate {}
+
+/// Productivity + Ambient widget kinds implemented by the Home grid (§7.2), in catalog order.
+pub const LOCAL_WIDGET_KINDS: [&str; 15] = [
+    "brief",
+    "agenda",
+    "tasks",
+    "inbox",
+    "focus",
+    "capacity",
+    "stats",
+    "countdown",
+    "clock",
+    "weather",
+    "system",
+    "quote",
+    "tip",
+    "command",
+    "markdown",
+];
+
+/// News & discovery widget kinds rendered by the feeds tickets (placeholders until then).
+pub const NEWS_WIDGET_KINDS: [&str; 4] = ["feed", "github_trending", "oss_news", "digest"];
 
 impl WidgetConfig {
     /// Construct a widget with basic grid coordinates.
@@ -867,6 +937,68 @@ aggregator_minutes = 2
         assert!(
             matches!(err, ConfigError::Validation { field, .. } if field == "refresh.aggregator_minutes")
         );
+    }
+
+    #[test]
+    fn widget_options_parse_and_round_trip_without_touching_defaults() {
+        let home = HomeConfig::parse_toml(
+            r#"
+[[page]]
+name = "Ambient"
+context = "acme"
+
+  [[page.widget]]
+  type = "weather"
+  col = 0
+  row = 0
+  w = 4
+  h = 4
+  latitude = 52.52
+  longitude = 13.41
+  location = "Berlin"
+  units = "fahrenheit"
+  refresh = 900
+
+  [[page.widget]]
+  type = "countdown"
+  col = 4
+  row = 0
+  w = 4
+  h = 3
+  dates = { launch = "2027-03-01" }
+
+  [[page.widget]]
+  type = "command"
+  col = 8
+  row = 0
+  w = 4
+  h = 4
+  command = "gh pr status"
+  timeout = 5
+  unknown_future_key = true
+"#,
+            "home.toml",
+        )
+        .unwrap();
+        let w = &home.page[0].widget;
+        assert_eq!(w[0].latitude, Some(Coordinate(52.52)));
+        assert_eq!(w[0].units.as_deref(), Some("fahrenheit"));
+        assert_eq!(w[1].dates["launch"], "2027-03-01");
+        assert_eq!(w[2].command.as_deref(), Some("gh pr status"));
+        assert_eq!(w[2].timeout, Some(5));
+        let text = toml::to_string(&home).unwrap();
+        assert_eq!(HomeConfig::parse_toml(&text, "home.toml").unwrap(), home);
+
+        // New optional keys are skipped when unset: the default seed renders as before.
+        let default_text = toml::to_string(&HomeConfig::default()).unwrap();
+        for key in ["latitude", "command", "timezones", "dates", "path", "days"] {
+            assert!(
+                !default_text.contains(key),
+                "{key} leaked into default home.toml"
+            );
+        }
+        assert!(LOCAL_WIDGET_KINDS.contains(&"markdown"));
+        assert!(NEWS_WIDGET_KINDS.contains(&"feed"));
     }
 
     #[test]

@@ -332,6 +332,8 @@ pub enum EffectCmd {
     Notify(Vec<muster_daemon::Notification>),
     /// Run a macOS Shortcut via `shortcuts run <name>` (optional Focus/DND toggle).
     RunMacShortcut(String),
+    /// Async Home widget work (weather, command, system, pinned files; ticket 12).
+    Widget(crate::home::worker::WidgetRequest),
 }
 
 /// Input events processed by [`Model::update`].
@@ -347,6 +349,8 @@ pub enum Message {
     /// Mouse input: Today & Calendar timelines (click / drag / resize / wheel, §12.3), plus
     /// best-effort Board click / drag and list wheel scroll on the other screens.
     Mouse(MouseEvent),
+    /// Result of async Home widget work (ticket 12).
+    Widget(crate::home::worker::WidgetResponse),
 }
 
 /// Complete Elm application state for Muster TUI.
@@ -419,6 +423,9 @@ pub struct Model {
 
     /// Today timeline + local Calendar state and data (§6.3, §8.1).
     pub calendar: crate::calendar_state::CalendarUi,
+
+    /// Home grid, widget runtime, Layout Editor and Settings state (ticket 12).
+    pub home: crate::home::HomeUiState,
 }
 
 impl Model {
@@ -486,6 +493,7 @@ impl Model {
             should_quit: false,
             last_db_poll: now,
             calendar: crate::calendar_state::CalendarUi::default(),
+            home: crate::home::HomeUiState::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -878,6 +886,10 @@ impl Model {
                 Vec::new()
             }
             Message::Tick(ts) => self.handle_tick(ts),
+            Message::Widget(resp) => {
+                self.apply_widget_response(resp);
+                Vec::new()
+            }
             Message::Db(resp) => {
                 let mut cmds = self.handle_db(resp, now);
                 cmds.extend(self.take_time_effects());
@@ -960,6 +972,7 @@ impl Model {
         }
 
         cmds.extend(self.time_tick(now));
+        cmds.extend(self.home_tick(now));
         cmds
     }
 
@@ -1068,7 +1081,8 @@ impl Model {
 
     /// Apply a loaded [`StoreSnapshot`] directly to model state (also useful in snapshot tests).
     pub fn apply_snapshot(&mut self, snap: StoreSnapshot) {
-        self.workspaces = snap.workspaces;
+        let previous_workspaces = std::mem::replace(&mut self.workspaces, snap.workspaces);
+        self.after_workspaces_reload(&previous_workspaces);
         self.projects = snap.projects;
         self.categories = snap.categories;
         self.tags = snap.tags;
@@ -1093,6 +1107,11 @@ impl Model {
         if !matches!(self.overlay, Overlay::None) {
             self.pending_prefix = None;
             return self.handle_overlay_key(key, now);
+        }
+
+        // Layout Editor modal and Settings screen keys (ticket 12).
+        if let Some(cmds) = self.home_pre_key(key, now) {
+            return cmds;
         }
 
         // Full-screen Focus view (ticket 10) captures keys below the modal layer.
@@ -1178,30 +1197,6 @@ impl Model {
             }
         }
 
-        // Settings screen live navigation and toggles when focused on Primary.
-        if prefix.is_none()
-            && self.screen == Screen::Settings
-            && self.focus == FocusPane::Primary
-            && key.modifiers.is_empty()
-        {
-            match key.code {
-                KeyCode::Char('j') | KeyCode::Down => {
-                    self.settings_index = (self.settings_index + 1).min(3);
-                    self.dirty = true;
-                    return Vec::new();
-                }
-                KeyCode::Char('k') | KeyCode::Up => {
-                    self.settings_index = self.settings_index.saturating_sub(1);
-                    self.dirty = true;
-                    return Vec::new();
-                }
-                KeyCode::Enter | KeyCode::Char(' ') => {
-                    return self.activate_settings_row(now);
-                }
-                _ => {}
-            }
-        }
-
         // Inbox screen: `[triage] enter` (`T`) starts Triage mode unless a list binding claims it.
         if prefix.is_none() && self.screen == Screen::Inbox && !self.triage_active() {
             let triage_ctx = DispatchContext {
@@ -1258,6 +1253,9 @@ impl Model {
     }
 
     pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+        if let Some(cmds) = self.home_action(action, now) {
+            return cmds;
+        }
         if let Some(cmds) = self.execute_view_action(action, now) {
             return cmds;
         }
@@ -2205,58 +2203,6 @@ impl Model {
             }
             DetailField::Repeat => self.open_recurrence_prompt(tid, now),
             DetailField::Activity => Vec::new(),
-        }
-    }
-
-    fn activate_settings_row(&mut self, now: Instant) -> Vec<EffectCmd> {
-        match self.settings_index {
-            0 => {
-                self.preset = match self.preset {
-                    UiPreset::Rail => UiPreset::Bento,
-                    UiPreset::Bento => UiPreset::Cockpit,
-                    UiPreset::Cockpit => UiPreset::Rail,
-                };
-                self.push_toast(
-                    ToastLevel::Success,
-                    format!("Switched UI preset to {:?}", self.preset),
-                    now,
-                );
-                vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
-            }
-            1 => {
-                let next_name = Theme::next_builtin_name(&self.theme.name);
-                self.theme =
-                    Theme::load(next_name, self.themes_dir.as_deref(), self.theme.capability);
-                self.push_toast(
-                    ToastLevel::Success,
-                    format!("Switched theme to {}", self.theme.name),
-                    now,
-                );
-                Vec::new()
-            }
-            2 => {
-                let next_icons = Glyphs::next_icon_set(self.glyphs.icon_set);
-                self.glyphs = Glyphs::new(next_icons);
-                self.push_toast(
-                    ToastLevel::Success,
-                    format!("Switched icon set to {next_icons:?}"),
-                    now,
-                );
-                Vec::new()
-            }
-            _ => {
-                self.scramble = !self.scramble;
-                self.push_toast(
-                    ToastLevel::Info,
-                    if self.scramble {
-                        "Scramble mode ON"
-                    } else {
-                        "Scramble mode OFF"
-                    },
-                    now,
-                );
-                Vec::new()
-            }
         }
     }
 

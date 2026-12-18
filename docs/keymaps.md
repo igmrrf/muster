@@ -235,13 +235,28 @@ after `tab` focuses the timeline.
 | Key | Action |
 |-----|--------|
 | `[` / `]` or `H` / `L` | Switch Home pages |
-| `tab` | Focus next widget |
-| `enter` | Expand widget / open item |
-| `e` | Enter layout editor |
+| `tab` / `shift-tab` | Focus next / previous widget (reading order) |
+| `enter` | Open the widget target (inbox: Triage, tasks: its view, agenda / capacity: Today, focus: start or open the session, stats: weekly time report), otherwise expand the widget |
+| `esc` | Collapse an expanded widget |
+| `e` | Enter layout editor (`tab` selects the next widget inside the editor) |
 | `r` | Refresh focused widget |
-| `o` | Open item link in browser |
-| `s` | Save item to read-later |
-| `a` | Turn item into a task |
+| `o` | Open item link in browser (news widgets) |
+| `s` | Save item to read-later (news widgets) |
+| `a` | Turn item into a task (quick-add on the local widgets) |
+
+Widgets, options, and the 80×24 behaviour per preset: see [`docs/home-widgets.md`](home-widgets.md).
+
+### Settings (`,`, fixed keys)
+
+| Key | Action |
+|-----|--------|
+| `h` / `l` or `[` / `]` | Switch tab: Appearance, Workspaces, Home layout |
+| `j` / `k` | Move the selection |
+| `enter` / `space` | Appearance: cycle preset / theme / icons / animations (live, saved to `config.toml`) or scramble |
+| `a` / `r` / `#` | Workspaces: add / rename / delete (`y` confirms) |
+| `enter` | Workspaces: edit fields (kind, parent, work hours, AI); `esc` back to the list |
+| `enter` then `y` | Home layout: apply the previewed preset (backs up `home.toml.bak`) |
+| `e` | Home layout: open the Layout Editor on Home |
 
 ### Feeds (`[feeds]`)
 

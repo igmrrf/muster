@@ -37,6 +37,9 @@ fn fixture_model(preset: UiPreset, theme: &str, icons: IconSet, cap: ColorCapabi
     let mut model = Model::new(cfg, None, cap, now);
     model.clock_label = "Mon 15 Dec 09:12".to_owned();
     model.sync_status = "2m ago".to_owned();
+    // Fixed clock + zone so the Home widgets (brief greeting, date) render deterministically.
+    model.reference_now = Some("2025-12-15T09:12:00Z".parse().unwrap());
+    model.calendar.tz = jiff::tz::TimeZone::UTC;
 
     let ts = Timestamp::UNIX_EPOCH;
     let personal =
@@ -336,6 +339,8 @@ fn ac3_ascii_mode_renders_zero_non_ascii_characters_across_all_presets() {
 
 #[test]
 fn r1_1_settings_navigation_cycles_all_rows_with_jk_and_arrows() {
+    // Ticket 12: Settings now has tabs; the Appearance tab keeps the live j/k + enter/space rows
+    // (preset, theme, icons, animations, scramble).
     let now = Instant::now();
     let mut model = fixture_model(
         UiPreset::Rail,
@@ -343,46 +348,47 @@ fn r1_1_settings_navigation_cycles_all_rows_with_jk_and_arrows() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
+    let enter = || Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
 
     model.update(Message::Key(key(',')), now);
     assert_eq!(model.screen, Screen::Settings);
-    assert_eq!(model.settings_index, 0);
+    assert_eq!(model.home.settings.appearance_row, 0);
 
-    // Move to row 1 (Theme) via `j` and cycle with `Enter`
+    // Row 1 (Theme) via `j`, cycle with `Enter`.
     model.update(Message::Key(key('j')), now);
-    assert_eq!(model.settings_index, 1);
-    model.update(
-        Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
-        now,
-    );
+    assert_eq!(model.home.settings.appearance_row, 1);
+    model.update(enter(), now);
     assert_eq!(model.theme.name, "light");
 
-    // Move to row 2 (Icon Set) via `Down` and cycle with `Space`
+    // Row 2 (Icons) via `Down`, cycle with `Space`.
     model.update(
         Message::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)),
         now,
     );
-    assert_eq!(model.settings_index, 2);
+    assert_eq!(model.home.settings.appearance_row, 2);
     model.update(Message::Key(key(' ')), now);
     assert_eq!(model.glyphs.icon_set, IconSet::Ascii);
 
-    // Move to row 3 (Scramble) via `j` and toggle with `Enter`
+    // Row 3 (Animations) toggles the config flag live.
     model.update(Message::Key(key('j')), now);
-    assert_eq!(model.settings_index, 3);
-    model.update(
-        Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
-        now,
-    );
+    assert_eq!(model.home.settings.appearance_row, 3);
+    model.update(enter(), now);
+    assert!(model.config.config.ui.animations);
+
+    // Row 4 (Scramble) via `j`, toggle with `Enter`.
+    model.update(Message::Key(key('j')), now);
+    assert_eq!(model.home.settings.appearance_row, 4);
+    model.update(enter(), now);
     assert!(model.scramble);
 
-    // Move back up via `k` and `Up`
+    // Back up via `k` and `Up`.
     model.update(Message::Key(key('k')), now);
-    assert_eq!(model.settings_index, 2);
+    assert_eq!(model.home.settings.appearance_row, 3);
     model.update(
         Message::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE)),
         now,
     );
-    assert_eq!(model.settings_index, 1);
+    assert_eq!(model.home.settings.appearance_row, 2);
 }
 
 #[test]

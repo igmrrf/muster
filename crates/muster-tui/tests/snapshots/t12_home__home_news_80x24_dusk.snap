@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t12_home.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
+ 2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
+ 3 ◇ │ No items yet - news widgets fill in                                      
+ 4 ☑ │ once the feeds engine is set up.                                         
+ 5 ▦ │                                                                          
+ 6 ▤ │                                                                          
+ 7 ◈ │                                                                          
+ , ⚙ │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │ Feed waiting for the feeds engine                                        
+     │──────────────────────────────────────────────────────────────────────────
+     │ OSS News waiting for the feeds engine                                    
+     │──────────────────────────────────────────────────────────────────────────
+     │ GitHub Trending waiting for the feeds engine                             
+     │──────────────────────────────────────────────────────────────────────────
+     │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit

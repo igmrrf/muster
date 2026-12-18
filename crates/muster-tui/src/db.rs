@@ -172,6 +172,8 @@ pub enum DbRequest {
     },
     /// Focus mode / time tracking / notification requests (ticket 10).
     Time(crate::time_db::TimeRequest),
+    /// Settings → Workspaces CRUD (ticket 12).
+    Workspace(crate::home::workspace_db::WorkspaceOp),
     /// Global FTS5 search over tasks, events, and feed items (palette `/`).
     GlobalSearch { seq: u64, text: String },
     /// Create a custom saved view (undoable).
@@ -488,6 +490,10 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
         ),
         DbRequest::Time(req) => Some(
             crate::time_db::handle_time_request(store, req)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::Workspace(op) => Some(
+            crate::home::workspace_db::handle_workspace_op(store, op)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
         DbRequest::GlobalSearch { seq, text } => Some(

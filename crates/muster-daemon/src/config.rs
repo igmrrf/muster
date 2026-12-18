@@ -57,11 +57,17 @@ pub fn resolve_paths() -> Result<MusterPaths, ConfigLoadError> {
 ///
 /// Missing files cleanly resolve to their valid default structs without error.
 /// Existing files with invalid TOML or failed validation return structured [`ConfigError`]
-/// diagnostics including file path and line context.
+/// diagnostics including file path and line context, except `home.toml`, which falls back to
+/// [`HomeConfig::default`] (logged) so a broken dashboard layout never prevents launch.
 pub fn load_all(paths: &MusterPaths) -> Result<MusterConfig, ConfigLoadError> {
     Ok(MusterConfig {
         config: load_config(&paths.config_file())?,
-        home: load_home_config(&paths.home_file())?,
+        // An invalid home.toml must never block launch: the TUI re-reads it leniently and shows
+        // the default layout with a warning (`muster doctor` still reports the error).
+        home: load_home_config(&paths.home_file()).unwrap_or_else(|err| {
+            tracing::warn!(%err, "home.toml invalid; using the default Home layout");
+            HomeConfig::default()
+        }),
         keys: load_keys_config(&paths.keys_file())?,
         feeds: load_feeds_config(&paths.feeds_file())?,
     })
@@ -232,6 +238,22 @@ mod tests {
             other => panic!("expected ConfigError::Parse, got {other:?}"),
         }
         assert!(err.to_string().contains(":3:"));
+    }
+
+    #[test]
+    fn invalid_home_toml_never_blocks_load_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = MusterPaths::from_roots(
+            dir.path().join("config"),
+            dir.path().join("data"),
+            dir.path().join("state"),
+        );
+        std::fs::create_dir_all(paths.config_dir()).unwrap();
+        std::fs::write(paths.home_file(), "[[page]]\nname = \"\"\n").unwrap();
+        let cfg = load_all(&paths).unwrap();
+        assert_eq!(cfg.home, HomeConfig::default());
+        // The strict per-file loader still reports the problem (for `muster doctor`).
+        assert!(load_home_config(&paths.home_file()).is_err());
     }
 
     #[test]

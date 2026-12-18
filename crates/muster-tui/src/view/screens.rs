@@ -19,7 +19,7 @@ use crate::view::Breakpoint;
 
 pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     match model.screen {
-        Screen::Home => render_home(frame, model, area, bp),
+        Screen::Home => super::home::render_home(frame, model, area, bp),
         Screen::Today => super::today::render_today(frame, model, area, bp),
         Screen::Inbox => render_inbox(frame, model, area, bp),
         Screen::Tasks => render_tasks(frame, model, area, bp),
@@ -41,7 +41,7 @@ pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp
             "Daily shutdown & weekly review wizards arrive in Ticket 25.",
             "7 review  b daily brief  u undo",
         ),
-        Screen::Settings => render_settings(frame, model, area),
+        Screen::Settings => super::settings::render_settings(frame, model, area, bp),
     }
 }
 
@@ -85,139 +85,6 @@ pub fn panel_block<'a>(model: &Model, title: String, focused: bool) -> Block<'a>
             ))
             .style(model.theme.base_style()),
     }
-}
-
-fn render_home(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
-    let pages = &model.config.home.page;
-    let page = pages.get(model.home_page_idx).or_else(|| pages.first());
-    let page_name = page.map_or("Home", |p| p.name.as_str());
-
-    let layout = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Length(1), Constraint::Min(3)])
-        .split(area);
-
-    // Page strip
-    let mut page_spans = vec![Span::styled(" Pages: ", model.theme.muted_style())];
-    for (idx, p) in pages.iter().enumerate() {
-        let style = if idx == model.home_page_idx {
-            model.theme.accent_style()
-        } else {
-            model.theme.muted_style()
-        };
-        page_spans.push(Span::styled(format!(" {} ", p.name), style));
-    }
-    page_spans.push(Span::styled(
-        format!("  ([] switch {page_name})"),
-        model.theme.muted_style(),
-    ));
-    frame.render_widget(Paragraph::new(Line::from(page_spans)), layout[0]);
-
-    let content_area = layout[1];
-    let gap = u16::from(model.preset == UiPreset::Bento);
-
-    match bp {
-        Breakpoint::Wide => {
-            let cols = Layout::default()
-                .direction(Direction::Horizontal)
-                .constraints([
-                    Constraint::Percentage(34),
-                    Constraint::Length(gap),
-                    Constraint::Percentage(33),
-                    Constraint::Length(gap),
-                    Constraint::Percentage(33),
-                ])
-                .split(content_area);
-            render_brief_widget(frame, model, cols[0], model.focus == FocusPane::Primary);
-            render_tasks_widget(frame, model, cols[2], model.focus == FocusPane::Secondary);
-            render_agenda_widget(frame, model, cols[4], false);
-        }
-        Breakpoint::Medium => {
-            let cols = Layout::default()
-                .direction(Direction::Horizontal)
-                .constraints([
-                    Constraint::Percentage(55),
-                    Constraint::Length(gap),
-                    Constraint::Percentage(45),
-                ])
-                .split(content_area);
-            render_tasks_widget(frame, model, cols[0], model.focus == FocusPane::Primary);
-            render_agenda_widget(frame, model, cols[2], model.focus == FocusPane::Secondary);
-        }
-        Breakpoint::Narrow | Breakpoint::Compact => {
-            render_tasks_widget(
-                frame,
-                model,
-                content_area,
-                model.focus == FocusPane::Primary,
-            );
-        }
-    }
-}
-
-fn render_brief_widget(frame: &mut Frame<'_>, model: &Model, area: Rect, focused: bool) {
-    let block = panel_block(model, "Daily Brief".to_owned(), focused);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let g = model.glyphs;
-    let lines = vec![
-        Line::from(vec![
-            Span::styled(
-                format!("{} ", g.interest_badge()),
-                model.theme.accent_style(),
-            ),
-            Span::styled(
-                format!("Context: {}", model.active_context_label()),
-                model.theme.base_style(),
-            ),
-        ]),
-        Line::from(""),
-        Line::from(Span::styled(
-            format!("Open tasks:  {}", model.open_count()),
-            model.theme.base_style(),
-        )),
-        Line::from(Span::styled(
-            format!("Inbox items: {}", model.inbox_count()),
-            model.theme.muted_style(),
-        )),
-        Line::from(Span::styled(
-            format!("Workspaces:  {}", model.workspaces.len()),
-            model.theme.muted_style(),
-        )),
-        Line::from(""),
-        Line::from(Span::styled(
-            "Press `a` to quick-add or `ctrl-k` for palette.",
-            model.theme.muted_style(),
-        )),
-    ];
-    frame.render_widget(Paragraph::new(lines), inner);
-}
-
-fn render_tasks_widget(frame: &mut Frame<'_>, model: &Model, area: Rect, focused: bool) {
-    let block = panel_block(model, "Next Up".to_owned(), focused);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    render_task_list(frame, model, inner, Breakpoint::from_width(area.width));
-}
-
-fn render_agenda_widget(frame: &mut Frame<'_>, model: &Model, area: Rect, focused: bool) {
-    let block = panel_block(model, "Agenda".to_owned(), focused);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let lines = vec![
-        Line::from(Span::styled(
-            "No scheduled events today.",
-            model.theme.muted_style(),
-        )),
-        Line::from(""),
-        Line::from(Span::styled(
-            "Press `2` for Today or `5` for Calendar.",
-            model.theme.muted_style(),
-        )),
-    ];
-    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 fn render_inbox(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
@@ -1117,65 +984,6 @@ fn external_provider_badge(provider: &str) -> &'static str {
         "jira" => "JR",
         _ => "EXT",
     }
-}
-
-fn render_settings(frame: &mut Frame<'_>, model: &Model, area: Rect) {
-    let block = panel_block(model, "Settings".to_owned(), true);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let rows_data = [
-        ("UI Preset", format!("{:?}", model.preset)),
-        ("Theme", model.theme.name.clone()),
-        ("Icon Set", format!("{:?}", model.glyphs.icon_set)),
-        (
-            "Scramble Mode",
-            if model.scramble { "ON" } else { "OFF" }.to_owned(),
-        ),
-    ];
-
-    let mut lines = vec![
-        Line::from(Span::styled(
-            "Use j/k to select, Enter/Space to cycle live:",
-            model.theme.muted_style(),
-        )),
-        Line::from(""),
-    ];
-
-    for (idx, (label, value)) in rows_data.iter().enumerate() {
-        let selected = idx == model.settings_index;
-        let style = if selected {
-            model.theme.selected_style()
-        } else {
-            model.theme.base_style()
-        };
-        lines.push(Line::from(vec![
-            Span::styled(format!(" {label:<16} "), style),
-            Span::styled(format!("[{value}]"), model.theme.accent_style()),
-        ]));
-    }
-
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        "Status glyph sample (8 stored + derived blocked):",
-        model.theme.muted_style(),
-    )));
-    let g = model.glyphs;
-    let sample = format!(
-        " {} inbox  {} todo  {} next  {} active  {} waiting  {} someday  {} done  {} cancelled  {} blocked",
-        g.status(TaskStatus::Inbox, false),
-        g.status(TaskStatus::Todo, false),
-        g.status(TaskStatus::Next, false),
-        g.status(TaskStatus::InProgress, false),
-        g.status(TaskStatus::Waiting, false),
-        g.status(TaskStatus::Someday, false),
-        g.status(TaskStatus::Done, false),
-        g.status(TaskStatus::Cancelled, false),
-        g.status(TaskStatus::Todo, true),
-    );
-    lines.push(Line::from(Span::styled(sample, model.theme.base_style())));
-
-    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 fn render_placeholder(

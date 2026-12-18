@@ -63,6 +63,10 @@ ulid = { version = "3.0.0", features = ["serde"] }
 tempfile = "3.27.0"
 proptest = "1.6.0"
 rrule = "0.14.0"
+# Home widgets (ticket 12): system sampler, ANSI command output, HTTP mocks for tests
+sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
+ansi-to-tui = "9.0.0"
+wiremock = "0.6.5"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
