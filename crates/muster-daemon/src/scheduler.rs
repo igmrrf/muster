@@ -199,6 +199,16 @@ pub trait SyncHook: Send {
         req: &SyncRequest,
         now: Timestamp,
     ) -> Result<SyncOutcome, JobError>;
+    /// Tell the hook which scheduler runs it (per-provider pull cadences, ticket 17).
+    fn set_role(&mut self, _role: Role) {}
+
+    /// Shortest per-account pull interval for the hook's role, when shorter than the
+    /// `[daemon]` cadence (Google: 2 min in the TUI, 10 min in the daemon). The sync job then
+    /// ticks at this interval and the hook pulls only the accounts that are due.
+    fn pull_interval(&self) -> Option<Duration> {
+        None
+    }
+
     /// Debounced outbox drain, called on every scheduler tick. `None` when nothing happened.
     fn drain(
         &mut self,
@@ -415,6 +425,8 @@ impl Scheduler {
         feeds: Box<dyn FeedRefresher>,
         holder: impl Into<String>,
     ) -> Self {
+        let mut sync = sync;
+        sync.set_role(settings.role);
         Self {
             settings,
             clock,
@@ -441,6 +453,13 @@ impl Scheduler {
     #[must_use]
     pub fn now(&self) -> Timestamp {
         self.clock.now()
+    }
+
+    /// Sync job interval: the `[daemon]` cadence, or a provider's shorter pull cadence.
+    #[must_use]
+    pub fn sync_interval(&self) -> Duration {
+        let global = self.settings.sync_interval();
+        self.sync.pull_interval().map_or(global, |p| p.min(global))
     }
 
     /// Configured integration count from the sync hook.
@@ -540,7 +559,7 @@ impl Scheduler {
         if self.sync.integrations() == 0 {
             // Job 1 stub: nothing to sync; keep the cadence in memory and report the state.
             if self.next_sync_check.is_none_or(|t| now >= t) {
-                self.next_sync_check = Some(add(now, self.settings.sync_interval()));
+                self.next_sync_check = Some(add(now, self.sync_interval()));
                 let s = self.stats.entry(Job::Sync).or_default();
                 s.last_outcome = Some("skipped".to_owned());
                 s.last_detail = Some(NO_INTEGRATIONS.to_owned());
@@ -562,7 +581,7 @@ impl Scheduler {
         // Re-read the clock: the drain above may have spent minutes pushing, and the run's
         // drain lease, in-flight stamps and retry windows must start from the real time.
         let now = self.clock.now();
-        let interval = self.settings.sync_interval();
+        let interval = self.sync_interval();
         let Some(run) = self.claim(store, Job::Sync, sub(now, interval), now)? else {
             return Ok(());
         };

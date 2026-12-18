@@ -90,6 +90,19 @@ impl PlanBlocksRepo {
             task.scheduled_for = Some(planned.scheduled_for);
             let task = TasksRepo::update(batch, &task)?;
             report.written += 1;
+            // The task update above already queued (or touched) the push through the bound
+            // account's time-block hook (ticket 17); do not queue a second, account-less row.
+            if crate::repo::calendar_sync::CalendarSyncRepo::open_op_for(
+                batch.tx(),
+                "google",
+                &task.id.to_string(),
+                OUTBOX_OP_TIME_BLOCK,
+            )?
+            .is_some()
+            {
+                report.outbox_enqueued += 1;
+                continue;
+            }
             if let Some((calendar_id, external_id)) =
                 google_calendar_for(batch.tx(), task.workspace_id)?
             {

@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t17_calendar_sync_snapshots.rs
+expression: out
+---
+ Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Settings                                                                                        
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab                           
+ 3 Inbox              │                                                                                                 
+ 4 Tasks              │ Accounts (2)                                                                                    
+ 5 Calendar           │ ● google/work  auth ok  last sync 30s ago                                                       
+ 6 Feeds              │ ● ics/holidays  auth ok  last sync 30s ago                                                      
+ 7 Review             │ Calendars (5)                                                                                   
+ , Settings           │ ● google/work  me@example.com  visible · blocks planner · writable                              
+                      │ ● google/work  Muster  visible · blocks planner · writable                                      
+ WORKSPACES           │ ● google/work  Team  hidden · blocks planner · read-only                                        
+──────────────────────│ ● google/work  Birthdays  off (opt-in)                                                          
+ ◉ All                │ ● ics/holidays  Public holidays  visible · free · read-only                                     
+ ● Acme Corp          │ Outbox: 0 pending, 0 in flight, 1 failed   Conflicts: 1                                         
+                      │                                                                                                 
+                      │› conflict  #1 Write report  task changed remotely while a local upsert_time_bloc…               
+                      │  failed   upsert_time_block #1 Write report  attempts 1  conflict: HTTP 412: Precondition F…    
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                               
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │1 open · 0 inbox · ⚠ 2 sync errors                                     ctrl-k cmd  ? help  q quit

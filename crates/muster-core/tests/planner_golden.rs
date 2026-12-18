@@ -95,6 +95,7 @@ fn event(ws: WorkspaceId, title: &str, s: Timestamp, e: Timestamp) -> Event {
         blocks_planner: true,
         linked_task_id: None,
         updated_at: s,
+        visible: true,
     }
 }
 

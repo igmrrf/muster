@@ -564,6 +564,7 @@ fn ac4_fts5_syncs_on_insert_update_delete_for_tasks_events_and_feed_items() {
         blocks_planner: true,
         linked_task_id: None,
         updated_at: now,
+        visible: true,
     };
     let (created_ev, _) = store
         .batch(AuditActor::User, now, |tx| EventsRepo::create(tx, &event))
@@ -719,6 +720,7 @@ fn ac4_housekeeping_trash_purge_audit_prune_and_urgency_recompute() {
                 blocks_planner: true,
                 linked_task_id: Some(t1.id),
                 updated_at: days_ago(40),
+                visible: true,
             };
             EventsRepo::create(tx, &ev)?;
 

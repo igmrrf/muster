@@ -305,6 +305,7 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
             "detected_at": c.detected_at.to_string(),
         }));
     }
+    let calendars = calendar_lines(&health, &mut lines);
     if daemon_connected {
         lines.push(
             "Daemon: running (runs sync on its cadence; `muster sync` delegates to it)".to_owned(),
@@ -321,9 +322,53 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
                 "ops": ops,
             },
             "conflicts": conflicts,
+            "calendars": calendars,
             "daemon": { "connected": daemon_connected },
         }),
     ))
+}
+
+/// Mirrored calendars (Google / ICS) with their flags, for `muster sync --status` (ticket 17).
+fn calendar_lines(health: &SyncHealth, lines: &mut Vec<String>) -> Vec<serde_json::Value> {
+    if health.calendars.is_empty() {
+        return Vec::new();
+    }
+    lines.push(format!("Calendars: {}", health.calendars.len()));
+    health
+        .calendars
+        .iter()
+        .map(|c| {
+            let flags = [
+                (c.enabled, "enabled", "disabled"),
+                (c.visible, "visible", "hidden"),
+                (c.blocks_planner, "blocks planner", "free for planner"),
+                (!c.read_only, "writable", "read-only"),
+            ]
+            .iter()
+            .map(|(on, yes, no)| if *on { *yes } else { *no })
+            .collect::<Vec<_>>()
+            .join(", ");
+            lines.push(format!(
+                "  {}/{}  {}  ({})",
+                c.provider,
+                c.account_id.as_deref().unwrap_or("-"),
+                c.name,
+                flags
+            ));
+            json!({
+                "id": c.id,
+                "provider": c.provider,
+                "account_id": c.account_id,
+                "external_id": c.external_id,
+                "name": c.name,
+                "primary": c.is_primary,
+                "enabled": c.enabled,
+                "visible": c.visible,
+                "blocks_planner": c.blocks_planner,
+                "read_only": c.read_only,
+            })
+        })
+        .collect()
 }
 
 /// `muster auth status [--json]`: credential presence (never values) and auth health.
@@ -348,6 +393,8 @@ pub fn auth_status(
     for (provider, id, enabled, label) in cfg {
         let key = token_key(&provider, &id);
         let credential = match secrets.get(&key) {
+            // Read-only ICS subscriptions need no credential (ticket 17).
+            _ if provider == "ics" => "not needed",
             Ok(Some(s)) if !s.is_empty() => "present",
             Ok(_) => "missing",
             Err(_) => "error",

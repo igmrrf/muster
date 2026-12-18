@@ -383,7 +383,13 @@ pub fn today(store: &mut Store, urgency: &UrgencyConfig) -> Result<Output, CliEr
     let day_end = clock.start_of(clock.today.tomorrow().unwrap_or(clock.today));
     let events: Vec<_> = EventsRepo::list_range(store.connection(), day_start, day_end)?
         .into_iter()
-        .filter(|e| e.end > day_start && e.start < day_end)
+        .filter(|e| {
+            if e.all_day {
+                muster_core::all_day_covers(e.start, e.end, &clock.tz, clock.today)
+            } else {
+                e.end > day_start && e.start < day_end
+            }
+        })
         .collect();
     let done_today = tasks
         .iter()
@@ -601,7 +607,14 @@ struct AgendaItem {
 
 /// `mr cal [--week]`.
 pub fn cal(store: &Store, week: bool) -> Result<Output, CliError> {
-    let clock = Clock::system();
+    cal_at(store, week, &Clock::system())
+}
+
+/// `mr cal` against an explicit clock (time zone and "today" injectable for tests).
+///
+/// All-day events are date-only: each one is listed on every civil day it covers, using the
+/// same local-midnight / UTC-date rule as the planner ([`muster_core::all_day_dates`]).
+pub fn cal_at(store: &Store, week: bool, clock: &Clock) -> Result<Output, CliError> {
     let (from, days) = if week {
         let offset = i64::from(clock.today.weekday().to_monday_zero_offset());
         (
@@ -623,6 +636,24 @@ pub fn cal(store: &Store, week: bool) -> Result<Output, CliError> {
         d = d.tomorrow().unwrap_or(to);
     }
     for e in EventsRepo::list_range(store.connection(), from_ts, to_ts)? {
+        if e.all_day {
+            let (first, end) = muster_core::all_day_dates(e.start, e.end, &clock.tz);
+            let mut day = first.max(from);
+            while day < end && day < to {
+                if let Some(v) = by_day.get_mut(&day) {
+                    v.push(AgendaItem {
+                        kind: "event",
+                        title: e.title.clone(),
+                        start: Some(e.start),
+                        end: Some(e.end),
+                        all_day: true,
+                        task_id: None,
+                    });
+                }
+                day = day.tomorrow().unwrap_or(to);
+            }
+            continue;
+        }
         if e.end <= from_ts || e.start >= to_ts {
             continue;
         }

@@ -571,3 +571,116 @@ fn long_tick_drain_then_sync_pushes_each_op_once_with_a_concurrent_drainer() {
     drop(rt);
     drop(server);
 }
+
+/// Ticket 17: a hook reporting a shorter per-provider cadence (Google: 2 min in the TUI,
+/// 10 min in the daemon) drives the sync job's interval; the `[daemon]` cadence stays the cap.
+struct CadenceHook {
+    calls: Calls,
+    role: Option<Role>,
+}
+
+impl SyncHook for CadenceHook {
+    fn integrations(&self) -> usize {
+        1
+    }
+    fn set_role(&mut self, role: Role) {
+        self.role = Some(role);
+    }
+    fn pull_interval(&self) -> Option<Duration> {
+        self.role.map(|r| match r {
+            Role::Tui => Duration::from_secs(120),
+            Role::Daemon => Duration::from_secs(600),
+        })
+    }
+    fn run(
+        &mut self,
+        _store: &mut Store,
+        req: &SyncRequest,
+        now: Timestamp,
+    ) -> Result<SyncOutcome, JobError> {
+        self.calls.runs.lock().unwrap().push((now, req.clone()));
+        Ok(SyncOutcome {
+            integrations: 1,
+            message: "ok".into(),
+            ok: true,
+            report: json!({"accounts": []}),
+        })
+    }
+}
+
+fn provider_cadence(role: Role, expected_secs: i64) {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths_in(dir.path());
+    let mut store = open_store(&paths);
+    let start = ts("2027-05-01T10:00:00Z");
+    let clock = FakeClock::new(start);
+    let calls = Calls::default();
+    let mut s = Scheduler::new(
+        SchedulerSettings::from_config(role, &MusterConfig::default()),
+        Arc::new(clock.clone()),
+        TimeZone::UTC,
+        Box::new(RecordingNotifier::new()),
+        Box::new(CadenceHook {
+            calls: calls.clone(),
+            role: None,
+        }),
+        Box::new(NoFeeds),
+        "test",
+    );
+    assert_eq!(
+        s.sync_interval(),
+        Duration::from_secs(expected_secs.unsigned_abs())
+    );
+    for _ in 0..80 {
+        s.tick(&mut store);
+        clock.advance_secs(30);
+    }
+    let secs: Vec<i64> = calls
+        .runs
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(t, _)| t.as_second() - start.as_second())
+        .collect();
+    for w in secs.windows(2) {
+        assert!(
+            (expected_secs..=expected_secs + 30).contains(&(w[1] - w[0])),
+            "{role:?}: {secs:?}"
+        );
+    }
+}
+
+#[test]
+fn provider_cadence_overrides_the_daemon_interval() {
+    provider_cadence(Role::Tui, 120);
+    provider_cadence(Role::Daemon, 600);
+}
+
+#[test]
+fn engine_hook_reports_google_and_ics_cadences() {
+    let mut config = MusterConfig::default();
+    let mut google = ProviderIntegration::default();
+    google
+        .accounts
+        .insert("work".into(), AccountConfig::default());
+    config.config.integrations.insert("google".into(), google);
+    let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::new());
+    let mut hook = EngineSyncHook::from_config(&config, &secrets);
+    assert_eq!(hook.pull_interval(), None, "no role yet");
+    hook.set_role(Role::Tui);
+    assert_eq!(hook.pull_interval(), Some(Duration::from_secs(120)));
+    hook.set_role(Role::Daemon);
+    assert_eq!(hook.pull_interval(), Some(Duration::from_secs(600)));
+
+    let mut ics_only = MusterConfig::default();
+    let mut ics = ProviderIntegration::default();
+    let mut acct = AccountConfig::default();
+    acct.extra
+        .insert("url".into(), "https://example.com/h.ics".into());
+    acct.extra.insert("poll_minutes".into(), 30.into());
+    ics.accounts.insert("holidays".into(), acct);
+    ics_only.config.integrations.insert("ics".into(), ics);
+    let mut hook = EngineSyncHook::from_config(&ics_only, &secrets);
+    hook.set_role(Role::Daemon);
+    assert_eq!(hook.pull_interval(), Some(Duration::from_secs(1800)));
+}

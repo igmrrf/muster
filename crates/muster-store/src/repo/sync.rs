@@ -259,6 +259,9 @@ pub struct SyncHealth {
     pub pending: usize,
     pub in_flight: usize,
     pub failed: usize,
+    /// Mirrored Google / ICS calendars with their flags (ticket 17).
+    #[serde(default)]
+    pub calendars: Vec<crate::repo::calendar_sync::CalendarRow>,
 }
 
 /// Maximum open outbox rows returned by [`SyncRepo::health`].
@@ -1138,6 +1141,8 @@ impl SyncRepo {
                          WHERE id = ?1;",
                         params![op_id, ts],
                     )?;
+                    // Calendar items: re-read the calendar so the remote version is applied.
+                    crate::repo::calendar_sync::resync_for_keep_remote(conn, op_id)?;
                 }
             }
         }
@@ -1173,6 +1178,7 @@ impl SyncRepo {
             pending: count("pending")?,
             in_flight: count("in_flight")?,
             failed: count("failed")?,
+            calendars: crate::repo::calendar_sync::CalendarSyncRepo::list_calendars(conn)?,
         })
     }
 }

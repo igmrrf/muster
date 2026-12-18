@@ -114,19 +114,7 @@ pub(super) fn existing_blocks(tasks: &[Task]) -> Vec<ExistingBlock> {
 /// Civil `[first, end)` dates covered by an all-day event. Events stored at local midnight use
 /// local dates; events stored at UTC midnight (provider date-only values) use UTC dates.
 pub(super) fn all_day_dates(ev: &Event, input: &PlanInput<'_>) -> (Date, Date) {
-    let local = ev.start.to_zoned_datetime(input.tz.clone());
-    if local.time() == Time::midnight() {
-        let end = local_date(ev.end, &input.tz);
-        (
-            local.date(),
-            end.max(local.date().tomorrow().unwrap_or(end)),
-        )
-    } else {
-        let utc = jiff::tz::TimeZone::UTC;
-        let first = local_date(ev.start, &utc);
-        let end = local_date(ev.end, &utc);
-        (first, end.max(first.tomorrow().unwrap_or(end)))
-    }
+    crate::timeblock::all_day_dates(ev.start, ev.end, &input.tz)
 }
 
 /// A busy calendar interval on a day: raw event span and its buffered span.

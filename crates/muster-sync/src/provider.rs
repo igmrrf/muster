@@ -149,6 +149,10 @@ pub enum ProviderError {
     InvalidResponse(String),
 }
 
+/// Outcome of a provider hook that touches SQLite: the outer error is a local store failure
+/// (aborts the run), the inner one a provider failure (classified by the retry policy).
+pub type StoreResult<T> = Result<Result<T, ProviderError>, muster_store::StoreError>;
+
 /// One configured account of one provider (SPEC §9 `Provider` trait).
 #[async_trait]
 pub trait Provider: Send + Sync {
@@ -162,6 +166,35 @@ pub trait Provider: Send + Sync {
     async fn push(&self, change: &LocalChange) -> Result<RemoteAck, ProviderError>;
     /// What `push` supports.
     fn capabilities(&self) -> Capabilities;
+
+    /// Whether the account needs a stored credential (read-only ICS subscriptions do not).
+    fn needs_credential(&self) -> bool {
+        true
+    }
+
+    /// Providers that mirror into their own tables (calendars and events, ticket 17) run their
+    /// whole pull here and return the number of remote items seen. `None` (the default) means
+    /// the engine calls [`Provider::pull`] and merges the items into tasks.
+    async fn pull_store(
+        &self,
+        _store: &mut muster_store::Store,
+        _full: bool,
+        _now: Timestamp,
+    ) -> Option<StoreResult<usize>> {
+        None
+    }
+
+    /// Push with access to SQLite (calendar time blocks read the task's current state and
+    /// record the remote event they create). `None` (the default) falls back to
+    /// [`Provider::push`].
+    async fn push_store(
+        &self,
+        _store: &mut muster_store::Store,
+        _change: &LocalChange,
+        _now: Timestamp,
+    ) -> Option<StoreResult<RemoteAck>> {
+        None
+    }
 }
 
 /// Parse an HTTP `Retry-After` header (delta-seconds or IMF-fixdate) relative to `now`.

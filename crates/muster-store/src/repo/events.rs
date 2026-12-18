@@ -20,7 +20,7 @@ pub const ENTITY_EVENT: &str = "event";
 pub(crate) const EVENT_SELECT_COLS: &str = "
     e.id, e.workspace_id, e.calendar_id, e.provider_id, e.etag, e.title,
     e.start_at, e.end_at, e.all_day, e.location, e.meet_url, e.attendees_json,
-    e.status, e.transparency, e.blocks_planner, e.linked_task_id, e.updated_at
+    e.status, e.transparency, e.blocks_planner, e.linked_task_id, e.updated_at, e.visible
 ";
 
 pub(crate) fn map_event_row(row: &rusqlite::Row<'_>) -> Result<Event, StoreError> {
@@ -41,6 +41,7 @@ pub(crate) fn map_event_row(row: &rusqlite::Row<'_>) -> Result<Event, StoreError
     let blocks_planner: i64 = row.get(14)?;
     let linked_task_str: Option<String> = row.get(15)?;
     let updated_str: String = row.get(16)?;
+    let visible: i64 = row.get(17)?;
 
     let attendees: Vec<EventAttendee> = serde_json::from_str(&attendees_json)?;
 
@@ -62,6 +63,7 @@ pub(crate) fn map_event_row(row: &rusqlite::Row<'_>) -> Result<Event, StoreError
         blocks_planner: blocks_planner != 0,
         linked_task_id: linked_task_str.map(|s| TaskId::parse(&s)).transpose()?,
         updated_at: ts_from_sql(&updated_str, "events.updated_at")?,
+        visible: visible != 0,
     })
 }
 
@@ -71,11 +73,11 @@ pub(crate) fn insert_event_raw(conn: &Connection, event: &Event) -> Result<(), S
         "INSERT INTO events (
             id, workspace_id, calendar_id, provider_id, etag, title,
             start_at, end_at, all_day, location, meet_url, attendees_json,
-            status, transparency, blocks_planner, linked_task_id, updated_at
+            status, transparency, blocks_planner, linked_task_id, updated_at, visible
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6,
             ?7, ?8, ?9, ?10, ?11, ?12,
-            ?13, ?14, ?15, ?16, ?17
+            ?13, ?14, ?15, ?16, ?17, ?18
         );",
         params![
             event.id.to_string(),
@@ -95,6 +97,7 @@ pub(crate) fn insert_event_raw(conn: &Connection, event: &Event) -> Result<(), S
             i64::from(event.blocks_planner),
             event.linked_task_id.map(|t| t.to_string()),
             ts_to_sql(event.updated_at),
+            i64::from(event.visible),
         ],
     )?;
     Ok(())
@@ -242,7 +245,8 @@ impl EventsRepo {
             .transpose()
     }
 
-    /// List events overlapping `[range_start, range_end]` ordered by `start_at ASC`.
+    /// List visible events overlapping `[range_start, range_end]` ordered by `start_at ASC`
+    /// (events of calendars with `visible = false` are hidden from display read paths).
     pub fn list_range(
         conn: &Connection,
         range_start: Timestamp,
@@ -251,7 +255,7 @@ impl EventsRepo {
         let sql = format!(
             "SELECT {EVENT_SELECT_COLS}
              FROM events e
-             WHERE e.end_at >= ?1 AND e.start_at <= ?2
+             WHERE e.end_at >= ?1 AND e.start_at <= ?2 AND e.visible = 1
              ORDER BY e.start_at ASC;"
         );
         let mut stmt = conn.prepare(&sql)?;
@@ -289,6 +293,7 @@ impl EventsRepo {
         let mut next = event.clone();
         next.updated_at = batch.now();
         insert_event_raw(batch.tx(), &next)?;
+        crate::repo::calendar_sync::on_event_written(batch, &next, false)?;
         let snapshot = serde_json::to_string(&next)?;
         record_raw(
             batch.tx(),
@@ -306,6 +311,7 @@ impl EventsRepo {
 
     /// Update an event inside `batch` with per-field audit logging.
     pub fn update(batch: &mut BatchTx<'_>, updated: &Event) -> Result<Event, StoreError> {
+        crate::repo::calendar_sync::guard_event_edit(batch, updated.id)?;
         let existing = Self::get(batch.tx(), updated.id)?.ok_or_else(|| StoreError::NotFound {
             entity: ENTITY_EVENT,
             id: updated.id.to_string(),
@@ -325,7 +331,7 @@ impl EventsRepo {
                 workspace_id = ?1, calendar_id = ?2, provider_id = ?3, etag = ?4, title = ?5,
                 start_at = ?6, end_at = ?7, all_day = ?8, location = ?9, meet_url = ?10,
                 attendees_json = ?11, status = ?12, transparency = ?13, blocks_planner = ?14,
-                linked_task_id = ?15, updated_at = ?16
+                linked_task_id = ?15, updated_at = ?16, visible = ?18
              WHERE id = ?17;",
             params![
                 next.workspace_id.to_string(),
@@ -345,6 +351,7 @@ impl EventsRepo {
                 next.linked_task_id.map(|t| t.to_string()),
                 ts_to_sql(now),
                 &id_str,
+                i64::from(next.visible),
             ],
         )?;
 
@@ -514,17 +521,20 @@ impl EventsRepo {
             now,
         )?;
 
+        crate::repo::calendar_sync::on_event_written(batch, &next, false)?;
         Ok(next)
     }
 
     /// Delete an event inside `batch` with audit logging.
     pub fn delete(batch: &mut BatchTx<'_>, id: EventId) -> Result<(), StoreError> {
+        crate::repo::calendar_sync::guard_event_edit(batch, id)?;
         let existing = Self::get(batch.tx(), id)?.ok_or_else(|| StoreError::NotFound {
             entity: ENTITY_EVENT,
             id: id.to_string(),
         })?;
         let id_str = id.to_string();
         delete_event_raw(batch.tx(), &id_str)?;
+        crate::repo::calendar_sync::on_event_written(batch, &existing, true)?;
         let snapshot = serde_json::to_string(&existing)?;
         record_raw(
             batch.tx(),

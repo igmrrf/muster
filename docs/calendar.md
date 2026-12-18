@@ -1,8 +1,11 @@
 # Today & Calendar
 
 Muster's Today screen (`2`) and Calendar screen (`5`) show local calendar events and time-blocked
-tasks on one timeline (SPEC §6.3, §8.1). Everything here is local: Google Calendar sync arrives in
-a later release and will reuse the same events table.
+tasks on one timeline (SPEC §6.3, §8.1). Events can be local, mirrored from Google Calendar or
+from read-only ICS subscriptions, and task time blocks sync to Google as single events; see
+[`calendar-sync.md`](calendar-sync.md). Events of calendars with `visible = false` are not drawn,
+but still block the planner when `blocks_planner` is set. Edits to read-only events (ICS, other
+people's invites) are refused.
 
 All times are shown in your local time zone (the `TZ` environment variable, else the system zone),
 never UTC. Days are real local days, so daylight-saving days are 23 or 25 hours long; the timeline

@@ -5,7 +5,9 @@
 use jiff::civil::Date;
 use muster_core::config::{IconSet, UiPreset};
 use muster_core::planner::energy_label;
-use muster_core::timeblock::{day_bounds, format_duration_min, local_minute_of_day};
+use muster_core::timeblock::{
+    all_day_covers, day_bounds, format_duration_min, local_minute_of_day,
+};
 use muster_core::{EventStatus, Interval, ProposedBlock, TaskStatus};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
@@ -184,14 +186,14 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
     let mut items: Vec<Item> = Vec::new();
     let mut all_day: Vec<String> = Vec::new();
     for ev in &model.calendar.data.events {
-        if ev.status == EventStatus::Cancelled {
+        if ev.status == EventStatus::Cancelled || !ev.visible {
             continue;
         }
         let Ok(iv) = Interval::new(ev.start, ev.end) else {
             continue;
         };
         if ev.all_day {
-            if iv.overlaps(&day) {
+            if all_day_covers(ev.start, ev.end, tz, date) {
                 all_day.push(model.display_text(&ev.title));
             }
             continue;
@@ -451,8 +453,14 @@ fn events_on(model: &Model, date: Date) -> usize {
         .data
         .events
         .iter()
-        .filter(|e| e.status != EventStatus::Cancelled)
-        .filter(|e| Interval::new(e.start, e.end).is_ok_and(|iv| iv.overlaps(&day)))
+        .filter(|e| e.status != EventStatus::Cancelled && e.visible)
+        .filter(|e| {
+            if e.all_day {
+                all_day_covers(e.start, e.end, &model.calendar.tz, date)
+            } else {
+                Interval::new(e.start, e.end).is_ok_and(|iv| iv.overlaps(&day))
+            }
+        })
         .count()
 }
 

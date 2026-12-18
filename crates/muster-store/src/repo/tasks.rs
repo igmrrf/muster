@@ -731,6 +731,7 @@ impl TasksRepo {
             batch.actor(),
             now,
         )?;
+        crate::repo::calendar_sync::on_task_written(batch, None, &task)?;
         Ok(task)
     }
 
@@ -1109,6 +1110,8 @@ impl TasksRepo {
 
         // Linked External task whose account pushes status: queue the push (ticket 16).
         crate::repo::sync::SyncRepo::on_task_updated(batch, &existing, &next)?;
+        // Task time block in a workspace bound to a calendar account: queue its push (ticket 17).
+        crate::repo::calendar_sync::on_task_written(batch, Some(&existing), &next)?;
 
         Ok(next)
     }

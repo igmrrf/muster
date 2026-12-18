@@ -142,6 +142,20 @@ The background scheduler (in `muster daemon`, or in the TUI holding the schedule
 `muster sync` (and `R` in the TUI) runs a pull and an immediate flush now. With the daemon
 running, it is delegated over the socket.
 
+Providers can pull on their own cadence: the scheduler then ticks at the shortest one and pulls
+only the accounts that are due. Google Calendar defaults to 2 min (TUI) / 10 min (daemon) with a
+24 h full reconcile, and ICS subscriptions to 60 min (`poll_minutes`). Override per provider:
+
+```toml
+[integrations.google]
+sync_minutes = 10          # daemon
+tui_sync_minutes = 2       # lease-holding TUI
+full_reconcile_hours = 24
+```
+
+Calendar providers mirror into calendars and events rather than tasks; see
+[`calendar-sync.md`](calendar-sync.md).
+
 ## Where health shows up
 
 **Status bar.** Silent while healthy. Otherwise one pill, in this order of precedence:

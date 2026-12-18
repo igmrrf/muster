@@ -78,10 +78,14 @@ impl TimeBlocksRepo {
         }
         let block = Interval::new(input.block.start, input.block.end)?;
         let id = EventId::new();
+        // A workspace bound to a Google account creates the event on its writable target
+        // calendar; the outbox pushes it (§8.2 "Plain events"). Otherwise it stays local.
+        let target =
+            crate::repo::calendar_sync::plain_event_target(batch.tx(), input.workspace_id)?;
         let event = Event {
             id,
             workspace_id: input.workspace_id,
-            calendar_id: LOCAL_CALENDAR_ID.to_owned(),
+            calendar_id: target.map_or_else(|| LOCAL_CALENDAR_ID.to_owned(), |c| c.id),
             provider_id: id.to_string(),
             etag: None,
             title: title.to_owned(),
@@ -96,6 +100,7 @@ impl TimeBlocksRepo {
             blocks_planner: true,
             linked_task_id: None,
             updated_at: batch.now(),
+            visible: true,
         };
         EventsRepo::create(batch, &event)
     }
