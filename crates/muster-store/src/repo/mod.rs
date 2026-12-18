@@ -7,6 +7,7 @@ pub mod feed_readability;
 pub mod feeds;
 pub mod focus;
 pub mod notification_log;
+pub mod plan_blocks;
 pub mod projects;
 pub mod saved_views;
 pub mod series;

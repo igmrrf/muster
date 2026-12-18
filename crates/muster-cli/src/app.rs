@@ -118,10 +118,10 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             no_shell,
             force,
         } => ok(init(&paths, defaults, no_shell, force)?),
-        Commands::Plan { .. } => Err(not_available(
-            "plan",
-            "the deterministic planner ships in a later release",
-        )),
+        Commands::Plan { ai: true, .. } => Err(CliError::user(
+            "AI plan re-roll (--ai) is not available in this build",
+        )
+        .with_hint("drop --ai: the deterministic planner always runs")),
         Commands::Sync { .. } => Err(not_available(
             "sync",
             "provider sync ships in a later release",
@@ -161,6 +161,9 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 Commands::Stop => tasks::stop(&mut store)?,
                 Commands::Edit { id } => tasks::edit(&mut store, &id, urgency)?,
                 Commands::Cal { week } => tasks::cal(&store, week)?,
+                Commands::Plan {
+                    day, week, apply, ..
+                } => crate::plan::run(&mut store, &config.config, day.as_deref(), week, apply)?,
                 Commands::Feed {
                     source,
                     sort,

@@ -69,9 +69,10 @@ On the Calendar time grids and the focused Today timeline:
 | `u` / `ctrl-r` | Undo / redo any create, move, or resize (each is one AuditLog batch). |
 
 On the Today task pane, `S` schedules the selected task at the next free slot of the viewed day:
-the earliest gap inside its workspace's `work_hours` that fits its estimate (30 minutes when unset),
-avoiding busy events (with a 10-minute buffer) and other time blocks, aligned to 5 minutes and
-never before now. It does not apply the daily focus cap. The full planner (`P`) arrives later.
+the earliest gap inside its workspace's `work_hours` that fits its estimate (30 minutes when unset;
+quick wins under 25 minutes take at least 15), avoiding busy events (with a 10-minute buffer) and
+other time blocks, aligned to 5 minutes and never before now. It does not apply the daily focus cap.
+`P` runs the full planner and opens Proposal mode; see [planner.md](planner.md).
 
 Moving a task block to another day also updates its scheduled date. All-day events cannot be moved
 as time blocks.

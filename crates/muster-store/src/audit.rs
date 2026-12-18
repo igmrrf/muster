@@ -14,6 +14,7 @@ use crate::repo::categories::{
     ENTITY_CATEGORY, apply_category_field, delete_category_raw, insert_category_raw,
 };
 use crate::repo::events::{ENTITY_EVENT, apply_event_field, delete_event_raw, insert_event_raw};
+use crate::repo::plan_blocks::{ENTITY_SYNC_OUTBOX, delete_outbox_raw, reinsert_outbox};
 use crate::repo::projects::{
     ENTITY_PROJECT, apply_project_field, delete_project_raw, insert_project_raw,
 };
@@ -95,6 +96,7 @@ fn reinsert_entity(
             insert_saved_view_raw(conn, &view)
         }
         ENTITY_SERIES => reinsert_series(conn, snapshot_json),
+        ENTITY_SYNC_OUTBOX => reinsert_outbox(conn, snapshot_json),
         other => Err(StoreError::InvalidData {
             context: "audit_log.entity_type",
             reason: format!("unsupported entity type `{other}`"),
@@ -113,6 +115,7 @@ fn delete_entity(conn: &Connection, entity_type: &str, entity_id: &str) -> Resul
         ENTITY_EVENT => delete_event_raw(conn, entity_id),
         ENTITY_SAVED_VIEW => delete_saved_view_raw(conn, entity_id),
         ENTITY_SERIES => delete_series_raw(conn, entity_id),
+        ENTITY_SYNC_OUTBOX => delete_outbox_raw(conn, entity_id),
         other => Err(StoreError::InvalidData {
             context: "audit_log.entity_type",
             reason: format!("unsupported entity type `{other}`"),

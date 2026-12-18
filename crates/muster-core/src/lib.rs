@@ -9,6 +9,7 @@ pub mod entities;
 pub mod error;
 pub mod id;
 pub mod paths;
+pub mod planner;
 pub mod position;
 pub mod query;
 pub mod quick_add;
@@ -38,6 +39,10 @@ pub use id::{
     TimeEntryId, WorkspaceId,
 };
 pub use paths::{MusterPaths, PathError};
+pub use planner::{
+    DayLoad, PlanInput, PlanSpan, PlanWorkspace, PlannerConfig, Proposal, ProposalViolation,
+    ProposedBlock, UnplacedReason, UnplacedTask, plan, schedule_next_slot, validate_proposal,
+};
 pub use position::{
     DEFAULT_STEP, MIN_GAP, needs_rebalance, position_after, position_before, position_between,
     position_first, rebalance_positions,

@@ -97,7 +97,8 @@ existing one:
 | `muster feed sync-config` / `export-config [--dry-run]` | `feeds.toml` → SQLite, or SQLite → `feeds.toml`. Export keeps your comments and saves the old file as `feeds.toml.bak`. |
 | `muster feed import <file.opml>` / `export [file]` | OPML import into `[[custom]]`, which then syncs; or OPML export to stdout or a file. Invalid OPML exits `1`. |
 | `muster feed mute\|unmute <source\|domain\|keyword> <value>` | Add or remove a mute rule in SQLite. Save it with `feed export-config`. Unmuting a rule that does not exist exits `2`. |
-| `muster plan`, `sync`, `daemon`, `auth` | Not available in this build yet. They exit `1` with a hint. |
+| `muster plan [--day DATE \| --week] [--apply]` | Run the deterministic planner (see `docs/planner.md`) and print the proposal: a table of blocks (time, task, estimate, workspace, flags such as `off-peak` or `⚠ past due`), the **Unplaced** list with reasons, and focus-cap usage. Default is today from the next 5-minute mark; `--day` takes `YYYY-MM-DD`, `today` or `tomorrow`; `--week` plans the current Monday–Sunday week day by day. `--apply` writes every block in one audited batch. With no candidates it prints `Nothing to plan` and exits `0`. An invalid or past date exits `1`. `--json` returns `mode`, `span`, `blocks` and `unplaced` (each with `id`, `ulid`, `title`, `workspace`; blocks add `start`/`end`, `start_local`/`end_local`, `duration_min` and flags; unplaced add `reason` and `reason_code`), `load`, `applied`, `written`, `outbox_enqueued` and `undo_batch_id`. `--ai` is not available yet (exit `1`). |
+| `muster sync`, `daemon`, `auth` | Not available in this build yet. They exit `1` with a hint. |
 
 `--json` and `--no-color` are global flags and work with every command.
 

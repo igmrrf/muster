@@ -10,6 +10,7 @@ pub mod focus;
 pub mod home;
 pub mod onboarding;
 pub mod overlays;
+pub mod proposal;
 pub mod rail;
 pub mod recurrence;
 pub mod screens;

@@ -433,6 +433,8 @@ pub struct Model {
 
     /// Feeds reader and Home news widget state (ticket 14).
     pub feeds: crate::feeds::FeedsUiState,
+    /// Planner Proposal mode state (ticket 21).
+    pub planner: crate::planner_ui::PlannerUi,
 }
 
 impl Model {
@@ -502,6 +504,7 @@ impl Model {
             calendar: crate::calendar_state::CalendarUi::default(),
             home: crate::home::HomeUiState::default(),
             feeds: crate::feeds::FeedsUiState::default(),
+            planner: crate::planner_ui::PlannerUi::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -1117,6 +1120,11 @@ impl Model {
         if !matches!(self.overlay, Overlay::None) {
             self.pending_prefix = None;
             return self.handle_overlay_key(key, now);
+        }
+
+        // Planner Proposal mode is modal (ticket 21).
+        if let Some(cmds) = self.proposal_pre_key(key, now) {
+            return cmds;
         }
 
         // Layout Editor modal and Settings screen keys (ticket 12).

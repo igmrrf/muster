@@ -191,8 +191,8 @@ cursor. See [calendar.md](calendar.md) for details.
 | `[` / `]` | Previous / next day |
 | `T` | Jump to today |
 | `gd` | Jump to date (`YYYY-MM-DD`, `today`, `tomorrow`, `+3d`, …) |
-| `S` | Schedule selected task at the next free slot (task pane; undo with `u`) |
-| `P` | Run deterministic planner (arrives with the planner, ticket 21) |
+| `S` | Schedule selected task at the next free slot today (task pane; work hours, buffers, `now`; bypasses the focus cap; undo with `u`) |
+| `P` | Run the deterministic planner for the viewed day and open Proposal mode (see [planner.md](planner.md)) |
 | `j` / `k` (`↓` / `↑`) | *timeline* — move the cursor by 30-minute rows |
 | `h` / `l` (`←` / `→`) | *timeline* — cycle between overlapping blocks under the cursor |
 | `a` | *timeline* — new event at the cursor slot (`t:` prefix creates a time-blocked task) |
@@ -215,8 +215,8 @@ cursor. See [calendar.md](calendar.md) for details.
 | `m` | Move time block (`hjkl` in 15-min / 1-day steps, `enter` save, `esc` cancel) |
 | `+` / `-` | Resize time block by 15 minutes |
 | `o` | Open link / join call (`http`/`https` only) |
-| `P` | Run deterministic planner |
-| `u` / `ctrl-r` | Undo / redo the last create, move, or resize |
+| `P` | Run the deterministic planner for the current period (3-day view: those 3 days; other views: the week) |
+| `u` / `ctrl-r` | Undo / redo the last create, move, resize, or accepted proposal |
 
 **Mouse** (Today and Calendar): click selects a block or slot (clicking the selected Month/Year
 cell drills in), drag a block to move it in 15-minute steps (drag its last row to resize), and the
@@ -286,13 +286,18 @@ content columns the focused pane fills the screen under a one-line source strip.
 
 ### Proposal Mode (`[proposal]`, modal)
 
+`P` on Today or Calendar opens Proposal mode: ghost blocks (`▒`) on the timeline next to events
+(`▇`) and existing blocks (`░`), plus the **Unplaced (N)** drawer with one-line reasons and the
+focus-cap usage. Nothing is written until `enter`. See [planner.md](planner.md).
+
 | Key | Action |
 |-----|--------|
-| `enter` | Accept all proposed blocks |
-| `x` | Reject selected ghost block |
-| `r` | AI re-roll proposal |
-| `w` | Toggle Day ↔ Week |
-| `esc` | Cancel proposal |
+| `j` / `k` (`↓` / `↑`) | Select the next / previous ghost block (fixed keys) |
+| `enter` | Accept all proposed blocks: one SQLite batch, so a single `u` removes them all |
+| `x` | Reject selected ghost block (the task stays out when you toggle with `w`) |
+| `r` | AI re-roll proposal (needs AI support, ticket 24; shows a note and keeps the proposal) |
+| `w` | Toggle Day ↔ Week (week = Monday–Sunday, planned day by day from today) |
+| `esc` | Cancel proposal (writes nothing) |
 
 ### Inbox Triage (`[triage]`, modal via `T` on Inbox)
 
