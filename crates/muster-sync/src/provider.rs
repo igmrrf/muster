@@ -1,0 +1,239 @@
+//! The shared [`Provider`] trait every external work integration implements (SPEC §9), plus the
+//! value types exchanged with the sync engine.
+
+use std::time::Duration;
+
+use async_trait::async_trait;
+use jiff::Timestamp;
+use muster_core::{Priority, TaskStatus};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use thiserror::Error;
+
+/// Provider identifier (`"github"`, `"linear"`, `"atlassian"`, `"google"`, `"fixture"`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ProviderId(pub String);
+
+impl ProviderId {
+    /// Borrow the identifier.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for ProviderId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Opaque incremental-pull cursor (sync token, `updatedAt` watermark, page token...).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cursor(pub String);
+
+/// One remote work item as seen by a pull.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RemoteItem {
+    /// Stable remote id (node id / UUID), the dedupe key with the account.
+    pub remote_id: String,
+    /// Human key (`acme/web#42`, `ENG-123`).
+    pub key: Option<String>,
+    /// Remote-owned title.
+    pub title: String,
+    /// Remote-owned body / description.
+    pub body: String,
+    /// Web URL.
+    pub url: Option<String>,
+    /// Raw remote status name (stored in `external_ref.remote_status`).
+    pub remote_status: String,
+    /// Remote status mapped to a local status by the provider's status map.
+    pub mapped_status: TaskStatus,
+    /// Shared: remote priority.
+    pub priority: Option<Priority>,
+    /// Shared: remote due date / milestone.
+    pub due_at: Option<Timestamp>,
+    /// Shared (additive): remote labels → local tags.
+    pub labels: Vec<String>,
+    /// Routing scope matched against workspace rules (`acme/web`, `ENG`, `site/PROJ`).
+    pub scope: String,
+    /// Still assigned to the authenticated user (reassignment away is detected on reconcile).
+    pub assigned_to_me: bool,
+    /// Concurrency token (calendar `etag`) when the provider has one.
+    pub etag: Option<String>,
+}
+
+/// Result of [`Provider::pull`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PullResult {
+    /// Items changed since the cursor (a full listing when the pull had no cursor).
+    pub items: Vec<RemoteItem>,
+    /// Cursor for the next incremental pull.
+    pub cursor: Option<Cursor>,
+}
+
+/// Kind of a queued local change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChangeKind {
+    /// Status change (coalescible).
+    Status { from: TaskStatus, to: TaskStatus },
+    /// Explicit comment (never coalesced).
+    Comment { body: String },
+    /// Worklog push (never coalesced).
+    Worklog {
+        seconds: u64,
+        started_at: Option<Timestamp>,
+    },
+    /// Any other provider-specific operation (`upsert_time_block`, ...).
+    Other { operation: String },
+}
+
+/// A queued local change handed to [`Provider::push`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LocalChange {
+    /// Outbox row id (idempotency key).
+    pub outbox_id: String,
+    /// Local entity id (task id).
+    pub entity_id: String,
+    /// Remote id of the linked item, when known.
+    pub remote_id: Option<String>,
+    pub kind: ChangeKind,
+    /// Override a remote precondition (`Keep Local` after a conflict).
+    pub force: bool,
+    /// Raw outbox payload (provider-specific fields).
+    pub payload: Value,
+}
+
+/// Provider acknowledgement of a push.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteAck {
+    pub remote_id: Option<String>,
+    pub etag: Option<String>,
+}
+
+/// What [`Provider::push`] supports.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Capabilities {
+    pub status: bool,
+    pub comments: bool,
+    pub worklogs: bool,
+    pub time_blocks: bool,
+}
+
+/// Typed provider failure; the retry policy classifies these (see [`crate::retry`]).
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ProviderError {
+    /// Non-success HTTP status with the rate-limit hints the response carried.
+    #[error("HTTP {status}: {message}")]
+    Http {
+        status: u16,
+        message: String,
+        /// Parsed `Retry-After` (seconds form or HTTP date).
+        retry_after: Option<Duration>,
+        /// Parsed `X-RateLimit-Reset` (epoch seconds).
+        rate_limit_reset: Option<Timestamp>,
+    },
+    /// Transport failure (DNS, connect, timeout, reset).
+    #[error("network error: {0}")]
+    Network(String),
+    /// No credential for the account in the secret store.
+    #[error("no credential stored for `{key}` (service \"muster\")")]
+    MissingCredential { key: String },
+    /// The provider cannot perform this change (unsupported op, bad payload).
+    #[error("unsupported change: {0}")]
+    Unsupported(String),
+    /// The provider answered with something we cannot parse.
+    #[error("invalid response: {0}")]
+    InvalidResponse(String),
+}
+
+/// One configured account of one provider (SPEC §9 `Provider` trait).
+#[async_trait]
+pub trait Provider: Send + Sync {
+    /// Provider identifier.
+    fn id(&self) -> ProviderId;
+    /// Account id within the provider.
+    fn account_id(&self) -> &str;
+    /// Items changed since `since` (`None` = full listing, used by the full reconcile).
+    async fn pull(&self, since: Option<Cursor>) -> Result<PullResult, ProviderError>;
+    /// Push one local change (status / comment / worklog).
+    async fn push(&self, change: &LocalChange) -> Result<RemoteAck, ProviderError>;
+    /// What `push` supports.
+    fn capabilities(&self) -> Capabilities;
+}
+
+/// Parse an HTTP `Retry-After` header (delta-seconds or IMF-fixdate) relative to `now`.
+#[must_use]
+pub fn parse_retry_after(raw: &str, now: Timestamp) -> Option<Duration> {
+    let raw = raw.trim();
+    if let Ok(secs) = raw.parse::<u64>() {
+        return Some(Duration::from_secs(secs));
+    }
+    let parsed = jiff::fmt::rfc2822::parse(raw).ok()?.timestamp();
+    let delta = parsed.as_second() - now.as_second();
+    Some(Duration::from_secs(
+        u64::try_from(delta.max(0)).unwrap_or(0),
+    ))
+}
+
+/// Parse `X-RateLimit-Reset` (epoch seconds).
+#[must_use]
+pub fn parse_rate_limit_reset(raw: &str) -> Option<Timestamp> {
+    raw.trim()
+        .parse::<i64>()
+        .ok()
+        .and_then(|s| Timestamp::from_second(s).ok())
+}
+
+/// Replace every occurrence of `secret` in `text` with `[REDACTED]` (error bodies may echo
+/// request headers); also truncates to 300 characters.
+#[must_use]
+pub fn scrub(text: &str, secret: Option<&muster_core::SecretString>) -> String {
+    let mut out = text.to_owned();
+    if let Some(s) = secret
+        && !s.is_empty()
+    {
+        out = out.replace(s.expose(), muster_core::secret::REDACTED);
+    }
+    if out.chars().count() > 300 {
+        out = out.chars().take(300).collect::<String>() + "...";
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retry_after_forms() {
+        let now = Timestamp::from_second(1_800_000_000).unwrap();
+        assert_eq!(
+            parse_retry_after("120", now),
+            Some(Duration::from_secs(120))
+        );
+        let date = "Fri, 15 Jan 2027 08:00:30 +0000";
+        let at = jiff::fmt::rfc2822::parse(date).unwrap().timestamp();
+        let d = parse_retry_after(
+            date,
+            at.checked_sub(jiff::SignedDuration::from_secs(30)).unwrap(),
+        );
+        assert_eq!(d, Some(Duration::from_secs(30)));
+        assert_eq!(parse_retry_after("soon", now), None);
+        assert_eq!(
+            parse_rate_limit_reset("1800000060"),
+            Some(Timestamp::from_second(1_800_000_060).unwrap())
+        );
+    }
+
+    #[test]
+    fn scrub_removes_secret_and_truncates() {
+        let s = muster_core::SecretString::new("tok-abc-123");
+        let out = scrub("bad token tok-abc-123 in header", Some(&s));
+        assert!(!out.contains("tok-abc-123"));
+        assert!(out.contains("[REDACTED]"));
+        assert_eq!(scrub(&"x".repeat(400), None).chars().count(), 303);
+    }
+}

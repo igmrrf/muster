@@ -8,14 +8,31 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Async external work and calendar sync adapters for Muster"
 
+[features]
+# Local `fixture` provider + sandbox file secret store for tests and runtime checks.
+# Never enabled in release builds.
+dev-fixtures = []
+
 [dependencies]
+async-trait.workspace = true
+jiff.workspace = true
 muster-core.workspace = true
+muster-store.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring-core.workspace = true
+apple-native-keyring-store.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+tempfile.workspace = true
+wiremock.workspace = true
 
 [lints]
 workspace = true

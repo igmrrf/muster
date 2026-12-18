@@ -27,6 +27,7 @@ pub mod quick_add;
 pub mod recurrence_ui;
 pub mod runtime;
 pub mod shell_setup;
+pub mod sync_ui;
 pub mod task_views;
 pub mod tasks_state;
 pub mod theme;

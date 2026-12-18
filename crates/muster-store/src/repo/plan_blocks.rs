@@ -45,6 +45,9 @@ pub struct ApplyReport {
 pub struct OutboxRow {
     pub id: String,
     pub provider: String,
+    /// Account within the provider (`None` = the provider's default account; ticket 16).
+    #[serde(default)]
+    pub account_id: Option<String>,
     pub entity_type: String,
     pub entity_id: String,
     pub operation: String,
@@ -101,6 +104,7 @@ impl PlanBlocksRepo {
                 let row = OutboxRow {
                     id: Ulid::generate().to_string(),
                     provider: "google".to_owned(),
+                    account_id: None,
                     entity_type: "task".to_owned(),
                     entity_id: task.id.to_string(),
                     operation: OUTBOX_OP_TIME_BLOCK.to_owned(),
@@ -158,8 +162,8 @@ fn google_calendar_for(
 pub(crate) fn insert_outbox_raw(conn: &Connection, row: &OutboxRow) -> Result<(), StoreError> {
     conn.execute(
         "INSERT INTO sync_outbox (id, provider, entity_type, entity_id, operation, payload_json,
-                                  status, attempts, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', 0, ?7, ?7);",
+                                  status, attempts, created_at, updated_at, account_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', 0, ?7, ?7, ?8);",
         params![
             row.id,
             row.provider,
@@ -167,7 +171,8 @@ pub(crate) fn insert_outbox_raw(conn: &Connection, row: &OutboxRow) -> Result<()
             row.entity_id,
             row.operation,
             row.payload_json,
-            row.created_at
+            row.created_at,
+            row.account_id
         ],
     )?;
     Ok(())

@@ -142,13 +142,13 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             full,
             status,
         } => {
-            if daemon::connected(&paths) {
-                ok(daemon::delegate_sync(&paths, provider, full, status)?)
+            let connected = daemon::connected(&paths);
+            if status {
+                ok(crate::sync::status(&paths, connected)?)
+            } else if connected {
+                daemon::delegate_sync(&paths, provider, full)
             } else {
-                Err(not_available(
-                    "sync",
-                    "provider sync ships in a later release (with `muster daemon` running, sync is delegated to it)",
-                ))
+                crate::sync::run_inline(&paths, provider, full, &muster_sync::default_store())
             }
         }
         Commands::Daemon { action } => run_daemon(&paths, action.unwrap_or(DaemonAction::Status)),
@@ -156,9 +156,12 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             action: Some(FeedAction::Refresh { source, due }),
             ..
         } if daemon::connected(&paths) => ok(daemon::delegate_refresh(&paths, source, due)?),
-        Commands::Auth { .. } => Err(not_available(
-            "auth",
-            "integration auth ships in a later release",
+        Commands::Auth { provider, .. } if provider.as_deref().is_none_or(|p| p == "status") => ok(
+            crate::sync::auth_status(&paths, &muster_sync::default_store())?,
+        ),
+        Commands::Auth { provider, .. } => Err(not_available(
+            &format!("auth {}", provider.unwrap_or_default()),
+            "provider sign-in ships with each integration; inspect credentials with `muster auth status`",
         )),
         Commands::Add { ai: true, .. } => Err(CliError::user(
             "AI parsing (--ai) is not available in this build",

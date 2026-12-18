@@ -111,6 +111,7 @@ fn rich_fixture(preset: UiPreset, theme: &str, icons: IconSet) -> Model {
     t1.description = "# Goal\n- Exponential backoff\n- Dead-letter queue".to_owned();
     t1.external_ref = Some(ExternalRef {
         provider: "github".to_owned(),
+        account_id: None,
         id: "acme/api#482".to_owned(),
         url: Some("https://github.com/acme/api/pull/482".to_owned()),
         synced_at: None,

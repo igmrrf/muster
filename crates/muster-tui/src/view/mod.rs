@@ -15,6 +15,7 @@ pub mod rail;
 pub mod recurrence;
 pub mod screens;
 pub mod settings;
+pub mod sync_panel;
 pub mod timeline;
 pub mod today;
 pub mod tree;
@@ -200,6 +201,13 @@ pub fn status_bar_line(model: &Model) -> Line<'static> {
         format!("{} inbox", model.inbox_count()),
         model.theme.muted_style(),
     ));
+
+    // Sync pill: silent when healthy (ticket 16).
+    let pill = sync_panel::pill_spans(model);
+    if !pill.is_empty() {
+        spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
+        spans.extend(pill);
+    }
 
     if model.scramble {
         spans.push(Span::styled(sep.clone(), model.theme.muted_style()));

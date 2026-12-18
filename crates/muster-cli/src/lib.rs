@@ -17,6 +17,7 @@ pub mod launch;
 pub mod output;
 pub mod plan;
 pub mod summary;
+pub mod sync;
 pub mod tasks;
 
 use clap::{ArgGroup, CommandFactory, Parser, Subcommand, ValueEnum};
@@ -197,14 +198,17 @@ pub enum Commands {
         action: Option<FeedAction>,
     },
 
-    /// Force external provider sync or inspect sync health (delegated to `muster daemon` when it is running; inline provider sync is not available in this build).
+    /// Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to `muster daemon` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network) or an outbox op failed.
+    #[command(
+        after_help = "--status reads the persisted health from SQLite without touching the network: per-account last sync, rate-limit countdown, auth health, open conflicts (resolve with Keep Local / Keep Remote in Settings > Sync) and pending/failed outbox ops. Accounts are configured under [integrations.<provider>.accounts.<id>] in config.toml; tokens live in the macOS Keychain (service \"muster\", key <provider>_<id>_token), never in config or SQLite. See docs/sync.md."
+    )]
     Sync {
-        /// Optional provider name.
+        /// Only this provider (`github`) or account (`github/work`).
         provider: Option<String>,
-        /// Perform a full reconciliation.
+        /// Force a full reconcile (also detects items removed or reassigned remotely).
         #[arg(long)]
         full: bool,
-        /// Inspect sync and outbox status.
+        /// Inspect accounts, conflicts and outbox ops (read-only, no network).
         #[arg(long)]
         status: bool,
     },
@@ -219,10 +223,12 @@ pub enum Commands {
         action: Option<DaemonAction>,
     },
 
-    /// Configure or inspect integration and AI credentials. Not available in this build.
+    /// Inspect integration credentials: `muster auth status` (the default) lists configured accounts, whether a token exists in the macOS Keychain (never its value) and the last auth state. Provider sign-in (`muster auth github`, ...) ships with each integration.
     Auth {
-        /// Provider name or `status`.
+        /// `status` (default) or a provider name.
         provider: Option<String>,
+        /// Account id for a provider sign-in.
+        account: Option<String>,
     },
 
     /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted).

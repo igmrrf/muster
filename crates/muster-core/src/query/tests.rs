@@ -122,6 +122,7 @@ impl Fixture {
 fn ext_ref(provider: &str) -> ExternalRef {
     ExternalRef {
         provider: provider.to_owned(),
+        account_id: None,
         id: "org/repo#1".to_owned(),
         url: None,
         synced_at: None,

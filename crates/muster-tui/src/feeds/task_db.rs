@@ -53,6 +53,7 @@ pub fn create_reading_task(store: &mut Store, req: ReadingTaskRequest) -> Result
         input.tags = vec![tag.id];
         input.external_ref = Some(ExternalRef {
             provider: "feed".to_owned(),
+            account_id: None,
             id: req.url.clone(),
             url: Some(req.url.clone()),
             synced_at: None,

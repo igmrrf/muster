@@ -415,6 +415,8 @@ pub struct Model {
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
     pub sync_status: String,
+    /// Sync pill, toast tracker and Settings → Sync panel state (ticket 16).
+    pub sync: crate::sync_ui::SyncUiState,
     /// Focus mode, time tracking, and reminder polling state (ticket 10).
     pub time: crate::focus::TimeUiState,
 
@@ -498,6 +500,7 @@ impl Model {
             running_timer: None,
             data_version: 0,
             sync_status: "local".to_owned(),
+            sync: crate::sync_ui::SyncUiState::default(),
             time: crate::focus::TimeUiState::default(),
             toasts: Vec::new(),
             next_toast_id: 1,
@@ -992,6 +995,7 @@ impl Model {
         }
 
         cmds.extend(self.time_tick(now));
+        self.sync_tick();
         cmds.extend(self.home_tick(now));
         cmds.extend(self.feeds_tick(now));
         cmds
@@ -999,6 +1003,14 @@ impl Model {
 
     fn handle_db(&mut self, resp: DbResponse, now: Instant) -> Vec<EffectCmd> {
         match resp {
+            DbResponse::SyncPanel {
+                snapshot,
+                message,
+                flush,
+            } => {
+                self.apply_snapshot(snapshot);
+                self.sync_panel_applied(message, flush, now)
+            }
             DbResponse::SnapshotLoaded(snap) => {
                 self.apply_snapshot(snap);
                 self.reattach_after_launch(now);
@@ -1115,6 +1127,7 @@ impl Model {
         self.apply_time_snapshot(snap.focus_session, snap.tracked_secs);
         self.data_version = snap.data_version;
         self.calendar.data = snap.calendar;
+        self.apply_sync_health(snap.sync);
         self.after_snapshot(snap.saved_views);
 
         let max_idx = self.cursor_len().saturating_sub(1);
@@ -1453,6 +1466,10 @@ impl Model {
                 ];
                 // Forward manual refreshes to a connected daemon (ticket 15).
                 cmds.extend(self.daemon_refresh_effects(now));
+                // `R` also syncs integrations now (immediate outbox flush; ticket 16).
+                if action == Action::RefreshNow {
+                    cmds.push(self.request_sync(false));
+                }
                 cmds
             }
             Action::Undo => {

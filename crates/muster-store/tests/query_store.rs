@@ -236,6 +236,7 @@ impl Fx {
 fn ext(provider: &str, assigned: bool) -> ExternalRef {
     ExternalRef {
         provider: provider.to_owned(),
+        account_id: None,
         id: "org/repo#7".to_owned(),
         url: Some("https://example.invalid/item/7".to_owned()),
         synced_at: None,

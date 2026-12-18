@@ -8,6 +8,10 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Shared runtime services, config loader/watcher, rotating file logging, background scheduler, NDJSON socket IPC and flock leases for Muster"
 
+[features]
+# Forwarded to muster-sync: local `fixture` provider + sandbox file secret store (never in releases).
+dev-fixtures = ["muster-sync/dev-fixtures"]
+
 [dependencies]
 jiff.workspace = true
 muster-ai.workspace = true
@@ -27,6 +31,8 @@ tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+wiremock.workspace = true
+muster-sync = { workspace = true, features = ["dev-fixtures"] }
 tempfile.workspace = true
 
 [lints]

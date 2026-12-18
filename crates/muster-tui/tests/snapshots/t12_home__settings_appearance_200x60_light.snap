@@ -5,7 +5,7 @@ expression: "render(&m, w, h)"
  Muster  [rail]           │ Settings                                                                                                                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Settings                                                                                                                                                                    
- 2 Today                  │ Appearance   Workspaces   Home layout    h/l or [ ] switch tab                                                                                                              
+ 2 Today                  │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab                                                                                                       
  3 Inbox (2)              │                                                                                                                                                                             
  4 Tasks                  │ UI preset    [rail]  rail / bento / cockpit                                                                                                                                 
  5 Calendar               │ Theme        [light]  dusk, light, catppuccin, tokyo-night, ...                                                                                                             

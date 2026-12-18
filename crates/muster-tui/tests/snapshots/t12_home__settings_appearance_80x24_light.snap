@@ -5,7 +5,7 @@ expression: "render(&m, w, h)"
  M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout    h/l or [ ] switch tab           
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab    
  3 ◇ │                                                                          
  4 ☑ │ UI preset    [rail]  rail / bento / cockpit                              
  5 ▦ │ Theme        [light]  dusk, light, catppuccin, tokyo-night, ...          

@@ -49,6 +49,8 @@ pub struct StoreSnapshot {
     pub saved_views: Vec<SavedView>,
     /// Events and recent time entries for Today / Calendar (§6.3, §8.1).
     pub calendar: CalendarData,
+    /// Sync accounts, open outbox ops and conflicts (status pill, Settings → Sync; ticket 16).
+    pub sync: muster_store::SyncHealth,
 }
 
 /// Kind of time block created with `a` at the cursor slot (§8.1).
@@ -213,6 +215,8 @@ pub enum DbRequest {
         summary: String,
         urgency_config: UrgencyConfig,
     },
+    /// Settings → Sync panel action: retry / retry all / discard / resolve (ticket 16).
+    Sync(crate::sync_ui::SyncPanelOp),
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -254,6 +258,12 @@ pub enum DbResponse {
     SearchResults {
         seq: u64,
         hits: Vec<SearchHit>,
+    },
+    /// A Settings → Sync action was persisted (`flush` = ask for an immediate sync).
+    SyncPanel {
+        snapshot: StoreSnapshot,
+        message: String,
+        flush: bool,
     },
     Error(String),
 }
@@ -498,6 +508,10 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
         ),
         DbRequest::Time(req) => Some(
             crate::time_db::handle_time_request(store, req)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::Sync(op) => Some(
+            crate::sync_ui::handle_sync_op(store, op)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
         DbRequest::Workspace(op) => Some(
@@ -1277,6 +1291,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     };
     let data_version = store.data_version()?;
     let saved_views = SavedViewsRepo::list(conn)?;
+    let sync = muster_store::SyncRepo::health(conn)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -1292,6 +1307,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         data_version,
         saved_views,
         calendar,
+        sync,
     })
 }
 

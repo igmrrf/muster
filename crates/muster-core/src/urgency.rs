@@ -261,6 +261,7 @@ mod tests {
         task.depends_on = vec![dep_id]; // is_blocked => -5.0
         task.external_ref = Some(ExternalRef {
             provider: "github".to_owned(),
+            account_id: None,
             id: "org/repo#1".to_owned(),
             url: None,
             synced_at: None,
@@ -372,6 +373,7 @@ mod tests {
             if external_assigned {
                 task.external_ref = Some(ExternalRef {
                     provider: "linear".to_owned(),
+                    account_id: None,
                     id: "ENG-1".to_owned(),
                     url: None,
                     synced_at: None,

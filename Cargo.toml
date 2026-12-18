@@ -48,6 +48,9 @@ octocrab = "0.55.5"
 tui-textarea-2 = "0.14.1"
 tui-big-text = "0.8.10"
 notify-rust = "4.19.0"
+# Credentials (ticket 16): macOS Keychain via keyring-core + the Apple native store (SPEC §13.2).
+keyring-core = { version = "1.1.0", default-features = false }
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 
 # Core utilities, serialization, CLI, logging & file watching
 serde = { version = "1.0.230", features = ["derive"] }

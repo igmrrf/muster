@@ -102,8 +102,9 @@ existing one:
 | `muster daemon start [--launchd]` | Run the daemon in the foreground until `SIGTERM` / `SIGINT` or `muster daemon stop`. A second `start` exits `1` ("already running"). `--launchd` is what the LaunchAgent runs: "already running" and permanent startup errors (invalid config, socket path too long) are logged and exit `0`, so launchd does not respawn the agent in a loop. See [daemon.md](daemon.md). |
 | `muster daemon stop` | Ask the running daemon to shut down; waits until `muster.sock` and `daemon.lock` are gone. Exits `0` (also when no daemon runs). |
 | `muster daemon install [--no-load]` / `uninstall [--no-unload]` | Write (and load with `launchctl bootstrap`) the `dev.muster.daemon` LaunchAgent, plus `dev.muster.tui` when `[launch] autostart_tui = true`; or unload and delete them. |
-| `muster sync [provider] [--full] [--status]` | With the daemon running, delegated to it (no integrations exist yet, so it reports `no integrations configured`). Without the daemon, not available in this build (exit `1`). |
-| `muster auth` | Not available in this build yet. It exits `1` with a hint. |
+| `muster sync [provider] [--full] [--status]` | Pull every configured account (or only `provider` / `provider/account`) and flush the outbox immediately. Delegated to `muster daemon` over IPC when it runs, otherwise run inline. `--full` forces a full reconcile (items removed or reassigned remotely are cancelled with a note). Exit `3` when an account ends rate-limited, auth expired / missing or with a network error, or an op failed; exit `2` for an unknown provider. See [`docs/sync.md`](sync.md). |
+| `muster sync --status` | Read-only health from SQLite, no network: per account the auth state, last sync, rate-limit countdown and last error; then the outbox (pending / in flight / failed ops with attempts, next retry, last error) and open conflicts. Works with or without the daemon. |
+| `muster auth status` (or bare `muster auth`) | Configured accounts with the secret-store key (`<provider>_<id>_token`), whether a credential is present (never its value) and the last auth state. Provider sign-in (`muster auth github ...`) ships with each integration and exits `1` for now. |
 
 Write commands (`add`, `done`, `start`, `stop`, `edit`, `plan --apply`, and the feed commands that change SQLite) send
 a best-effort `notify_changed` to a running daemon so open TUIs refresh at once. Without a daemon this
@@ -146,6 +147,10 @@ Doctor never creates or modifies anything:
   `set ([REDACTED])` or `not set`.
 - It does not run `gh auth status`, which makes network calls. Instead it checks that the `gh`
   binary and its hosts file exist, without reading the file.
+- Secrets: it reports the secret store (the macOS Keychain, service `"muster"`) and, for every
+  configured integration account, whether its credential exists (value never printed) and the
+  last auth state (`fail` when the provider answered 401/403, `warn` when the credential is
+  missing).
 
 Doctor exits `1` only when a check fails, such as an invalid TOML file or a schema newer than the
 binary. Warnings, such as a missing alias, still exit `0`.
@@ -162,3 +167,4 @@ binary. Warnings, such as a missing alias, still exit `0`.
 | `MUSTER_LAUNCH_AGENTS_DIR` | `muster daemon install` / `uninstall` target directory (default `~/Library/LaunchAgents`) |
 | `MUSTER_LAUNCHCTL` | Program run instead of `/bin/launchctl` by `muster daemon install` / `uninstall` |
 | `TZ` | Local day boundaries for `today`, `cal` and `summary` |
+| `MUSTER_SECRET_STORE` | Development builds only (`--features dev-fixtures`): `file:<path>` (sandbox JSON file), `memory` or `keychain`. Release builds ignore it and always use the macOS Keychain. |

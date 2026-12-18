@@ -12,6 +12,7 @@ pub mod projects;
 pub mod saved_views;
 pub mod scheduler_runs;
 pub mod series;
+pub mod sync;
 pub mod tags;
 pub mod tasks;
 pub mod time_blocks;

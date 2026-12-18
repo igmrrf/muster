@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t16_sync_snapshots.rs
+expression: out
+---
+ M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Settings                                                                 
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab    
+ 3 ◇ │                                                                          
+ 4 ☑ │ Accounts (2)                                                             
+ 5 ▦ │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m              
+ 6 ▤ │ ● fixture/beta  auth expired  last sync 2m ago                           
+ 7 ◈ │ Outbox: 2 pending, 0 in flight, 1 failed   Conflicts: 1                  
+ , ⚙ │                                                                          
+     │ Inspect (enter/esc closes)                                               
+     │ op         01OPPENDING000000000000001                                    
+     │ account    fixture/alpha                                                 
+     │ operation  status                                                        
+     │ task       #1 Fix login redirect                                         
+     │ status     pending                                                       
+     │ attempts   2 (1 of 5 automatic retries used)                             
+     │ next retry 2026-12-15T09:12:25Z                                          
+     │ created    2026-12-15T09:07:00Z                                          
+     │ last error HTTP 500: boom (retry 1/5)                                    
+     │ payload    {"from":"todo","remote_id":"r1","to":"done"}                  
+     │ r retry  R retry all  d discard  enter inspect  1 local  2 remote        
+     │──────────────────────────────────────────────────────────────────────────
+     │2 open · 2 inbox · 🔑  fixture auth expired      ctrl-k cmd  ? help  q quit

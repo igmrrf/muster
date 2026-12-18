@@ -342,37 +342,16 @@ pub fn notify_changed(paths: &MusterPaths) {
     let _ = ipc::notify_changed_best_effort(&paths.socket_file(), "cli");
 }
 
-/// `muster sync` delegated to the daemon.
+/// `muster sync` delegated to the daemon (exit `3` when an account ends in an error state).
 pub fn delegate_sync(
     paths: &MusterPaths,
     provider: Option<String>,
     full: bool,
-    status_only: bool,
-) -> Result<Output, CliError> {
+) -> Result<(Output, u8), CliError> {
     let sock = paths.socket_file();
-    if status_only {
-        let s = ipc::request_once(&sock, Request::Status, ipc::SHORT_TIMEOUT).map_err(ipc_error)?;
-        let msg = s["integrations"]["message"]
-            .as_str()
-            .unwrap_or("?")
-            .to_owned();
-        let job = &s["jobs"]["sync"];
-        let mut lines = vec![format!("sync (via daemon pid {}): {msg}", s["pid"])];
-        if let Some(last) = job["last_run_at"].as_str() {
-            lines.push(format!("last run {last}"));
-        }
-        return Ok(Output::new(
-            lines.join("\n"),
-            json!({ "via": "daemon", "integrations": s["integrations"], "job": job }),
-        ));
-    }
     let data = ipc::request_once(&sock, Request::Sync { provider, full }, SYNC_TIMEOUT)
         .map_err(ipc_error)?;
-    let msg = data["message"].as_str().unwrap_or("").to_owned();
-    Ok(Output::new(
-        format!("sync (via daemon): {msg}"),
-        json!({ "via": "daemon", "integrations": data["integrations"], "message": msg }),
-    ))
+    Ok(crate::sync::delegated_output(&data))
 }
 
 /// `muster feed refresh` delegated to the daemon.

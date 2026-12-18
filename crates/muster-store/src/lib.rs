@@ -47,6 +47,11 @@ pub use repo::scheduler_runs::{RunOutcome, SchedulerRun, SchedulerRunsRepo};
 pub use repo::series::{
     ENTITY_SERIES, InstanceOutcome, SeriesEditScope, SeriesRepo, SeriesTemplate, StoredSeries,
 };
+pub use repo::sync::{
+    AccountSettings, AuthState, HEALTH_OPS_LIMIT, NewConflict, NewOutboxOp, OP_COMMENT, OP_STATUS,
+    OP_WORKLOG, OutboxOp, OutboxStatus, Resolution, SyncAccount, SyncConflict, SyncHealth,
+    SyncRepo,
+};
 pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
 pub use repo::time_blocks::{LOCAL_CALENDAR_ID, NewLocalEvent, TimeBlocksRepo};

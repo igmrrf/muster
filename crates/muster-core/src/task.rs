@@ -101,6 +101,10 @@ pub enum Energy {
 pub struct ExternalRef {
     /// Provider identifier (`"github"`, `"linear"`, `"jira"`, etc.).
     pub provider: String,
+    /// Configured account id within the provider (`[integrations.<provider>.accounts.<id>]`);
+    /// `None` for refs created before multi-account sync (treated as the default account).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
     /// Remote item identifier (e.g. `"owner/repo#42"`, `"ENG-123"`).
     pub id: String,
     /// Optional web URL for opening the item in a browser.
