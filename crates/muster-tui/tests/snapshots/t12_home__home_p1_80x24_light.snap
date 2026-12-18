@@ -21,8 +21,8 @@ expression: "render(&m, w, h)"
      │──────────────────────────────────────────────────────────────────────────
      │ Next up 4 in Next up · top: Ship webhook retry backoff                   
      │──────────────────────────────────────────────────────────────────────────
-     │ GitHub Trending waiting for the feeds engine                             
+     │ GitHub Trending loading cached items...                                  
      │──────────────────────────────────────────────────────────────────────────
-     │ Feed waiting for the feeds engine                                        
+     │ Feed loading cached items...                                             
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit

@@ -21,8 +21,8 @@ expression: "render(&m, w, h)"
      │ Next up ───────────────────────────────────────    09:30 ● Standup       
      │                                                                          
      │ GitHub Trending ───────────────────  Feed ───────────────────────────────
-     │ No items yet - news widgets fill in  No items yet - news widgets fill in 
-     │ once the feeds engine is set up.     once the feeds engine is set up.    
+     │ Loading cached items...              Loading cached items...             
+     │                                                                          
      │ j/k preview preset  enter apply  e open layout editor                    
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit

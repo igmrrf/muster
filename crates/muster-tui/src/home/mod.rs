@@ -396,12 +396,12 @@ impl Model {
                 cmds.extend(self.home_tick(now));
                 cmds
             }
-            // No Home widget yields linkable items until the feeds widgets land: `a` adds a task.
+            // News widgets handle `o` / `s` / `a` in `feeds_action`; elsewhere `a` adds a task.
             Action::ItemToTask => return Some(self.execute_action(Action::QuickAdd, now)),
             Action::SaveReadLater | Action::OpenExternalUrl => {
                 self.push_toast(
                     ToastLevel::Info,
-                    "No linked item in this widget (news widgets arrive with Feeds)",
+                    "No linked item in this widget (focus a news widget)",
                     now,
                 );
                 Vec::new()

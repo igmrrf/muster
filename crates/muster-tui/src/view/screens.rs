@@ -25,14 +25,7 @@ pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp
         Screen::Tasks => render_tasks(frame, model, area, bp),
         Screen::Projects => render_projects(frame, model, area),
         Screen::Calendar => super::calendar::render_calendar(frame, model, area, bp),
-        Screen::Feeds => render_placeholder(
-            frame,
-            model,
-            area,
-            "Feeds",
-            "Feed reader and read-later queue arrive in Ticket 14.",
-            "o open  s save  a turn into task  m mute  r refresh",
-        ),
+        Screen::Feeds => super::feeds::render_feeds(frame, model, area, bp),
         Screen::Review => render_placeholder(
             frame,
             model,

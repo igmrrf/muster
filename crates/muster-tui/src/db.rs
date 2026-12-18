@@ -174,6 +174,8 @@ pub enum DbRequest {
     Time(crate::time_db::TimeRequest),
     /// Settings → Workspaces CRUD (ticket 12).
     Workspace(crate::home::workspace_db::WorkspaceOp),
+    /// `a` on a feed item: `Read: <title>` + link + `#reading` (ticket 14).
+    CreateReadingTask(crate::feeds::task_db::ReadingTaskRequest),
     /// Global FTS5 search over tasks, events, and feed items (palette `/`).
     GlobalSearch { seq: u64, text: String },
     /// Create a custom saved view (undoable).
@@ -494,6 +496,10 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
         ),
         DbRequest::Workspace(op) => Some(
             crate::home::workspace_db::handle_workspace_op(store, op)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::CreateReadingTask(req) => Some(
+            crate::feeds::task_db::create_reading_task(store, req)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
         DbRequest::GlobalSearch { seq, text } => Some(

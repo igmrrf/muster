@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
+ 2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
+ 3 ◇ │ AI digest of the top items across your feeds                             
+ 4 ☑ │ arrives with the AI features (Phase 5).                                  
+ 5 ▦ │                                                                          
+ 6 ▤ │                                                                          
+ 7 ◈ │                                                                          
+ , ⚙ │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │ Feed On-device AI inference on a laptop · 4 unread                       
+     │──────────────────────────────────────────────────────────────────────────
+     │ OSS News Rust 1.99 is out · 2 unread                                     
+     │──────────────────────────────────────────────────────────────────────────
+     │ GitHub Trending sample/termdraw · 2 unread                               
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit

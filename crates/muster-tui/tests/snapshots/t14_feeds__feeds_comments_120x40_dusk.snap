@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "render(&m, 120, 40)"
+---
+ Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Sources ─────────── All sources · Ranked ───────────────── Comments · HN ───────────────────────
+ 2 Today              │ All sources       8 ● On-device AI inference on a laptop   On-device AI inference on a laptop   
+ 3 Inbox              │ Read later        1   HN 180  ✦ ai · blog.example · 5h     HN · 3 comments                      
+ 4 Tasks              │ ─────────────────── ● Widget: a fast terminal UI toolkit                                        
+ 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Trending … quiet_otter · 2h                     
+ 6 Feeds              │ Lobsters hottest  2 ● sample/termdraw                      Quantised models run fine on 16 GB.  
+ 7 Review             │ dev.to top        1   GH Trending 80 · github.com · now                                         
+ , Settings           │ GH Trending daily 2 ● Crypto moonshot weekly               Tried three of them.                 
+                      │ This Week in Rust 2   HN 20 · spam.example · 1h                                                 
+ WORKSPACES           │ The Rust Blog     0 ● Building TUI layouts with constrain… │ amber_finch · 42m                  
+──────────────────────│ GitHub Blog       0   dev.to 33  ✦ tui · dev.example · 20h │ Which runtime did you use?         
+ ◉ All                │ Changelog News    0   Rails email delivery in practice                                          
+                      │ LWN Headlines     0   Lobsters 12 · notes.example · 8h     grey_lark · 12m                      
+                      │ OpenSSF Blog      0 ● Rust 1.99 is out                     Battery life is the real limit.      
+                      │                       This Week in Rust · news.example · …                                      
+                      │                     ● Async closures in depth                                                   
+                      │                       This Week in Rust · news.example · …                                      
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

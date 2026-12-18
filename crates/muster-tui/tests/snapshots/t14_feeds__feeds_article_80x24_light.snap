@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Feeds                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ All sources  8 items · Ranked  · h/l panes  tab cycle                    
+ 2 ☀ │ Preview ─────────────────────────────────────────────────────────────────
+ 3 ◇ │ github.com · from cache                                                  
+ 4 ☑ │ Widget: a fast terminal UI toolkit                                       
+ 5 ▦ │                                                                          
+ 6 ▤ │ Widget is a ground-up rewrite of the toolkit with a layout guide.        
+ 7 ◈ │                                                                          
+ , ⚙ │ What changed                                                             
+     │                                                                          
+     │ • Constraint-based layout                                                
+     │ • Faster diffing                                                         
+     │                                                                          
+     │ │ Small, fast, boring.                                                   
+     │                                                                          
+     │   widget::run(app)?;                                                     
+     │                                                                          
+     │ [image: Widget demo]                                                     
+     │                                                                          
+     │                                                                          
+     │ enter read  c comments  s save  a task  m mute  o open  r refresh        
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit

@@ -10,6 +10,7 @@ description = "Async news/discovery feed fetchers and normaliser for Muster"
 
 [dependencies]
 async-trait.workspace = true
+ego-tree = "0.11.1"
 feed-rs.workspace = true
 jiff.workspace = true
 muster-core.workspace = true

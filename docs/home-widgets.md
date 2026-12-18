@@ -109,10 +109,32 @@ Notes:
   Commands run only while their page is visible on Home.
 - A **missing file** for `markdown` or `quote` shows an inline message in the tile.
 
-### News (placeholders)
+### News
 
-`feed`, `github_trending`, `oss_news`, and `digest` show a placeholder until the feeds engine
-is set up.
+The news widgets render from the local feed cache (SQLite) the moment Home opens; they never wait
+for the network. The first visit to Home (or Feeds) starts a background refresh of the sources that
+are due; while Home or Feeds stays open, due sources are re-checked every 5 minutes. Items that
+arrive fade in (tachyonfx `fade_from`, off with `animations = false` or `NO_MOTION`).
+
+| Widget | Shows | Order |
+|--------|-------|-------|
+| `feed` | Merged aggregators (`sources = ["hn:top", "lobsters:hottest", "devto:top"]`; empty = every configured aggregator). One row per canonical URL with combined source badges (`HN 412 · Lobsters 45`) | Ranked |
+| `oss_news` | The `[[oss_news]]` RSS bundle | Newest |
+| `github_trending` | `[github_trending]` (`language = ["rust"]` narrows it) | Newest |
+| `releases` | `releases = ["owner/repo"]` | Newest |
+| `arxiv` | `arxiv_enabled = true` categories | Newest |
+| `digest` | Placeholder until the AI digest ships | - |
+
+`sources` accepts source keys (`hn:top`), providers (`hn`), feed names, or feed URLs.
+
+- Each row: an unread `●` (green for items new in the last refresh), the title, then badges,
+  interest matches (`✦ ai`), the domain and the age. Read items lose the dot.
+- With a news widget focused, `j` / `k` select a row; `o` opens it, `s` saves it for later, `a`
+  creates `Read: <title>` (`#reading`), `enter` opens it in the Feeds reader (`6`), and `r` / `R`
+  refresh the feeds.
+- Offline, the cached rows stay and the tile shows `Offline — press R to refresh when connected`
+  (never an error banner). One failing source never blanks the others.
+- A widget whose sources are not configured explains what to add to `feeds.toml`.
 
 ## Layout Editor (`e`)
 

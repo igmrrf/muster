@@ -18,7 +18,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["Muster Contributors"]
 repository = "https://github.com/muster-app/muster"
-rust-version = "1.89"
+rust-version = "1.90"
 
 [workspace.dependencies]
 # Internal workspace crates
@@ -71,6 +71,9 @@ rrule = "0.14.0"
 sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
 ansi-to-tui = "9.0.0"
 wiremock = "0.6.5"
+# Feeds reader inline images (ticket 14): terminal graphics (Kitty/Sixel/iTerm2) + decoders
+ratatui-image = { version = "12.0.0", default-features = false }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

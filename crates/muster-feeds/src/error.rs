@@ -45,6 +45,10 @@ pub enum FeedError {
     #[error("invalid OPML: {0}")]
     Opml(String),
 
+    /// The page cannot be shown in the reader (not HTML, no article content found).
+    #[error("{0}")]
+    Unreadable(String),
+
     /// SQLite failure.
     #[error("database error: {0}")]
     Store(#[from] muster_store::StoreError),

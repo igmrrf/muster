@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t14_feeds.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]           │ Feeds                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Sources ───────────────── All sources · Ranked ─────────────────────────────────────────────── Preview ─────────────────────────────────────────────────────────────────────
+ 2 Today                  │ All sources             8 ● On-device AI inference on a laptop                                 github.com · from cache                                                      
+ 3 Inbox                  │ Read later              1   HN 180  ✦ ai · blog.example · 5h                                   Widget: a fast terminal UI toolkit                                           
+ 4 Tasks                  │ ───────────────────────── ● Widget: a fast terminal UI toolkit                                                                                                              
+ 5 Calendar               │ HN top                  3   HN 412 · Lobsters 45 · GH Trending 120 · github.com · 3h           Widget is a ground-up rewrite of the toolkit with a layout guide.            
+ 6 Feeds                  │ Lobsters hottest        2 ● sample/termdraw                                                                                                                                 
+ 7 Review                 │ dev.to top              1   GH Trending 80 · github.com · now                                  What changed                                                                 
+ , Settings               │ GH Trending daily       2 ● Crypto moonshot weekly                                                                                                                          
+                          │ This Week in Rust       2   HN 20 · spam.example · 1h                                          • Constraint-based layout                                                    
+ WORKSPACES               │ The Rust Blog           0 ● Building TUI layouts with constraints                              • Faster diffing                                                             
+──────────────────────────│ GitHub Blog             0   dev.to 33  ✦ tui · dev.example · 20h                                                                                                            
+ ◉ All                    │ Changelog News          0   Rails email delivery in practice                                   │ Small, fast, boring.                                                       
+                          │ LWN Headlines           0   Lobsters 12 · notes.example · 8h                                                                                                                
+                          │ OpenSSF Blog            0 ● Rust 1.99 is out                                                     widget::run(app)?;                                                         
+                          │                             This Week in Rust · news.example · 1d                                                                                                           
+                          │                           ● Async closures in depth                                            [image: Widget demo]                                                         
+                          │                             This Week in Rust · news.example · 2d · saved                                                                                                   
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane                                                                                         
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::StatusCode;
-use reqwest::header::{ACCEPT, ETAG, HeaderMap, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
+use reqwest::header::{
+    ACCEPT, CONTENT_TYPE, ETAG, HeaderMap, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED,
+};
 use tokio::time::Instant;
 
 use crate::error::FeedError;
@@ -185,6 +187,75 @@ impl HttpClient {
             let delay = self.policy.retry_delay(attempt);
             tracing::debug!(url, attempt, ?delay, error = %err, "feed fetch retry");
             tokio::time::sleep(delay).await;
+            attempt += 1;
+        }
+    }
+}
+
+/// A fetched document (article page) with its media type, for the readability reader.
+#[derive(Debug, Clone)]
+pub struct HttpDocument {
+    /// `Content-Type` header value, when sent.
+    pub content_type: Option<String>,
+    /// URL after redirects (base for relative links).
+    pub final_url: String,
+    /// Body, truncated to the requested byte cap.
+    pub body: Vec<u8>,
+}
+
+impl HttpClient {
+    /// Plain GET for a document (no validators), keeping its `Content-Type` and final URL and
+    /// reading at most `max_bytes` of the body. Retries like [`HttpClient::get`].
+    pub async fn get_document(
+        &self,
+        url: &str,
+        accept: &str,
+        max_bytes: usize,
+    ) -> Result<HttpDocument, FeedError> {
+        let parsed = url::Url::parse(url).map_err(|_| FeedError::InvalidUrl(url.to_owned()))?;
+        if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+            return Err(FeedError::InvalidUrl(url.to_owned()));
+        }
+        let host = parsed.host_str().unwrap_or_default().to_owned();
+        let interval = self.policy.interval_for(&host);
+        let mut attempt = 0;
+        loop {
+            self.limiter.acquire(&host, interval).await;
+            let err = match self.client.get(url).header(ACCEPT, accept).send().await {
+                Ok(mut resp) => {
+                    let status = resp.status();
+                    if status.is_success() {
+                        let content_type = resp
+                            .headers()
+                            .get(CONTENT_TYPE)
+                            .and_then(|v| v.to_str().ok())
+                            .map(str::to_owned);
+                        let final_url = resp.url().to_string();
+                        let mut body = Vec::new();
+                        while let Some(chunk) = resp.chunk().await? {
+                            let room = max_bytes.saturating_sub(body.len());
+                            body.extend_from_slice(&chunk[..chunk.len().min(room)]);
+                            if body.len() >= max_bytes {
+                                break;
+                            }
+                        }
+                        return Ok(HttpDocument {
+                            content_type,
+                            final_url,
+                            body,
+                        });
+                    }
+                    FeedError::Status {
+                        status: status.as_u16(),
+                        url: url.to_owned(),
+                    }
+                }
+                Err(err) => FeedError::Http(err),
+            };
+            if !err.is_network() || attempt >= self.policy.retries {
+                return Err(err);
+            }
+            tokio::time::sleep(self.policy.retry_delay(attempt)).await;
             attempt += 1;
         }
     }

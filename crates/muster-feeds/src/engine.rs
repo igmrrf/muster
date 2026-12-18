@@ -148,6 +148,17 @@ impl FeedEngine {
         })
     }
 
+    /// Engine over an existing client, sharing its connection pool and per-host rate limiter
+    /// (the TUI keeps one client alive across refreshes).
+    #[must_use]
+    pub fn with_http(cfg: &FeedsConfig, http: HttpClient) -> Self {
+        Self {
+            http,
+            endpoints: Endpoints::from_config(&cfg.endpoints),
+            max_items: cfg.refresh.max_items_per_poll.max(1),
+        }
+    }
+
     /// The shared HTTP client (also used by [`crate::HnClient`] for comment trees).
     #[must_use]
     pub fn http(&self) -> &HttpClient {
