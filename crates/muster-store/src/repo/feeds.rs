@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 use jiff::{SignedDuration, Timestamp};
-use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite::{Connection, OptionalExtension as _, Row, TransactionBehavior, params};
 use ulid::Ulid;
 
 use crate::error::StoreError;
@@ -272,7 +272,7 @@ impl FeedsRepo {
         conn: &mut Connection,
         specs: &[FeedSourceSpec],
     ) -> Result<SourceReconcileReport, StoreError> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut report = SourceReconcileReport::default();
         let existing = Self::list_sources(&tx)?;
         let by_key: HashMap<&str, &FeedSource> =
@@ -430,7 +430,7 @@ impl FeedsRepo {
         now: Timestamp,
     ) -> Result<(), StoreError> {
         let now = ts_to_sql(now);
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute(
             "UPDATE feed_item_sources SET fetched_at = ?2 \
              WHERE feed_source_id = ?1 AND fetched_at IS NOT NULL AND fetched_at = ( \
@@ -473,7 +473,7 @@ impl FeedsRepo {
         items: &[NewFeedItem],
         now: Timestamp,
     ) -> Result<UpsertReport, StoreError> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let now_sql = ts_to_sql(now);
         let mut report = UpsertReport::default();
         for item in items {
@@ -727,7 +727,7 @@ impl FeedsRepo {
         rules: &[(String, String)],
         now: Timestamp,
     ) -> Result<(usize, usize), StoreError> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let current = Self::list_mutes(&tx)?;
         let wanted: HashSet<(&str, &str)> = rules
             .iter()
@@ -762,7 +762,7 @@ impl FeedsRepo {
                 reason: err.to_string(),
             })?;
         let cutoff = ts_to_sql(cutoff);
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let n = tx.execute(
             "DELETE FROM feed_items WHERE is_saved = 0 AND fetched_at < ?1 AND NOT EXISTS (
                  SELECT 1 FROM feed_item_sources s

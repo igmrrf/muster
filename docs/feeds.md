@@ -4,9 +4,13 @@ Muster collects headlines from public, unauthenticated sources into one local ca
 shows them in a merged, ranked list. `feeds.toml` (`$XDG_CONFIG_HOME/muster/feeds.toml`) is the
 source of truth for which feeds you follow, your interests, and your mute rules.
 
-Reading the cache never touches the network. `muster feed refresh` and the TUI (first visit to Home
-or Feeds, `r` / `R`, and a 5-minute due check while those screens are open) fetch; the TUI does it
-in the background, so the screen never waits.
+Reading the cache never touches the network. `muster feed refresh` and the background scheduler
+fetch. Only one process runs the scheduled refresh: `muster daemon` when it is running, otherwise the
+TUI that holds the scheduler lease. That TUI does it in the background (first visit to Home or Feeds,
+then a 5-minute due check while those screens are open), so the screen never waits. Other open TUIs
+pick up new items when the database changes. With a daemon running, `r` / `R` ask the daemon to
+refresh; without one, they refresh in the TUI. The daemon polls each source at twice its TUI interval
+and never more often than `[refresh] daemon_floor_minutes` (default 30). See [daemon.md](daemon.md).
 
 ## Quick start
 

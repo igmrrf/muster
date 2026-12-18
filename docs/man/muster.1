@@ -66,10 +66,10 @@ muster\-feed(1)
 Print cached feed headlines (no network); `feed refresh` fetches, other subcommands manage feeds.toml / OPML
 .TP
 muster\-sync(1)
-Force external provider sync or inspect sync health. Not available in this build
+Force external provider sync or inspect sync health (delegated to `muster daemon` when it is running; inline provider sync is not available in this build)
 .TP
 muster\-daemon(1)
-Manage the optional background daemon. Not available in this build
+Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action: status. `daemon start` exits 1 when a daemon already runs; with \-\-launchd (the LaunchAgent) it logs and exits 0
 .TP
 muster\-auth(1)
 Configure or inspect integration and AI credentials. Not available in this build

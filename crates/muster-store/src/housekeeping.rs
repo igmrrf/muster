@@ -8,7 +8,7 @@ use jiff::{SignedDuration, Timestamp};
 use muster_core::{
     TagId, UrgencyConfig, UrgencyContext, blocking_task_ids, compute_urgency, open_task_ids,
 };
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 
 use crate::error::StoreError;
 use crate::repo::tags::TagsRepo;
@@ -34,7 +34,7 @@ pub fn purge_trash(conn: &mut Connection, now: Timestamp) -> Result<usize, Store
             context: "housekeeping.purge_trash",
             reason: err.to_string(),
         })?;
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let deleted = tx.execute(
         "DELETE FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at < ?1;",
         params![ts_to_sql(cutoff)],
@@ -51,7 +51,7 @@ pub fn prune_audit_log(conn: &mut Connection, now: Timestamp) -> Result<usize, S
             context: "housekeeping.prune_audit_log",
             reason: err.to_string(),
         })?;
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let deleted = tx.execute(
         "DELETE FROM audit_log WHERE timestamp < ?1;",
         params![ts_to_sql(cutoff)],
@@ -69,7 +69,7 @@ pub fn recompute_urgency(
     today: Date,
     config: &UrgencyConfig,
 ) -> Result<usize, StoreError> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let tasks = TasksRepo::list(&tx, &TaskFilter::default())?;
     let tags = TagsRepo::list(&tx)?;
     let tag_names_by_id: HashMap<TagId, String> =

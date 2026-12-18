@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use muster_core::{
     AuditActor, Category, Event, Project, SavedView, Tag, Task, TimeEntry, Workspace,
 };
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
@@ -159,7 +159,7 @@ pub fn undo(
     actor: &AuditActor,
     now: Timestamp,
 ) -> Result<usize, StoreError> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut records = AuditLogRepo::list_by_batch(&tx, token.batch_id())?;
     if records.is_empty() {
         return Err(StoreError::Undo {
@@ -247,7 +247,7 @@ pub fn redo(
     actor: &AuditActor,
     now: Timestamp,
 ) -> Result<usize, StoreError> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let records = AuditLogRepo::list_by_batch(&tx, token.batch_id())?;
     if records.is_empty() {
         return Err(StoreError::Undo {

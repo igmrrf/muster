@@ -16,10 +16,13 @@ use muster_tui::shell_setup::{
 use serde_json::json;
 
 use crate::bootstrap::{self, ConfigSeed, FileReport};
-use crate::error::CliError;
+use crate::error::{CliError, ErrorKind};
 use crate::output::Output;
 use crate::summary::Period;
-use crate::{Cli, Commands, ShellTarget, build_cli, doctor, feed, launch, summary, tasks};
+use crate::{
+    Cli, Commands, DaemonAction, FeedAction, ShellTarget, build_cli, daemon, doctor, feed, launch,
+    summary, tasks,
+};
 
 /// Parse `args` and run; returns the process exit code. All printing happens here.
 pub fn main_with_args(args: Vec<OsString>) -> u8 {
@@ -95,7 +98,19 @@ fn not_available(what: &str, ticket_hint: &str) -> CliError {
 /// Execute a parsed command. Returns the output and the success exit code (doctor exits `1`
 /// when a check fails while still printing its report).
 pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
-    let paths = resolve_paths().map_err(|e| CliError::user(e.to_string()))?;
+    let launchd_start = matches!(
+        cli.command,
+        Some(Commands::Daemon {
+            action: Some(DaemonAction::Start { launchd: true })
+        })
+    );
+    let paths = match resolve_paths() {
+        Ok(paths) => paths,
+        Err(e) if launchd_start => {
+            return launchd_start_outcome(Err(CliError::user(e.to_string())));
+        }
+        Err(e) => return Err(CliError::user(e.to_string())),
+    };
     let Some(command) = cli.command else {
         return run_tui(&paths, cli.no_color).map(|()| (Output::new("", json!(null)), 0));
     };
@@ -122,14 +137,25 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             "AI plan re-roll (--ai) is not available in this build",
         )
         .with_hint("drop --ai: the deterministic planner always runs")),
-        Commands::Sync { .. } => Err(not_available(
-            "sync",
-            "provider sync ships in a later release",
-        )),
-        Commands::Daemon { .. } => Err(not_available(
-            "daemon",
-            "the background daemon ships in a later release; the TUI works standalone",
-        )),
+        Commands::Sync {
+            provider,
+            full,
+            status,
+        } => {
+            if daemon::connected(&paths) {
+                ok(daemon::delegate_sync(&paths, provider, full, status)?)
+            } else {
+                Err(not_available(
+                    "sync",
+                    "provider sync ships in a later release (with `muster daemon` running, sync is delegated to it)",
+                ))
+            }
+        }
+        Commands::Daemon { action } => run_daemon(&paths, action.unwrap_or(DaemonAction::Status)),
+        Commands::Feed {
+            action: Some(FeedAction::Refresh { source, due }),
+            ..
+        } if daemon::connected(&paths) => ok(daemon::delegate_refresh(&paths, source, due)?),
         Commands::Auth { .. } => Err(not_available(
             "auth",
             "integration auth ships in a later release",
@@ -143,6 +169,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
         )
         .with_hint("use --no-ai for the template summary")),
         other => {
+            let writes = is_write(&other);
             let (mut store, _report) = bootstrap::bootstrap(&paths)?;
             let config = bootstrap::load_config(&paths)?;
             let urgency = &config.config.urgency;
@@ -207,8 +234,87 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 }
                 _ => return Err(CliError::internal("unhandled command")),
             };
+            drop(store);
+            if writes {
+                // Instant refresh for open TUIs; returns at once when no daemon runs.
+                daemon::notify_changed(&paths);
+            }
             ok(out)
         }
+    }
+}
+
+/// Commands that write SQLite (followed by a best-effort `notify_changed` to the daemon).
+fn is_write(cmd: &Commands) -> bool {
+    match cmd {
+        Commands::Add { preview, .. } => !preview,
+        Commands::Plan { apply, .. } => *apply,
+        Commands::Done { .. } | Commands::Start { .. } | Commands::Stop | Commands::Edit { .. } => {
+            true
+        }
+        Commands::Feed { action, .. } => matches!(
+            action,
+            Some(
+                FeedAction::Refresh { .. }
+                    | FeedAction::SyncConfig
+                    | FeedAction::Import { .. }
+                    | FeedAction::Mute { .. }
+                    | FeedAction::Unmute { .. }
+            )
+        ),
+        _ => false,
+    }
+}
+
+/// `muster daemon <action>`.
+fn run_daemon(paths: &MusterPaths, action: DaemonAction) -> Result<(Output, u8), CliError> {
+    match action {
+        DaemonAction::Status => Ok((daemon::status(paths), 0)),
+        DaemonAction::Stop => Ok((daemon::stop(paths)?, 0)),
+        DaemonAction::Uninstall { no_unload } => Ok((daemon::uninstall(no_unload)?, 0)),
+        DaemonAction::Install { no_load } => {
+            let config = bootstrap::load_config(paths)?;
+            Ok((daemon::install(paths, &config, no_load)?, 0))
+        }
+        DaemonAction::Start { launchd } => {
+            let _log = init_file_logging(paths.logs_dir(), Vec::new()).ok();
+            let started = (|| {
+                let (store, _) = bootstrap::bootstrap(paths)?;
+                drop(store);
+                let config = bootstrap::load_config(paths)?;
+                daemon::start(paths, config, launchd)
+            })();
+            if launchd {
+                launchd_start_outcome(started)
+            } else {
+                started.map(|out| (out, 0))
+            }
+        }
+    }
+}
+
+/// Exit policy for `muster daemon start --launchd` (the LaunchAgent uses
+/// `KeepAlive.SuccessfulExit = false`): a permanent startup error (user error: invalid config,
+/// socket path too long, no home directory) is logged to stderr (`daemon.err.log`) and exits `0`
+/// so launchd does not respawn the agent every `ThrottleInterval`. Internal errors (e.g. the
+/// database is briefly unavailable) keep their non-zero exit and are retried by launchd.
+fn launchd_start_outcome(started: Result<Output, CliError>) -> Result<(Output, u8), CliError> {
+    match started {
+        Ok(out) => Ok((out, 0)),
+        Err(e) if e.kind == ErrorKind::User => {
+            tracing::error!(error = %e, "daemon start failed permanently; not asking launchd to restart");
+            eprintln!(
+                "{e}\nmuster daemon: permanent startup error; exiting 0 so launchd does not restart the agent. Fix the problem, then run `muster daemon install` again."
+            );
+            Ok((
+                Output::new(
+                    "",
+                    json!({ "started": false, "restart": false, "error": e.to_json()["error"] }),
+                ),
+                0,
+            ))
+        }
+        Err(e) => Err(e),
     }
 }
 

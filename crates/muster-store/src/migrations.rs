@@ -1,6 +1,6 @@
 //! In-house `PRAGMA user_version` transactional migration runner (ADR-0005).
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
 use crate::error::StoreError;
 
@@ -45,10 +45,15 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0006_feed_engine",
         sql: include_str!("../migrations/0006_feed_engine.sql"),
     },
+    Migration {
+        version: 8,
+        name: "0008_scheduler_runs",
+        sql: include_str!("../migrations/0008_scheduler_runs.sql"),
+    },
 ];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 6;
+pub const LATEST_VERSION: i32 = 8;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {
@@ -73,23 +78,24 @@ pub fn apply_migrations(
     target_version: Option<i32>,
 ) -> Result<i32, StoreError> {
     let latest = migrations.last().map_or(0, |m| m.version);
-    let mut current = current_user_version(conn)?;
-
-    if current > latest {
-        return Err(StoreError::UnsupportedSchemaVersion { current, latest });
-    }
-
     let limit = target_version.map_or(latest, |t| t.min(latest));
 
-    for migration in migrations {
-        if migration.version <= current {
-            continue;
+    loop {
+        // IMMEDIATE: take the write lock before reading `user_version`, so two processes opening a
+        // fresh database at once (daemon, TUIs, CLI) serialise here; the loser re-reads the
+        // version after the winner commits and skips migrations that are already applied.
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let current = current_user_version(&tx)?;
+        if current > latest {
+            return Err(StoreError::UnsupportedSchemaVersion { current, latest });
         }
-        if migration.version > limit {
-            break;
-        }
-
-        let tx = conn.transaction()?;
+        let Some(migration) = migrations
+            .iter()
+            .find(|m| m.version > current && m.version <= limit)
+        else {
+            tx.commit()?;
+            return Ok(current);
+        };
         tx.execute_batch(migration.sql)
             .map_err(|source| StoreError::Migration {
                 version: migration.version,
@@ -98,8 +104,5 @@ pub fn apply_migrations(
             })?;
         tx.pragma_update(None, "user_version", migration.version)?;
         tx.commit()?;
-        current = migration.version;
     }
-
-    Ok(current)
 }

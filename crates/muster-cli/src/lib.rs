@@ -9,6 +9,7 @@
 
 pub mod app;
 pub mod bootstrap;
+pub mod daemon;
 pub mod doctor;
 pub mod error;
 pub mod feed;
@@ -196,7 +197,7 @@ pub enum Commands {
         action: Option<FeedAction>,
     },
 
-    /// Force external provider sync or inspect sync health. Not available in this build.
+    /// Force external provider sync or inspect sync health (delegated to `muster daemon` when it is running; inline provider sync is not available in this build).
     Sync {
         /// Optional provider name.
         provider: Option<String>,
@@ -208,10 +209,14 @@ pub enum Commands {
         status: bool,
     },
 
-    /// Manage the optional background daemon. Not available in this build.
+    /// Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action: status. `daemon start` exits 1 when a daemon already runs; with --launchd (the LaunchAgent) it logs and exits 0.
+    #[command(
+        after_help = "The daemon runs integration sync (no integrations yet), reminders, feed refresh (at twice the TUI interval, never more often than [refresh] daemon_floor_minutes) and housekeeping while no TUI is open. It listens on $XDG_STATE_HOME/muster/muster.sock (mode 0600) and holds daemon.lock / scheduler.lock (flock). Open TUIs yield the scheduler to it and refresh instantly on its db_changed events. Environment: MUSTER_LAUNCH_AGENTS_DIR overrides ~/Library/LaunchAgents, MUSTER_LAUNCHCTL overrides /bin/launchctl. See docs/daemon.md."
+    )]
     Daemon {
-        /// Action: install, start, stop, or status.
-        action: Option<String>,
+        /// Daemon action (default: status).
+        #[command(subcommand)]
+        action: Option<DaemonAction>,
     },
 
     /// Configure or inspect integration and AI credentials. Not available in this build.
@@ -247,6 +252,33 @@ pub enum Commands {
         #[arg(long)]
         install: bool,
     },
+}
+
+/// `muster daemon` subcommands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
+pub enum DaemonAction {
+    /// Write the launchd LaunchAgent (plus a login TUI agent when [launch] autostart_tui = true) and load it.
+    Install {
+        /// Only write the plist files; do not call launchctl.
+        #[arg(long)]
+        no_load: bool,
+    },
+    /// Unload and delete the muster LaunchAgents.
+    Uninstall {
+        /// Only delete the plist files; do not call launchctl.
+        #[arg(long)]
+        no_unload: bool,
+    },
+    /// Run the daemon in the foreground until SIGTERM / SIGINT or `muster daemon stop` (a second instance exits 1).
+    Start {
+        /// Run as the launchd LaunchAgent: exit 0 (after logging) when another daemon already holds daemon.lock or the startup error is permanent (invalid config, socket path too long), so KeepAlive does not respawn it in a loop.
+        #[arg(long)]
+        launchd: bool,
+    },
+    /// Ask the running daemon to shut down cleanly (removes muster.sock and daemon.lock).
+    Stop,
+    /// Show whether the daemon runs, its pid, socket, scheduler lease holder, jobs and launchd state.
+    Status,
 }
 
 /// `muster feed --sort` values.
@@ -347,6 +379,7 @@ mod tests {
             ("lib.rs", include_str!("lib.rs")),
             ("app.rs", include_str!("app.rs")),
             ("bootstrap.rs", include_str!("bootstrap.rs")),
+            ("daemon.rs", include_str!("daemon.rs")),
             ("doctor.rs", include_str!("doctor.rs")),
             ("error.rs", include_str!("error.rs")),
             ("feed.rs", include_str!("feed.rs")),

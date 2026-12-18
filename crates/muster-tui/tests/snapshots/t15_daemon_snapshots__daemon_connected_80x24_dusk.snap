@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t15_daemon_snapshots.rs
+expression: out
+---
+ M   │ Tasks                                ◉ All · ⟳ daemon · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (2)                                                                
+ 2 ☀ │  ◎ Review daemon PR                                                      
+ 3 ◇ │    @acme · #1 · next                                                     
+ 4 ☑ │  ◇ Added from the CLI                                                    
+ 5 ▦ │    @acme · #2 · inbox                                                    
+ 6 ▤ │                                                                          
+ 7 ◈ │                                                                          
+ , ⚙ │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │2 open · 1 inbox                                ctrl-k cmd  ? help  q quit

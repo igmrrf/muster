@@ -319,8 +319,102 @@ _arguments "${_arguments_options[@]}" : \
 '--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
-'::action -- Action\: install, start, stop, or status:_default' \
+":: :_muster__subcmd__daemon_commands" \
+"*::: :->daemon" \
 && ret=0
+
+    case $state in
+    (daemon)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-daemon-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+'--no-load[Only write the plist files; do not call launchctl]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+'--no-unload[Only delete the plist files; do not call launchctl]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+'--launchd[Run as the launchd LaunchAgent\: exit 0 (after logging) when another daemon already holds daemon.lock or the startup error is permanent (invalid config, socket path too long), so KeepAlive does not respawn it in a loop]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(status)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__daemon__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-daemon-help-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(status)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
 ;;
 (auth)
 _arguments "${_arguments_options[@]}" : \
@@ -474,7 +568,39 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (daemon)
 _arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__help__subcmd__daemon_commands" \
+"*::: :->daemon" \
 && ret=0
+
+    case $state in
+    (daemon)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-help-daemon-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(status)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
 ;;
 (auth)
 _arguments "${_arguments_options[@]}" : \
@@ -521,8 +647,8 @@ _muster_commands() {
 'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
-'sync:Force external provider sync or inspect sync health. Not available in this build' \
-'daemon:Manage the optional background daemon. Not available in this build' \
+'sync:Force external provider sync or inspect sync health (delegated to \`muster daemon\` when it is running; inline provider sync is not available in this build)' \
+'daemon:Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action\: status. \`daemon start\` exits 1 when a daemon already runs; with --launchd (the LaunchAgent) it logs and exits 0' \
 'auth:Configure or inspect integration and AI credentials. Not available in this build' \
 'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)' \
 'init:Run the first-run setup wizard (or headless \`--defaults\` bootstrap); idempotent' \
@@ -553,8 +679,82 @@ _muster__subcmd__completions_commands() {
 }
 (( $+functions[_muster__subcmd__daemon_commands] )) ||
 _muster__subcmd__daemon_commands() {
-    local commands; commands=()
+    local commands; commands=(
+'install:Write the launchd LaunchAgent (plus a login TUI agent when \[launch\] autostart_tui = true) and load it' \
+'uninstall:Unload and delete the muster LaunchAgents' \
+'start:Run the daemon in the foreground until SIGTERM / SIGINT or \`muster daemon stop\` (a second instance exits 1)' \
+'stop:Ask the running daemon to shut down cleanly (removes muster.sock and daemon.lock)' \
+'status:Show whether the daemon runs, its pid, socket, scheduler lease holder, jobs and launchd state' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
     _describe -t commands 'muster daemon commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help_commands] )) ||
+_muster__subcmd__daemon__subcmd__help_commands() {
+    local commands; commands=(
+'install:Write the launchd LaunchAgent (plus a login TUI agent when \[launch\] autostart_tui = true) and load it' \
+'uninstall:Unload and delete the muster LaunchAgents' \
+'start:Run the daemon in the foreground until SIGTERM / SIGINT or \`muster daemon stop\` (a second instance exits 1)' \
+'stop:Ask the running daemon to shut down cleanly (removes muster.sock and daemon.lock)' \
+'status:Show whether the daemon runs, its pid, socket, scheduler lease holder, jobs and launchd state' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'muster daemon help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help__subcmd__help_commands] )) ||
+_muster__subcmd__daemon__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon help help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help__subcmd__install_commands] )) ||
+_muster__subcmd__daemon__subcmd__help__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon help install commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help__subcmd__start_commands] )) ||
+_muster__subcmd__daemon__subcmd__help__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon help start commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help__subcmd__status_commands] )) ||
+_muster__subcmd__daemon__subcmd__help__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon help status commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help__subcmd__stop_commands] )) ||
+_muster__subcmd__daemon__subcmd__help__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon help stop commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__help__subcmd__uninstall_commands] )) ||
+_muster__subcmd__daemon__subcmd__help__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon help uninstall commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__install_commands] )) ||
+_muster__subcmd__daemon__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon install commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__start_commands] )) ||
+_muster__subcmd__daemon__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon start commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__status_commands] )) ||
+_muster__subcmd__daemon__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon status commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__stop_commands] )) ||
+_muster__subcmd__daemon__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon stop commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__daemon__subcmd__uninstall_commands] )) ||
+_muster__subcmd__daemon__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster daemon uninstall commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__doctor_commands] )) ||
 _muster__subcmd__doctor_commands() {
@@ -702,8 +902,8 @@ _muster__subcmd__help_commands() {
 'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
-'sync:Force external provider sync or inspect sync health. Not available in this build' \
-'daemon:Manage the optional background daemon. Not available in this build' \
+'sync:Force external provider sync or inspect sync health (delegated to \`muster daemon\` when it is running; inline provider sync is not available in this build)' \
+'daemon:Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action\: status. \`daemon start\` exits 1 when a daemon already runs; with --launchd (the LaunchAgent) it logs and exits 0' \
 'auth:Configure or inspect integration and AI credentials. Not available in this build' \
 'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)' \
 'init:Run the first-run setup wizard (or headless \`--defaults\` bootstrap); idempotent' \
@@ -734,8 +934,39 @@ _muster__subcmd__help__subcmd__completions_commands() {
 }
 (( $+functions[_muster__subcmd__help__subcmd__daemon_commands] )) ||
 _muster__subcmd__help__subcmd__daemon_commands() {
-    local commands; commands=()
+    local commands; commands=(
+'install:Write the launchd LaunchAgent (plus a login TUI agent when \[launch\] autostart_tui = true) and load it' \
+'uninstall:Unload and delete the muster LaunchAgents' \
+'start:Run the daemon in the foreground until SIGTERM / SIGINT or \`muster daemon stop\` (a second instance exits 1)' \
+'stop:Ask the running daemon to shut down cleanly (removes muster.sock and daemon.lock)' \
+'status:Show whether the daemon runs, its pid, socket, scheduler lease holder, jobs and launchd state' \
+    )
     _describe -t commands 'muster help daemon commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__daemon__subcmd__install_commands] )) ||
+_muster__subcmd__help__subcmd__daemon__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help daemon install commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__daemon__subcmd__start_commands] )) ||
+_muster__subcmd__help__subcmd__daemon__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help daemon start commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__daemon__subcmd__status_commands] )) ||
+_muster__subcmd__help__subcmd__daemon__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help daemon status commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__daemon__subcmd__stop_commands] )) ||
+_muster__subcmd__help__subcmd__daemon__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help daemon stop commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__daemon__subcmd__uninstall_commands] )) ||
+_muster__subcmd__help__subcmd__daemon__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help daemon uninstall commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__help__subcmd__doctor_commands] )) ||
 _muster__subcmd__help__subcmd__doctor_commands() {

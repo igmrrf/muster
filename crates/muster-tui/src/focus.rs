@@ -353,7 +353,8 @@ impl Model {
         }
 
         let notify_cfg = &self.config.config.notifications;
-        if notify_cfg.enabled {
+        // Only the scheduler-lease holder polls reminders; with a daemon, it notifies (ticket 15).
+        if notify_cfg.enabled && self.daemon.lease_held {
             // Poll immediately once a focus countdown reaches zero, else every 30 s.
             let mut poll = self
                 .time

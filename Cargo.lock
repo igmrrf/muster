@@ -2220,6 +2220,7 @@ dependencies = [
  "muster-sync",
  "notify",
  "notify-rust",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",

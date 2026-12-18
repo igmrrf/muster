@@ -8,6 +8,7 @@
 
 pub mod calendar_state;
 pub mod calendar_ui;
+pub mod daemon_link;
 pub mod db;
 pub mod detail;
 pub mod editor;
