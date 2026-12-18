@@ -1,7 +1,7 @@
 //! Clap CLI definition for the `muster` binary (shared with `xtask` for man pages and completions)
 //! plus the synchronous local command layer (SPEC §13.2, §14).
 //!
-//! Local commands (`add`, `ls`, `today`, `next`, `done`, `start`, `stop`, `edit`, `cal`,
+//! Local commands (`add`, `ls`, `today`, `next`, `done`, `start`, `stop`, `edit`, `cal`, `plan`,
 //! `summary --no-ai`, `launch`, `completions`, `doctor`, `init`, and every `feed` subcommand except
 //! `feed refresh`) open SQLite directly on the main thread through `muster-store`; no async runtime
 //! is ever constructed on these paths. `feed refresh` is the only network command: its short-lived
@@ -14,6 +14,7 @@ pub mod error;
 pub mod feed;
 pub mod launch;
 pub mod output;
+pub mod plan;
 pub mod summary;
 pub mod tasks;
 
@@ -123,18 +124,21 @@ pub enum Commands {
         id: String,
     },
 
-    /// Run the deterministic planner (optionally with AI assistance). Not available in this build.
+    /// Run the deterministic planner and print the proposal; --apply writes it as time blocks.
+    #[command(
+        after_help = "Plans today by default (from the next 5-minute mark), --day DATE (YYYY-MM-DD, today, tomorrow) for one day, or --week for the rest of the current Monday-Sunday week (unplaced tasks spill to the next day; future scheduled_for tasks are never pulled earlier). Tasks are placed in their own workspace's work hours, around blocks_planner events (10m buffers) and existing time blocks, within each workspace's daily focus cap, never split. --apply writes every proposed block in one audited batch. Exit codes: 0 ok (including \"Nothing to plan\"), 1 invalid date, past day, or stale proposal. See docs/planner.md."
+    )]
     Plan {
-        /// Target date (YYYY-MM-DD).
-        #[arg(long)]
+        /// Plan a single day: YYYY-MM-DD, today, or tomorrow (default: today).
+        #[arg(long, value_name = "DATE", conflicts_with = "week")]
         day: Option<String>,
-        /// Plan across the full week.
+        /// Plan the current week (Monday-Sunday) day by day from today.
         #[arg(long)]
         week: bool,
-        /// Apply the generated proposal to the calendar.
+        /// Write the proposal as time blocks (one undoable batch).
         #[arg(long)]
         apply: bool,
-        /// Enable AI plan re-roll.
+        /// Enable AI plan re-roll (not available in this build).
         #[arg(long)]
         ai: bool,
     },
@@ -350,6 +354,7 @@ mod tests {
             ("summary.rs", include_str!("summary.rs")),
             ("launch.rs", include_str!("launch.rs")),
             ("output.rs", include_str!("output.rs")),
+            ("plan.rs", include_str!("plan.rs")),
             ("main.rs", include_str!("main.rs")),
         ] {
             assert!(

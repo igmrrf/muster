@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t21_planner.rs
+expression: "render(& m, 200, 60)"
+---
+ Muster  [rail]           │ Today                                                                                                                                    ◉ All · ⟳ local · Tue 15 Dec 08:30 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Proposal · Day · Tue 15 Dec                                                                         Unplaced (2)                                                            
+ 2 Today                  │09:00 ▇▇ 09:00-10:30 Sprint planning                                                                ○ #1 Refactor payout state machine                                       
+ 3 Inbox                  │09:15 ▇▇                                                                                              needs 2h; max slot 1h10m — press B to break down                       
+ 4 Tasks                  │09:30 ▇▇                                                                                            ○ #4 Update API changelog                                                
+ 5 Calendar               │09:45 ▇▇                                                                                              no free slot                                                           
+ 6 Feeds                  │10:00 ▇▇                                                                                                                                                                     
+ 7 Review                 │10:15 ▇▇                                                                                            Selected #3 Patch KYB timeout bug                                        
+ , Settings               │10:30 ▒▒ 10:40-11:40 Patch KYB timeout bug 1h high                                                    Tue 15 10:40-11:40 · 1h high                                           
+                          │10:45 ▒▒                                                                                                                                                                     
+ WORKSPACES               │11:00 ▒▒                                                                                            Focus cap                                                                
+──────────────────────────│11:15 ▒▒                                                                                              @acme 1h15m / 6h                                                       
+ ◉ All                    │11:30 ▒▒                                                                                                                                                                     
+ ● Acme                   │11:45                                                                                                                                                                        
+                          │12:00 ▇▇ 12:00-13:30 Customer workshop                                                                                                                                       
+                          │12:15 ▇▇                                                                                                                                                                     
+                          │12:30 ▇▇                                                                                                                                                                     
+                          │12:45 ▇▇                                                                                                                                                                     
+                          │13:00 ▇▇                                                                                                                                                                     
+                          │13:15 ▇▇                                                                                                                                                                     
+                          │13:30                                                                                                                                                                        
+                          │13:45                                                                                                                                                                        
+                          │14:00 ▇▇ 14:00-16:00 Incident postmortem                                                                                                                                     
+                          │14:15 ▇▇                                                                                                                                                                     
+                          │14:30 ▇▇                                                                                                                                                                     
+                          │14:45 ▇▇                                                                                                                                                                     
+                          │15:00 ▇▇                                                                                                                                                                     
+                          │15:15 ▇▇                                                                                                                                                                     
+                          │15:30 ▇▇                                                                                                                                                                     
+                          │15:45 ▇▇                                                                                                                                                                     
+                          │16:00 ▒▒ 16:10-16:25 Approve Q4 invoice 15m low                                                                                                                              
+                          │16:15 ▒▒                                                                                                                                                                     
+                          │16:30 ▇▇ 16:40-18:00 Hiring debrief                                                                                                                                          
+                          │16:45 ▇▇                                                                                                                                                                     
+                          │17:00 ▇▇                                                                                                                                                                     
+                          │17:15 ▇▇                                                                                                                                                                     
+                          │17:30 ▇▇                                                                                                                                                                     
+                          │17:45 ▇▇                                                                                                                                                                     
+                          │18:00                                                                                                                                                                        
+                          │18:15                                                                                                                                                                        
+                          │18:30                                                                                                                                                                        
+                          │18:45                                                                                                                                                                        
+                          │19:00                                                                                                                                                                        
+                          │19:15                                                                                                                                                                        
+                          │19:30                                                                                                                                                                        
+                          │19:45                                                                                                                                                                        
+                          │20:00                                                                                                                                                                        
+                          │20:15                                                                                                                                                                        
+                          │20:30                                                                                                                                                                        
+                          │20:45                                                                                                                                                                        
+                          │21:00                                                                                                                                                                        
+                          │21:15                                                                                                                                                                        
+                          │21:30                                                                                                                                                                        
+                          │21:45                                                                                                                                                                        
+                          │22:00                                                                                                                                                                        
+                          │22:15                                                                                                                                                                        
+                          │ PROPOSAL  Day · 2 blocks · 1h15m  j/k select · enter accept · x reject · w week · r AI · esc cancel                                                                         
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │4 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

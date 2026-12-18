@@ -18,6 +18,11 @@ use crate::tasks_state::{GroupBy, format_estimate, format_relative_due};
 use crate::view::Breakpoint;
 
 pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
+    // Planner Proposal mode replaces the Today / Calendar content (ticket 21).
+    if model.proposal_active() && matches!(model.screen, Screen::Today | Screen::Calendar) {
+        super::proposal::render_proposal(frame, model, area, bp);
+        return;
+    }
     match model.screen {
         Screen::Home => super::home::render_home(frame, model, area, bp),
         Screen::Today => super::today::render_today(frame, model, area, bp),

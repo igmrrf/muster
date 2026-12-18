@@ -205,6 +205,12 @@ pub enum DbRequest {
         summary: String,
         urgency_config: UrgencyConfig,
     },
+    /// Accept a planner proposal: write every block in one undoable batch (ticket 21).
+    ApplyProposal {
+        blocks: Vec<muster_store::PlannedBlock>,
+        summary: String,
+        urgency_config: UrgencyConfig,
+    },
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -553,8 +559,37 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             )
             .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
+        DbRequest::ApplyProposal {
+            blocks,
+            summary,
+            urgency_config,
+        } => Some(
+            apply_proposal(store, &blocks, summary, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
         DbRequest::Shutdown => None,
     }
+}
+
+fn apply_proposal(
+    store: &mut Store,
+    blocks: &[muster_store::PlannedBlock],
+    summary: String,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let (report, undo_token) = store.batch(AuditActor::User, now, |batch| {
+        muster_store::PlanBlocksRepo::apply(batch, blocks)
+    })?;
+    let summary = if report.outbox_enqueued > 0 {
+        format!(
+            "{summary} - {} queued for Google Calendar",
+            report.outbox_enqueued
+        )
+    } else {
+        summary
+    };
+    mutation_response(store, now, urgency_config, undo_token, summary)
 }
 
 fn mutate_views<F>(store: &mut Store, summary: String, f: F) -> Result<DbResponse>

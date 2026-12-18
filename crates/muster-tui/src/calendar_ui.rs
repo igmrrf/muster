@@ -376,6 +376,7 @@ impl Model {
             }
             Action::OpenExternalUrl if self.timeline_active() => self.open_selected_link(now),
             Action::ScheduleNextSlot if on_today => self.schedule_selected_next_slot(now),
+            Action::RunPlanner => self.run_planner(now),
             _ => return None,
         };
         Some(cmds)
@@ -654,8 +655,11 @@ impl Model {
             self.push_toast(ToastLevel::Warn, "Cannot schedule into a past day", now);
             return Vec::new();
         }
-        match self.next_free_slot_for(&task, date) {
-            Some(slot) => {
+        // Planner-backed placement (§6.6 `S`): work hours, buffers, existing blocks, `now`
+        // cutoff and the no-splitting / quick-win sizing rules; bypasses the daily focus cap.
+        match self.planner_next_slot(task.id, date) {
+            Ok(block) => {
+                let slot = block.interval;
                 let summary = format!(
                     "Scheduled #{} {} - u undo",
                     task.display_id.get(),
@@ -663,13 +667,16 @@ impl Model {
                 );
                 vec![self.set_block_cmd(BlockRef::Task(task.id), slot, summary)]
             }
-            None => {
+            Err(reason) => {
                 self.push_toast(
                     ToastLevel::Warn,
                     format!(
-                        "No free slot for #{} ({}) in work hours on {date}",
+                        "No free slot for #{} ({}) in work hours on {date}: {reason}",
                         task.display_id.get(),
-                        format_duration_min(i64::from(task.estimate_min.unwrap_or(30)))
+                        format_duration_min(i64::from(
+                            task.estimate_min
+                                .unwrap_or(self.config.config.planner.default_estimate_min)
+                        ))
                     ),
                     now,
                 );
@@ -682,7 +689,7 @@ impl Model {
     /// Routed here from [`Model::handle_mouse`] for those screens; other screens use the
     /// Board / list mouse handling in `task_views`.
     pub(crate) fn calendar_mouse(&mut self, ev: MouseEvent, now: Instant) -> Vec<EffectCmd> {
-        if !matches!(self.overlay, Overlay::None) {
+        if !matches!(self.overlay, Overlay::None) || self.proposal_active() {
             return Vec::new();
         }
         let (x, y) = (ev.column, ev.row);

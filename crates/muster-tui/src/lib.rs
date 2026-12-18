@@ -20,6 +20,7 @@ pub mod model;
 pub mod motion;
 pub mod onboarding;
 pub mod opener;
+pub mod planner_ui;
 pub mod quick_add;
 pub mod recurrence_ui;
 pub mod runtime;
@@ -55,6 +56,7 @@ pub use model::{
 };
 pub use motion::{MotionEngine, MotionEvent};
 pub use opener::{RecordingOpener, SystemOpener, UrlOpenError, UrlOpener, validate_open_url};
+pub use planner_ui::{PlannerUi, ProposalSpanMode, ProposalState};
 pub use quick_add::{
     AutocompleteItem, AutocompleteKind, PendingEntityConfirm, QuickAddSaveMode, QuickAddState,
 };

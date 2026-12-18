@@ -37,6 +37,9 @@ pub use repo::feeds::{
 };
 pub use repo::focus::{FocusKind, FocusRepo, FocusSession};
 pub use repo::notification_log::NotificationLogRepo;
+pub use repo::plan_blocks::{
+    ApplyReport, ENTITY_SYNC_OUTBOX, OUTBOX_OP_TIME_BLOCK, PlanBlocksRepo, PlannedBlock,
+};
 pub use repo::projects::ProjectsRepo;
 pub use repo::saved_views::SavedViewsRepo;
 pub use repo::series::{

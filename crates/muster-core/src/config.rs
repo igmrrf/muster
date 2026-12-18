@@ -84,6 +84,8 @@ pub struct Config {
     pub notifications: NotificationsConfig,
     /// Kanban Board layout settings (§6.4).
     pub board: BoardConfig,
+    /// Deterministic planner settings (§6.6).
+    pub planner: crate::planner::PlannerConfig,
 }
 
 /// `[board]` section of `config.toml`: optional per-status WIP limits for the Board layout (§6.4).
@@ -142,6 +144,7 @@ impl Config {
         }
         self.focus.validate(path)?;
         self.notifications.validate(path)?;
+        self.planner.validate(path)?;
         Ok(())
     }
 }

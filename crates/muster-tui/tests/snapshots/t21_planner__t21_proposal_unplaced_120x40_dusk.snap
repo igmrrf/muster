@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t21_planner.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Tue 15 Dec 08:30 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Proposal · Day · Tue 15 Dec                                                                     
+ 2 Today              │09:00 ▇▇ 09:00-10:30 Sprint planning                                                             
+ 3 Inbox              │09:30 ▇▇                                                                                         
+ 4 Tasks              │10:00 ▇▇                                                                                         
+ 5 Calendar           │10:30 ▒▒ 10:40-11:40 Patch KYB timeout bug 1h high                                               
+ 6 Feeds              │11:00 ▒▒                                                                                         
+ 7 Review             │11:30 ▒▒                                                                                         
+ , Settings           │12:00 ▇▇ 12:00-13:30 Customer workshop                                                           
+                      │12:30 ▇▇                                                                                         
+ WORKSPACES           │13:00 ▇▇                                                                                         
+──────────────────────│13:30                                                                                            
+ ◉ All                │14:00 ▇▇ 14:00-16:00 Incident postmortem                                                         
+ ● Acme               │14:30 ▇▇                                                                                         
+                      │15:00 ▇▇                                                                                         
+                      │15:30 ▇▇                                                                                         
+                      │16:00 ▒▒ 16:10-16:25 Approve Q4 invoice 15m low                                                  
+                      │16:30 ▇▇ 16:40-18:00 Hiring debrief                                                              
+                      │17:00 ▇▇                                                                                         
+                      │17:30 ▇▇                                                                                         
+                      │18:00                                                                                            
+                      │18:30                                                                                            
+                      │19:00                                                                                            
+                      │19:30                                                                                            
+                      │20:00                                                                                            
+                      │20:30                                                                                            
+                      │21:00                                                                                            
+                      │21:30                                                                                            
+                      │ Unplaced (2)                                                                                    
+                      │○ #1 Refactor payout state machine                                                               
+                      │  needs 2h; max slot 1h10m — press B to break down                                               
+                      │○ #4 Update API changelog                                                                        
+                      │  no free slot                                                                                   
+                      │                                                                                                 
+                      │Selected #3 Patch KYB timeout bug                                                                
+                      │  Tue 15 10:40-11:40 · 1h high                                                                   
+                      │ PROPOSAL  Day · 2 blocks · 1h15m  enter accept · x reject · w week · esc                        
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │4 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
