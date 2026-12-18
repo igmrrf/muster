@@ -703,7 +703,7 @@ fn malformed_args_and_help_exit_codes() {
     let (code, v) = sb.json(&["daemon"]);
     assert_eq!(code, 0, "daemon defaults to status");
     assert_eq!(v["running"], false);
-    let unavailable: [&[&str]; 2] = [&["plan", "--ai"], &["auth", "github"]];
+    let unavailable: [&[&str]; 2] = [&["plan", "--ai"], &["auth", "linear"]];
     for cmd in unavailable {
         let (code, v) = sb.json(cmd);
         assert_eq!(code, 1, "{cmd:?}");

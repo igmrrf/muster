@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t18_github_widgets.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │  Work   · [ ] pages  tab focus  enter open  e edit                                                                                                                          
+ 2 Today                  │ GitHub Inbox ──────────────────────────────────────────────────────────────────────────────────────  GitHub Notifications ──────────────────────────────────────────────────
+ 3 Inbox                  │ 2 reviews · 1 assigned · 1 failing CI · 1 mention                                                    3 unread in 2 repos                                                    
+ 4 Tasks                  │ review   example/lib#8 PR ●  Add streaming parser                                                    acme/web (2)                                                           
+ 5 Calendar               │ review   acme/api#3 PR ✓  Bump TLS backend                                                             • Login redirect loops on Safari  mention                            
+ 6 Feeds                  │ assigned acme/web#1 issue  Login redirect loops on Safari                                              • Cache invalidation for feeds  CI                                   
+ 7 Review                 │ CI       acme/web#7 PR ✗  Cache invalidation for feeds                                               example/lib (1)                                                        
+ , Settings               │ mention  acme/docs#4 issue  Document the sync outbox                                                   • Add streaming parser  review requested                             
+                          │                                                                                                                                                                             
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│                                                                                                                                                                             
+ ◉ All                    │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ Repo Pulse ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │ acme/api               ★ 119 (-1)  issues 13 (+1)  PRs 2 (+0)  █▁                                                                                                           
+                          │ acme/web               ★ 44 (+4)  issues 5 (-1)  PRs 4 (+1)  ▁▂█                                                                                                            
+                          │ deltas over the last 3 days                                                                                                                                                 
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

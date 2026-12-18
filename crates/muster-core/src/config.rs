@@ -636,6 +636,9 @@ pub const NEWS_WIDGET_KINDS: [&str; 6] = [
     "digest",
 ];
 
+/// Work-integration widget kinds rendered from the GitHub sync cache (ticket 18).
+pub const GITHUB_WIDGET_KINDS: [&str; 3] = ["github_inbox", "github_notifications", "repo_pulse"];
+
 impl WidgetConfig {
     /// Construct a widget with basic grid coordinates.
     pub fn new(kind: impl Into<String>, col: u16, row: u16, w: u16, h: u16) -> Self {

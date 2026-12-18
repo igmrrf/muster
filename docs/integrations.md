@@ -35,3 +35,138 @@ Two-way calendar sync with time blocks, plus read-only ICS subscriptions. Full g
   - ICS: `poll_minutes`, default 60.
 - **Development:** `base_url`, `auth_url` and `token_url`, and `MUSTER_BROWSER_OPENER=fetch`, only
   work in `dev-fixtures` builds.
+
+## GitHub
+
+### Sign in
+
+```console
+$ muster auth github            # the only configured account, else `default`
+$ muster auth github work       # a named account
+$ echo "$PAT" | muster auth github work   # scripted
+```
+
+- **Default account:** reuses `gh auth token --hostname <host>` when the GitHub CLI is signed in
+  (zero typing). If `gh` is missing, signed out, or GitHub rejects its token, Muster asks for a
+  personal access token instead.
+- **Named accounts:** always a personal access token, read from stdin with echo off on a
+  terminal.
+  - **Classic token** (recommended): scopes `repo` (private repos; `public_repo` is enough
+    otherwise), `notifications` and `read:user`.
+  - **Fine-grained token:** repository permissions *Issues* and *Pull requests* (read, plus
+    write for `push_status` / comments), *Checks* (read) and *Metadata* (read). Fine-grained
+    tokens **cannot use GitHub's notifications API** (there is no notifications permission), so
+    with one the `github_notifications` widget stays empty and `mark_notifications_read` does
+    nothing. Work items, CI badges and the other widgets still sync. For notifications, sign in
+    with `gh` (default account) or a classic token.
+- The token is verified with `GET /user`, then stored in the macOS Keychain (service `"muster"`,
+  key `github_<account>_token`). It is never printed and never written to `config.toml`, SQLite
+  or logs. `muster auth status` shows whether it is present.
+- Device flow is not supported yet.
+
+### Configure
+
+```toml
+[integrations.github.accounts.work]
+label = "Work"
+default_workspace = "personal"   # items no rule matches
+push_status = false              # read-safe default
+mark_notifications_read = false  # read-safe default
+include_mentions_as_tasks = false
+pulse_repos = ["acme/web", "acme/api"]   # repo_pulse widget (default: your 5 latest pushed repos)
+# base_url = "https://ghe.example.com/api/v3"   # GitHub Enterprise Server REST base
+# graphql_url = "https://ghe.example.com/api/graphql"   # derived from base_url when omitted
+
+[[integrations.github.accounts.work.rules]]   # ordered, first match wins
+match = "acme/*"           # repo glob (owner/name)
+workspace = "acme"
+category = "Reviews"
+auto_accept = false        # default: new items land in Inbox
+```
+
+`base_url` is supported in release builds for GitHub Enterprise Server (`https://<host>/api/v3`);
+the GraphQL endpoint is derived (`https://<host>/api/graphql`) unless `graphql_url` is set, and
+`gh` is asked for a token for `<host>`.
+
+### What syncs
+
+| Query | Becomes |
+|-------|---------|
+| `is:open assignee:@me` | Assigned issues and PRs |
+| `is:open is:pr author:@me` | Your open PRs |
+| `is:open is:pr review-requested:@me` | Review requests |
+| `is:open mentions:@me` | Only with `include_mentions_as_tasks = true` |
+
+- Items are deduplicated by their GraphQL node id (globally unique, so `(repo, node id)`): a PR
+  that is both yours and assigned to you is one task.
+- New items are routed by the account's repo-glob rules and land in **Inbox** unless the
+  matching rule has `auto_accept = true`. Items you triaged never return to Inbox.
+- Labels become tags (additive; your own tags stay). A milestone due date becomes `due_at`.
+- PRs carry a CI badge from their head commit's check runs: `✓` all passed, `✗` a check failed,
+  `●` checks still running. `muster ls` shows it (`[PR ✗ acme/web#7]`) and so does the
+  `github_inbox` widget.
+- Incremental pulls send the stored `ETag`s (`If-None-Match`) and the notifications'
+  `If-Modified-Since`; a `304 Not Modified` counts as "no changes" and costs no rate limit.
+  Full reconciles (every 6 h, `muster sync --full`) list everything again.
+- GitHub rate limits (`403` with `X-RateLimit-Remaining: 0`, or a secondary-limit
+  `Retry-After`) pause the account like a `429` until the reset time.
+- Notifications, CI check runs and repo-pulse samples are optional side data. If the token
+  cannot read one of them (a plain `403`, or a `404`), Muster skips that source and keeps
+  syncing the work items. The skip is logged and shown by `muster sync --status` (for example
+  `skipped notifications (2m ago): HTTP 403: …`) until a later pull reads it again. Inline
+  `muster sync` lists the same rows, with their age, only for accounts whose pull completed. Only a `401`
+  (bad credentials, `auth expired`) or a rate limit stops the account's sync.
+
+### Status map
+
+| GitHub | Muster |
+|--------|--------|
+| open | `todo` (a remote "open" never demotes your local `next` / `in_progress` / `waiting` / `someday`) |
+| closed as completed, PR merged | `done` |
+| review request you answered: the PR is still open, no longer requests your review, and you submitted a review | `done` (remote status `reviewed`) |
+| closed as not planned / duplicate, PR closed unmerged | `cancelled` (with a note) |
+
+Open linked tasks that no query returns any more are looked up by node id, so on a pull Muster
+learns whether the item was closed (above), reassigned to someone else (cancelled with
+`Reassigned remotely` on the next full reconcile; a `waiting` task stays waiting with that note)
+or deleted / no longer visible (cancelled with `Removed remotely on github`). When an item is
+assigned to you again, the same task reopens; it is never duplicated.
+
+A review request drops off `review-requested:@me` as soon as you submit your review. That is
+completed work, not a reassignment: the task becomes `done` (the PR itself is untouched). If
+the PR still lists you in another way (you authored it or it is assigned to you), the task stays
+as it is. If the request was removed without a review from you (a pending, unsubmitted review
+does not count), the task is cancelled with `Reassigned remotely`. If your review is requested
+again, the same task reopens.
+
+### Pushing back (opt-in)
+
+Nothing is written to GitHub by default.
+
+- `push_status = true`: marking an issue `done` closes it as completed, `cancelled` closes it as
+  not planned, and moving it back from `done` / `cancelled` reopens it. **Pull requests are never
+  closed, merged or reopened**, whatever their local status. The state a push sets is recorded,
+  so if someone reopens an issue you closed in Muster, the next pull reopens the task. A done
+  or cancelled task last seen open on GitHub (for example closed locally with
+  `push_status = false`) is looked up on each full sync until its real state is recorded.
+- `mark_notifications_read = true`: when a status push closes an item (issue or PR task marked
+  `done` / `cancelled`), its unread notification threads are marked read. It needs
+  `push_status = true`, which is what queues the push. If the token cannot use the
+  notifications API (a fine-grained token), this step is skipped and logged; the status push
+  itself still succeeds.
+- Comments are only posted on an explicit `muster comment <id> <text>`; private notes and status
+  changes never post anything.
+
+### Notifications and widgets
+
+Unread notifications are cached for the `github_notifications` widget and never become tasks.
+The Home widgets `github_inbox`, `github_notifications` and `repo_pulse` render from the local
+cache (see [home-widgets.md](home-widgets.md#work-integrations)); `repo_pulse` samples stars,
+open issues and open PRs once per day on full syncs.
+
+### Development builds
+
+Tests and runtime checks use the `dev-fixtures` build: `base_url` points at a local fixture
+server, `MUSTER_SECRET_STORE=file:<sandbox>/secrets.json` replaces the Keychain, and
+`muster auth github` only runs a `gh` named by `MUSTER_GH` (a sandbox shim). Development builds
+never run the `gh` on your `PATH` otherwise.

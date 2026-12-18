@@ -51,6 +51,8 @@ pub struct StoreSnapshot {
     pub calendar: CalendarData,
     /// Sync accounts, open outbox ops and conflicts (status pill, Settings → Sync; ticket 16).
     pub sync: muster_store::SyncHealth,
+    /// GitHub widget cache (ticket 18).
+    pub github: muster_store::GithubCache,
 }
 
 /// Kind of time block created with `a` at the cursor slot (§8.1).
@@ -1292,6 +1294,12 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let data_version = store.data_version()?;
     let saved_views = SavedViewsRepo::list(conn)?;
     let sync = muster_store::SyncRepo::health(conn)?;
+    let pulse_since = Timestamp::now()
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .date()
+        .checked_sub(jiff::Span::new().days(13))
+        .unwrap_or(jiff::civil::Date::MIN);
+    let github = muster_store::GithubRepo::cache(conn, pulse_since)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -1308,6 +1316,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         saved_views,
         calendar,
         sync,
+        github,
     })
 }
 

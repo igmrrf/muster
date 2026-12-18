@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t18_github_widgets.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Work   · [ ] pages  tab focus  enter open  e edit                       
+ 2 ☀ │ GitHub Inbox ────────────────────────────────────────────────────────────
+ 3 ◇ │ 2 reviews · 1 assigned · 1 failing CI · 1 mention                        
+ 4 ☑ │ review   example/lib#8 PR ●  Add streaming parser                        
+ 5 ▦ │ review   acme/api#3 PR ✓  Bump TLS backend                               
+ 6 ▤ │ assigned acme/web#1 issue  Login redirect loops on Safari                
+ 7 ◈ │ CI       acme/web#7 PR ✗  Cache invalidation for feeds                   
+ , ⚙ │ mention  acme/docs#4 issue  Document the sync outbox                     
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │ GitHub Notifications 3 unread                                            
+     │──────────────────────────────────────────────────────────────────────────
+     │ Repo Pulse acme/api ★ 119 (-1)                                           
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit

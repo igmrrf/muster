@@ -72,6 +72,8 @@ pub struct WidgetRuntime {
     pub in_flight: HashSet<String>,
     pub next_due: HashMap<String, Instant>,
     pub last_clock_minute: i64,
+    /// GitHub widget cache (items, notifications, repo pulse) from the last snapshot.
+    pub github: muster_store::GithubCache,
 }
 
 /// All Home / Layout Editor / Settings UI state carried by [`Model`].

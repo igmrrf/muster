@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t18_github_widgets.rs
+expression: "render(&m, 120, 40)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Work   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ GitHub Inbox ──────────────────────────────────  GitHub Notifications ──────────────────────────
+ 3 Inbox              │ No GitHub work yet.                              No notifications yet.                          
+ 4 Tasks              │ Syncs every few minutes; R syncs now.            Syncs every few minutes; R syncs now.          
+ 5 Calendar           │                                                                                                 
+ 6 Feeds              │                                                                                                 
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ Repo Pulse ─────────────────────────────────────────────────────────────────────────────────────
+                      │ No repo samples yet.                                                                            
+                      │ Syncs every few minutes; R syncs now.                                                           
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
