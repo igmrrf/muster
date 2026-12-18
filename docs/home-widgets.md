@@ -136,6 +136,20 @@ arrive fade in (tachyonfx `fade_from`, off with `animations = false` or `NO_MOTI
   (never an error banner). One failing source never blanks the others.
 - A widget whose sources are not configured explains what to add to `feeds.toml`.
 
+### Work integrations
+
+The GitHub widgets render from the SQLite cache that GitHub sync fills (see
+[integrations.md](integrations.md#github)); they never call the network themselves. Without a
+configured GitHub account they explain how to connect one.
+
+| Widget | Shows |
+|--------|-------|
+| `github_inbox` | Open items waiting on you: review requests, assigned issues / PRs, your PRs with failing CI, and mentions (when `include_mentions_as_tasks = true`). Each row: why (`review`, `assigned`, `CI`, `mention`), `owner/repo#n`, the badge (`PR ✓` / `PR ✗` / `PR ●` / `issue`) and the title. The header counts each group. |
+| `github_notifications` | Unread GitHub notifications grouped by repo, with the reason (`mention`, `review requested`, `CI`, ...). Notifications never become tasks. |
+| `repo_pulse` | Per repo: stars, open issues and open PRs with deltas over the last 14 days and a star sparkline. Repos come from `pulse_repos`, else your five most recently pushed repositories; one sample per day, taken on full syncs. |
+
+With `icons = "ascii"` the badges become `PR ok` / `PR x` / `PR *` and the sparkline uses `_ . - =`.
+
 ## Layout Editor (`e`)
 
 The editor works on the current page. It is a modal: other keys are ignored while it is open.

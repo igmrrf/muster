@@ -30,7 +30,9 @@ pub fn lookups(store: &Store) -> Result<Lookups, CliError> {
     }
     let cats = CategoriesRepo::list(conn)?;
     let tags = TagsRepo::list(conn)?;
-    Ok(Lookups::new(&ws, &projects, &cats, &tags))
+    let mut lk = Lookups::new(&ws, &projects, &cats, &tags);
+    lk.badges = muster_store::GithubRepo::badges(conn)?;
+    Ok(lk)
 }
 
 fn all_tasks(store: &Store) -> Result<Vec<Task>, CliError> {

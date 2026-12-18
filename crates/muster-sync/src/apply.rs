@@ -27,6 +27,9 @@ pub struct ApplyReport {
     pub closed: usize,
     /// Closed on a full reconcile (removed or reassigned remotely).
     pub removed: usize,
+    /// Remote status changes held back by a pending local push (re-pulled next run).
+    #[serde(skip)]
+    pub deferred: usize,
 }
 
 /// Identity of the account whose pull is applied.
@@ -100,6 +103,9 @@ fn apply_item(
             now,
         };
         let mut merged = merge(&local, item, ctx);
+        if merged.deferred_status {
+            report.deferred += 1;
+        }
         if let Some(ext) = merged.task.external_ref.as_mut()
             && ext.account_id.is_none()
         {
@@ -145,6 +151,11 @@ fn apply_item(
         return Ok(());
     }
 
+    // Items listed only because they once were ours (reassigned away, looked up by id) are
+    // never imported as new work.
+    if !item.assigned_to_me {
+        return Ok(());
+    }
     let r = route(scope.config, &item.scope);
     let Some(status) = initial_status(&r, item.mapped_status) else {
         return Ok(());

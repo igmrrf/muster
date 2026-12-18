@@ -6,8 +6,8 @@ covers the parts every provider shares: account configuration, credentials, the 
 retry rules, the cadences, and the places sync health shows up (status bar, Settings → Sync,
 `muster sync --status`, `muster auth status`, `muster doctor`).
 
-The provider integrations themselves ship separately. Until one is installed, configured accounts
-for it are listed as `unavailable` and nothing syncs.
+The provider integrations are described in [integrations.md](integrations.md). Configured
+accounts of a provider this build does not include are listed as `unavailable` and nothing syncs.
 
 ## Accounts
 
@@ -64,7 +64,8 @@ Secret store: keychain - macOS Keychain available (service "muster")
   linear/home  credential missing (key `linear_home_token`)  auth missing
 ```
 
-Provider sign-in commands (`muster auth github [account]`, ...) arrive with each integration.
+Provider sign-in commands arrive with each integration: `muster auth github [account]` is
+described in [integrations.md](integrations.md#github).
 
 ## How a sync runs
 
@@ -84,6 +85,14 @@ For each enabled account the engine:
    - a remote status that did not change never clobbers local GTD moves, a remote "open" never
      demotes local `next` / `in_progress` / `waiting` / `someday`, and triaged items never go
      back to Inbox;
+   - a remote status change that a pending local status push holds back is **deferred**, not
+     dropped: the task keeps its last-synced remote status and the account keeps its previous
+     cursor, so the next pull delivers the change again and, once the push has been sent, the
+     remote state wins (for example, an issue closed remotely while `muster start` was still
+     queued ends up `done`);
+   - on a full reconcile the provider is also told about done / cancelled linked tasks still
+     assigned to you, so a provider whose listing omits closed items (GitHub) can look up those
+     last seen open and record their real remote state;
    - on a full reconcile, linked open tasks the provider no longer lists are cancelled with the
      note `Removed remotely on <provider>`; items reassigned away are cancelled with
      `Reassigned remotely` (a `waiting` task stays waiting and records it in `waiting_on`).
@@ -111,6 +120,10 @@ queued push), and the planner's Google Calendar time blocks.
   or one next to the TUI or daemon scheduler) never send an op twice or out of order; the second
   one skips that account. A crashed drainer's lease and its in-flight op are recovered after
   5 minutes.
+- **Acknowledged state.** When a push succeeds and the provider reports the remote status it
+  left (a GitHub issue closed as completed, closed as not planned, or reopened), that status is
+  recorded as the task's remote status. A later remote change away from it, such as someone
+  reopening an issue you closed in Muster, is then seen as a change and reopens the task.
 - **Reconnect.** When a pull for the account succeeds again (a scheduled pull, `R` or
   `muster sync`), ops waiting out a `5xx` / network backoff become due at once and go out in the
   same run, instead of after their timer. Their retry count is kept. Ops held by a `429`

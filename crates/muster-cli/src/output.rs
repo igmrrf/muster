@@ -79,6 +79,8 @@ pub struct Lookups {
     pub projects: HashMap<ProjectId, Project>,
     pub categories: HashMap<CategoryId, Category>,
     pub tags: HashMap<TagId, Tag>,
+    /// Remote badges by external id (`PR ✓ acme/web#7`; GitHub widget cache, ticket 18).
+    pub badges: HashMap<String, String>,
 }
 
 impl Lookups {
@@ -95,6 +97,7 @@ impl Lookups {
             projects: projects.iter().map(|p| (p.id, p.clone())).collect(),
             categories: categories.iter().map(|c| (c.id, c.clone())).collect(),
             tags: tags.iter().map(|t| (t.id, t.clone())).collect(),
+            badges: HashMap::new(),
         }
     }
 
@@ -136,6 +139,14 @@ pub fn task_json(task: &Task, lk: &Lookups, clock: &Clock) -> Value {
         "urgency": (task.urgency * 100.0).round() / 100.0,
         "overdue": task.is_overdue_at(clock.now, clock.today, &clock.tz),
         "completed_at": task.completed_at.map(|t| t.to_string()),
+        "external": task.external_ref.as_ref().map(|e| json!({
+            "provider": e.provider,
+            "account_id": e.account_id,
+            "id": e.id,
+            "url": e.url,
+            "remote_status": e.remote_status,
+            "badge": lk.badges.get(&e.id),
+        })),
     })
 }
 
@@ -188,6 +199,13 @@ pub fn task_line(task: &Task, lk: &Lookups, clock: &Clock) -> String {
         } else {
             out.push_str(&format!(" due {due}"));
         }
+    }
+    if let Some(badge) = task
+        .external_ref
+        .as_ref()
+        .and_then(|e| lk.badges.get(&e.id))
+    {
+        out.push_str(&format!("  [{badge}]"));
     }
     out
 }

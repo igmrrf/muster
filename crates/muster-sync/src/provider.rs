@@ -112,6 +112,19 @@ pub struct RemoteAck {
     pub etag: Option<String>,
 }
 
+/// A push acknowledgement plus the remote state the push left behind (see
+/// [`Provider::push_with_state`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PushOutcome {
+    pub ack: RemoteAck,
+    /// Raw remote status the push set (same vocabulary as [`RemoteItem::remote_status`], e.g.
+    /// GitHub `closed:completed`). The engine records it in `external_ref.remote_status`, so
+    /// the remote-owned field reflects what was pushed and a later remote change away from it
+    /// (a reopen) is detected by the next pull. `None` = the push did not change the remote
+    /// status (comment, PR status ack, no-op move) or the provider does not report it.
+    pub remote_status: Option<String>,
+}
+
 /// What [`Provider::push`] supports.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,6 +207,38 @@ pub trait Provider: Send + Sync {
         _now: Timestamp,
     ) -> Option<StoreResult<RemoteAck>> {
         None
+    }
+
+    /// Called before each pull with the remote ids of this account's open linked tasks, so a
+    /// provider whose listing only returns open / assigned items can look the others up and
+    /// report them closed or reassigned instead of letting a full reconcile treat them as
+    /// deleted (GitHub). Default: ignored.
+    fn note_linked_items(&self, _remote_ids: &[String]) {}
+
+    /// [`Provider::push`] that also reports the remote status the push left, so the engine can
+    /// record it on ack. Default: `push`, reporting no status change.
+    async fn push_with_state(&self, change: &LocalChange) -> Result<PushOutcome, ProviderError> {
+        Ok(PushOutcome {
+            ack: self.push(change).await?,
+            remote_status: None,
+        })
+    }
+
+    /// Called before each pull with this account's done / cancelled linked tasks as
+    /// `(remote id, last-synced remote status)`; non-empty only on full pulls. A provider whose
+    /// listing omits closed items can look up those whose recorded remote state is still open
+    /// (the local close was never observed remotely), so a later remote change to them (a
+    /// reopen) is detected. Default: ignored.
+    fn note_closed_linked_items(&self, _items: &[(String, Option<String>)]) {}
+
+    /// Persist provider-specific side data gathered by the last successful pull (widget caches,
+    /// notifications) right after the engine applied it. Default: nothing.
+    fn persist_extras(
+        &self,
+        _store: &muster_store::Store,
+        _now: Timestamp,
+    ) -> Result<(), muster_store::StoreError> {
+        Ok(())
     }
 }
 

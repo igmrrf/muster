@@ -13,6 +13,7 @@ pub mod daemon;
 pub mod doctor;
 pub mod error;
 pub mod feed;
+pub mod github_auth;
 pub mod google_auth;
 pub mod launch;
 pub mod output;
@@ -224,9 +225,9 @@ pub enum Commands {
         action: Option<DaemonAction>,
     },
 
-    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. Sign-in for other providers ships with each integration.
+    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. `muster auth github [account]` signs a GitHub account in (reuses `gh auth token` for the default account, else reads a personal access token from stdin without echo). Sign-in for other providers ships with each integration.
     #[command(
-        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md."
+        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md.\n\nGitHub: with no account, the only configured [integrations.github.accounts.<id>] is used, else `default`. The default account first tries `gh auth token --hostname <host>` (host from the account's base_url, default github.com); otherwise, or when GitHub rejects that token, a personal access token is read from stdin (hidden on a terminal; pipe it in for scripts). The token is verified with GET /user and stored in the macOS Keychain (service \"muster\", key github_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md."
     )]
     Auth {
         /// `status` (default) or a provider name.
@@ -236,6 +237,15 @@ pub enum Commands {
         /// Google: path to the downloaded Desktop OAuth client JSON.
         #[arg(long, value_name = "PATH")]
         client_json: Option<std::path::PathBuf>,
+    },
+
+    /// Post a comment to the remote item (GitHub issue / PR, ...) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next `muster sync` (or the daemon).
+    Comment {
+        /// Task id (`12`, `#12`) or ULID.
+        id: String,
+        /// Comment text (Markdown).
+        #[arg(required = true, num_args = 1..)]
+        text: Vec<String>,
     },
 
     /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted).
@@ -396,6 +406,7 @@ mod tests {
             ("doctor.rs", include_str!("doctor.rs")),
             ("error.rs", include_str!("error.rs")),
             ("feed.rs", include_str!("feed.rs")),
+            ("github_auth.rs", include_str!("github_auth.rs")),
             ("tasks.rs", include_str!("tasks.rs")),
             ("summary.rs", include_str!("summary.rs")),
             ("launch.rs", include_str!("launch.rs")),

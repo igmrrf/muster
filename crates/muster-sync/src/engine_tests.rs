@@ -1225,3 +1225,171 @@ async fn pull_retry_after_counts_from_when_the_429_arrived() {
     // a's pull (t(420)) and push (t(820)) both ran before b's pull answered 429.
     assert_eq!(l.b_rate_limited_until(), Some(t(880)));
 }
+
+/// Push acknowledgement that reports the remote status the change left (fixture protocol):
+/// `done` → `closed`, `cancelled` → `not_planned`, anything else → no status.
+struct AckWithStatus;
+
+impl Respond for AckWithStatus {
+    fn respond(&self, req: &Request) -> ResponseTemplate {
+        let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+        let status = match body["kind"]["to"].as_str() {
+            Some("done") => json!("closed"),
+            Some("cancelled") => json!("not_planned"),
+            _ => Value::Null,
+        };
+        ResponseTemplate::new(200)
+            .set_body_json(json!({"remote_id": body["remote_id"], "remote_status": status}))
+    }
+}
+
+async fn mount_pull_and_ack(server: &MockServer, items: Value) {
+    server.reset().await;
+    Mock::given(method("GET"))
+        .and(path("/a/pull"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"items": items, "cursor": "c-next"})),
+        )
+        .mount(server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(AckWithStatus)
+        .mount(server)
+        .await;
+}
+
+fn remote_status(store: &Store, id: muster_core::TaskId) -> Option<String> {
+    TasksRepo::get(store.connection(), id)
+        .unwrap()
+        .unwrap()
+        .external_ref
+        .unwrap()
+        .remote_status
+}
+
+fn status_of(store: &Store, id: muster_core::TaskId) -> TaskStatus {
+    TasksRepo::get(store.connection(), id)
+        .unwrap()
+        .unwrap()
+        .status
+}
+
+/// R3-1: a close pushed from Muster is recorded on ack, so a later remote reopen is a change
+/// (the done task is no longer in the open linked set and the listing omits closed items).
+#[tokio::test]
+async fn acked_push_records_remote_status_so_a_remote_reopen_wins() {
+    let server = MockServer::start().await;
+    mount_pull_and_ack(&server, json!([])).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    set_status(&mut e.store, id, TaskStatus::Done, 2);
+    let r = e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "{r:?}");
+    assert_eq!(status_of(&e.store, id), TaskStatus::Done);
+    assert_eq!(
+        remote_status(&e.store, id).as_deref(),
+        Some("closed"),
+        "the pushed state is recorded on ack"
+    );
+
+    // Reopened remotely: the listing returns it open again.
+    mount_pull_and_ack(
+        &server,
+        json!([{"id": "r1", "title": "Item r1", "status": "open"}]),
+    )
+    .await;
+    e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(
+        status_of(&e.store, id),
+        TaskStatus::Todo,
+        "remote reopen wins"
+    );
+    assert_eq!(remote_status(&e.store, id).as_deref(), Some("open"));
+    assert!(
+        ops(&e.store)
+            .iter()
+            .all(|o| o.status != OutboxStatus::Pending)
+    );
+}
+
+/// A provider ack without a status leaves `remote_status` untouched (default `push_with_state`).
+#[tokio::test]
+async fn ack_without_status_keeps_the_last_synced_remote_status() {
+    let script = Script::new(vec![ok()]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    set_status(&mut e.store, id, TaskStatus::Done, 2);
+    let r = e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    assert_eq!(r.pushed(), 1);
+    assert_eq!(remote_status(&e.store, id).as_deref(), Some("open"));
+}
+
+/// Fix-2 deferral + R3-1: a local done / cancel whose remote close reason differed is deferred
+/// (cursor kept), then the ack records what was pushed, and a later remote reopen still wins.
+#[tokio::test]
+async fn deferred_close_with_a_different_reason_records_the_push_and_reopens() {
+    let server = MockServer::start().await;
+    let mut e = env(&server.uri(), true, true);
+    let cancelled = linked_task(&mut e.store, "r2", 1);
+    let done = linked_task(&mut e.store, "r3", 1);
+    set_status(&mut e.store, cancelled, TaskStatus::Cancelled, 2);
+    set_status(&mut e.store, done, TaskStatus::Done, 2);
+    // Remotely closed with the other reason while the pushes are pending.
+    mount_pull_and_ack(
+        &server,
+        json!([
+            {"id": "r2", "title": "Item r2", "status": "closed"},
+            {"id": "r3", "title": "Item r3", "status": "not_planned"}
+        ]),
+    )
+    .await;
+    SyncRepo::set_cursor(e.store.connection(), "fixture", "a", Some("c-old"), t(3)).unwrap();
+    let r = e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    // done → cancelled is held back (deferred); cancelled → done is not a valid transition,
+    // so that remote state is recorded at once and the ack then overwrites it.
+    assert_eq!(r.accounts[0].applied.deferred, 1, "{r:?}");
+    assert_eq!(r.pushed(), 2);
+    assert_eq!(
+        SyncRepo::get_cursor(e.store.connection(), "fixture", "a")
+            .unwrap()
+            .as_deref(),
+        Some("c-old"),
+        "cursor kept behind the deferral"
+    );
+    assert_eq!(status_of(&e.store, cancelled), TaskStatus::Cancelled);
+    assert_eq!(status_of(&e.store, done), TaskStatus::Done);
+    assert_eq!(
+        remote_status(&e.store, cancelled).as_deref(),
+        Some("not_planned")
+    );
+    assert_eq!(remote_status(&e.store, done).as_deref(), Some("closed"));
+
+    // The re-pull sees the remote as the pushes left it: nothing changes.
+    mount_pull_and_ack(
+        &server,
+        json!([
+            {"id": "r2", "title": "Item r2", "status": "not_planned"},
+            {"id": "r3", "title": "Item r3", "status": "closed"}
+        ]),
+    )
+    .await;
+    let r = e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(r.accounts[0].applied.deferred, 0);
+    assert_eq!(status_of(&e.store, cancelled), TaskStatus::Cancelled);
+    assert_eq!(status_of(&e.store, done), TaskStatus::Done);
+
+    // Both reopened remotely: both reopen locally.
+    mount_pull_and_ack(
+        &server,
+        json!([
+            {"id": "r2", "title": "Item r2", "status": "open"},
+            {"id": "r3", "title": "Item r3", "status": "open"}
+        ]),
+    )
+    .await;
+    e.engine.sync(&mut e.store, &flush(), t(30)).await.unwrap();
+    assert_eq!(status_of(&e.store, cancelled), TaskStatus::Todo);
+    assert_eq!(status_of(&e.store, done), TaskStatus::Todo);
+}

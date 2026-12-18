@@ -4,7 +4,8 @@
 //! Protocol (`<base>` = the account's `base_url`, bearer token from the secret store):
 //!
 //! - `GET  <base>/<account>/pull[?since=<cursor>]` → `{"items": [Item...], "cursor": "c2"}`
-//! - `POST <base>/<account>/push` with [`LocalChange`] JSON → `{"remote_id": .., "etag": ..}`
+//! - `POST <base>/<account>/push` with [`LocalChange`] JSON → `{"remote_id": .., "etag": ..,
+//!   "remote_status"?: ..}` (`remote_status`: the status the push left, recorded on ack)
 //!
 //! `Item` = `{"id", "key"?, "title", "body"?, "url"?, "status", "priority"? (0-4), "due"?
 //! (RFC 3339), "labels"?, "scope"?, "assigned"? (default true), "etag"?}` with `status` one of
@@ -19,8 +20,8 @@ use muster_core::{Priority, SecretString, TaskStatus};
 use serde::Deserialize;
 
 use crate::provider::{
-    Capabilities, Cursor, LocalChange, Provider, ProviderError, ProviderId, PullResult, RemoteAck,
-    RemoteItem, parse_rate_limit_reset, parse_retry_after, scrub,
+    Capabilities, Cursor, LocalChange, Provider, ProviderError, ProviderId, PullResult,
+    PushOutcome, RemoteAck, RemoteItem, parse_rate_limit_reset, parse_retry_after, scrub,
 };
 
 /// Provider id of the fixture provider.
@@ -74,6 +75,8 @@ struct WirePull {
 struct WireAck {
     remote_id: Option<String>,
     etag: Option<String>,
+    /// Remote status the push left (optional; recorded by the engine on ack).
+    remote_status: Option<String>,
 }
 
 /// Map a fixture status name to a local status.
@@ -211,6 +214,10 @@ impl Provider for FixtureProvider {
     }
 
     async fn push(&self, change: &LocalChange) -> Result<RemoteAck, ProviderError> {
+        self.push_with_state(change).await.map(|o| o.ack)
+    }
+
+    async fn push_with_state(&self, change: &LocalChange) -> Result<PushOutcome, ProviderError> {
         let token = self.token()?;
         let resp = self
             .client
@@ -228,9 +235,12 @@ impl Provider for FixtureProvider {
             serde_json::from_str(&text)
                 .map_err(|e| ProviderError::InvalidResponse(e.to_string()))?
         };
-        Ok(RemoteAck {
-            remote_id: ack.remote_id,
-            etag: ack.etag,
+        Ok(PushOutcome {
+            ack: RemoteAck {
+                remote_id: ack.remote_id,
+                etag: ack.etag,
+            },
+            remote_status: ack.remote_status,
         })
     }
 

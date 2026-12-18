@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t18_github_widgets.rs
+expression: "render(&m, 120, 40)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Work   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ GitHub Inbox ──────────────────────────────────  GitHub Notifications ──────────────────────────
+ 3 Inbox              │ GitHub is not connected.                         GitHub is not connected.                       
+ 4 Tasks              │ Run `muster auth github` and add                 Run `muster auth github` and add               
+ 5 Calendar           │ [integrations.github.accounts.<id>]              [integrations.github.accounts.<id>]            
+ 6 Feeds              │ to config.toml.                                  to config.toml.                                
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ Repo Pulse ─────────────────────────────────────────────────────────────────────────────────────
+                      │ GitHub is not connected.                                                                        
+                      │ Run `muster auth github` and add                                                                
+                      │ [integrations.github.accounts.<id>]                                                             
+                      │ to config.toml.                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

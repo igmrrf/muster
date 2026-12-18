@@ -12,11 +12,20 @@
 //! GTD moves; a remote `todo` never demotes local `next` / `in_progress` / `waiting` /
 //! `someday`; open remote states never move a task back into Inbox, and an untriaged Inbox item
 //! only leaves Inbox when it is closed remotely.
+//!
+//! A remote status change that a pending local push holds back is **deferred**, not dropped:
+//! `remote_status` keeps the last-synced value (so the change is still "new" on a later pull)
+//! and [`Merged::deferred_status`] tells the engine to keep the old cursor, so the next pull
+//! re-delivers the item and the remote state wins once the push has landed (SPEC §9 "Shared …
+//! remote updates on pull unless a pending outbox push … exists").
 
 use jiff::Timestamp;
 use muster_core::{Task, TaskStatus};
 
 use crate::provider::RemoteItem;
+
+/// Note a full reconcile records on tasks reassigned away from the user.
+pub const REASSIGNED_NOTE: &str = "Reassigned remotely";
 
 /// Inputs beyond the two records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +45,9 @@ pub struct Merged {
     pub add_labels: Vec<String>,
     /// Status changed because the item closed remotely (done / cancelled).
     pub closed_remotely: bool,
+    /// A remote status change was held back by a pending local push; `remote_status` was kept
+    /// at its last-synced value so a later pull applies it.
+    pub deferred_status: bool,
 }
 
 /// Merge `remote` into `local` (which must be the task linked to the same remote id).
@@ -72,16 +84,38 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
 
     // Shared: status.
     let remote_changed = previous_remote_status.as_deref() != Some(remote.remote_status.as_str());
+    // Reassigned back after a reconcile cancelled it (or parked it in `waiting`): reopen the
+    // same task by its remote id instead of duplicating it (SPEC §9).
+    let reassigned_back = remote.assigned_to_me
+        && remote.mapped_status.is_open()
+        && local
+            .external_ref
+            .as_ref()
+            .is_some_and(|e| !e.assigned_to_me);
+    if reassigned_back && task.waiting_on.as_deref() == Some(REASSIGNED_NOTE) {
+        task.waiting_on = None;
+        changed.push("waiting_on");
+    }
     let mut closed_remotely = false;
-    if !ctx.pending_status_push
-        && remote_changed
+    let mut deferred_status = false;
+    if (remote_changed || (reassigned_back && local.status == TaskStatus::Cancelled))
         && let Some(target) = status_target(local.status, remote.mapped_status)
         && target != task.status
         && task.status.can_transition_to(target)
     {
-        let _ = task.transition_status(target, ctx.now);
-        closed_remotely = !target.is_open();
-        changed.push("status");
+        if ctx.pending_status_push {
+            // Local wins for now, but the remote change must not be recorded as seen: keep the
+            // last-synced `remote_status` so the next pull detects it again.
+            deferred_status = true;
+            if let Some(ext) = task.external_ref.as_mut() {
+                ext.remote_status.clone_from(&previous_remote_status);
+            }
+            changed.retain(|f| *f != "remote_status");
+        } else {
+            let _ = task.transition_status(target, ctx.now);
+            closed_remotely = !target.is_open();
+            changed.push("status");
+        }
     }
 
     // Shared: priority and due date (remote wins unless a local push is pending).
@@ -103,6 +137,7 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
         changed,
         add_labels: remote.labels.clone(),
         closed_remotely,
+        deferred_status,
     }
 }
 
@@ -261,6 +296,58 @@ mod tests {
         assert_eq!(m.task.priority, Priority::None);
         // Remote-owned still updates.
         assert_eq!(m.task.title, "New title");
+    }
+
+    #[test]
+    fn pending_push_defers_remote_status_instead_of_recording_it() {
+        // Started locally (status push pending) while the issue was closed remotely.
+        let l = local(TaskStatus::InProgress, "open");
+        let m = merge(&l, &remote("closed:completed", TaskStatus::Done), ctx(true));
+        assert_eq!(m.task.status, TaskStatus::InProgress);
+        assert!(m.deferred_status);
+        assert!(!m.closed_remotely);
+        let ext = m.task.external_ref.as_ref().unwrap();
+        assert_eq!(
+            ext.remote_status.as_deref(),
+            Some("open"),
+            "change kept unseen"
+        );
+        assert!(!m.changed.contains(&"remote_status"));
+        // Once the push has landed, the same remote state is still a change and wins.
+        let m2 = merge(
+            &m.task,
+            &remote("closed:completed", TaskStatus::Done),
+            ctx(false),
+        );
+        assert_eq!(m2.task.status, TaskStatus::Done);
+        assert!(m2.closed_remotely);
+        assert!(!m2.deferred_status);
+        assert_eq!(
+            m2.task
+                .external_ref
+                .as_ref()
+                .unwrap()
+                .remote_status
+                .as_deref(),
+            Some("closed:completed")
+        );
+    }
+
+    #[test]
+    fn pending_push_records_remote_status_when_nothing_is_held_back() {
+        // Closed locally (close push pending) and remotely: no conflict, record it.
+        let l = local(TaskStatus::Done, "open");
+        let m = merge(&l, &remote("closed:completed", TaskStatus::Done), ctx(true));
+        assert!(!m.deferred_status);
+        assert_eq!(
+            m.task
+                .external_ref
+                .as_ref()
+                .unwrap()
+                .remote_status
+                .as_deref(),
+            Some("closed:completed")
+        );
     }
 
     #[test]

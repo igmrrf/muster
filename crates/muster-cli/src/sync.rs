@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use muster_core::{MusterConfig, MusterPaths, TaskId};
-use muster_store::{Store, SyncAccount, SyncHealth, SyncRepo, TasksRepo};
+use muster_store::{GithubRepo, GithubSkip, Store, SyncAccount, SyncHealth, SyncRepo, TasksRepo};
 use muster_sync::secrets::SecretStore;
 use muster_sync::status::countdown;
 use muster_sync::{SyncEngine, SyncOptions, SyncReport, token_key};
@@ -42,6 +42,16 @@ fn configured(config: &MusterConfig) -> Vec<(String, String, bool, Option<String
                 acct.label.clone(),
             ));
         }
+    }
+    out
+}
+
+/// Optional GitHub side data the last pulls skipped, per account (ticket 18): the account
+/// synced, but e.g. its token cannot read notifications.
+fn github_skips(store: &Store) -> BTreeMap<String, Vec<GithubSkip>> {
+    let mut out: BTreeMap<String, Vec<GithubSkip>> = BTreeMap::new();
+    for s in GithubRepo::skips(store.connection()).unwrap_or_default() {
+        out.entry(s.account_id.clone()).or_default().push(s);
     }
     out
 }
@@ -120,7 +130,8 @@ pub fn run_inline(
         flush: true,
         manual: true,
     };
-    let report = engine.sync_blocking(&mut store, &opts, Timestamp::now())?;
+    let now = Timestamp::now();
+    let report = engine.sync_blocking(&mut store, &opts, now)?;
     crate::daemon::notify_changed(paths);
     let ok = !report.has_errors();
     let mut lines = vec![format!(
@@ -128,6 +139,24 @@ pub fn run_inline(
         report.accounts.len()
     )];
     lines.extend(report_lines(&report).into_iter().map(|l| format!("  {l}")));
+    let skips = github_skips(&store);
+    // Only accounts whose pull completed this run: an aborted pull (e.g. `401`) recorded no
+    // skips, so older rows would be stale. The age tells a carried-over skip from a fresh one.
+    for a in report
+        .accounts
+        .iter()
+        .filter(|a| a.provider == "github" && a.pulled.is_some())
+    {
+        for s in skips.get(&a.account_id).into_iter().flatten() {
+            lines.push(format!(
+                "  github/{}: skipped {} ({} ago): {}",
+                a.account_id,
+                s.source,
+                countdown(now.as_second() - s.skipped_at.as_second()),
+                s.message
+            ));
+        }
+    }
     if !ok {
         lines.push("  see `muster sync --status` for details".to_owned());
     }
@@ -212,6 +241,7 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
         .map(|a| ((a.provider.clone(), a.account_id.clone()), a))
         .collect();
 
+    let skips = github_skips(&store);
     let mut accounts = Vec::new();
     let mut lines = vec!["Accounts".to_owned()];
     let cfg = configured(&config);
@@ -237,6 +267,31 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
             line.push_str(&format!("  last error: {e}"));
         }
         lines.push(line);
+        let skipped: &[GithubSkip] = if provider == "github" {
+            skips.get(id).map_or(&[], Vec::as_slice)
+        } else {
+            &[]
+        };
+        for s in skipped {
+            lines.push(format!(
+                "    skipped {} ({} ago): {}",
+                s.source,
+                countdown(now.as_second() - s.skipped_at.as_second()),
+                s.message
+            ));
+        }
+        if !skipped.is_empty() {
+            j["skipped"] = skipped
+                .iter()
+                .map(|s| {
+                    json!({
+                        "source": s.source,
+                        "message": s.message,
+                        "at": s.skipped_at.to_string(),
+                    })
+                })
+                .collect();
+        }
         accounts.push(j);
     }
 

@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use crate::apply::{AccountScope, ApplyReport, apply_pull};
 pub use crate::cadence::Cadence;
 use crate::coalesce;
-use crate::provider::{ChangeKind, Cursor, LocalChange, Provider, ProviderError};
+use crate::provider::{ChangeKind, Cursor, LocalChange, Provider, ProviderError, PushOutcome};
 use crate::retry::{Decision, Jitter, SystemJitter, classify};
 use crate::secrets::{SecretStore, token_key};
 
@@ -156,6 +156,9 @@ fn build_client(
         )?)),
         crate::ics::PROVIDER => Ok(Box::new(crate::ics::IcsProvider::from_config(
             account_id, cfg,
+        )?)),
+        crate::github::PROVIDER => Ok(Box::new(crate::github::GitHubProvider::from_config(
+            account_id, cfg, token,
         )?)),
         other => {
             let _ = (account_id, cfg, token);
@@ -702,8 +705,27 @@ impl SyncEngine {
                 SyncRepo::release_backoff(store.connection(), &provider, &account_id, now)?;
             return Ok(released > 0);
         }
+        let linked: Vec<String> =
+            SyncRepo::open_linked_tasks(store.connection(), &provider, &account_id)?
+                .into_iter()
+                .map(|(_, remote)| remote)
+                .collect();
+        // Full pulls also hand over done / cancelled linked tasks, so a provider whose listing
+        // omits closed items can re-check those whose recorded remote state is still open.
+        let closed: Vec<(String, Option<String>)> = if full {
+            SyncRepo::closed_linked_tasks(store.connection(), &provider, &account_id)?
+                .into_iter()
+                .map(|(_, remote, status)| (remote, status))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let result = match self.accounts[idx].client.as_ref() {
-            Some(c) => c.pull(cursor).await,
+            Some(c) => {
+                c.note_linked_items(&linked);
+                c.note_closed_linked_items(&closed);
+                c.pull(cursor).await
+            }
             None => return Ok(false),
         };
         let mut reconnected = false;
@@ -715,16 +737,24 @@ impl SyncEngine {
                     config: &self.accounts[idx].config,
                 };
                 let applied = apply_pull(store, scope, &pull.items, full, now)?;
+                if let Some(c) = self.accounts[idx].client.as_ref() {
+                    c.persist_extras(store, now)?;
+                }
                 ar.pulled = Some(pull.items.len());
                 ar.applied = applied;
                 let conn = store.connection();
-                SyncRepo::set_cursor(
-                    conn,
-                    &provider,
-                    &account_id,
-                    pull.cursor.as_ref().map(|c| c.0.as_str()),
-                    now,
-                )?;
+                // A remote status change held back by a pending push is not "seen" yet: keep
+                // the previous cursor so the next pull re-delivers it (SPEC §9 shared status).
+                let kept;
+                let next_cursor = if applied.deferred == 0 {
+                    pull.cursor.as_ref().map(|c| c.0.as_str())
+                } else {
+                    tracing::info!(%provider, account = %account_id, deferred = applied.deferred,
+                        "remote status changes deferred behind pending pushes; cursor kept");
+                    kept = SyncRepo::get_cursor(conn, &provider, &account_id)?;
+                    kept.as_deref()
+                };
+                SyncRepo::set_cursor(conn, &provider, &account_id, next_cursor, now)?;
                 SyncRepo::record_pull(conn, &provider, &account_id, full, now)?;
                 // Reconnect: the provider answered, so ops waiting out a 5xx / network backoff
                 // are sent in this run instead of after their timer (SPEC §9.4).
@@ -958,8 +988,11 @@ impl SyncEngine {
                 None => return Ok(()),
             };
             let result = match (own, self.accounts[idx].client.as_ref()) {
-                (Some(r), _) => r?,
-                (None, Some(c)) => c.push(&change).await,
+                (Some(r), _) => r?.map(|ack| PushOutcome {
+                    ack,
+                    remote_status: None,
+                }),
+                (None, Some(c)) => c.push_with_state(&change).await,
                 (None, None) => return Ok(()),
             };
             // Stamp the outcome, and count Retry-After / backoff windows, from when the answer
@@ -970,7 +1003,21 @@ impl SyncEngine {
                 SyncRepo::clear_rate_limit(conn, &provider, &account_id, received)?;
             }
             match result {
-                Ok(_ack) => {
+                Ok(outcome) => {
+                    // Record what the push left remotely (remote-owned `remote_status`, SPEC
+                    // §9), so a later remote change away from it (a reopen) is detected even
+                    // after the task left the open linked set.
+                    if let (Some(status), Some(remote_id)) = (
+                        outcome.remote_status.as_deref(),
+                        change.remote_id.as_deref(),
+                    ) {
+                        SyncRepo::record_pushed_remote_status(
+                            conn,
+                            &op.entity_id,
+                            remote_id,
+                            status,
+                        )?;
+                    }
                     SyncRepo::mark_completed(conn, &op.id, received)?;
                     SyncRepo::record_push(conn, &provider, &account_id, received)?;
                     ar.pushed += 1;

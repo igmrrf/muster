@@ -49,7 +49,7 @@ pub fn default_title(kind: &str) -> &str {
         "github_trending" => "GitHub Trending",
         "oss_news" => "OSS News",
         "digest" => "Digest",
-        other => other,
+        other => super::github_widgets::title(other).unwrap_or(other),
     }
 }
 
@@ -385,6 +385,7 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
         k if muster_core::config::NEWS_WIDGET_KINDS.contains(&k) => {
             super::feeds::news_summary(model, w)
         }
+        k if super::github_widgets::KINDS.contains(&k) => super::github_widgets::summary(model, w),
         other => format!("unknown widget `{other}`"),
     }
 }
@@ -451,6 +452,11 @@ pub fn render_widget(
         "quote" | "tip" => render_quote(frame, model, w, inner),
         "command" => render_command(frame, model, w, inner),
         "markdown" => body(frame, markdown_lines(model, w), inner),
+        k if super::github_widgets::KINDS.contains(&k) => body(
+            frame,
+            super::github_widgets::lines(model, w, inner.width, inner.height),
+            inner,
+        ),
         k if muster_core::config::NEWS_WIDGET_KINDS.contains(&k) => {
             // Remember the tile for the refresh fade-in (tachyonfx `fade_from`).
             model.feeds.news_rects.borrow_mut().push(area);
@@ -1444,6 +1450,13 @@ fn render_catalog(frame: &mut Frame<'_>, model: &Model, area: Rect, cursor: usiz
     frame.render_widget(block, popup);
     let visible = usize::from(inner.height);
     let start = cursor.saturating_sub(visible.saturating_sub(1));
+    // Kind column fits the longest kind (`github_notifications`) plus a gap.
+    let kind_w = cat
+        .iter()
+        .map(|e| e.kind.len() + 1)
+        .max()
+        .unwrap_or(0)
+        .max(16);
     let lines: Vec<Line<'static>> = cat
         .iter()
         .enumerate()
@@ -1456,7 +1469,7 @@ fn render_catalog(frame: &mut Frame<'_>, model: &Model, area: Rect, cursor: usiz
                 model.theme.base_style()
             };
             Line::from(vec![
-                Span::styled(format!(" {:<16}", e.kind), style),
+                Span::styled(format!(" {:<kind_w$}", e.kind), style),
                 Span::styled(e.description.to_owned(), model.theme.muted_style()),
             ])
         })

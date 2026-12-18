@@ -18,6 +18,7 @@ pub mod coalesce;
 pub mod engine;
 #[cfg(any(test, feature = "dev-fixtures"))]
 pub mod fixture;
+pub mod github;
 pub mod google;
 pub mod ics;
 pub mod mapping;
@@ -30,6 +31,7 @@ pub mod status;
 use thiserror::Error;
 
 pub use engine::{AccountHandle, AccountReport, SyncEngine, SyncOptions, SyncReport};
+pub use provider::PushOutcome;
 pub use provider::{
     Capabilities, ChangeKind, Cursor, LocalChange, Provider, ProviderError, ProviderId, PullResult,
     RemoteAck, RemoteItem,

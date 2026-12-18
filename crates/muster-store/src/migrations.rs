@@ -60,10 +60,15 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0011_calendar_sync",
         sql: include_str!("../migrations/0011_calendar_sync.sql"),
     },
+    Migration {
+        version: 12,
+        name: "0012_github_cache",
+        sql: include_str!("../migrations/0012_github_cache.sql"),
+    },
 ];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 11;
+pub const LATEST_VERSION: i32 = 12;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {

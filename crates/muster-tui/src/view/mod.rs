@@ -7,6 +7,7 @@ pub mod calendar;
 pub mod cockpit;
 pub mod feeds;
 pub mod focus;
+pub mod github_widgets;
 pub mod home;
 pub mod onboarding;
 pub mod overlays;

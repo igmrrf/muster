@@ -637,6 +637,58 @@ impl SyncRepo {
         Ok(out)
     }
 
+    /// Done / cancelled, non-deleted tasks linked to `(provider, account)` and still assigned to
+    /// the user, with their remote ids and last-synced `remote_status` (a full pull lets the
+    /// provider re-check those whose recorded remote state is still open, SPEC §9). Tasks a
+    /// reconcile closed as reassigned away are not included.
+    pub fn closed_linked_tasks(
+        conn: &Connection,
+        provider: &str,
+        account_id: &str,
+    ) -> Result<Vec<(TaskId, String, Option<String>)>, StoreError> {
+        let mut stmt = conn.prepare(
+            "SELECT id, json_extract(external_ref_json, '$.id'),
+                    json_extract(external_ref_json, '$.remote_status') FROM tasks
+             WHERE external_ref_json IS NOT NULL AND deleted_at IS NULL
+               AND status IN ('done', 'cancelled')
+               AND IFNULL(json_extract(external_ref_json, '$.assigned_to_me'), 0) = 1
+               AND json_extract(external_ref_json, '$.provider') = ?1
+               AND IFNULL(json_extract(external_ref_json, '$.account_id'), ?2) = ?2
+             ORDER BY created_at ASC;",
+        )?;
+        let rows = stmt.query_map(params![provider, account_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, remote, status) = row?;
+            out.push((TaskId::parse(&id)?, remote.unwrap_or_default(), status));
+        }
+        Ok(out)
+    }
+
+    /// Record the remote status an acknowledged push left on the linked item
+    /// (`external_ref.remote_status`, remote-owned), so the next pull compares against what was
+    /// pushed. Only touches the task still linked to `remote_id`; returns whether it did.
+    pub fn record_pushed_remote_status(
+        conn: &Connection,
+        task_id: &str,
+        remote_id: &str,
+        remote_status: &str,
+    ) -> Result<bool, StoreError> {
+        Ok(conn.execute(
+            "UPDATE tasks
+                SET external_ref_json = json_set(external_ref_json, '$.remote_status', ?3)
+              WHERE id = ?1 AND external_ref_json IS NOT NULL
+                AND json_extract(external_ref_json, '$.id') = ?2;",
+            params![task_id, remote_id, remote_status],
+        )? == 1)
+    }
+
     // ------------------------------------------------------------------ cursors
 
     /// Stored pull cursor for `(provider, scope)`.
