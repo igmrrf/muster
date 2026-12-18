@@ -50,10 +50,15 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0008_scheduler_runs",
         sql: include_str!("../migrations/0008_scheduler_runs.sql"),
     },
+    Migration {
+        version: 10,
+        name: "0010_sync_engine",
+        sql: include_str!("../migrations/0010_sync_engine.sql"),
+    },
 ];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 8;
+pub const LATEST_VERSION: i32 = 10;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {

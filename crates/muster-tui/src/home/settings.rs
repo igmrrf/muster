@@ -31,10 +31,17 @@ pub enum SettingsTab {
     Appearance,
     Workspaces,
     HomeLayout,
+    /// Sync accounts, conflicts and outbox recovery (ticket 16).
+    Sync,
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 3] = [Self::Appearance, Self::Workspaces, Self::HomeLayout];
+    pub const ALL: [Self; 4] = [
+        Self::Appearance,
+        Self::Workspaces,
+        Self::HomeLayout,
+        Self::Sync,
+    ];
 
     #[must_use]
     pub const fn title(self) -> &'static str {
@@ -42,6 +49,7 @@ impl SettingsTab {
             Self::Appearance => "Appearance",
             Self::Workspaces => "Workspaces",
             Self::HomeLayout => "Home layout",
+            Self::Sync => "Sync",
         }
     }
 
@@ -50,6 +58,7 @@ impl SettingsTab {
             Self::Appearance => 0,
             Self::Workspaces => 1,
             Self::HomeLayout => 2,
+            Self::Sync => 3,
         }
     }
 }
@@ -743,6 +752,9 @@ impl Model {
             }
         }
 
+        if st.tab == SettingsTab::Sync {
+            return self.sync_panel_key(key, now);
+        }
         let ws_count = self.settings_workspaces().len();
         let st = &mut self.home.settings;
         let down = matches!(key.code, KeyCode::Char('j') | KeyCode::Down);
@@ -809,6 +821,7 @@ impl Model {
                 }
                 Some(Vec::new())
             }
+            SettingsTab::Sync => None,
             SettingsTab::HomeLayout => {
                 let n = presets().len();
                 if down {

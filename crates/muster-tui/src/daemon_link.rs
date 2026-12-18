@@ -9,7 +9,9 @@
 //!   housekeeping). Reminders stay on the model's focus-aware poller and scheduled feed refresh on
 //!   the feed worker (`feeds_tick`); both are gated by the same lease;
 //! - yields the lease as soon as a daemon is reachable and reclaims it when the daemon goes away;
-//! - forwards `notify_changed` after local writes and manual `R` / `r` refreshes to the daemon.
+//! - forwards `notify_changed` after local writes and manual `R` / `r` refreshes to the daemon;
+//! - runs `R` / Settings → Sync retries as an immediate integration sync: over IPC when a daemon
+//!   runs, else on the in-process scheduler while this TUI holds the lease (ticket 16).
 //!
 //! Without a daemon, other TUIs keep polling `PRAGMA data_version` every ~2 s (the model's
 //! existing tick), so multiple TUIs stay in sync either way.
@@ -24,9 +26,7 @@ use jiff::tz::TimeZone;
 use muster_core::{MusterConfig, MusterPaths};
 use muster_daemon::ipc::{self, Client, EventKind, Request};
 use muster_daemon::lease::SchedulerLease;
-use muster_daemon::scheduler::{
-    NetworkFeedRefresher, NoIntegrations, Role, Scheduler, SchedulerSettings,
-};
+use muster_daemon::scheduler::{NetworkFeedRefresher, Role, Scheduler, SchedulerSettings};
 use muster_store::Store;
 
 use crate::db::DbResponse;
@@ -50,6 +50,8 @@ pub enum LinkCmd {
     NotifyChanged,
     /// Manual `R` / `r`: ask the daemon to refresh feeds now.
     Refresh,
+    /// `R` / Sync panel retry: sync integrations now (immediate outbox flush).
+    Sync { full: bool },
 }
 
 /// Events from the link thread to the Elm loop.
@@ -65,6 +67,8 @@ pub enum LinkEvent {
     SyncStatus(String),
     /// A delegated refresh finished (`Ok(summary)` or `Err(message)`).
     RefreshDone(Result<String, String>),
+    /// A requested integration sync finished (`Ok(summary)` or `Err(message)`).
+    SyncDone(Result<String, String>),
 }
 
 /// Daemon / lease state shown by the TUI.
@@ -92,6 +96,7 @@ pub fn is_local_write(resp: &DbResponse) -> bool {
     matches!(
         resp,
         DbResponse::MutationApplied { .. }
+            | DbResponse::SyncPanel { .. }
             | DbResponse::UndoApplied { .. }
             | DbResponse::RedoApplied { .. }
             | DbResponse::TimerStopped { .. }
@@ -177,7 +182,7 @@ fn open_in_process(paths: &MusterPaths, config: &MusterConfig, holder: &str) -> 
         Arc::new(muster_daemon::SystemClock),
         TimeZone::system(),
         Box::new(muster_daemon::LogNotifier),
-        Box::new(NoIntegrations),
+        muster_daemon::sync_hook::hook_from_config(config),
         Box::new(NetworkFeedRefresher),
         holder,
     );
@@ -219,6 +224,31 @@ fn refresh_via_daemon(sock: PathBuf, tx: Sender<LinkEvent>) {
         });
 }
 
+fn sync_via_daemon(sock: PathBuf, full: bool, tx: Sender<LinkEvent>) {
+    let _ = std::thread::Builder::new()
+        .name("muster-daemon-sync".to_owned())
+        .spawn(move || {
+            let res = ipc::request_once(
+                &sock,
+                Request::Sync {
+                    provider: None,
+                    full,
+                },
+                REFRESH_TIMEOUT,
+            )
+            .map_err(|e| e.to_string())
+            .and_then(|v| {
+                let msg = v["message"].as_str().unwrap_or("").to_owned();
+                if v["ok"].as_bool().unwrap_or(true) {
+                    Ok(msg)
+                } else {
+                    Err(msg)
+                }
+            });
+            let _ = tx.send(LinkEvent::SyncDone(res));
+        });
+}
+
 fn run_link(
     paths: &MusterPaths,
     config: &MusterConfig,
@@ -250,6 +280,29 @@ fn run_link(
                 Ok(Msg::Cmd(LinkCmd::Refresh)) => {
                     if sub.is_some() {
                         refresh_via_daemon(sock.clone(), tx.clone());
+                    }
+                }
+                Ok(Msg::Cmd(LinkCmd::Sync { full })) => {
+                    if sub.is_some() {
+                        sync_via_daemon(sock.clone(), full, tx.clone());
+                    } else if lease.is_held() {
+                        if in_process.is_none() {
+                            in_process = open_in_process(paths, config, &holder);
+                        }
+                        let res = match in_process.as_mut() {
+                            Some(ip) => match ip.scheduler.sync_now(&mut ip.store, None, full) {
+                                Ok((o, _events)) if o.ok => Ok(o.message),
+                                Ok((o, _events)) => Err(o.message),
+                                Err(e) => Err(e.to_string()),
+                            },
+                            None => Err("cannot open the database".to_owned()),
+                        };
+                        let _ = tx.send(LinkEvent::SyncDone(res));
+                        let _ = tx.send(LinkEvent::DbChanged);
+                    } else {
+                        let _ = tx.send(LinkEvent::SyncDone(Ok(
+                            "another Muster window runs background sync".to_owned(),
+                        )));
                     }
                 }
                 Err(mpsc::TryRecvError::Empty) => break,
@@ -354,6 +407,7 @@ impl Model {
                 Vec::new()
             }
             LinkEvent::SyncStatus(_) => Vec::new(),
+            LinkEvent::SyncDone(res) => self.sync_done(res, now),
             LinkEvent::RefreshDone(Ok(msg)) => {
                 self.push_toast(ToastLevel::Success, msg, now);
                 let mut cmds = vec![EffectCmd::Db(crate::db::DbRequest::CheckDataVersion(

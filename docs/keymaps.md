@@ -27,7 +27,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `,` | Settings |
 | `@` / `gc` | Switch workspace context |
 | `b` | Daily Brief |
-| `R` | Sync / refresh now (also asks a connected `muster daemon` to refresh feeds) |
+| `R` | Sync / refresh now: reloads the store, syncs integrations with an immediate outbox flush (via `muster daemon` when it runs) and asks a connected daemon to refresh feeds |
 | `u` / `ctrl-r` | Undo / redo |
 | `f` | Focus mode: start a Pomodoro on the selected task (auto-stops any other timer or session), or return to the running session when it is on that task |
 | `ctrl-s` | Scramble (privacy) mode |
@@ -252,13 +252,24 @@ Widgets, options, and the 80×24 behaviour per preset: see [`docs/home-widgets.m
 
 | Key | Action |
 |-----|--------|
-| `h` / `l` or `[` / `]` | Switch tab: Appearance, Workspaces, Home layout |
+| `h` / `l` or `[` / `]` | Switch tab: Appearance, Workspaces, Home layout, Sync |
 | `j` / `k` | Move the selection |
 | `enter` / `space` | Appearance: cycle preset / theme / icons / animations (live, saved to `config.toml`) or scramble |
 | `a` / `r` / `#` | Workspaces: add / rename / delete (`y` confirms) |
 | `enter` | Workspaces: edit fields (kind, parent, work hours, AI); `esc` back to the list |
 | `enter` then `y` | Home layout: apply the previewed preset (backs up `home.toml.bak`) |
 | `e` | Home layout: open the Layout Editor on Home |
+| `j` / `k` | Sync: move through conflicts, then pending / failed outbox ops |
+| `r` | Sync: retry the selected op now (resets its retry budget, lifts an expired-auth block) |
+| `R` | Sync: retry all failed and waiting ops (rate-limit windows still apply) |
+| `d` | Sync: discard the selected op (never sent) |
+| `enter` / `esc` | Sync: inspect the selected row (payload, attempts, next retry, last error) / close |
+| `1` / `2` | Sync: resolve the selected conflict with Keep Local (re-push, overriding the remote) / Keep Remote (drop the local change) |
+
+The status bar stays silent while sync is healthy and shows one compact pill otherwise:
+`↻ Syncing`, `⚠ N sync errors`, `⏸ Rate-limited (4m)` or `🔑 <provider> auth expired` (ASCII
+icons: `~`, `!`, `||`, `*`). Exactly one toast fires per healthy → error transition. See
+[`docs/sync.md`](sync.md).
 
 ### Feeds (`[feeds]`)
 

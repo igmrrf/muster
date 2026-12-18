@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t16_sync_snapshots.rs
+expression: out
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (3)                                                                
+ 2 ☀ │  ● Fix login redirect                                                    
+ 3 ◇ │    @acme · #1 · done                                                     
+ 4 ☑ │  ◇ Review release notes                                                  
+ 5 ▦ │    @acme · #2 · inbox                                                    
+ 6 ▤ │  ◇ Plan sprint goals                                                     
+ 7 ◈ │    @acme · #3 · inbox                                                    
+ , ⚙ │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │2 open · 2 inbox · ⏸ Rate-limited (4m)          ctrl-k cmd  ? help  q quit

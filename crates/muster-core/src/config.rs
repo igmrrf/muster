@@ -88,6 +88,10 @@ pub struct Config {
     pub planner: crate::planner::PlannerConfig,
     /// Background scheduler cadences for `muster daemon` and the lease-holding TUI (§6.8).
     pub daemon: DaemonConfig,
+    /// Sync engine timing: full reconcile cadence and outbox debounce (§9.4).
+    pub sync: crate::sync_config::SyncConfig,
+    /// External work integrations keyed by provider (`[integrations.github.accounts.work]`, §9).
+    pub integrations: BTreeMap<String, crate::sync_config::ProviderIntegration>,
 }
 
 /// `[daemon]` section of `config.toml`: background scheduler cadences (§6.8, §13.2).
@@ -97,9 +101,9 @@ pub struct Config {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DaemonConfig {
-    /// Integration sync / outbox flush cadence under `muster daemon` (minutes, default 10).
+    /// Incremental integration pull cadence under `muster daemon` (minutes, default 15, §9.4).
     pub sync_minutes: u64,
-    /// Integration sync cadence while the lease-holding TUI runs the scheduler (default 2).
+    /// Incremental pull cadence while the lease-holding TUI runs the scheduler (default 5).
     pub tui_sync_minutes: u64,
     /// Reminder poll interval in seconds (default 30).
     pub reminder_poll_secs: u64,
@@ -112,8 +116,8 @@ pub struct DaemonConfig {
 impl Default for DaemonConfig {
     fn default() -> Self {
         Self {
-            sync_minutes: 10,
-            tui_sync_minutes: 2,
+            sync_minutes: 15,
+            tui_sync_minutes: 5,
             reminder_poll_secs: 30,
             feed_check_minutes: 5,
             keep_alive: true,
@@ -200,6 +204,8 @@ impl Config {
         self.notifications.validate(path)?;
         self.planner.validate(path)?;
         self.daemon.validate(path)?;
+        self.sync.validate(path)?;
+        crate::sync_config::validate_integrations(&self.integrations, path)?;
         Ok(())
     }
 }
@@ -1209,8 +1215,8 @@ settings = ""
     fn daemon_section_defaults_and_validation() {
         let cfg = Config::parse_toml("", "config.toml").unwrap();
         assert_eq!(cfg.daemon, DaemonConfig::default());
-        assert_eq!(cfg.daemon.sync_minutes, 10);
-        assert_eq!(cfg.daemon.tui_sync_minutes, 2);
+        assert_eq!(cfg.daemon.sync_minutes, 15);
+        assert_eq!(cfg.daemon.tui_sync_minutes, 5);
 
         let cfg = Config::parse_toml(
             "[daemon]\nsync_minutes = 20\nkeep_alive = false\n",

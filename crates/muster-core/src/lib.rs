@@ -17,6 +17,7 @@ pub mod recurrence;
 pub mod rollover;
 pub mod secret;
 pub mod status;
+pub mod sync_config;
 pub mod task;
 pub mod timeblock;
 pub mod urgency;
@@ -66,6 +67,7 @@ pub use rollover::{
 };
 pub use secret::SecretString;
 pub use status::{TaskStatus, is_blocked, is_blocked_by_statuses, open_task_ids};
+pub use sync_config::{AccountConfig, ProviderIntegration, RouteRuleConfig, SyncConfig};
 pub use task::{Energy, ExternalRef, Priority, Task};
 pub use timeblock::{
     BLOCK_STEP_MIN, Capacity, DEFAULT_NEW_BLOCK_MIN, EVENT_BUFFER_MIN, Interval, LaneSlot,

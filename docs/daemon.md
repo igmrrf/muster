@@ -22,13 +22,16 @@ Four jobs run in exactly one process at a time: the holder of the scheduler leas
 
 | Job | Daemon cadence | TUI cadence (no daemon) |
 |-----|----------------|-------------------------|
-| 1. Integration sync and outbox flush | every `[daemon] sync_minutes` (10) | every `[daemon] tui_sync_minutes` (2) |
+| 1. Integration sync and outbox flush | pull every `[daemon] sync_minutes` (15), full reconcile every `[sync] full_reconcile_hours` (6), outbox drain checked every tick after the `[sync] debounce_secs` (2) write debounce | pull every `[daemon] tui_sync_minutes` (5), same reconcile and drain |
 | 2. Reminders and desktop notifications (missed ones coalesce) | every `reminder_poll_secs` (30 s) | every 30 s, plus at once when a focus countdown ends |
 | 3. Feed refresh | each source at 2 × its TUI interval, at least `[refresh] daemon_floor_minutes` (30) | the TUI feed worker: first visit to Home / Feeds, then due sources every 5 min while those screens are open, each at its `feeds.toml` interval (15 min aggregators, 60 min RSS) |
 | 4. Housekeeping | midnight rollover, hourly urgency recompute, daily prune | same |
 
-Job 1 has no integrations to sync yet. It reports `no integrations configured` in
-`muster daemon status` and `muster sync`.
+Job 1 runs the sync engine (see [`docs/sync.md`](sync.md)) for every account configured under
+`[integrations.<provider>.accounts.<id>]`. With none configured it reports
+`no integrations configured` in `muster daemon status` and `muster sync`. `muster sync` and a
+TUI's `R` are forwarded over IPC as a manual sync (immediate outbox flush); the reply carries the
+per-account report.
 
 The daily prune removes:
 
@@ -83,7 +86,7 @@ printf '{"id":1,"cmd":"status"}\n' | nc -U ~/.local/state/muster/muster.sock
 |---------|--------|-----------------|
 | `{"cmd":"ping"}` | Liveness check | `{"pong":true,"pid":…,"version":…}` |
 | `{"cmd":"notify_changed","source":"cli"}` | Fan `db_changed` out to all subscribers | `{"delivered":N}` |
-| `{"cmd":"sync","provider":null,"full":false}` | Run job 1 now | `{"integrations":0,"message":"no integrations configured"}` |
+| `{"cmd":"sync","provider":null,"full":false}` | Run job 1 now (pull + immediate outbox flush) | `{"integrations":1,"message":"fixture/alpha: ok, ...","ok":true,"report":{"accounts":[...]}}` |
 | `{"cmd":"refresh","source":"hn","due":false}` | Refresh feeds now (all, or one source) | per-source report, `polled`, `failed`, `pruned` |
 | `{"cmd":"status"}` | Daemon, lease, socket, jobs | see `muster daemon status --json` |
 | `{"cmd":"stop"}` | Clean shutdown | `{"stopping":true,"pid":…}` |
@@ -111,7 +114,7 @@ Subscribers receive push events:
 | Event | When |
 |-------|------|
 | `{"type":"event","event":"db_changed","data":{"source":"cli"}}` | A CLI or TUI write sent `notify_changed`; a job changed data (`source` is the job name); or the daemon's 2-second `PRAGMA data_version` check saw an external write (`"external"`) |
-| `{"type":"event","event":"sync_status","data":{…}}` | Job 1 ran |
+| `{"type":"event","event":"sync_status","data":{…}}` | Job 1 ran: `state` (`ok` / `error` / `idle`), `trigger` (`scheduled` / `drain` / `manual`), `message` and the per-account `report` (never secrets) |
 | `{"type":"event","event":"reminder_fired","data":{"kind":…,"title":…,"body":…}}` | The daemon posted a notification |
 
 ## How TUIs and the CLI use it
@@ -191,8 +194,8 @@ effects:
 
 ```toml
 [daemon]
-sync_minutes = 10         # job 1 cadence under the daemon
-tui_sync_minutes = 2      # job 1 cadence in the lease-holding TUI
+sync_minutes = 15         # job 1 incremental pull cadence under the daemon
+tui_sync_minutes = 5      # job 1 incremental pull cadence in the lease-holding TUI
 reminder_poll_secs = 30   # job 2 poll interval
 feed_check_minutes = 5    # how often job 3 looks for due sources
 keep_alive = true         # launchd restarts the daemon after a crash

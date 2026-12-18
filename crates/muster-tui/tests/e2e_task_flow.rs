@@ -379,6 +379,7 @@ fn ac3_shell_shortcuts_pass_mr_task_id_and_mr_task_url_env_vars() {
     let mut task = model.selected_task().unwrap().clone();
     task.external_ref = Some(ExternalRef {
         provider: "github".to_owned(),
+        account_id: None,
         id: "acme/api#482".to_owned(),
         url: Some("https://github.com/acme/api/pull/482".to_owned()),
         synced_at: None,

@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t16_sync_snapshots.rs
+expression: out
+---
+ Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Settings                                                                                        
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab                           
+ 3 Inbox (2)          │                                                                                                 
+ 4 Tasks              │ Accounts (2)                                                                                    
+ 5 Calendar           │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m                                     
+ 6 Feeds              │ ● fixture/beta  auth expired  last sync 2m ago  HTTP 401: bad credentials                       
+ 7 Review             │ Outbox: 2 pending, 0 in flight, 1 failed   Conflicts: 1                                         
+ , Settings           │                                                                                                 
+                      │› conflict  #2 Review release notes  task changed remotely while a local status was pendi…       
+ WORKSPACES           │  pending  status  #1 Fix login redirect  attempts 2  retry in 25s  HTTP 500: boom (retr…        
+──────────────────────│  pending  status  #2 Review release notes  attempts 2                                           
+ ◉ All                │  failed   status  #3 Plan sprint goals  attempts 2  HTTP 401: bad credentials                   
+ ● Acme Corp          │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                               
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │2 open · 2 inbox · 🔑  fixture auth expired                             ctrl-k cmd  ? help  q quit

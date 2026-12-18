@@ -3,8 +3,10 @@
 //! The same [`Scheduler`] runs inside `muster daemon` ([`Role::Daemon`]) or, without a daemon,
 //! inside the TUI that holds `scheduler.lock` ([`Role::Tui`]). It owns four jobs:
 //!
-//! 1. **Integration sync & outbox flush** through a [`SyncHook`] (a no-op [`NoIntegrations`]
-//!    stub until provider sync lands).
+//! 1. **Integration sync & outbox flush** through a [`SyncHook`]: incremental pull on the
+//!    `[daemon]` cadence (full reconcile every `[sync] full_reconcile_hours`), plus a debounced
+//!    outbox drain checked on every tick ([`crate::sync_hook::EngineSyncHook`]; the
+//!    [`NoIntegrations`] stub when nothing is configured).
 //! 2. **Reminders**: coalesced desktop notifications via [`crate::due_notifications`].
 //! 3. **Feed refresh**: per-source cadences from `feeds.toml`; the daemon polls each source at
 //!    twice its TUI interval and never more often than `daemon_floor_minutes`.
@@ -168,19 +170,43 @@ pub struct SyncOutcome {
     pub integrations: usize,
     /// Human summary.
     pub message: String,
+    /// `false` when an account ended in an error state (auth, rate limit, failed ops).
+    pub ok: bool,
+    /// Structured per-account report (`muster_sync::SyncReport` as JSON; never secrets).
+    pub report: Value,
+}
+
+/// What a sync pass should do.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncRequest {
+    /// Only this provider (`github`) or account (`github/work`).
+    pub provider: Option<String>,
+    /// Force a full reconcile.
+    pub full: bool,
+    /// Explicit user request (`muster sync`, `R`): skip the debounce and retry accounts whose
+    /// auth previously expired.
+    pub manual: bool,
 }
 
 /// Job 1 hook: integration sync & write-outbox flush.
 pub trait SyncHook: Send {
     /// Number of configured integrations (`0` means the job is a no-op).
     fn integrations(&self) -> usize;
-    /// Run one sync pass.
+    /// Run one sync pass (pull, then drain the outbox).
     fn run(
         &mut self,
         store: &mut Store,
-        provider: Option<&str>,
-        full: bool,
+        req: &SyncRequest,
+        now: Timestamp,
     ) -> Result<SyncOutcome, JobError>;
+    /// Debounced outbox drain, called on every scheduler tick. `None` when nothing happened.
+    fn drain(
+        &mut self,
+        _store: &mut Store,
+        _now: Timestamp,
+    ) -> Result<Option<SyncOutcome>, JobError> {
+        Ok(None)
+    }
 }
 
 /// Stub [`SyncHook`] used until provider sync is wired in: reports "no integrations".
@@ -198,14 +224,27 @@ impl SyncHook for NoIntegrations {
     fn run(
         &mut self,
         _store: &mut Store,
-        _provider: Option<&str>,
-        _full: bool,
+        _req: &SyncRequest,
+        _now: Timestamp,
     ) -> Result<SyncOutcome, JobError> {
         Ok(SyncOutcome {
             integrations: 0,
             message: NO_INTEGRATIONS.to_owned(),
+            ok: true,
+            report: json!({ "accounts": [] }),
         })
     }
+}
+
+/// `sync_status` event payload for an outcome (`trigger` = `drain` / `scheduled` / `manual`).
+fn sync_event(o: &SyncOutcome, trigger: &str) -> Value {
+    json!({
+        "state": if o.ok { "ok" } else { "error" },
+        "trigger": trigger,
+        "integrations": o.integrations,
+        "message": o.message,
+        "report": o.report,
+    })
 }
 
 /// Job 3 backend: fetches feeds (network in production, a fake in tests).
@@ -508,14 +547,29 @@ impl Scheduler {
             }
             return Ok(());
         }
+        // Debounced outbox drain on every tick (cheap when nothing is due).
+        match self.sync.drain(store, now) {
+            Ok(Some(o)) => {
+                events.push(SchedulerEvent {
+                    kind: EventKind::SyncStatus,
+                    data: sync_event(&o, "drain"),
+                });
+                events.push(SchedulerEvent::db_changed(Job::Sync));
+            }
+            Ok(None) => {}
+            Err(e) => tracing::warn!(error = %e, "outbox drain failed"),
+        }
+        // Re-read the clock: the drain above may have spent minutes pushing, and the run's
+        // drain lease, in-flight stamps and retry windows must start from the real time.
+        let now = self.clock.now();
         let interval = self.settings.sync_interval();
         let Some(run) = self.claim(store, Job::Sync, sub(now, interval), now)? else {
             return Ok(());
         };
-        let result = self.sync.run(store, None, false);
+        let result = self.sync.run(store, &SyncRequest::default(), now);
         let detail = result.as_ref().ok().map(|o| o.message.clone());
         let event = match &result {
-            Ok(o) => json!({ "state": "ok", "integrations": o.integrations, "message": o.message }),
+            Ok(o) => sync_event(o, "scheduled"),
             Err(e) => json!({ "state": "error", "message": e.to_string() }),
         };
         let done = self.clock.now();
@@ -732,31 +786,36 @@ impl Scheduler {
         full: bool,
     ) -> Result<(SyncOutcome, Vec<SchedulerEvent>), JobError> {
         let now = self.clock.now();
-        let outcome = self.sync.run(store, provider, full)?;
+        let req = SyncRequest {
+            provider: provider.map(str::to_owned),
+            full,
+            manual: true,
+        };
+        let outcome = self.sync.run(store, &req, now)?;
         let mut events = vec![SchedulerEvent {
             kind: EventKind::SyncStatus,
-            data: json!({
-                "state": if outcome.integrations == 0 { "idle" } else { "ok" },
-                "integrations": outcome.integrations,
-                "message": outcome.message,
-            }),
+            data: if outcome.integrations == 0 {
+                json!({ "state": "idle", "integrations": 0, "message": outcome.message })
+            } else {
+                sync_event(&outcome, "manual")
+            },
         }];
         if outcome.integrations > 0 {
+            let result = if outcome.ok {
+                RunOutcome::Ok
+            } else {
+                RunOutcome::Error
+            };
             SchedulerRunsRepo::record(
                 store.connection(),
                 Job::Sync.as_str(),
                 &format!("{} (manual)", self.holder),
                 self.pid,
                 now,
-                RunOutcome::Ok,
+                result,
                 Some(&outcome.message),
             )?;
-            self.note(
-                Job::Sync,
-                now,
-                RunOutcome::Ok,
-                Some(outcome.message.clone()),
-            );
+            self.note(Job::Sync, now, result, Some(outcome.message.clone()));
             events.push(SchedulerEvent::db_changed(Job::Sync));
         }
         Ok((outcome, events))

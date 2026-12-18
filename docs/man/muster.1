@@ -66,13 +66,13 @@ muster\-feed(1)
 Print cached feed headlines (no network); `feed refresh` fetches, other subcommands manage feeds.toml / OPML
 .TP
 muster\-sync(1)
-Force external provider sync or inspect sync health (delegated to `muster daemon` when it is running; inline provider sync is not available in this build)
+Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to `muster daemon` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate\-limited, network) or an outbox op failed
 .TP
 muster\-daemon(1)
 Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action: status. `daemon start` exits 1 when a daemon already runs; with \-\-launchd (the LaunchAgent) it logs and exits 0
 .TP
 muster\-auth(1)
-Configure or inspect integration and AI credentials. Not available in this build
+Inspect integration credentials: `muster auth status` (the default) lists configured accounts, whether a token exists in the macOS Keychain (never its value) and the last auth state. Provider sign\-in (`muster auth github`, ...) ships with each integration
 .TP
 muster\-doctor(1)
 Read\-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)

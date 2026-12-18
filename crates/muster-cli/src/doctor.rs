@@ -6,10 +6,10 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use muster_core::{Config, FeedsConfig, HomeConfig, KeysConfig, MusterPaths};
 use muster_store::LATEST_VERSION;
+use muster_sync::secrets::SecretStore;
 use muster_tui::shell_setup::{AI_KEY_VARS, GhSignal, MrStatus, ShellEnv, ShellProbe};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{Value, json};
@@ -158,6 +158,16 @@ fn toml_check(name: &str, path: &Path, parse: impl Fn(&str, &str) -> Result<(), 
 /// Collect every check.
 #[must_use]
 pub fn collect(paths: &MusterPaths, env: &ShellEnv, lookup: &dyn Fn(&str) -> bool) -> Vec<Check> {
+    collect_with_secrets(paths, env, lookup, muster_sync::default_store().as_ref())
+}
+
+/// [`collect`] with an explicit secret store (tests inject an in-memory store).
+pub fn collect_with_secrets(
+    paths: &MusterPaths,
+    env: &ShellEnv,
+    lookup: &dyn Fn(&str) -> bool,
+    secrets: &dyn SecretStore,
+) -> Vec<Check> {
     let mut out = vec![
         check(
             "paths",
@@ -325,7 +335,7 @@ pub fn collect(paths: &MusterPaths, env: &ShellEnv, lookup: &dyn Fn(&str) -> boo
         )
     });
 
-    out.push(keychain_check());
+    out.extend(secret_checks(paths, secrets));
 
     for name in AI_KEY_VARS {
         out.push(if lookup(name) {
@@ -423,35 +433,111 @@ fn daemon_checks(paths: &MusterPaths) -> Vec<Check> {
     out
 }
 
-fn keychain_check() -> Check {
-    if !cfg!(target_os = "macos") {
-        return check(
-            "secrets",
-            "keychain",
-            Status::Info,
-            "macOS Keychain not available on this platform",
-        );
+/// Secret store health plus per-account credential / auth health (SPEC §14 doctor: Keychain,
+/// provider auth). Credentials are only checked for presence; values are never printed.
+fn secret_checks(paths: &MusterPaths, secrets: &dyn SecretStore) -> Vec<Check> {
+    let h = secrets.health();
+    let mut out = vec![check(
+        "secrets",
+        "secret store",
+        if h.ok { Status::Ok } else { Status::Warn },
+        h.detail,
+    )];
+    let config = match std::fs::read_to_string(paths.config_file()) {
+        Ok(text) => Config::parse_toml(&text, "config.toml").unwrap_or_default(),
+        Err(_) => Config::default(),
+    };
+    let states = account_states(&paths.db_file());
+    for (provider, integration) in &config.integrations {
+        for (id, acct) in &integration.accounts {
+            let name = format!("{provider}/{id}");
+            if !acct.enabled {
+                out.push(check("accounts", name, Status::Info, "disabled"));
+                continue;
+            }
+            let key = muster_sync::token_key(provider, id);
+            let credential = secrets.get(&key);
+            let (auth, err) = states
+                .get(&(provider.clone(), id.clone()))
+                .cloned()
+                .unwrap_or_else(|| ("unknown".to_owned(), None));
+            let c = match (&credential, auth.as_str()) {
+                (Err(e), _) => check(
+                    "accounts",
+                    name,
+                    Status::Warn,
+                    format!("cannot read `{key}`: {e}"),
+                ),
+                (Ok(None), _) => check(
+                    "accounts",
+                    name,
+                    Status::Warn,
+                    format!("no credential `{key}` in the {} store", h.kind),
+                ),
+                (Ok(Some(_)), "expired") => check(
+                    "accounts",
+                    name,
+                    Status::Fail,
+                    format!(
+                        "auth expired ({}); re-run `muster auth {provider} {id}`",
+                        err.unwrap_or_else(|| "401/403".to_owned())
+                    ),
+                ),
+                (Ok(Some(_)), state) => check(
+                    "accounts",
+                    name,
+                    Status::Ok,
+                    format!("credential present ([REDACTED]); auth {state}"),
+                ),
+            };
+            out.push(c);
+        }
     }
-    match Command::new("security").arg("default-keychain").output() {
-        Ok(o) if o.status.success() => check(
-            "secrets",
-            "keychain",
-            Status::Ok,
-            "accessible (default keychain found)",
-        ),
-        Ok(_) => check(
-            "secrets",
-            "keychain",
-            Status::Warn,
-            "no default keychain; credentials cannot be stored yet",
-        ),
-        Err(e) => check(
-            "secrets",
-            "keychain",
-            Status::Warn,
-            format!("`security` tool unavailable: {e}"),
-        ),
+    out
+}
+
+/// `(provider, account) -> (auth_state, last_error)` from `sync_accounts`, read-only.
+fn account_states(
+    db: &Path,
+) -> std::collections::HashMap<(String, String), (String, Option<String>)> {
+    let mut map = std::collections::HashMap::new();
+    if !db.exists() {
+        return map;
     }
+    // Same side-file-free open as `inspect_db`: immutable when no WAL is active.
+    let wal = {
+        let mut p = db.as_os_str().to_owned();
+        p.push("-wal");
+        Path::new(&p).exists()
+    };
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_URI
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let opened = if wal {
+        Connection::open_with_flags(db, flags)
+    } else {
+        let uri = format!("file:{}?immutable=1", uri_escape(&db.display().to_string()));
+        Connection::open_with_flags(uri, flags)
+    };
+    let Ok(conn) = opened else {
+        return map;
+    };
+    let Ok(mut stmt) =
+        conn.prepare("SELECT provider, account_id, auth_state, last_error FROM sync_accounts")
+    else {
+        return map;
+    };
+    if let Ok(rows) = stmt.query_map([], |r| {
+        Ok((
+            (r.get::<_, String>(0)?, r.get::<_, String>(1)?),
+            (r.get::<_, String>(2)?, r.get::<_, Option<String>>(3)?),
+        ))
+    }) {
+        for (k, v) in rows.flatten() {
+            map.insert(k, v);
+        }
+    }
+    map
 }
 
 fn log_check(dir: &Path) -> Check {

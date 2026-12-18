@@ -1,0 +1,384 @@
+//! `muster sync [provider] [--full] [--status]` and `muster auth status` (SPEC §9.4, §14;
+//! ticket 16).
+//!
+//! - `muster sync` delegates to a running daemon over IPC; otherwise it runs the sync engine
+//!   inline (pull, then an immediate outbox flush). Exit `3` when an account ends in an error
+//!   state (auth expired / missing, rate-limited, network) or an op failed.
+//! - `muster sync --status` reads the persisted health straight from SQLite (no network):
+//!   per-account last sync, rate-limit countdown, auth health, open conflicts and outbox ops.
+//! - `muster auth status` lists configured accounts, whether a credential exists in the secret
+//!   store (never its value) and the last observed auth state.
+
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use muster_core::{MusterConfig, MusterPaths, TaskId};
+use muster_store::{Store, SyncAccount, SyncHealth, SyncRepo, TasksRepo};
+use muster_sync::secrets::SecretStore;
+use muster_sync::status::countdown;
+use muster_sync::{SyncEngine, SyncOptions, SyncReport, token_key};
+use serde_json::{Value, json};
+
+use crate::bootstrap;
+use crate::error::CliError;
+use crate::output::Output;
+
+fn ago(now: Timestamp, then: Option<Timestamp>) -> String {
+    match then {
+        None => "never".to_owned(),
+        Some(t) => format!("{} ago", countdown(now.as_second() - t.as_second())),
+    }
+}
+
+/// Configured accounts (`provider/account` → enabled) from `config.toml`.
+fn configured(config: &MusterConfig) -> Vec<(String, String, bool, Option<String>)> {
+    let mut out = Vec::new();
+    for (provider, integration) in &config.config.integrations {
+        for (id, acct) in &integration.accounts {
+            out.push((
+                provider.clone(),
+                id.clone(),
+                acct.enabled,
+                acct.label.clone(),
+            ));
+        }
+    }
+    out
+}
+
+fn report_lines(report: &SyncReport) -> Vec<String> {
+    report
+        .accounts
+        .iter()
+        .map(|a| {
+            let mut line = format!("{}/{}: {}", a.provider, a.account_id, a.state);
+            if let Some(n) = a.pulled {
+                line.push_str(&format!(
+                    "; pulled {n}{} (+{} new, {} updated, {} closed)",
+                    if a.full { " (full reconcile)" } else { "" },
+                    a.applied.created,
+                    a.applied.updated,
+                    a.applied.closed + a.applied.removed
+                ));
+            }
+            line.push_str(&format!(
+                "; outbox: {} pushed, {} retrying, {} failed",
+                a.pushed, a.retrying, a.failed
+            ));
+            if a.coalesced > 0 {
+                line.push_str(&format!(", {} coalesced", a.coalesced));
+            }
+            if a.conflicts > 0 {
+                line.push_str(&format!(", {} conflict(s)", a.conflicts));
+            }
+            if let Some(u) = &a.rate_limited_until {
+                line.push_str(&format!("; rate-limited until {u}"));
+            }
+            if let Some(e) = &a.error {
+                line.push_str(&format!("; {e}"));
+            }
+            line
+        })
+        .collect()
+}
+
+/// Inline `muster sync` (no daemon). Returns the output and the exit code (`3` on errors).
+pub fn run_inline(
+    paths: &MusterPaths,
+    provider: Option<String>,
+    full: bool,
+    secrets: &std::sync::Arc<dyn SecretStore>,
+) -> Result<(Output, u8), CliError> {
+    let (mut store, _) = bootstrap::bootstrap(paths)?;
+    let config = bootstrap::load_config(paths)?;
+    let mut engine = SyncEngine::from_config(&config.config, secrets);
+    if engine.accounts().is_empty() {
+        return Ok((
+            Output::new(
+                "sync: no integrations configured (add [integrations.<provider>.accounts.<id>] to config.toml; see docs/sync.md)",
+                json!({ "via": "inline", "ok": true, "integrations": 0, "report": { "accounts": [] } }),
+            ),
+            0,
+        ));
+    }
+    if let Some(p) = provider.as_deref()
+        && !engine.matches(p)
+    {
+        let known: Vec<String> = engine
+            .accounts()
+            .iter()
+            .map(|a| format!("{}/{}", a.provider, a.account_id))
+            .collect();
+        return Err(
+            CliError::not_found(format!("no configured integration `{p}`"))
+                .with_hint(format!("configured: {}", known.join(", "))),
+        );
+    }
+    let opts = SyncOptions {
+        provider,
+        full,
+        flush: true,
+        manual: true,
+    };
+    let report = engine.sync_blocking(&mut store, &opts, Timestamp::now())?;
+    crate::daemon::notify_changed(paths);
+    let ok = !report.has_errors();
+    let mut lines = vec![format!(
+        "sync (inline): {} account(s)",
+        report.accounts.len()
+    )];
+    lines.extend(report_lines(&report).into_iter().map(|l| format!("  {l}")));
+    if !ok {
+        lines.push("  see `muster sync --status` for details".to_owned());
+    }
+    let out = Output::new(
+        lines.join("\n"),
+        json!({ "via": "inline", "ok": ok, "integrations": engine.integrations(), "report": report }),
+    );
+    Ok((out, if ok { 0 } else { 3 }))
+}
+
+/// Human + JSON rendering of a daemon `sync` reply.
+#[must_use]
+pub fn delegated_output(data: &Value) -> (Output, u8) {
+    let ok = data["ok"].as_bool().unwrap_or(true);
+    let mut lines = vec![format!(
+        "sync (via daemon): {}",
+        data["message"].as_str().unwrap_or("")
+    )];
+    if let Some(accounts) = data["report"]["accounts"].as_array() {
+        lines.extend(accounts.iter().map(|a| {
+            format!(
+                "  {}/{}: {}; outbox: {} pushed, {} retrying, {} failed",
+                a["provider"].as_str().unwrap_or("?"),
+                a["account_id"].as_str().unwrap_or("?"),
+                a["state"].as_str().unwrap_or("?"),
+                a["pushed"].as_u64().unwrap_or(0),
+                a["retrying"].as_u64().unwrap_or(0),
+                a["failed"].as_u64().unwrap_or(0)
+            )
+        }));
+    }
+    if !ok {
+        lines.push("  see `muster sync --status` for details".to_owned());
+    }
+    let mut json = data.clone();
+    json["via"] = json!("daemon");
+    (Output::new(lines.join("\n"), json), if ok { 0 } else { 3 })
+}
+
+fn account_json(
+    provider: &str,
+    account_id: &str,
+    label: Option<&str>,
+    row: Option<&SyncAccount>,
+    now: Timestamp,
+) -> Value {
+    let rate = row.and_then(|r| r.rate_limited_at(now));
+    json!({
+        "provider": provider,
+        "account_id": account_id,
+        "label": label,
+        "auth": row.map_or("unknown", |r| r.auth_state.as_str()),
+        "last_sync": row.and_then(SyncAccount::last_sync).map(|t| t.to_string()),
+        "last_pull": row.and_then(|r| r.last_pull_at).map(|t| t.to_string()),
+        "last_full_reconcile": row.and_then(|r| r.last_full_at).map(|t| t.to_string()),
+        "last_push": row.and_then(|r| r.last_push_at).map(|t| t.to_string()),
+        "rate_limited_until": rate.map(|t| t.to_string()),
+        "rate_limited_secs": rate.map(|t| t.as_second() - now.as_second()),
+        "last_error": row.and_then(|r| r.last_error.clone()),
+    })
+}
+
+fn task_label(store: &Store, entity_id: &str) -> String {
+    TaskId::parse(entity_id)
+        .ok()
+        .and_then(|id| TasksRepo::get(store.connection(), id).ok().flatten())
+        .map_or_else(
+            || entity_id.to_owned(),
+            |t| format!("#{} {}", t.display_id.get(), t.title),
+        )
+}
+
+/// `muster sync --status [--json]`: persisted health, no network.
+pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, CliError> {
+    let (store, _) = bootstrap::bootstrap(paths)?;
+    let config = bootstrap::load_config(paths)?;
+    let now = Timestamp::now();
+    let health: SyncHealth = SyncRepo::health(store.connection())?;
+    let rows: BTreeMap<(String, String), &SyncAccount> = health
+        .accounts
+        .iter()
+        .map(|a| ((a.provider.clone(), a.account_id.clone()), a))
+        .collect();
+
+    let mut accounts = Vec::new();
+    let mut lines = vec!["Accounts".to_owned()];
+    let cfg = configured(&config);
+    if cfg.is_empty() {
+        lines.push(
+            "  none configured ([integrations.<provider>.accounts.<id>] in config.toml)".to_owned(),
+        );
+    }
+    for (provider, id, enabled, label) in &cfg {
+        let row = rows.get(&(provider.clone(), id.clone())).copied();
+        let mut j = account_json(provider, id, label.as_deref(), row, now);
+        j["enabled"] = json!(enabled);
+        let mut line = format!(
+            "  {provider}/{id}{}  auth {}  last sync {}",
+            if *enabled { "" } else { " (disabled)" },
+            j["auth"].as_str().unwrap_or("unknown"),
+            ago(now, row.and_then(SyncAccount::last_sync)),
+        );
+        if let Some(secs) = j["rate_limited_secs"].as_i64() {
+            line.push_str(&format!("  rate-limited ({} left)", countdown(secs)));
+        }
+        if let Some(e) = j["last_error"].as_str() {
+            line.push_str(&format!("  last error: {e}"));
+        }
+        lines.push(line);
+        accounts.push(j);
+    }
+
+    lines.push(format!(
+        "Outbox: {} pending, {} in flight, {} failed",
+        health.pending, health.in_flight, health.failed
+    ));
+    let mut ops = Vec::new();
+    for op in &health.ops {
+        let target = task_label(&store, &op.entity_id);
+        let next = op
+            .next_retry_at
+            .filter(|t| *t > now)
+            .map(|t| t.as_second() - now.as_second());
+        let mut line = format!(
+            "  {}  {}/{}  {}  {}  {}  attempts {}",
+            op.id,
+            op.provider,
+            op.account_key(),
+            op.operation,
+            target,
+            op.status.as_str(),
+            op.attempts
+        );
+        if let Some(n) = next {
+            line.push_str(&format!("  next retry in {}", countdown(n)));
+        }
+        if let Some(e) = &op.last_error {
+            line.push_str(&format!("  {e}"));
+        }
+        lines.push(line);
+        ops.push(json!({
+            "id": op.id,
+            "provider": op.provider,
+            "account_id": op.account_id,
+            "operation": op.operation,
+            "entity_type": op.entity_type,
+            "entity_id": op.entity_id,
+            "target": target,
+            "status": op.status.as_str(),
+            "attempts": op.attempts,
+            "retries": op.retries,
+            "next_retry_at": op.next_retry_at.map(|t| t.to_string()),
+            "next_retry_secs": next,
+            "last_error": op.last_error,
+            "created_at": op.created_at.to_string(),
+            "payload": op.payload(),
+        }));
+    }
+    lines.push(format!("Conflicts: {}", health.conflicts.len()));
+    let mut conflicts = Vec::new();
+    for c in &health.conflicts {
+        lines.push(format!(
+            "  {}  {}  {}  (Keep Local / Keep Remote in Settings > Sync)",
+            c.id,
+            task_label(&store, &c.entity_id),
+            c.summary
+        ));
+        conflicts.push(json!({
+            "id": c.id,
+            "provider": c.provider,
+            "account_id": c.account_id,
+            "outbox_id": c.outbox_id,
+            "entity_id": c.entity_id,
+            "summary": c.summary,
+            "detected_at": c.detected_at.to_string(),
+        }));
+    }
+    if daemon_connected {
+        lines.push(
+            "Daemon: running (runs sync on its cadence; `muster sync` delegates to it)".to_owned(),
+        );
+    }
+    Ok(Output::new(
+        lines.join("\n"),
+        json!({
+            "accounts": accounts,
+            "outbox": {
+                "pending": health.pending,
+                "in_flight": health.in_flight,
+                "failed": health.failed,
+                "ops": ops,
+            },
+            "conflicts": conflicts,
+            "daemon": { "connected": daemon_connected },
+        }),
+    ))
+}
+
+/// `muster auth status [--json]`: credential presence (never values) and auth health.
+pub fn auth_status(
+    paths: &MusterPaths,
+    secrets: &std::sync::Arc<dyn SecretStore>,
+) -> Result<Output, CliError> {
+    let (store, _) = bootstrap::bootstrap(paths)?;
+    let config = bootstrap::load_config(paths)?;
+    let health = secrets.health();
+    let rows: BTreeMap<(String, String), SyncAccount> =
+        SyncRepo::list_accounts(store.connection())?
+            .into_iter()
+            .map(|a| ((a.provider.clone(), a.account_id.clone()), a))
+            .collect();
+    let mut lines = vec![format!("Secret store: {} - {}", health.kind, health.detail)];
+    let mut accounts = Vec::new();
+    let cfg = configured(&config);
+    if cfg.is_empty() {
+        lines.push("No integrations configured.".to_owned());
+    }
+    for (provider, id, enabled, label) in cfg {
+        let key = token_key(&provider, &id);
+        let credential = match secrets.get(&key) {
+            Ok(Some(s)) if !s.is_empty() => "present",
+            Ok(_) => "missing",
+            Err(_) => "error",
+        };
+        let auth = rows
+            .get(&(provider.clone(), id.clone()))
+            .map_or("unknown", |r| r.auth_state.as_str());
+        let last_error = rows
+            .get(&(provider.clone(), id.clone()))
+            .and_then(|r| r.last_error.clone());
+        lines.push(format!(
+            "  {provider}/{id}{}  credential {credential} (key `{key}`)  auth {auth}",
+            if enabled { "" } else { " (disabled)" }
+        ));
+        accounts.push(json!({
+            "provider": provider,
+            "account_id": id,
+            "label": label,
+            "enabled": enabled,
+            "key": key,
+            "credential": credential,
+            "auth": auth,
+            "last_error": last_error,
+        }));
+    }
+    Ok(Output::new(
+        lines.join("\n"),
+        json!({
+            "store": { "kind": health.kind, "ok": health.ok, "detail": health.detail },
+            "service": muster_sync::secrets::SERVICE,
+            "accounts": accounts,
+        }),
+    ))
+}

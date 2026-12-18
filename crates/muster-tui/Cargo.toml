@@ -18,6 +18,7 @@ muster-core.workspace = true
 muster-daemon.workspace = true
 muster-feeds.workspace = true
 muster-store.workspace = true
+muster-sync.workspace = true
 nucleo-matcher = "0.3.1"
 ratatui.workspace = true
 ratatui-image.workspace = true
@@ -35,6 +36,8 @@ tui-textarea-2.workspace = true
 tui-big-text.workspace = true
 
 [dev-dependencies]
+# In-memory secret store default in tests (never the Keychain).
+muster-sync = { workspace = true, features = ["dev-fixtures"] }
 insta = "1.49.0"
 wiremock.workspace = true
 

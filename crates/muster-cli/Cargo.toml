@@ -12,6 +12,10 @@ description = "Muster single-binary CLI, TUI launcher, and daemon entry point"
 name = "muster"
 path = "src/main.rs"
 
+[features]
+# Local `fixture` provider + sandbox file secret store for runtime checks. Never in releases.
+dev-fixtures = ["muster-daemon/dev-fixtures", "muster-sync/dev-fixtures"]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
@@ -21,6 +25,7 @@ muster-core.workspace = true
 muster-daemon.workspace = true
 muster-feeds.workspace = true
 muster-store.workspace = true
+muster-sync.workspace = true
 muster-tui.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
@@ -28,6 +33,8 @@ toml.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# Tests get the in-memory secret store default and the fixture provider (never the Keychain).
+muster-sync = { workspace = true, features = ["dev-fixtures"] }
 tempfile.workspace = true
 
 [lints]

@@ -106,17 +106,18 @@ impl std::fmt::Debug for DaemonOptions {
 }
 
 impl DaemonOptions {
-    /// Real clock, configured notifier, stub sync hook, network feed refresher, signals on.
+    /// Real clock, configured notifier, engine sync hook, network feed refresher, signals on.
     #[must_use]
     pub fn production(paths: MusterPaths, config: MusterConfig) -> Self {
         let notifier = crate::notifier::notifier_from_config(&config.config.notifications);
+        let sync = crate::sync_hook::hook_from_config(&config);
         Self {
             paths,
             config,
             clock: Arc::new(crate::reminders::SystemClock),
             tz: TimeZone::system(),
             notifier,
-            sync: Box::new(crate::scheduler::NoIntegrations),
+            sync,
             feeds: Box::new(crate::scheduler::NetworkFeedRefresher),
             tick: Duration::from_secs(1),
             lease_retry: Duration::from_millis(500),
@@ -218,6 +219,8 @@ impl Handler for Shared {
                         Reply::Ok(json!({
                             "integrations": outcome.integrations,
                             "message": outcome.message,
+                            "ok": outcome.ok,
+                            "report": outcome.report,
                         }))
                     }
                     Some(Err(e)) => Reply::err(e.code(), e.to_string()),

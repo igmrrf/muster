@@ -14,6 +14,7 @@ pub mod notifier;
 pub mod reminders;
 pub mod scheduler;
 pub mod server;
+pub mod sync_hook;
 
 pub use config::{ConfigLoadError, ConfigWatcher, load_all, resolve_paths};
 pub use logging::{LogGuard, LoggingError, RedactingWriter, init_file_logging};

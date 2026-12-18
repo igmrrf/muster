@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t16_sync_snapshots.rs
+expression: out
+---
+ Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Tasks (3)                                                                                               Detail                                                              
+ 2 Today                  │  ● Fix login redirect                                                                                  #1 Fix login redirect                                                
+ 3 Inbox (2)              │    @acme · #1 · done                                                                                                                                                        
+ 4 Tasks                  │  ◇ Review release notes                                                                                Status:    ● done                                                    
+ 5 Calendar               │    @acme · #2 · inbox                                                                                  Priority:  none                                                      
+ 6 Feeds                  │  ◇ Plan sprint goals                                                                                   Workspace: @acme                                                     
+ 7 Review                 │    @acme · #3 · inbox                                                                                  Project:   -                                                         
+ , Settings               │                                                                                                        Category:  -                                                         
+                          │                                                                                                        Due:       -                                                         
+ WORKSPACES               │                                                                                                        Scheduled: -                                                         
+──────────────────────────│                                                                                                        Estimate:  -                                                         
+ ◉ All                    │                                                                                                        Tags:      -                                                         
+ ● Acme Corp              │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
+                          │                                                                                                        Repeat:    - (enter to set)                                          
+                          │                                                                                                                                                                             
+                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          (empty)                                                            
+                          │                                                                                                                                                                             
+                          │                                                                                                        Subtasks (0) [a add]:                                                
+                          │                                                                                                          (none)                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          (none)                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │2 open · 2 inbox · ↻ Syncing                                                                                                                       ctrl-k cmd  ? help  q quit

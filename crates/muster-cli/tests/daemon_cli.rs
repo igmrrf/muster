@@ -306,14 +306,16 @@ fn cli_writes_notify_subscribers_and_never_hang_without_a_daemon() {
     let ev = sub.next_event(Duration::from_secs(3)).unwrap().unwrap();
     assert_eq!(ev.event, EventKind::DbChanged);
 
-    // `muster sync` delegates to the daemon (job 1 stub).
+    // `muster sync` delegates to the daemon (no integrations configured here).
     let (code, v) = sb.json(&["sync"]);
     assert_eq!(code, 0, "{v}");
     assert_eq!(v["via"], "daemon");
     assert_eq!(v["message"], "no integrations configured");
+    // `--status` reads persisted health from SQLite and reports the daemon.
     let (code, v) = sb.json(&["sync", "--status"]);
     assert_eq!(code, 0);
-    assert_eq!(v["integrations"]["configured"], 0);
+    assert_eq!(v["daemon"]["connected"], true);
+    assert_eq!(v["accounts"].as_array().unwrap().len(), 0);
 
     // Unknown source over IPC keeps the not-found exit code.
     let (code, v) = sb.json(&["feed", "refresh", "nope-xyz"]);
@@ -322,15 +324,11 @@ fn cli_writes_notify_subscribers_and_never_hang_without_a_daemon() {
     signal(&child, "TERM");
     assert_eq!(wait_exit(&mut child).0, 0);
 
-    // Without the daemon, `sync` is still unavailable inline.
+    // Without the daemon, `sync` runs inline.
     let (code, v) = sb.json(&["sync"]);
-    assert_eq!(code, 1);
-    assert!(
-        v["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("not available")
-    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["via"], "inline");
+    assert_eq!(v["integrations"], 0);
 }
 
 /// Minimal local RSS server for the delegated refresh test.

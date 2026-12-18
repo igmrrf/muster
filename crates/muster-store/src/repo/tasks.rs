@@ -1107,6 +1107,9 @@ impl TasksRepo {
             now,
         )?;
 
+        // Linked External task whose account pushes status: queue the push (ticket 16).
+        crate::repo::sync::SyncRepo::on_task_updated(batch, &existing, &next)?;
+
         Ok(next)
     }
 
