@@ -9,14 +9,28 @@ rust-version.workspace = true
 description = "Async news/discovery feed fetchers and normaliser for Muster"
 
 [dependencies]
+async-trait.workspace = true
 feed-rs.workspace = true
+jiff.workspace = true
 muster-core.workspace = true
+muster-store.workspace = true
+quick-xml.workspace = true
 reqwest.workspace = true
+rusqlite.workspace = true
+scraper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+toml_edit.workspace = true
 tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+toml.workspace = true
+wiremock.workspace = true
 
 [lints]
 workspace = true

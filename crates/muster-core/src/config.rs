@@ -602,10 +602,16 @@ pub struct FeedsConfig {
     pub releases: Vec<String>,
     /// Whether the opt-in arXiv preset is enabled (default `false`).
     pub arxiv_enabled: bool,
+    /// arXiv RSS categories polled when `arxiv_enabled` is set (default `["cs.AI"]`).
+    pub arxiv_categories: Vec<String>,
     /// Mute rules (`[[mute]]`).
     pub mute: Vec<FeedMuteConfig>,
     /// Refresh intervals, fetch caps, and retention settings.
     pub refresh: FeedRefreshConfig,
+    /// Optional API base-URL overrides (`[endpoints]`, for mirrors and local testing). Omitted
+    /// from the rendered file while every value is unset.
+    #[serde(skip_serializing_if = "FeedEndpoints::is_unset")]
+    pub endpoints: FeedEndpoints,
 }
 
 impl Default for FeedsConfig {
@@ -629,8 +635,10 @@ impl Default for FeedsConfig {
             custom: Vec::new(),
             releases: Vec::new(),
             arxiv_enabled: false,
+            arxiv_categories: vec!["cs.AI".to_owned()],
             mute: Vec::new(),
             refresh: FeedRefreshConfig::default(),
+            endpoints: FeedEndpoints::default(),
         }
     }
 }
@@ -663,7 +671,67 @@ impl FeedsConfig {
                 message: "must be at least 5 minutes".to_owned(),
             });
         }
+        if self.refresh.max_items_per_poll == 0 {
+            return Err(ConfigError::Validation {
+                path: path.to_owned(),
+                field: "refresh.max_items_per_poll".to_owned(),
+                message: "must be at least 1".to_owned(),
+            });
+        }
+        for (idx, rule) in self.mute.iter().enumerate() {
+            if !matches!(rule.kind.as_str(), "source" | "domain" | "keyword") {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: format!("mute[{idx}].kind"),
+                    message: format!("expected source|domain|keyword, got `{}`", rule.kind),
+                });
+            }
+            if rule.value.trim().is_empty() {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: format!("mute[{idx}].value"),
+                    message: "must not be empty".to_owned(),
+                });
+            }
+        }
         Ok(())
+    }
+}
+
+/// `[endpoints]` section of `feeds.toml`: base-URL overrides for the built-in fetchers.
+///
+/// Every field defaults to the public endpoint when unset (`None`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedEndpoints {
+    /// Hacker News Algolia API base (default `https://hn.algolia.com`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hn_algolia: Option<String>,
+    /// Hacker News Firebase API base (default `https://hacker-news.firebaseio.com`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hn_firebase: Option<String>,
+    /// Lobsters base (default `https://lobste.rs`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lobsters: Option<String>,
+    /// dev.to base (default `https://dev.to`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub devto: Option<String>,
+    /// GitHub web base for Trending and `releases.atom` (default `https://github.com`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub github_web: Option<String>,
+    /// GitHub REST API base for the Trending fallback (default `https://api.github.com`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub github_api: Option<String>,
+    /// arXiv RSS base (default `https://rss.arxiv.org`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arxiv: Option<String>,
+}
+
+impl FeedEndpoints {
+    /// `true` when no override is set (the section is then omitted when rendering).
+    #[must_use]
+    pub fn is_unset(&self) -> bool {
+        self == &Self::default()
     }
 }
 
@@ -686,14 +754,20 @@ impl Default for GithubTrendingConfig {
     }
 }
 
-/// A single RSS/Atom/JSON feed source entry.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// A single RSS/Atom/JSON feed source entry. A missing `enabled` key means enabled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FeedSourceConfig {
     pub name: String,
     pub url: String,
     pub enabled: bool,
     pub refresh_minutes: Option<u64>,
+}
+
+impl Default for FeedSourceConfig {
+    fn default() -> Self {
+        Self::new("", "")
+    }
 }
 
 impl FeedSourceConfig {
@@ -888,5 +962,35 @@ settings = ""
         assert_eq!(collisions[0].scope, "global");
         assert_eq!(collisions[0].key, "q");
         assert_eq!(collisions[0].actions, vec!["quick_add", "quit"]);
+    }
+    #[test]
+    fn feeds_mute_kinds_and_endpoints_validate() {
+        let err =
+            FeedsConfig::parse_toml("[[mute]]\nkind = \"author\"\nvalue = \"x\"\n", "feeds.toml")
+                .unwrap_err();
+        assert!(matches!(err, ConfigError::Validation { field, .. } if field == "mute[0].kind"));
+
+        let err = FeedsConfig::parse_toml(
+            "[[mute]]\nkind = \"keyword\"\nvalue = \"  \"\n",
+            "feeds.toml",
+        )
+        .unwrap_err();
+        assert!(matches!(err, ConfigError::Validation { field, .. } if field == "mute[0].value"));
+
+        let cfg = FeedsConfig::parse_toml(
+            "[endpoints]\nlobsters = \"http://127.0.0.1:9\"\n\n[[mute]]\nkind = \"domain\"\nvalue = \"example.com\"\n",
+            "feeds.toml",
+        )
+        .unwrap();
+        assert_eq!(
+            cfg.endpoints.lobsters.as_deref(),
+            Some("http://127.0.0.1:9")
+        );
+        assert!(cfg.endpoints.hn_algolia.is_none());
+        assert_eq!(cfg.arxiv_categories, vec!["cs.AI"]);
+
+        // Unset endpoints are omitted from the rendered default file.
+        let rendered = toml::to_string(&FeedsConfig::default()).unwrap();
+        assert!(!rendered.contains("[endpoints]"));
     }
 }

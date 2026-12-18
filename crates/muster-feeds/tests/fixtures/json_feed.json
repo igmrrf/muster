@@ -1,0 +1,24 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Example JSON Feed",
+  "home_page_url": "https://jsonfeed.example.com/",
+  "feed_url": "https://jsonfeed.example.com/feed.json",
+  "items": [
+    {
+      "id": "post-2",
+      "url": "https://jsonfeed.example.com/posts/2",
+      "title": "Second post about AI tooling",
+      "content_text": "Some text.",
+      "date_published": "2026-12-16T08:00:00Z",
+      "tags": ["ai", "tools"],
+      "authors": [{"name": "Feed Author"}]
+    },
+    {
+      "id": "post-1",
+      "url": "https://jsonfeed.example.com/posts/1",
+      "title": "First post",
+      "content_text": "Hello.",
+      "date_published": "2026-12-10T08:00:00Z"
+    }
+  ]
+}

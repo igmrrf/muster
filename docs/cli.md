@@ -3,7 +3,8 @@
 `muster` (aliased as `mr` when you opt in) is one binary: with no arguments it opens the TUI, and its
 subcommands are local, scriptable commands. Every local command opens SQLite
 (`$XDG_DATA_HOME/muster/muster.db`) directly on the main thread. No async runtime starts and no
-network calls are made, so the commands are fast enough for shell prompts and status bars.
+network calls are made, so the commands are fast enough for shell prompts and status bars. The one
+exception is `muster feed refresh`, which fetches feeds over the network (see `docs/feeds.md`).
 
 Generated references: `muster(1)` (`docs/man/muster.1`), `muster-keys(5)`, and the shell completions
 in `docs/completions/` are regenerated with `cargo xtask man && cargo xtask completions`.
@@ -90,7 +91,13 @@ existing one:
 | `muster completions <zsh\|bash\|fish> [--install]` | Print a completion script, or install it (conflict-aware, see above). |
 | `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, daemon socket, log errors. |
 | `muster init [--defaults] [--no-shell] [--force]` | Setup wizard or headless bootstrap (see above). |
-| `muster plan`, `feed`, `sync`, `daemon`, `auth` | Not available in this build yet. They exit `1` with a hint. |
+| `muster feed [source] [--sort ranked\|newest] [--limit N] [--all]` | Print cached headlines with no network access. The merged view is ranked; a single source (`hn`, `lobsters`, `hn:top`, a feed name, ...) is newest first. Muted items are hidden unless you pass `--all`. An unknown source exits `2`. `--json` returns an array of items. |
+| `muster feed refresh [source] [--due]` | Fetch sources now with conditional GET, at most 50 items each. Aggregators are polled at most every 5 minutes. A failing source is reported and keeps its cached items. Exits `3` only when every polled source failed. |
+| `muster feed sources` | List sources with their state, last fetch time and last error. |
+| `muster feed sync-config` / `export-config [--dry-run]` | `feeds.toml` → SQLite, or SQLite → `feeds.toml`. Export keeps your comments and saves the old file as `feeds.toml.bak`. |
+| `muster feed import <file.opml>` / `export [file]` | OPML import into `[[custom]]`, which then syncs; or OPML export to stdout or a file. Invalid OPML exits `1`. |
+| `muster feed mute\|unmute <source\|domain\|keyword> <value>` | Add or remove a mute rule in SQLite. Save it with `feed export-config`. Unmuting a rule that does not exist exits `2`. |
+| `muster plan`, `sync`, `daemon`, `auth` | Not available in this build yet. They exit `1` with a hint. |
 
 `--json` and `--no-color` are global flags and work with every command.
 
@@ -100,8 +107,8 @@ existing one:
 |------|---------|
 | `0` | OK |
 | `1` | User error: malformed arguments (the usage line is printed), unknown entity, invalid query, unavailable feature, editor failure |
-| `2` | Not found: unknown task id |
-| `3` | Sync / network error (reserved for the sync commands) |
+| `2` | Not found: unknown task id, unknown feed source, unknown mute rule |
+| `3` | Sync / network error: `feed refresh` when every polled source failed |
 
 With `--json`, a successful command prints its data on stdout: a task object (`add`, `next`), an
 array (`ls`), or an object (`today`, `cal`, `summary`, `doctor`, ...). Every error prints an error

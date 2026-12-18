@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title>cs.AI updates on arXiv.org</title>
+    <link>http://rss.arxiv.org/rss/cs.AI</link>
+    <description>cs.AI updates on the arXiv.org e-print archive.</description>
+    <item>
+      <title>A Synthetic Benchmark for Terminal Agents</title>
+      <link>https://arxiv.org/abs/2612.00001</link>
+      <description>arXiv:2612.00001v1 Announce Type: new Abstract: We propose a synthetic benchmark.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2612.00001v1</guid>
+      <category>cs.AI</category>
+      <pubDate>Thu, 17 Dec 2026 00:00:00 -0500</pubDate>
+      <dc:creator>A. Researcher, B. Scientist</dc:creator>
+    </item>
+  </channel>
+</rss>

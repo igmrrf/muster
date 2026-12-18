@@ -40,10 +40,15 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0004_focus_time_notifications",
         sql: include_str!("../migrations/0004_focus_time_notifications.sql"),
     },
+    Migration {
+        version: 6,
+        name: "0006_feed_engine",
+        sql: include_str!("../migrations/0006_feed_engine.sql"),
+    },
 ];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 4;
+pub const LATEST_VERSION: i32 = 6;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {

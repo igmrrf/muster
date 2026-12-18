@@ -150,12 +150,157 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (feed)
 _arguments "${_arguments_options[@]}" : \
+'--sort=[Sort order (default\: rank for the merged view, newest for one source)]:SORT:((ranked\:"Recency decay + interest / multi-source boosts + popularity tiebreaker"
+newest\:"Newest first"))' \
+'--limit=[Maximum number of items to print]:LIMIT:_default' \
+'--all[Include muted items (marked as muted)]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+'::source -- Optional source filter (provider, source key or name):_default' \
+":: :_muster__subcmd__feed_commands" \
+"*::: :->feed" \
+&& ret=0
+
+    case $state in
+    (feed)
+        words=($line[2] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-feed-command-$line[2]:"
+        case $line[2] in
+            (refresh)
+_arguments "${_arguments_options[@]}" : \
+'--due[Only poll sources whose refresh interval elapsed (scheduler mode)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
 '--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
 '--help[Print help]' \
-'::source -- Optional feed source filter:_default' \
+'::source -- Only refresh this source (provider, key or name):_default' \
 && ret=0
+;;
+(sources)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(sync-config)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(export-config)
+_arguments "${_arguments_options[@]}" : \
+'--dry-run[Print the resulting feeds.toml instead of writing it]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(import)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':file -- OPML file to import:_files' \
+&& ret=0
+;;
+(export)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::file -- Output file (default\: stdout):_files' \
+&& ret=0
+;;
+(mute)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':kind -- Rule type:((source\:"A source key, provider or name (also pauses polling)"
+domain\:"A host and all its subdomains"
+keyword\:"A whole word or phrase in titles and tags"))' \
+':value -- Source, domain or keyword:_default' \
+&& ret=0
+;;
+(unmute)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':kind -- Rule type:((source\:"A source key, provider or name (also pauses polling)"
+domain\:"A host and all its subdomains"
+keyword\:"A whole word or phrase in titles and tags"))' \
+':value -- Source, domain or keyword:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__feed__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-feed-help-command-$line[1]:"
+        case $line[1] in
+            (refresh)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sources)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sync-config)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(export-config)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(import)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(export)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(mute)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(unmute)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
 ;;
 (sync)
 _arguments "${_arguments_options[@]}" : \
@@ -277,7 +422,51 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (feed)
 _arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__help__subcmd__feed_commands" \
+"*::: :->feed" \
 && ret=0
+
+    case $state in
+    (feed)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-help-feed-command-$line[1]:"
+        case $line[1] in
+            (refresh)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sources)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sync-config)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(export-config)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(import)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(export)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(mute)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(unmute)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
 ;;
 (sync)
 _arguments "${_arguments_options[@]}" : \
@@ -331,7 +520,7 @@ _muster_commands() {
 'plan:Run the deterministic planner (optionally with AI assistance). Not available in this build' \
 'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
-'feed:Print feed headlines. Not available in this build' \
+'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
 'sync:Force external provider sync or inspect sync health. Not available in this build' \
 'daemon:Manage the optional background daemon. Not available in this build' \
 'auth:Configure or inspect integration and AI credentials. Not available in this build' \
@@ -384,8 +573,118 @@ _muster__subcmd__edit_commands() {
 }
 (( $+functions[_muster__subcmd__feed_commands] )) ||
 _muster__subcmd__feed_commands() {
-    local commands; commands=()
+    local commands; commands=(
+'refresh:Fetch feed sources now (conditional GET, retries, 50 items per source; aggregators at most every 5 minutes)' \
+'sources:List feed sources with their fetch status' \
+'sync-config:Reconcile SQLite feed sources and mutes with feeds.toml (feeds.toml is the source of truth)' \
+'export-config:Write SQLite-side feed edits (mutes, enabled flags) back to feeds.toml, keeping comments; old file saved as feeds.toml.bak' \
+'import:Import RSS/Atom feeds from an OPML file into feeds.toml (\[\[custom\]\]) and sync' \
+'export:Export the RSS/Atom feeds in feeds.toml as OPML (stdout, or FILE)' \
+'mute:Add a mute rule in SQLite (persist with \`feed export-config\`)' \
+'unmute:Remove a mute rule in SQLite (persist with \`feed export-config\`)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
     _describe -t commands 'muster feed commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__export_commands] )) ||
+_muster__subcmd__feed__subcmd__export_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed export commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__export-config_commands] )) ||
+_muster__subcmd__feed__subcmd__export-config_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed export-config commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help_commands] )) ||
+_muster__subcmd__feed__subcmd__help_commands() {
+    local commands; commands=(
+'refresh:Fetch feed sources now (conditional GET, retries, 50 items per source; aggregators at most every 5 minutes)' \
+'sources:List feed sources with their fetch status' \
+'sync-config:Reconcile SQLite feed sources and mutes with feeds.toml (feeds.toml is the source of truth)' \
+'export-config:Write SQLite-side feed edits (mutes, enabled flags) back to feeds.toml, keeping comments; old file saved as feeds.toml.bak' \
+'import:Import RSS/Atom feeds from an OPML file into feeds.toml (\[\[custom\]\]) and sync' \
+'export:Export the RSS/Atom feeds in feeds.toml as OPML (stdout, or FILE)' \
+'mute:Add a mute rule in SQLite (persist with \`feed export-config\`)' \
+'unmute:Remove a mute rule in SQLite (persist with \`feed export-config\`)' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'muster feed help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__export_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__export_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help export commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__export-config_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__export-config_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help export-config commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__help_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__import_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__import_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help import commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__mute_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__mute_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help mute commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__refresh_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__refresh_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help refresh commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__sources_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__sources_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help sources commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__sync-config_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__sync-config_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help sync-config commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__help__subcmd__unmute_commands] )) ||
+_muster__subcmd__feed__subcmd__help__subcmd__unmute_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed help unmute commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__import_commands] )) ||
+_muster__subcmd__feed__subcmd__import_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed import commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__mute_commands] )) ||
+_muster__subcmd__feed__subcmd__mute_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed mute commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__refresh_commands] )) ||
+_muster__subcmd__feed__subcmd__refresh_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed refresh commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__sources_commands] )) ||
+_muster__subcmd__feed__subcmd__sources_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed sources commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__sync-config_commands] )) ||
+_muster__subcmd__feed__subcmd__sync-config_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed sync-config commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__feed__subcmd__unmute_commands] )) ||
+_muster__subcmd__feed__subcmd__unmute_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster feed unmute commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__help_commands] )) ||
 _muster__subcmd__help_commands() {
@@ -402,7 +701,7 @@ _muster__subcmd__help_commands() {
 'plan:Run the deterministic planner (optionally with AI assistance). Not available in this build' \
 'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
-'feed:Print feed headlines. Not available in this build' \
+'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
 'sync:Force external provider sync or inspect sync health. Not available in this build' \
 'daemon:Manage the optional background daemon. Not available in this build' \
 'auth:Configure or inspect integration and AI credentials. Not available in this build' \
@@ -455,8 +754,57 @@ _muster__subcmd__help__subcmd__edit_commands() {
 }
 (( $+functions[_muster__subcmd__help__subcmd__feed_commands] )) ||
 _muster__subcmd__help__subcmd__feed_commands() {
-    local commands; commands=()
+    local commands; commands=(
+'refresh:Fetch feed sources now (conditional GET, retries, 50 items per source; aggregators at most every 5 minutes)' \
+'sources:List feed sources with their fetch status' \
+'sync-config:Reconcile SQLite feed sources and mutes with feeds.toml (feeds.toml is the source of truth)' \
+'export-config:Write SQLite-side feed edits (mutes, enabled flags) back to feeds.toml, keeping comments; old file saved as feeds.toml.bak' \
+'import:Import RSS/Atom feeds from an OPML file into feeds.toml (\[\[custom\]\]) and sync' \
+'export:Export the RSS/Atom feeds in feeds.toml as OPML (stdout, or FILE)' \
+'mute:Add a mute rule in SQLite (persist with \`feed export-config\`)' \
+'unmute:Remove a mute rule in SQLite (persist with \`feed export-config\`)' \
+    )
     _describe -t commands 'muster help feed commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__export_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__export_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed export commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__export-config_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__export-config_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed export-config commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__import_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__import_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed import commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__mute_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__mute_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed mute commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__refresh_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__refresh_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed refresh commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__sources_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__sources_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed sources commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__sync-config_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__sync-config_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed sync-config commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__feed__subcmd__unmute_commands] )) ||
+_muster__subcmd__help__subcmd__feed__subcmd__unmute_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help feed unmute commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__help__subcmd__help_commands] )) ||
 _muster__subcmd__help__subcmd__help_commands() {

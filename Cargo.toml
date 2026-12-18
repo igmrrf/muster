@@ -40,6 +40,11 @@ rusqlite = { version = "0.44.0", features = ["bundled", "jiff"] }
 jiff = { version = "1.1.1", features = ["serde"] }
 interim = { version = "0.2.3", features = ["jiff_1"] }
 feed-rs = "3.1.0"
+scraper = "0.29.0"
+quick-xml = "0.42.0"
+url = "2.5.9"
+async-trait = "0.1.92"
+wiremock = "0.6.5"
 octocrab = "0.55.5"
 tui-textarea-2 = "0.14.1"
 tui-big-text = "0.8.10"

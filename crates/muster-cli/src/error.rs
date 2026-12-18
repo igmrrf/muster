@@ -68,6 +68,15 @@ impl CliError {
         }
     }
 
+    /// Exit-code-3 sync / network error.
+    pub fn sync(message: impl Into<String>) -> Self {
+        Self {
+            kind: ErrorKind::Sync,
+            message: message.into(),
+            hint: None,
+        }
+    }
+
     /// Unexpected failure (exit `1`).
     pub fn internal(message: impl Into<String>) -> Self {
         Self {

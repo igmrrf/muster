@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Sample subscriptions</title></head>
+  <body>
+    <outline text="Tech" title="Tech">
+      <outline type="rss" text="Example Engineering Blog" xmlUrl="https://blog.example.com/feed.xml" htmlUrl="https://blog.example.com/"/>
+      <outline type="rss" title="Fictional Release Notes" xmlUrl="https://releases.example.org/atom.xml"/>
+    </outline>
+    <outline type="rss" text="The Rust Blog (duplicate)" xmlUrl="https://blog.rust-lang.org/feed.xml/"/>
+    <outline type="rss" text="Ampersand &amp; Co" xmlUrl="https://amp.example.net/rss?format=xml&amp;lang=en"/>
+  </body>
+</opml>

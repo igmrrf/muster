@@ -129,8 +129,48 @@ pub fn render_feeds_toml() -> Result<String, CliError> {
     let body = toml::to_string(&FeedsConfig::default())
         .map_err(|e| CliError::internal(format!("failed to render feeds.toml: {e}")))?;
     Ok(format!(
-        "# Muster news & discovery feeds (public sources only). Edit freely.\n\n{body}"
+        "# Muster news & discovery feeds (public sources only). Edit freely, then run\n\
+         # `muster feed sync-config`. See docs/feeds.md.\n\n{}",
+        annotate_feeds_toml(&body)
     ))
+}
+
+/// Insert commented examples next to the rendered default keys (comments only: the parsed value
+/// stays exactly `FeedsConfig::default()`).
+fn annotate_feeds_toml(body: &str) -> String {
+    let mut out = String::with_capacity(body.len() + 1024);
+    for line in body.lines() {
+        let note: &[&str] = match line {
+            l if l.starts_with("aggregators = ") => &[
+                "# Aggregators: hn:top|show|ask|new, lobsters:hottest|newest|tag/<tag>, devto:top|latest|tag/<tag>",
+            ],
+            "custom = []" => &[
+                "# Custom RSS / Atom / JSON Feed sources (or `muster feed import <file.opml>`), e.g.:",
+                "# [[custom]]",
+                "# name = \"Example Blog\"",
+                "# url = \"https://blog.example.com/feed.xml\"",
+            ],
+            "releases = []" => &[
+                "# Watched GitHub releases (owner/repo, via releases.atom), e.g.:",
+                "# releases = [\"ratatui/ratatui\", \"tokio-rs/tokio\"]",
+            ],
+            "arxiv_enabled = false" => &["# Opt-in arXiv RSS preset (categories below)."],
+            "mute = []" => &[
+                "# Mute rules (source | domain | keyword); saved items are never hidden, e.g.:",
+                "# [[mute]]",
+                "# kind = \"domain\"",
+                "# value = \"example.com\"",
+            ],
+            _ => &[],
+        };
+        for n in note {
+            out.push_str(n);
+            out.push('\n');
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
 }
 
 /// Render the default 2-page `Home` + `News` `home.toml`.
@@ -452,8 +492,13 @@ mod tests {
         assert_eq!(cfg.ui.icons, IconSet::Ascii);
         assert_eq!(cfg.workspaces["acme"].ai, Some(false));
         assert_eq!(cfg.workspaces["personal"].ai, Some(true));
-        let feeds = FeedsConfig::parse_toml(&render_feeds_toml().unwrap(), "feeds.toml").unwrap();
+        let feeds_text = render_feeds_toml().unwrap();
+        let feeds = FeedsConfig::parse_toml(&feeds_text, "feeds.toml").unwrap();
         assert_eq!(feeds, FeedsConfig::default());
+        // Watched-releases examples are commented out, never active entries.
+        assert!(feeds_text.contains("# releases = [\"ratatui/ratatui\""));
+        assert!(feeds.releases.is_empty() && feeds.custom.is_empty() && feeds.mute.is_empty());
+        assert!(!feeds.arxiv_enabled);
         let home = HomeConfig::parse_toml(&render_home_toml().unwrap(), "home.toml").unwrap();
         assert_eq!(home, HomeConfig::default());
         assert_eq!(home.page.len(), 2);
