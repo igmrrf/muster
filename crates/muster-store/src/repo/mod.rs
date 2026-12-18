@@ -10,6 +10,7 @@ pub mod notification_log;
 pub mod plan_blocks;
 pub mod projects;
 pub mod saved_views;
+pub mod scheduler_runs;
 pub mod series;
 pub mod tags;
 pub mod tasks;
@@ -26,7 +27,7 @@ use muster_core::{
     AuditActor, Energy, EventStatus, EventTransparency, Priority, TaskStatus, TimeEntrySource,
     ViewLayout, WorkspaceKind,
 };
-use rusqlite::{Connection, Transaction};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 use ulid::Ulid;
 
 use crate::error::StoreError;
@@ -245,7 +246,7 @@ impl<'conn> BatchTx<'conn> {
         actor: AuditActor,
         now: Timestamp,
     ) -> Result<Self, StoreError> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         Ok(Self {
             tx,
             batch_id: Ulid::generate().to_string(),

@@ -130,7 +130,9 @@ ignored.
 Each reminder fires once. Delivered keys are stored in the `notification_log` table, so a
 restart or a second Muster instance on the same database does not notify twice. If you move a
 due date or a time block, the reminder fires again for the new time. While the TUI is open, it
-checks for reminders every 30 s. (The background daemon will take this over when it ships.)
+checks for reminders every 30 s. Only the process that holds the scheduler lease checks: the
+background daemon when it runs (it also pushes a `reminder_fired` event that open TUIs show as a
+toast), otherwise the first open TUI. See [daemon.md](daemon.md).
 
 ```toml
 [notifications]

@@ -1,0 +1,965 @@
+//! The shared background scheduler (SPEC §6.8, §13.2; ADR-0004).
+//!
+//! The same [`Scheduler`] runs inside `muster daemon` ([`Role::Daemon`]) or, without a daemon,
+//! inside the TUI that holds `scheduler.lock` ([`Role::Tui`]). It owns four jobs:
+//!
+//! 1. **Integration sync & outbox flush** through a [`SyncHook`] (a no-op [`NoIntegrations`]
+//!    stub until provider sync lands).
+//! 2. **Reminders**: coalesced desktop notifications via [`crate::due_notifications`].
+//! 3. **Feed refresh**: per-source cadences from `feeds.toml`; the daemon polls each source at
+//!    twice its TUI interval and never more often than `daemon_floor_minutes`.
+//! 4. **Housekeeping**: midnight rollover, hourly urgency recompute, and a daily prune pass
+//!    (30-day Trash, 90-day AuditLog, unsaved feed items, unsaved readability cache).
+//!
+//! Interval jobs are claimed in the `scheduler_runs` table before they run, so a job never runs
+//! twice inside its window even across a lease handoff between processes.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp, ZonedDateTime};
+use muster_core::config::{DaemonConfig, NotificationsConfig};
+use muster_core::{FeedsConfig, MusterConfig, UrgencyConfig};
+use muster_feeds::{
+    FeedError, RefreshMode, RefreshOptions, RefreshReport, SourceStatus, engine::interval_for,
+    refresh_blocking, resolve_source_filter, sync_config,
+};
+use muster_store::{FeedSource, FeedsRepo, RunOutcome, SchedulerRunsRepo, Store, StoreError};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use thiserror::Error;
+
+use crate::ipc::EventKind;
+use crate::notifier::{Notification, Notifier};
+use crate::reminders::{Clock, due_notifications};
+
+/// Scheduler run-log rows older than this are pruned by housekeeping.
+const RUN_LOG_RETENTION_DAYS: u64 = 7;
+
+/// Which process is running the scheduler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// `muster daemon` (slower cadences).
+    Daemon,
+    /// The lease-holding TUI (in-process fallback).
+    Tui,
+}
+
+impl Role {
+    /// Stable label.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Daemon => "daemon",
+            Self::Tui => "tui",
+        }
+    }
+}
+
+/// Scheduled job identifiers (also the `scheduler_runs.job` values).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Job {
+    Sync,
+    Reminders,
+    Feeds,
+    Rollover,
+    Urgency,
+    Prune,
+}
+
+impl Job {
+    /// Every job in run order.
+    pub const ALL: [Self; 6] = [
+        Self::Sync,
+        Self::Reminders,
+        Self::Feeds,
+        Self::Rollover,
+        Self::Urgency,
+        Self::Prune,
+    ];
+
+    /// Stored / reported name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Sync => "sync",
+            Self::Reminders => "reminders",
+            Self::Feeds => "feeds",
+            Self::Rollover => "housekeeping.rollover",
+            Self::Urgency => "housekeeping.urgency",
+            Self::Prune => "housekeeping.prune",
+        }
+    }
+}
+
+/// Which job groups this scheduler instance runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JobSet {
+    pub sync: bool,
+    pub reminders: bool,
+    pub feeds: bool,
+    pub housekeeping: bool,
+}
+
+impl JobSet {
+    /// All four jobs (the daemon).
+    pub const ALL: Self = Self {
+        sync: true,
+        reminders: true,
+        feeds: true,
+        housekeeping: true,
+    };
+
+    /// The TUI fallback. Reminders stay on the TUI's focus-aware poller and scheduled feed
+    /// refresh on the TUI feed worker; both are gated by the same lease.
+    pub const TUI: Self = Self {
+        sync: true,
+        reminders: false,
+        feeds: false,
+        housekeeping: true,
+    };
+
+    const fn enabled(self, job: Job) -> bool {
+        match job {
+            Job::Sync => self.sync,
+            Job::Reminders => self.reminders,
+            Job::Feeds => self.feeds,
+            Job::Rollover | Job::Urgency | Job::Prune => self.housekeeping,
+        }
+    }
+}
+
+/// Errors from a job.
+#[derive(Debug, Error)]
+pub enum JobError {
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error(transparent)]
+    Feed(#[from] FeedError),
+    #[error(transparent)]
+    Reminders(#[from] crate::reminders::SchedulerError),
+    /// Unknown feed source in a manual refresh.
+    #[error("feed source `{needle}` not found")]
+    UnknownSource {
+        needle: String,
+        suggestion: Option<String>,
+    },
+}
+
+impl JobError {
+    /// IPC error code for this error.
+    #[must_use]
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownSource { .. } => "not_found",
+            Self::Feed(e) if e.is_network() => "network",
+            Self::Feed(FeedError::Config(_) | FeedError::InvalidUrl(_)) => "user",
+            _ => "internal",
+        }
+    }
+}
+
+/// Result of an integration sync pass.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncOutcome {
+    /// Configured integrations.
+    pub integrations: usize,
+    /// Human summary.
+    pub message: String,
+}
+
+/// Job 1 hook: integration sync & write-outbox flush.
+pub trait SyncHook: Send {
+    /// Number of configured integrations (`0` means the job is a no-op).
+    fn integrations(&self) -> usize;
+    /// Run one sync pass.
+    fn run(
+        &mut self,
+        store: &mut Store,
+        provider: Option<&str>,
+        full: bool,
+    ) -> Result<SyncOutcome, JobError>;
+}
+
+/// Stub [`SyncHook`] used until provider sync is wired in: reports "no integrations".
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoIntegrations;
+
+/// Status text reported when no integration is configured.
+pub const NO_INTEGRATIONS: &str = "no integrations configured";
+
+impl SyncHook for NoIntegrations {
+    fn integrations(&self) -> usize {
+        0
+    }
+
+    fn run(
+        &mut self,
+        _store: &mut Store,
+        _provider: Option<&str>,
+        _full: bool,
+    ) -> Result<SyncOutcome, JobError> {
+        Ok(SyncOutcome {
+            integrations: 0,
+            message: NO_INTEGRATIONS.to_owned(),
+        })
+    }
+}
+
+/// Job 3 backend: fetches feeds (network in production, a fake in tests).
+pub trait FeedRefresher: Send {
+    /// Refresh the selected sources.
+    fn refresh(
+        &mut self,
+        conn: &mut Connection,
+        cfg: &FeedsConfig,
+        opts: &RefreshOptions,
+    ) -> Result<RefreshReport, FeedError>;
+}
+
+/// Production [`FeedRefresher`] using [`refresh_blocking`] (owns a short-lived runtime).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NetworkFeedRefresher;
+
+impl FeedRefresher for NetworkFeedRefresher {
+    fn refresh(
+        &mut self,
+        conn: &mut Connection,
+        cfg: &FeedsConfig,
+        opts: &RefreshOptions,
+    ) -> Result<RefreshReport, FeedError> {
+        refresh_blocking(conn, cfg, opts)
+    }
+}
+
+/// Polling interval for `source` under the daemon: twice the TUI interval, at least
+/// `daemon_floor_minutes` (SPEC §7.3).
+#[must_use]
+pub fn daemon_feed_interval(source: &FeedSource, cfg: &FeedsConfig) -> Duration {
+    let tui = interval_for(source, cfg);
+    let floor = Duration::from_secs(cfg.refresh.daemon_floor_minutes.saturating_mul(60));
+    tui.saturating_mul(2).max(floor)
+}
+
+/// Sources the daemon should poll at `now`.
+#[must_use]
+pub fn daemon_due_sources(
+    sources: &[FeedSource],
+    cfg: &FeedsConfig,
+    now: Timestamp,
+) -> Vec<String> {
+    sources
+        .iter()
+        .filter(|s| s.enabled && s.in_config)
+        .filter(|s| {
+            s.last_fetched_at.is_none_or(|last| {
+                let age = now.duration_since(last).as_secs().max(0);
+                let age = u64::try_from(age).unwrap_or(0);
+                age >= daemon_feed_interval(s, cfg).as_secs()
+            })
+        })
+        .map(|s| s.id.clone())
+        .collect()
+}
+
+/// Something observable that a tick or command produced, broadcast to IPC subscribers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SchedulerEvent {
+    pub kind: EventKind,
+    pub data: Value,
+}
+
+impl SchedulerEvent {
+    fn db_changed(job: Job) -> Self {
+        Self {
+            kind: EventKind::DbChanged,
+            data: json!({ "source": job.as_str() }),
+        }
+    }
+}
+
+/// Per-job counters for `status`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct JobStats {
+    pub runs: u64,
+    pub last_run_at: Option<Timestamp>,
+    pub last_outcome: Option<String>,
+    pub last_detail: Option<String>,
+}
+
+/// Everything the scheduler needs from configuration.
+#[derive(Debug, Clone)]
+pub struct SchedulerSettings {
+    pub role: Role,
+    pub jobs: JobSet,
+    pub daemon: DaemonConfig,
+    pub feeds: FeedsConfig,
+    pub notifications: NotificationsConfig,
+    pub urgency: UrgencyConfig,
+}
+
+impl SchedulerSettings {
+    /// Settings for `role` from loaded configuration.
+    #[must_use]
+    pub fn from_config(role: Role, config: &MusterConfig) -> Self {
+        Self {
+            role,
+            jobs: match role {
+                Role::Daemon => JobSet::ALL,
+                Role::Tui => JobSet::TUI,
+            },
+            daemon: config.config.daemon.clone(),
+            feeds: config.feeds.clone(),
+            notifications: config.config.notifications.clone(),
+            urgency: config.config.urgency.clone(),
+        }
+    }
+
+    fn sync_interval(&self) -> Duration {
+        let mins = match self.role {
+            Role::Daemon => self.daemon.sync_minutes,
+            Role::Tui => self.daemon.tui_sync_minutes,
+        };
+        Duration::from_secs(mins.max(1).saturating_mul(60))
+    }
+}
+
+/// The background job scheduler.
+pub struct Scheduler {
+    settings: SchedulerSettings,
+    clock: Arc<dyn Clock>,
+    tz: TimeZone,
+    notifier: Box<dyn Notifier>,
+    sync: Box<dyn SyncHook>,
+    feeds: Box<dyn FeedRefresher>,
+    holder: String,
+    pid: u32,
+    next_reminders: Option<Timestamp>,
+    next_feeds: Option<Timestamp>,
+    next_sync_check: Option<Timestamp>,
+    stats: BTreeMap<Job, JobStats>,
+}
+
+impl std::fmt::Debug for Scheduler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Scheduler")
+            .field("role", &self.settings.role)
+            .field("holder", &self.holder)
+            .finish_non_exhaustive()
+    }
+}
+
+fn add(ts: Timestamp, d: Duration) -> Timestamp {
+    SignedDuration::try_from(d)
+        .ok()
+        .and_then(|sd| ts.checked_add(sd).ok())
+        .unwrap_or(ts)
+}
+
+fn sub(ts: Timestamp, d: Duration) -> Timestamp {
+    SignedDuration::try_from(d)
+        .ok()
+        .and_then(|sd| ts.checked_sub(sd).ok())
+        .unwrap_or(Timestamp::UNIX_EPOCH)
+}
+
+impl Scheduler {
+    /// Build a scheduler. `holder` is recorded in the run log (e.g. `daemon pid 4242`).
+    pub fn new(
+        settings: SchedulerSettings,
+        clock: Arc<dyn Clock>,
+        tz: TimeZone,
+        notifier: Box<dyn Notifier>,
+        sync: Box<dyn SyncHook>,
+        feeds: Box<dyn FeedRefresher>,
+        holder: impl Into<String>,
+    ) -> Self {
+        Self {
+            settings,
+            clock,
+            tz,
+            notifier,
+            sync,
+            feeds,
+            holder: holder.into(),
+            pid: std::process::id(),
+            next_reminders: None,
+            next_feeds: None,
+            next_sync_check: None,
+            stats: BTreeMap::new(),
+        }
+    }
+
+    /// Role this scheduler runs as.
+    #[must_use]
+    pub fn role(&self) -> Role {
+        self.settings.role
+    }
+
+    /// Current time from the injected clock.
+    #[must_use]
+    pub fn now(&self) -> Timestamp {
+        self.clock.now()
+    }
+
+    /// Configured integration count from the sync hook.
+    #[must_use]
+    pub fn integrations(&self) -> usize {
+        self.sync.integrations()
+    }
+
+    fn note(&mut self, job: Job, now: Timestamp, outcome: RunOutcome, detail: Option<String>) {
+        let s = self.stats.entry(job).or_default();
+        s.runs += 1;
+        s.last_run_at = Some(now);
+        s.last_outcome = Some(outcome.as_str().to_owned());
+        s.last_detail = detail;
+    }
+
+    /// Claim `job` in the run log unless it already started at or after `not_since`.
+    fn claim(
+        &self,
+        store: &Store,
+        job: Job,
+        not_since: Timestamp,
+        now: Timestamp,
+    ) -> Result<Option<i64>, StoreError> {
+        SchedulerRunsRepo::claim(
+            store.connection(),
+            job.as_str(),
+            &self.holder,
+            self.pid,
+            not_since,
+            now,
+        )
+    }
+
+    fn finish(
+        &mut self,
+        store: &Store,
+        job: Job,
+        run: i64,
+        result: Result<Option<String>, JobError>,
+        now: Timestamp,
+    ) -> bool {
+        let (outcome, detail, ok) = match result {
+            Ok(d) => (RunOutcome::Ok, d, true),
+            Err(e) => {
+                tracing::warn!(job = job.as_str(), error = %e, "scheduler job failed");
+                (RunOutcome::Error, Some(e.to_string()), false)
+            }
+        };
+        if let Err(e) =
+            SchedulerRunsRepo::finish(store.connection(), run, outcome, detail.as_deref(), now)
+        {
+            tracing::warn!(job = job.as_str(), error = %e, "failed to record scheduler run");
+        }
+        self.note(job, now, outcome, detail);
+        ok
+    }
+
+    /// Run every due job once. Returns events to broadcast.
+    pub fn tick(&mut self, store: &mut Store) -> Vec<SchedulerEvent> {
+        let mut events = Vec::new();
+        let jobs = self.settings.jobs;
+        for job in Job::ALL {
+            if !jobs.enabled(job) {
+                continue;
+            }
+            let now = self.clock.now();
+            let result = match job {
+                Job::Sync => self
+                    .tick_sync(store, now, &mut events)
+                    .map_err(JobError::from),
+                Job::Reminders => self.tick_reminders(store, now, &mut events),
+                Job::Feeds => self.tick_feeds(store, now, &mut events),
+                Job::Rollover => self
+                    .tick_rollover(store, now, &mut events)
+                    .map_err(JobError::from),
+                Job::Urgency => self
+                    .tick_urgency(store, now, &mut events)
+                    .map_err(JobError::from),
+                Job::Prune => self
+                    .tick_prune(store, now, &mut events)
+                    .map_err(JobError::from),
+            };
+            if let Err(e) = result {
+                tracing::warn!(job = job.as_str(), error = %e, "scheduler tick failed");
+            }
+        }
+        events
+    }
+
+    fn tick_sync(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        events: &mut Vec<SchedulerEvent>,
+    ) -> Result<(), StoreError> {
+        if self.sync.integrations() == 0 {
+            // Job 1 stub: nothing to sync; keep the cadence in memory and report the state.
+            if self.next_sync_check.is_none_or(|t| now >= t) {
+                self.next_sync_check = Some(add(now, self.settings.sync_interval()));
+                let s = self.stats.entry(Job::Sync).or_default();
+                s.last_outcome = Some("skipped".to_owned());
+                s.last_detail = Some(NO_INTEGRATIONS.to_owned());
+            }
+            return Ok(());
+        }
+        let interval = self.settings.sync_interval();
+        let Some(run) = self.claim(store, Job::Sync, sub(now, interval), now)? else {
+            return Ok(());
+        };
+        let result = self.sync.run(store, None, false);
+        let detail = result.as_ref().ok().map(|o| o.message.clone());
+        let event = match &result {
+            Ok(o) => json!({ "state": "ok", "integrations": o.integrations, "message": o.message }),
+            Err(e) => json!({ "state": "error", "message": e.to_string() }),
+        };
+        let done = self.clock.now();
+        self.finish(store, Job::Sync, run, result.map(|_| detail), done);
+        events.push(SchedulerEvent {
+            kind: EventKind::SyncStatus,
+            data: event,
+        });
+        events.push(SchedulerEvent::db_changed(Job::Sync));
+        Ok(())
+    }
+
+    fn tick_reminders(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        events: &mut Vec<SchedulerEvent>,
+    ) -> Result<(), JobError> {
+        if self.next_reminders.is_some_and(|t| now < t) {
+            return Ok(());
+        }
+        let poll = Duration::from_secs(self.settings.daemon.reminder_poll_secs.max(1));
+        self.next_reminders = Some(add(now, poll));
+        let fired = due_notifications(store, now, &self.settings.notifications, &self.tz)?;
+        if fired.is_empty() {
+            return Ok(());
+        }
+        for n in &fired {
+            if let Err(err) = self.notifier.notify(n) {
+                tracing::warn!(%err, "failed to post notification");
+            }
+            events.push(reminder_event(n));
+        }
+        let detail = format!("{} notification(s)", fired.len());
+        SchedulerRunsRepo::record(
+            store.connection(),
+            Job::Reminders.as_str(),
+            &self.holder,
+            self.pid,
+            now,
+            RunOutcome::Ok,
+            Some(&detail),
+        )?;
+        self.note(Job::Reminders, now, RunOutcome::Ok, Some(detail));
+        Ok(())
+    }
+
+    fn tick_feeds(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        events: &mut Vec<SchedulerEvent>,
+    ) -> Result<(), JobError> {
+        if self.next_feeds.is_some_and(|t| now < t) {
+            return Ok(());
+        }
+        let check = Duration::from_secs(
+            self.settings
+                .daemon
+                .feed_check_minutes
+                .max(1)
+                .saturating_mul(60),
+        );
+        self.next_feeds = Some(add(now, check));
+        if FeedsRepo::list_sources(store.connection())?.is_empty() {
+            sync_config(store.connection_mut(), &self.settings.feeds, now)?;
+        }
+        let source_ids = match self.settings.role {
+            Role::Tui => None,
+            Role::Daemon => {
+                let sources = FeedsRepo::list_sources(store.connection())?;
+                let due = daemon_due_sources(&sources, &self.settings.feeds, now);
+                if due.is_empty() {
+                    return Ok(());
+                }
+                Some(due)
+            }
+        };
+        let opts = RefreshOptions {
+            mode: RefreshMode::Due,
+            source_ids,
+            now: Some(now),
+            ..RefreshOptions::default()
+        };
+        let report = self
+            .feeds
+            .refresh(store.connection_mut(), &self.settings.feeds, &opts)?;
+        if report.attempted() == 0 {
+            return Ok(());
+        }
+        let detail = format!("{} polled, {} failed", report.attempted(), report.failed());
+        SchedulerRunsRepo::record(
+            store.connection(),
+            Job::Feeds.as_str(),
+            &self.holder,
+            self.pid,
+            now,
+            if report.failed() == report.attempted() {
+                RunOutcome::Error
+            } else {
+                RunOutcome::Ok
+            },
+            Some(&detail),
+        )?;
+        self.note(Job::Feeds, now, RunOutcome::Ok, Some(detail));
+        events.push(SchedulerEvent::db_changed(Job::Feeds));
+        Ok(())
+    }
+
+    fn local_midnight(&self, now: Timestamp) -> Timestamp {
+        let date = ZonedDateTime::new(now, self.tz.clone()).date();
+        self.tz
+            .to_ambiguous_zoned_datetime(date.to_datetime(jiff::civil::Time::midnight()))
+            .compatible()
+            .map(|m| m.timestamp())
+            .unwrap_or(now)
+    }
+
+    fn tick_rollover(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        events: &mut Vec<SchedulerEvent>,
+    ) -> Result<(), StoreError> {
+        let midnight = self.local_midnight(now);
+        let Some(run) = self.claim(store, Job::Rollover, midnight, now)? else {
+            return Ok(());
+        };
+        let today = ZonedDateTime::new(now, self.tz.clone()).date();
+        let result = store.run_daily_rollover(today, now).map_err(JobError::from);
+        let rolled = result.as_ref().map(|r| r.rolled.len()).unwrap_or(0);
+        self.finish(
+            store,
+            Job::Rollover,
+            run,
+            result.map(|r| Some(format!("{today}: {} task(s) rolled", r.rolled.len()))),
+            now,
+        );
+        if rolled > 0 {
+            events.push(SchedulerEvent::db_changed(Job::Rollover));
+        }
+        Ok(())
+    }
+
+    fn tick_urgency(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        events: &mut Vec<SchedulerEvent>,
+    ) -> Result<(), StoreError> {
+        let Some(run) = self.claim(
+            store,
+            Job::Urgency,
+            sub(now, Duration::from_secs(3600)),
+            now,
+        )?
+        else {
+            return Ok(());
+        };
+        let today = ZonedDateTime::new(now, self.tz.clone()).date();
+        let urgency = self.settings.urgency.clone();
+        let result = store
+            .recompute_urgency(now, today, &urgency)
+            .map_err(JobError::from);
+        let changed = result.as_ref().copied().unwrap_or(0);
+        self.finish(
+            store,
+            Job::Urgency,
+            run,
+            result.map(|n| Some(format!("{n} score(s) changed"))),
+            now,
+        );
+        if changed > 0 {
+            events.push(SchedulerEvent::db_changed(Job::Urgency));
+        }
+        Ok(())
+    }
+
+    fn tick_prune(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        events: &mut Vec<SchedulerEvent>,
+    ) -> Result<(), StoreError> {
+        let Some(run) = self.claim(
+            store,
+            Job::Prune,
+            sub(now, Duration::from_secs(86_400)),
+            now,
+        )?
+        else {
+            return Ok(());
+        };
+        let result = prune_all(store, &self.settings.feeds, now);
+        let total = result.as_ref().map(PruneReport::total).unwrap_or(0);
+        self.finish(
+            store,
+            Job::Prune,
+            run,
+            result.map(|r| Some(r.describe())).map_err(JobError::from),
+            now,
+        );
+        if total > 0 {
+            events.push(SchedulerEvent::db_changed(Job::Prune));
+        }
+        Ok(())
+    }
+
+    /// Manual `sync` (IPC `sync` / `muster sync` delegation).
+    pub fn sync_now(
+        &mut self,
+        store: &mut Store,
+        provider: Option<&str>,
+        full: bool,
+    ) -> Result<(SyncOutcome, Vec<SchedulerEvent>), JobError> {
+        let now = self.clock.now();
+        let outcome = self.sync.run(store, provider, full)?;
+        let mut events = vec![SchedulerEvent {
+            kind: EventKind::SyncStatus,
+            data: json!({
+                "state": if outcome.integrations == 0 { "idle" } else { "ok" },
+                "integrations": outcome.integrations,
+                "message": outcome.message,
+            }),
+        }];
+        if outcome.integrations > 0 {
+            SchedulerRunsRepo::record(
+                store.connection(),
+                Job::Sync.as_str(),
+                &format!("{} (manual)", self.holder),
+                self.pid,
+                now,
+                RunOutcome::Ok,
+                Some(&outcome.message),
+            )?;
+            self.note(
+                Job::Sync,
+                now,
+                RunOutcome::Ok,
+                Some(outcome.message.clone()),
+            );
+            events.push(SchedulerEvent::db_changed(Job::Sync));
+        }
+        Ok((outcome, events))
+    }
+
+    /// Manual feed refresh (IPC `refresh` / `muster feed refresh` / TUI `R`).
+    pub fn refresh_now(
+        &mut self,
+        store: &mut Store,
+        source: Option<&str>,
+        due: bool,
+    ) -> Result<(Value, Vec<SchedulerEvent>), JobError> {
+        let now = self.clock.now();
+        let mut sources = FeedsRepo::list_sources(store.connection())?;
+        if sources.is_empty() {
+            sync_config(store.connection_mut(), &self.settings.feeds, now)?;
+            sources = FeedsRepo::list_sources(store.connection())?;
+        }
+        let source_ids = match source {
+            None => None,
+            Some(needle) => match resolve_source_filter(&sources, needle) {
+                Ok(found) => Some(found.into_iter().map(|s| s.id.clone()).collect()),
+                Err(suggestion) => {
+                    return Err(JobError::UnknownSource {
+                        needle: needle.to_owned(),
+                        suggestion,
+                    });
+                }
+            },
+        };
+        let opts = RefreshOptions {
+            mode: if due {
+                RefreshMode::Due
+            } else {
+                RefreshMode::Manual
+            },
+            source_ids,
+            now: Some(now),
+            ..RefreshOptions::default()
+        };
+        let report = self
+            .feeds
+            .refresh(store.connection_mut(), &self.settings.feeds, &opts)?;
+        let detail = format!(
+            "{} polled, {} failed (manual)",
+            report.attempted(),
+            report.failed()
+        );
+        if report.attempted() > 0 {
+            SchedulerRunsRepo::record(
+                store.connection(),
+                Job::Feeds.as_str(),
+                &format!("{} (manual)", self.holder),
+                self.pid,
+                now,
+                RunOutcome::Ok,
+                Some(&detail),
+            )?;
+            self.note(Job::Feeds, now, RunOutcome::Ok, Some(detail));
+        }
+        let events = if report.attempted() > 0 {
+            vec![SchedulerEvent::db_changed(Job::Feeds)]
+        } else {
+            Vec::new()
+        };
+        Ok((refresh_report_json(&report), events))
+    }
+
+    /// Per-job counters for `status`.
+    ///
+    /// `runs` / `last_*` count this process; `last_logged` is the newest `scheduler_runs` row for
+    /// the job from any lease holder (so a job the previous holder just ran shows up here).
+    #[must_use]
+    pub fn stats_json(&self, store: Option<&Store>) -> Value {
+        let mut jobs = serde_json::Map::new();
+        for job in Job::ALL {
+            let enabled = self.settings.jobs.enabled(job);
+            let s = self.stats.get(&job).cloned().unwrap_or_default();
+            let logged = store
+                .and_then(|st| SchedulerRunsRepo::last(st.connection(), job.as_str()).ok())
+                .flatten()
+                .map(|r| {
+                    json!({
+                        "holder": r.holder,
+                        "started_at": r.started_at.to_string(),
+                        "outcome": r.outcome,
+                        "detail": r.detail,
+                    })
+                });
+            jobs.insert(
+                job.as_str().to_owned(),
+                json!({
+                    "enabled": enabled,
+                    "runs": s.runs,
+                    "last_run_at": s.last_run_at.map(|t| t.to_string()),
+                    "last_outcome": s.last_outcome,
+                    "last_detail": s.last_detail,
+                    "last_logged": logged,
+                }),
+            );
+        }
+        Value::Object(jobs)
+    }
+
+    /// Raw counters (tests and status).
+    #[must_use]
+    pub fn stats(&self) -> &BTreeMap<Job, JobStats> {
+        &self.stats
+    }
+}
+
+fn reminder_event(n: &Notification) -> SchedulerEvent {
+    SchedulerEvent {
+        kind: EventKind::ReminderFired,
+        data: json!({ "kind": n.kind.as_str(), "title": n.title, "body": n.body }),
+    }
+}
+
+/// Rows removed by one housekeeping prune pass.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PruneReport {
+    pub trash: usize,
+    pub audit_log: usize,
+    pub feed_items: usize,
+    pub readability_cache: usize,
+    pub run_log: usize,
+}
+
+impl PruneReport {
+    /// Total rows removed.
+    #[must_use]
+    pub fn total(&self) -> usize {
+        self.trash + self.audit_log + self.feed_items + self.readability_cache + self.run_log
+    }
+
+    fn describe(&self) -> String {
+        format!(
+            "trash {}, audit_log {}, feed_items {}, readability_cache {}, run_log {}",
+            self.trash, self.audit_log, self.feed_items, self.readability_cache, self.run_log
+        )
+    }
+}
+
+fn days(n: u64) -> i64 {
+    i64::try_from(n).unwrap_or(i64::MAX)
+}
+
+/// Housekeeping prune pass: 30-day Trash purge, 90-day AuditLog prune, unsaved feed items older
+/// than `retention_days` (default 30), expired unsaved readability cache (written with a
+/// `readability_cache_days` TTL, default 7), and the scheduler run log.
+pub fn prune_all(
+    store: &mut Store,
+    feeds: &FeedsConfig,
+    now: Timestamp,
+) -> Result<PruneReport, StoreError> {
+    // Readability rows go first: deleting feed items would cascade them away uncounted. Rows
+    // expire `readability_cache_days` after they are written (the same prune the feed worker runs
+    // after a refresh; both are idempotent).
+    let readability_cache = FeedsRepo::prune_readability(store.connection(), now)?;
+    let trash = store.purge_trash(now)?;
+    let audit_log = store.prune_audit_log(now)?;
+    let feed_items = store.prune_feed_items(now, days(feeds.refresh.retention_days))?;
+    let run_log = SchedulerRunsRepo::prune(
+        store.connection(),
+        sub(now, Duration::from_secs(86_400 * RUN_LOG_RETENTION_DAYS)),
+    )?;
+    Ok(PruneReport {
+        trash,
+        audit_log,
+        feed_items,
+        readability_cache,
+        run_log,
+    })
+}
+
+/// JSON summary of a feed refresh (shared by IPC responses and the CLI).
+#[must_use]
+pub fn refresh_report_json(report: &RefreshReport) -> Value {
+    let sources: Vec<Value> = report
+        .sources
+        .iter()
+        .map(|s| {
+            let (status, detail) = match &s.status {
+                SourceStatus::Updated {
+                    inserted,
+                    merged,
+                    updated,
+                    ..
+                } => (
+                    "updated",
+                    format!("{inserted} new, {merged} merged, {updated} updated"),
+                ),
+                SourceStatus::NotModified => ("not_modified", "not modified".to_owned()),
+                SourceStatus::Failed { error, .. } => ("failed", error.clone()),
+                SourceStatus::Skipped { reason } => ("skipped", reason.clone()),
+            };
+            json!({ "key": s.key, "name": s.name, "status": status, "detail": detail })
+        })
+        .collect();
+    json!({
+        "sources": sources,
+        "polled": report.attempted(),
+        "failed": report.failed(),
+        "pruned": report.pruned,
+    })
+}

@@ -353,18 +353,73 @@ pub fn collect(paths: &MusterPaths, env: &ShellEnv, lookup: &dyn Fn(&str) -> boo
         check("env", "gh CLI", Status::Info, "not found")
     });
 
-    let sock = paths.state_dir.join("muster.sock");
-    out.push(if sock.exists() {
-        check("daemon", "muster.sock", Status::Ok, "socket present")
-    } else {
-        check(
-            "daemon",
-            "muster.sock",
-            Status::Info,
-            "daemon not running (optional; TUI works standalone)",
-        )
-    });
+    out.extend(daemon_checks(paths));
     out.push(log_check(&paths.logs_dir()));
+    out
+}
+
+/// Daemon, socket, scheduler lease and LaunchAgent (read-only: IPC `status`, lock probe).
+fn daemon_checks(paths: &MusterPaths) -> Vec<Check> {
+    let p = crate::daemon::probe_daemon(paths);
+    let sock = paths.socket_file();
+    let mut out = Vec::new();
+    out.push(match &p.status {
+        Some(s) => check(
+            "daemon",
+            "daemon",
+            Status::Ok,
+            format!(
+                "running (pid {}, socket {}, {} subscriber(s))",
+                s["pid"],
+                sock.display(),
+                s["subscribers"]
+            ),
+        ),
+        None if p.socket == "stale" => check(
+            "daemon",
+            "daemon",
+            Status::Warn,
+            format!(
+                "not running; stale socket {} (replaced on next `muster daemon start`)",
+                sock.display()
+            ),
+        ),
+        None if p.socket == "not_a_socket" => check(
+            "daemon",
+            "daemon",
+            Status::Warn,
+            format!("{} exists but is not a socket", sock.display()),
+        ),
+        None => check(
+            "daemon",
+            "daemon",
+            Status::Info,
+            "not running (optional; the TUI runs background jobs itself)",
+        ),
+    });
+    let lease = match &p.status {
+        Some(s) if s["lease"]["held"] == true => format!(
+            "held by {}",
+            s["lease"]["holder"].as_str().unwrap_or("daemon")
+        ),
+        Some(s) => s["lease"]["holder"].as_str().unwrap_or("?").to_owned(),
+        None => p.lease.describe(),
+    };
+    out.push(check("daemon", "scheduler lease", Status::Info, lease));
+    out.push(match &p.installed {
+        Some(path) => check(
+            "daemon",
+            "launchd",
+            Status::Ok,
+            format!("LaunchAgent installed ({})", path.display()),
+        ),
+        None => check(
+            "daemon",
+            "launchd",
+            Status::Info,
+            "LaunchAgent not installed (`muster daemon install`)",
+        ),
+    });
     out
 }
 

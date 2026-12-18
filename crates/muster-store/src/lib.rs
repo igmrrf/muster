@@ -43,6 +43,7 @@ pub use repo::plan_blocks::{
 };
 pub use repo::projects::ProjectsRepo;
 pub use repo::saved_views::SavedViewsRepo;
+pub use repo::scheduler_runs::{RunOutcome, SchedulerRun, SchedulerRunsRepo};
 pub use repo::series::{
     ENTITY_SERIES, InstanceOutcome, SeriesEditScope, SeriesRepo, SeriesTemplate, StoredSeries,
 };
@@ -261,12 +262,42 @@ impl Store {
     }
 }
 
+/// `PRAGMA busy_timeout` in milliseconds; also bounds the WAL switch retry below.
+const BUSY_TIMEOUT_MS: u64 = 5000;
+
 fn configure_pragmas(conn: &Connection) -> Result<(), StoreError> {
+    // busy_timeout first: switching/confirming WAL mode takes a lock, and concurrent opens by
+    // the daemon, TUIs and CLI must wait for it instead of failing with SQLITE_BUSY.
+    conn.execute_batch(&format!("PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};"))?;
+    enable_wal(conn)?;
     conn.execute_batch(
-        "PRAGMA journal_mode = WAL;
-         PRAGMA busy_timeout = 5000;
-         PRAGMA foreign_keys = ON;
+        "PRAGMA foreign_keys = ON;
          PRAGMA synchronous = NORMAL;",
     )?;
     Ok(())
+}
+
+/// Switch to WAL, retrying while another connection holds the lock.
+///
+/// When several processes open a brand-new database at once, `PRAGMA journal_mode = WAL` can
+/// return `SQLITE_BUSY` immediately without consulting the busy handler, so `busy_timeout` alone
+/// does not cover it. Retry with a short sleep for up to the busy timeout.
+fn enable_wal(conn: &Connection) -> Result<(), StoreError> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(BUSY_TIMEOUT_MS);
+    loop {
+        match conn.query_row("PRAGMA journal_mode = WAL;", [], |row| {
+            row.get::<_, String>(0)
+        }) {
+            Ok(_) => return Ok(()),
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if matches!(
+                    e.code,
+                    rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked
+                ) && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
 }

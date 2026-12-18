@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Shared runtime services, config loader/watcher, rotating file logging, and scheduler engine for Muster"
+description = "Shared runtime services, config loader/watcher, rotating file logging, background scheduler, NDJSON socket IPC and flock leases for Muster"
 
 [dependencies]
 jiff.workspace = true
@@ -17,6 +17,7 @@ muster-store.workspace = true
 muster-sync.workspace = true
 notify.workspace = true
 notify-rust.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

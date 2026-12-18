@@ -700,7 +700,10 @@ fn malformed_args_and_help_exit_codes() {
     assert_eq!(sb.run(&["--help"]).status.code(), Some(0));
     assert_eq!(sb.run(&["add", "--help"]).status.code(), Some(0));
     assert_eq!(sb.run(&["--version"]).status.code(), Some(0));
-    let unavailable: [&[&str]; 4] = [&["plan", "--ai"], &["sync"], &["daemon"], &["auth"]];
+    let (code, v) = sb.json(&["daemon"]);
+    assert_eq!(code, 0, "daemon defaults to status");
+    assert_eq!(v["running"], false);
+    let unavailable: [&[&str]; 3] = [&["plan", "--ai"], &["sync"], &["auth"]];
     for cmd in unavailable {
         let (code, v) = sb.json(cmd);
         assert_eq!(code, 1, "{cmd:?}");

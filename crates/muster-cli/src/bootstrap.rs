@@ -439,7 +439,7 @@ pub fn summary_lines(
     }
     if report.daemon_opt_in {
         out.push(
-            "daemon   opt-in noted: background daemon install ships later; run `muster daemon install` once available."
+            "daemon   opt-in noted: run `muster daemon install` to start the background daemon at login."
                 .to_owned(),
         );
     }

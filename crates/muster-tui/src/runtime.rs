@@ -15,6 +15,7 @@ use muster_core::{MusterConfig, MusterPaths};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
+use crate::daemon_link::{DaemonLink, LinkCmd, is_local_write};
 use crate::db::{DbRequest, DbWorker};
 use crate::editor::{ShellShortcutResult, encode_osc52, run_external_editor, run_shell_shortcut};
 use crate::feeds::worker::{FeedRequest, FeedWorker, FeedWorkerConfig};
@@ -53,6 +54,11 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
 
     let db = DbWorker::spawn_path(paths.db_file())?;
     db.send(DbRequest::LoadSnapshot);
+    // Daemon socket subscription + scheduler lease participation (ticket 15).
+    let link = DaemonLink::spawn(paths.clone(), config.clone());
+    // Scheduled work (feed refresh, reminder polling) waits for the link's first lease report so
+    // a second TUI never polls during startup.
+    model.daemon.lease_held = false;
 
     // Inline reader images: one graphics-capability query (Kitty / Sixel / iTerm2) before the
     // event loop reads stdin; skipped in tmux / non-ttys, short timeout. It runs inside crossterm
@@ -73,18 +79,23 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
             return Err(err);
         }
     };
+    let fx = Fx {
+        db: &db,
+        widgets: &widgets,
+        feeds: &feeds,
+        link: &link,
+    };
     let loop_result = run_event_loop(
         &mut terminal,
         &mut model,
         &mut motion,
-        &db,
-        &widgets,
-        &feeds,
+        &fx,
         &mut reply_filter,
     );
     let restore_result = leave_terminal(&mut terminal);
 
     db.send(DbRequest::Shutdown);
+    link.shutdown();
     // Let an in-flight Focus/DND shortcut (e.g. "off" from `[s] Stop timer & quit`) finish.
     crate::mac_shortcut::RUNNER.wait_pending(crate::mac_shortcut::EXIT_WAIT);
 
@@ -97,31 +108,40 @@ fn run_event_loop(
     terminal: &mut Terminal<CrosstermBackend<Stdout>>,
     model: &mut Model,
     motion: &mut MotionEngine,
-    db: &DbWorker,
-    widgets: &WidgetWorker,
-    feeds: &FeedWorker,
+    fx: &Fx<'_>,
     reply_filter: &mut crate::feeds::images::ProbeReplyFilter,
 ) -> Result<()> {
     let mut last_frame = Instant::now();
-    let fx = Fx { db, widgets, feeds };
+    let (db, widgets, feeds, link) = (fx.db, fx.widgets, fx.feeds, fx.link);
 
     loop {
         let now = Instant::now();
 
         // Drain off-thread DB responses without blocking the UI thread.
         for resp in db.drain_responses() {
+            if is_local_write(&resp) {
+                link.send(LinkCmd::NotifyChanged);
+            }
             let cmds = model.update(Message::Db(resp), now);
-            handle_effects(terminal, model, motion, &fx, cmds)?;
+            handle_effects(terminal, model, motion, fx, cmds)?;
+        }
+        // Daemon events (db_changed, reminders) and lease/connection changes.
+        for ev in link.drain() {
+            let cmds = model.update(Message::Daemon(ev), now);
+            handle_effects(terminal, model, motion, fx, cmds)?;
         }
         // Async Home widget results (weather, command, system, pinned files).
         for resp in widgets.drain() {
             let cmds = model.update(Message::Widget(resp), now);
-            handle_effects(terminal, model, motion, &fx, cmds)?;
+            handle_effects(terminal, model, motion, fx, cmds)?;
         }
         // Feed worker results (cache, refresh, article, comments; ticket 14).
         for resp in feeds.drain() {
+            if crate::daemon_link::is_feed_write(&resp) {
+                link.send(LinkCmd::NotifyChanged);
+            }
             let cmds = model.update(Message::Feed(resp), now);
-            handle_effects(terminal, model, motion, &fx, cmds)?;
+            handle_effects(terminal, model, motion, fx, cmds)?;
         }
         // Settings can toggle `ui.animations` live.
         let want_motion = model.config.config.ui.animations;
@@ -154,7 +174,7 @@ fn run_event_loop(
         // A buffered burst that was not a late probe reply is replayed as normal keys.
         for key in reply_filter.flush_stale(Instant::now()) {
             let cmds = model.update(Message::Key(key), Instant::now());
-            handle_effects(terminal, model, motion, &fx, cmds)?;
+            handle_effects(terminal, model, motion, fx, cmds)?;
         }
 
         // Compute adaptive poll timeout: 16ms during animation, 50ms when idle.
@@ -173,16 +193,16 @@ fn run_event_loop(
                     // Late replies to the startup graphics probe never reach the model.
                     for key in reply_filter.push(key, ev_now) {
                         let cmds = model.update(Message::Key(key), ev_now);
-                        handle_effects(terminal, model, motion, &fx, cmds)?;
+                        handle_effects(terminal, model, motion, fx, cmds)?;
                     }
                 }
                 Event::Mouse(mouse) => {
                     let cmds = model.update(Message::Mouse(mouse), ev_now);
-                    handle_effects(terminal, model, motion, &fx, cmds)?;
+                    handle_effects(terminal, model, motion, fx, cmds)?;
                 }
                 Event::Resize(w, h) => {
                     let cmds = model.update(Message::Resize(w, h), ev_now);
-                    handle_effects(terminal, model, motion, &fx, cmds)?;
+                    handle_effects(terminal, model, motion, fx, cmds)?;
                 }
                 _ => {}
             }
@@ -191,7 +211,7 @@ fn run_event_loop(
         // Periodic tick for 300ms which-key, toast expiry, and 2s WAL data_version check.
         let tick_now = Instant::now();
         let tick_cmds = model.update(Message::Tick(tick_now), tick_now);
-        handle_effects(terminal, model, motion, &fx, tick_cmds)?;
+        handle_effects(terminal, model, motion, fx, tick_cmds)?;
 
         if model.should_quit {
             break;
@@ -206,6 +226,7 @@ struct Fx<'a> {
     db: &'a DbWorker,
     widgets: &'a WidgetWorker,
     feeds: &'a FeedWorker,
+    link: &'a DaemonLink,
 }
 
 fn handle_effects(
@@ -224,6 +245,7 @@ fn handle_effects(
                 let areas = model.feeds.news_rects.borrow().clone();
                 motion.trigger_news_fade(model.preset, model.theme.tokens.bg, &areas);
             }
+            EffectCmd::Daemon(cmd) => fx.link.send(cmd),
             EffectCmd::TriggerMotion(ev) => {
                 motion.trigger(
                     model.preset,

@@ -24,8 +24,8 @@ copies each existing `config.toml` / `feeds.toml` / `home.toml` to `*.bak`, then
 `--no-shell` skips all shell setup.
 
 In the wizard, `Esc` on any step saves safe defaults plus the choices made so far. It never touches
-your shell rc or `launchd`. The daemon checkbox only records your opt-in: the background daemon ships
-in a later release, so nothing is installed.
+your shell rc or `launchd`. The daemon checkbox only records your opt-in; nothing is installed until
+you run `muster daemon install` (see [daemon.md](daemon.md)).
 
 The wizard's first task (step 4) follows the quick-add rules for unknown names, and its preview
 shows exactly what `Enter` will save:
@@ -89,16 +89,25 @@ existing one:
 | `muster summary [--daily\|--weekly\|--standup] [--no-ai] [--copy]` | Template summary built from local data: done, in progress, due, blockers, time tracked. `--copy` pipes the text to `pbcopy`, or to `$MUSTER_COPY_COMMAND` when set. `--ai` is not available yet (exit `1`). |
 | `muster launch [--dry-run]` | Open `[launch] terminal_app` running `muster`. There are built-in arguments for Ghostty, WezTerm, Alacritty, iTerm and Terminal, and `terminal_args` replaces them. Without a configured app, Muster uses `$TERM_PROGRAM`, then Terminal. `--dry-run` prints the command instead of running it. |
 | `muster completions <zsh\|bash\|fish> [--install]` | Print a completion script, or install it (conflict-aware, see above). |
-| `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, daemon socket, log errors. |
+| `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, daemon (running / stale socket, scheduler lease holder, LaunchAgent), log errors. |
 | `muster init [--defaults] [--no-shell] [--force]` | Setup wizard or headless bootstrap (see above). |
 | `muster feed [source] [--sort ranked\|newest] [--limit N] [--all]` | Print cached headlines with no network access. The merged view is ranked; a single source (`hn`, `lobsters`, `hn:top`, a feed name, ...) is newest first. Muted items are hidden unless you pass `--all`. An unknown source exits `2`. `--json` returns an array of items. |
-| `muster feed refresh [source] [--due]` | Fetch sources now with conditional GET, at most 50 items each. Aggregators are polled at most every 5 minutes. A failing source is reported and keeps its cached items. Exits `3` only when every polled source failed. |
+| `muster feed refresh [source] [--due]` | Fetch sources now with conditional GET, at most 50 items each. Aggregators are polled at most every 5 minutes. A failing source is reported and keeps its cached items. Exits `3` only when every polled source failed. When `muster daemon` runs, the daemon does the refresh and the output says `(via daemon)`. |
 | `muster feed sources` | List sources with their state, last fetch time and last error. |
 | `muster feed sync-config` / `export-config [--dry-run]` | `feeds.toml` → SQLite, or SQLite → `feeds.toml`. Export keeps your comments and saves the old file as `feeds.toml.bak`. |
 | `muster feed import <file.opml>` / `export [file]` | OPML import into `[[custom]]`, which then syncs; or OPML export to stdout or a file. Invalid OPML exits `1`. |
 | `muster feed mute\|unmute <source\|domain\|keyword> <value>` | Add or remove a mute rule in SQLite. Save it with `feed export-config`. Unmuting a rule that does not exist exits `2`. |
 | `muster plan [--day DATE \| --week] [--apply]` | Run the deterministic planner (see `docs/planner.md`) and print the proposal: a table of blocks (time, task, estimate, workspace, flags such as `off-peak` or `⚠ past due`), the **Unplaced** list with reasons, and focus-cap usage. Default is today from the next 5-minute mark; `--day` takes `YYYY-MM-DD`, `today` or `tomorrow`; `--week` plans the current Monday–Sunday week day by day. `--apply` writes every block in one audited batch. With no candidates it prints `Nothing to plan` and exits `0`. An invalid or past date exits `1`. `--json` returns `mode`, `span`, `blocks` and `unplaced` (each with `id`, `ulid`, `title`, `workspace`; blocks add `start`/`end`, `start_local`/`end_local`, `duration_min` and flags; unplaced add `reason` and `reason_code`), `load`, `applied`, `written`, `outbox_enqueued` and `undo_batch_id`. `--ai` is not available yet (exit `1`). |
-| `muster sync`, `daemon`, `auth` | Not available in this build yet. They exit `1` with a hint. |
+| `muster daemon [status]` | Show whether the background daemon runs: pid, uptime, socket, scheduler lease holder, subscribers, jobs, LaunchAgent. When it is not running, shows the lease holder (for example `tui pid 4242`) and any stale socket. Exits `0` either way. |
+| `muster daemon start [--launchd]` | Run the daemon in the foreground until `SIGTERM` / `SIGINT` or `muster daemon stop`. A second `start` exits `1` ("already running"). `--launchd` is what the LaunchAgent runs: "already running" and permanent startup errors (invalid config, socket path too long) are logged and exit `0`, so launchd does not respawn the agent in a loop. See [daemon.md](daemon.md). |
+| `muster daemon stop` | Ask the running daemon to shut down; waits until `muster.sock` and `daemon.lock` are gone. Exits `0` (also when no daemon runs). |
+| `muster daemon install [--no-load]` / `uninstall [--no-unload]` | Write (and load with `launchctl bootstrap`) the `dev.muster.daemon` LaunchAgent, plus `dev.muster.tui` when `[launch] autostart_tui = true`; or unload and delete them. |
+| `muster sync [provider] [--full] [--status]` | With the daemon running, delegated to it (no integrations exist yet, so it reports `no integrations configured`). Without the daemon, not available in this build (exit `1`). |
+| `muster auth` | Not available in this build yet. It exits `1` with a hint. |
+
+Write commands (`add`, `done`, `start`, `stop`, `edit`, `plan --apply`, and the feed commands that change SQLite) send
+a best-effort `notify_changed` to a running daemon so open TUIs refresh at once. Without a daemon this
+returns immediately and never changes the exit code.
 
 `--json` and `--no-color` are global flags and work with every command.
 
@@ -150,4 +159,6 @@ binary. Warnings, such as a missing alias, still exit `0`.
 | `VISUAL` / `EDITOR` | `muster edit` |
 | `MUSTER_COPY_COMMAND` | `muster summary --copy` clipboard command (default `pbcopy`) |
 | `TERM_PROGRAM` | `muster launch` fallback terminal |
+| `MUSTER_LAUNCH_AGENTS_DIR` | `muster daemon install` / `uninstall` target directory (default `~/Library/LaunchAgents`) |
+| `MUSTER_LAUNCHCTL` | Program run instead of `/bin/launchctl` by `muster daemon install` / `uninstall` |
 | `TZ` | Local day boundaries for `today`, `cal` and `summary` |

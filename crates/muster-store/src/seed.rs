@@ -24,7 +24,9 @@ pub struct SeedReport {
 /// Seed the default `Personal` workspace and the 8 default categories (`Technical`, `Research`,
 /// `Reviews`, `Meetings`, `Admin`, `Errand`, `Health`, `Finance`) idempotently.
 pub fn seed_defaults(conn: &mut Connection, now: Timestamp) -> Result<SeedReport, StoreError> {
-    let tx = conn.transaction()?;
+    // IMMEDIATE: take the write lock up front (waiting via busy_timeout) so concurrent opens by
+    // the daemon, TUIs and CLI never hit a read-to-write upgrade SQLITE_BUSY.
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let now_str = ts_to_sql(now);
 
     let existing_personal: Option<String> = tx

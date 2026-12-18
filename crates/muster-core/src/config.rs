@@ -86,6 +86,60 @@ pub struct Config {
     pub board: BoardConfig,
     /// Deterministic planner settings (§6.6).
     pub planner: crate::planner::PlannerConfig,
+    /// Background scheduler cadences for `muster daemon` and the lease-holding TUI (§6.8).
+    pub daemon: DaemonConfig,
+}
+
+/// `[daemon]` section of `config.toml`: background scheduler cadences (§6.8, §13.2).
+///
+/// The same scheduler runs inside `muster daemon` or, without a daemon, inside the TUI that
+/// holds the scheduler lease. Feed cadences live in `feeds.toml` `[refresh]`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DaemonConfig {
+    /// Integration sync / outbox flush cadence under `muster daemon` (minutes, default 10).
+    pub sync_minutes: u64,
+    /// Integration sync cadence while the lease-holding TUI runs the scheduler (default 2).
+    pub tui_sync_minutes: u64,
+    /// Reminder poll interval in seconds (default 30).
+    pub reminder_poll_secs: u64,
+    /// How often feed sources are checked for due refreshes (minutes, default 5).
+    pub feed_check_minutes: u64,
+    /// Ask launchd to restart the daemon after a crash (`KeepAlive`, default `true`).
+    pub keep_alive: bool,
+}
+
+impl Default for DaemonConfig {
+    fn default() -> Self {
+        Self {
+            sync_minutes: 10,
+            tui_sync_minutes: 2,
+            reminder_poll_secs: 30,
+            feed_check_minutes: 5,
+            keep_alive: true,
+        }
+    }
+}
+
+impl DaemonConfig {
+    /// Reject zero cadences, which would make the scheduler spin.
+    pub fn validate(&self, path: &str) -> Result<(), ConfigError> {
+        for (field, value) in [
+            ("daemon.sync_minutes", self.sync_minutes),
+            ("daemon.tui_sync_minutes", self.tui_sync_minutes),
+            ("daemon.reminder_poll_secs", self.reminder_poll_secs),
+            ("daemon.feed_check_minutes", self.feed_check_minutes),
+        ] {
+            if value == 0 {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: field.to_owned(),
+                    message: "must be greater than 0".to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
 }
 
 /// `[board]` section of `config.toml`: optional per-status WIP limits for the Board layout (§6.4).
@@ -145,6 +199,7 @@ impl Config {
         self.focus.validate(path)?;
         self.notifications.validate(path)?;
         self.planner.validate(path)?;
+        self.daemon.validate(path)?;
         Ok(())
     }
 }
@@ -1148,5 +1203,27 @@ settings = ""
         // Unset endpoints are omitted from the rendered default file.
         let rendered = toml::to_string(&FeedsConfig::default()).unwrap();
         assert!(!rendered.contains("[endpoints]"));
+    }
+
+    #[test]
+    fn daemon_section_defaults_and_validation() {
+        let cfg = Config::parse_toml("", "config.toml").unwrap();
+        assert_eq!(cfg.daemon, DaemonConfig::default());
+        assert_eq!(cfg.daemon.sync_minutes, 10);
+        assert_eq!(cfg.daemon.tui_sync_minutes, 2);
+
+        let cfg = Config::parse_toml(
+            "[daemon]\nsync_minutes = 20\nkeep_alive = false\n",
+            "config.toml",
+        )
+        .unwrap();
+        assert_eq!(cfg.daemon.sync_minutes, 20);
+        assert!(!cfg.daemon.keep_alive);
+
+        let err =
+            Config::parse_toml("[daemon]\nreminder_poll_secs = 0\n", "config.toml").unwrap_err();
+        assert!(
+            matches!(err, ConfigError::Validation { field, .. } if field == "daemon.reminder_poll_secs")
+        );
     }
 }

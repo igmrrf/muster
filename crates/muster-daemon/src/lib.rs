@@ -1,11 +1,19 @@
 //! Shared runtime services for Muster: configuration loading & hot-reload,
 //! secret-redacting rotating file logging, desktop notifications with a reminder scheduler,
-//! and (in later phases) background scheduling & IPC.
+//! the background job [`scheduler`], NDJSON Unix socket [`ipc`] (client) and [`server`],
+//! `flock(2)` [`lease`]s, `launchd` agent management ([`launchd`]), and the `muster daemon`
+//! process loop ([`daemon`]).
 
 pub mod config;
+pub mod daemon;
+pub mod ipc;
+pub mod launchd;
+pub mod lease;
 pub mod logging;
 pub mod notifier;
 pub mod reminders;
+pub mod scheduler;
+pub mod server;
 
 pub use config::{ConfigLoadError, ConfigWatcher, load_all, resolve_paths};
 pub use logging::{LogGuard, LoggingError, RedactingWriter, init_file_logging};

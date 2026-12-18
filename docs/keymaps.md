@@ -27,7 +27,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `,` | Settings |
 | `@` / `gc` | Switch workspace context |
 | `b` | Daily Brief |
-| `R` | Sync / refresh now |
+| `R` | Sync / refresh now (also asks a connected `muster daemon` to refresh feeds) |
 | `u` / `ctrl-r` | Undo / redo |
 | `f` | Focus mode: start a Pomodoro on the selected task (auto-stops any other timer or session), or return to the running session when it is on that task |
 | `ctrl-s` | Scramble (privacy) mode |

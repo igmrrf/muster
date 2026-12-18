@@ -336,6 +336,8 @@ pub enum EffectCmd {
     Widget(crate::home::worker::WidgetRequest),
     /// Feeds reader / news widget work (refresh, article, comments, flags, mutes; ticket 14).
     Feed(crate::feeds::worker::FeedRequest),
+    /// Daemon link command (notify_changed / delegated refresh; ticket 15).
+    Daemon(crate::daemon_link::LinkCmd),
 }
 
 /// Input events processed by [`Model::update`].
@@ -355,6 +357,8 @@ pub enum Message {
     Widget(crate::home::worker::WidgetResponse),
     /// Result of feed worker work (ticket 14).
     Feed(crate::feeds::worker::FeedResponse),
+    /// Daemon socket / scheduler lease event (ticket 15).
+    Daemon(crate::daemon_link::LinkEvent),
 }
 
 /// Complete Elm application state for Muster TUI.
@@ -435,6 +439,8 @@ pub struct Model {
     pub feeds: crate::feeds::FeedsUiState,
     /// Planner Proposal mode state (ticket 21).
     pub planner: crate::planner_ui::PlannerUi,
+    /// Daemon connection and scheduler lease state (ticket 15).
+    pub daemon: crate::daemon_link::DaemonUiState,
 }
 
 impl Model {
@@ -505,6 +511,7 @@ impl Model {
             home: crate::home::HomeUiState::default(),
             feeds: crate::feeds::FeedsUiState::default(),
             planner: crate::planner_ui::PlannerUi::default(),
+            daemon: crate::daemon_link::DaemonUiState::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -902,6 +909,7 @@ impl Model {
                 Vec::new()
             }
             Message::Feed(resp) => self.apply_feed_response(resp, now),
+            Message::Daemon(ev) => self.handle_daemon_event(ev, now),
             Message::Db(resp) => {
                 let mut cmds = self.handle_db(resp, now);
                 cmds.extend(self.take_time_effects());
@@ -994,7 +1002,8 @@ impl Model {
             DbResponse::SnapshotLoaded(snap) => {
                 self.apply_snapshot(snap);
                 self.reattach_after_launch(now);
-                Vec::new()
+                // Another process may have refreshed feeds (ticket 15): re-read the news cache.
+                self.feed_cache_reload().into_iter().collect()
             }
             DbResponse::MutationApplied {
                 snapshot,
@@ -1438,10 +1447,13 @@ impl Model {
             }
             Action::RefreshNow | Action::RefreshWidget => {
                 self.push_toast(ToastLevel::Info, "Refreshing local store...", now);
-                vec![
+                let mut cmds = vec![
                     EffectCmd::Db(DbRequest::LoadSnapshot),
                     EffectCmd::TriggerMotion(MotionEvent::ToastAppear),
-                ]
+                ];
+                // Forward manual refreshes to a connected daemon (ticket 15).
+                cmds.extend(self.daemon_refresh_effects(now));
+                cmds
             }
             Action::Undo => {
                 if let Some(entry) = self.undo_stack.pop() {
