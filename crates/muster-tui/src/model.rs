@@ -340,6 +340,15 @@ pub enum EffectCmd {
     Daemon(crate::daemon_link::LinkCmd),
 }
 
+/// Toast text for a failed DB request. A refused edit of a read-only event (ICS subscription,
+/// read-only calendar, someone else's invite) shows its plain reason, not the error chain.
+fn db_error_toast(err: &str) -> String {
+    match err.rsplit_once(": ") {
+        Some((_, reason)) if reason.contains("read-only") => format!("Read-only: {reason}"),
+        _ => format!("DB error: {err}"),
+    }
+}
+
 /// Input events processed by [`Model::update`].
 #[derive(Debug, Clone)]
 #[allow(clippy::large_enum_variant)]
@@ -1107,7 +1116,7 @@ impl Model {
             }
             DbResponse::Error(err) => {
                 self.views.pending_view_name = None;
-                self.push_toast(ToastLevel::Error, format!("DB error: {err}"), now);
+                self.push_toast(ToastLevel::Error, db_error_toast(&err), now);
                 Vec::new()
             }
         }

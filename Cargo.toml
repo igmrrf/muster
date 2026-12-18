@@ -51,6 +51,10 @@ notify-rust = "4.19.0"
 # Credentials (ticket 16): macOS Keychain via keyring-core + the Apple native store (SPEC §13.2).
 keyring-core = { version = "1.1.0", default-features = false }
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+# Google Calendar OAuth PKCE (ticket 17): S256 challenge, base64url, verifier/state randomness.
+sha2 = "0.10.9"
+base64 = "0.22.1"
+getrandom = "0.3.4"
 
 # Core utilities, serialization, CLI, logging & file watching
 serde = { version = "1.0.230", features = ["derive"] }

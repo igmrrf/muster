@@ -116,6 +116,7 @@ fn time_block_event_and_focus_end_reminders() {
         blocks_planner: true,
         linked_task_id: None,
         updated_at: at(0),
+        visible: true,
     };
     store
         .batch(AuditActor::User, at(0), |b| EventsRepo::create(b, &event))

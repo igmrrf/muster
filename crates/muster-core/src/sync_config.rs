@@ -54,6 +54,13 @@ impl SyncConfig {
 pub struct ProviderIntegration {
     /// Accounts keyed by account id (`[integrations.github.accounts.work]`).
     pub accounts: BTreeMap<String, AccountConfig>,
+    /// Incremental pull cadence override under `muster daemon` (minutes; default: the
+    /// provider's own default, e.g. Google 10, ICS 60, else `[daemon] sync_minutes`).
+    pub sync_minutes: Option<u64>,
+    /// Pull cadence override in the lease-holding TUI (minutes; Google defaults to 2).
+    pub tui_sync_minutes: Option<u64>,
+    /// Full reconcile cadence override (hours; Google defaults to the 24 h safety reconcile).
+    pub full_reconcile_hours: Option<u64>,
 }
 
 /// One routing rule: ordered, first match wins (§9 "Workspace mapping & Inbox auto-accept").
@@ -145,6 +152,19 @@ pub fn validate_integrations(
                 message: "provider names use lowercase letters, digits, `_` or `-`".to_owned(),
             });
         }
+        for (field, v) in [
+            ("sync_minutes", integration.sync_minutes),
+            ("tui_sync_minutes", integration.tui_sync_minutes),
+            ("full_reconcile_hours", integration.full_reconcile_hours),
+        ] {
+            if v == Some(0) {
+                return Err(ConfigError::Validation {
+                    path: path.to_owned(),
+                    field: format!("integrations.{provider}.{field}"),
+                    message: "must be greater than 0".to_owned(),
+                });
+            }
+        }
         for (id, account) in &integration.accounts {
             let field = format!("integrations.{provider}.accounts.{id}");
             if !valid_id(id) {
@@ -166,6 +186,7 @@ pub fn validate_integrations(
                     });
                 }
             }
+            crate::calendar_config::validate_calendar_account(provider, id, account, path)?;
             for (i, rule) in account.rules.iter().enumerate() {
                 if rule.pattern.trim().is_empty() {
                     return Err(ConfigError::Validation {

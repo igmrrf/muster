@@ -141,6 +141,32 @@ pub fn local_date(ts: Timestamp, tz: &TimeZone) -> Date {
     ts.to_zoned_datetime(tz.clone()).date()
 }
 
+/// Civil `[first, end)` dates covered by an all-day event spanning `[start, end)`.
+///
+/// All-day events have two stored shapes: local midnight (created in Muster, ticket 09) and
+/// UTC midnight (provider date-only values: Google `start.date`, ICS `VALUE=DATE`). A start that
+/// falls on local midnight in `tz` uses local dates; anything else is read as UTC dates, so a
+/// provider holiday stays on its own civil day in every zone. The span is at least one day.
+#[must_use]
+pub fn all_day_dates(start: Timestamp, end: Timestamp, tz: &TimeZone) -> (Date, Date) {
+    let local = start.to_zoned_datetime(tz.clone());
+    let zone = if local.time() == Time::midnight() {
+        tz
+    } else {
+        &TimeZone::UTC
+    };
+    let first = local_date(start, zone);
+    let last = local_date(end, zone);
+    (first, last.max(first.tomorrow().unwrap_or(last)))
+}
+
+/// Whether an all-day event spanning `[start, end)` covers civil `date` (see [`all_day_dates`]).
+#[must_use]
+pub fn all_day_covers(start: Timestamp, end: Timestamp, tz: &TimeZone, date: Date) -> bool {
+    let (first, end) = all_day_dates(start, end, tz);
+    first <= date && date < end
+}
+
 /// Minutes since local midnight of `ts` in `tz` (wall clock, `0..1440`).
 #[must_use]
 pub fn local_minute_of_day(ts: Timestamp, tz: &TimeZone) -> i64 {
@@ -541,5 +567,49 @@ mod tests {
             Some(iv(9, 30, 10, 0))
         );
         assert_eq!(iv(9, 0, 10, 0).intersect(&iv(10, 0, 11, 0)), None);
+    }
+
+    #[test]
+    fn all_day_dates_are_date_only_in_every_zone() {
+        let d = date(2026, 12, 19);
+        let utc_start = local_ts(d, Time::midnight(), &TimeZone::UTC).unwrap();
+        let utc_end = local_ts(d.tomorrow().unwrap(), Time::midnight(), &TimeZone::UTC).unwrap();
+        for zone in [
+            "America/New_York",
+            "Asia/Tokyo",
+            "UTC",
+            "Pacific/Kiritimati",
+        ] {
+            let tz = TimeZone::get(zone).unwrap();
+            // Provider shape (UTC midnight).
+            assert_eq!(
+                all_day_dates(utc_start, utc_end, &tz),
+                (d, d.tomorrow().unwrap()),
+                "{zone}"
+            );
+            assert!(!all_day_covers(
+                utc_start,
+                utc_end,
+                &tz,
+                d.yesterday().unwrap()
+            ));
+            assert!(all_day_covers(utc_start, utc_end, &tz, d));
+            assert!(!all_day_covers(
+                utc_start,
+                utc_end,
+                &tz,
+                d.tomorrow().unwrap()
+            ));
+            // Local shape (ticket 09), two days long.
+            let ls = local_ts(d, Time::midnight(), &tz).unwrap();
+            let le = local_ts(date(2026, 12, 21), Time::midnight(), &tz).unwrap();
+            assert_eq!(
+                all_day_dates(ls, le, &tz),
+                (d, date(2026, 12, 21)),
+                "{zone}"
+            );
+            // A zero-length span still covers its first day.
+            assert_eq!(all_day_dates(ls, ls, &tz), (d, d.tomorrow().unwrap()));
+        }
     }
 }

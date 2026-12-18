@@ -1,6 +1,7 @@
 //! Repository modules and shared SQLite serialization/deserialization helpers.
 
 pub mod audit_log;
+pub mod calendar_sync;
 pub mod categories;
 pub mod events;
 pub mod feed_readability;

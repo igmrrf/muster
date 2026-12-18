@@ -12,7 +12,8 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use muster_core::timeblock::{
-    EVENT_BUFFER_MIN, local_date, local_minute_of_day, merge_intervals, pad_interval, total_minutes,
+    EVENT_BUFFER_MIN, all_day_covers, local_date, local_minute_of_day, merge_intervals,
+    pad_interval, total_minutes,
 };
 use muster_core::{
     Capacity, Event, EventId, EventStatus, EventTransparency, Interval, LaneSlot, Task, TaskId,
@@ -446,19 +447,15 @@ impl Model {
         let mut blocks = Vec::new();
         let mut all_day = Vec::new();
         for ev in &self.calendar.data.events {
-            if ev.status == EventStatus::Cancelled {
+            // Hidden calendars (`visible = false`) still block the planner but are not drawn.
+            if ev.status == EventStatus::Cancelled || !ev.visible {
                 continue;
             }
             let dimmed = !self.event_in_context(ev);
             if ev.all_day {
-                // All-day events: stored as [local midnight, next midnight) (or UTC dates).
-                let start_date = local_date(ev.start, &self.calendar.tz);
-                let last = ev
-                    .end
-                    .checked_sub(jiff::SignedDuration::from_secs(1))
-                    .map(|t| local_date(t, &self.calendar.tz))
-                    .unwrap_or(start_date);
-                if start_date <= date && date <= last.max(start_date) {
+                // All-day events are date-only: [local midnight, next midnight) for local
+                // events, UTC dates for provider date-only values (same rule as the planner).
+                if all_day_covers(ev.start, ev.end, &self.calendar.tz, date) {
                     all_day.push(AllDayItem {
                         title: ev.title.clone(),
                         workspace_id: ev.workspace_id,
@@ -682,8 +679,7 @@ impl Model {
                 continue;
             }
             if ev.all_day {
-                let start_date = local_date(ev.start, &self.calendar.tz);
-                if start_date <= date && local_date(ev.end, &self.calendar.tz) > date {
+                if all_day_covers(ev.start, ev.end, &self.calendar.tz, date) {
                     busy.push(day);
                 }
                 continue;
@@ -727,6 +723,7 @@ impl Model {
             .iter()
             .filter(|e| {
                 !e.all_day
+                    && e.visible
                     && e.status != EventStatus::Cancelled
                     && self.event_in_context(e)
                     && Interval::new(e.start, e.end).is_ok_and(|iv| iv.overlaps(&day))

@@ -455,6 +455,16 @@ fn secret_checks(paths: &MusterPaths, secrets: &dyn SecretStore) -> Vec<Check> {
                 out.push(check("accounts", name, Status::Info, "disabled"));
                 continue;
             }
+            if provider == "ics" {
+                // Read-only ICS subscriptions need no credential (ticket 17).
+                out.push(check(
+                    "accounts",
+                    name,
+                    Status::Ok,
+                    "ICS subscription (no credential needed)",
+                ));
+                continue;
+            }
             let key = muster_sync::token_key(provider, id);
             let credential = secrets.get(&key);
             let (auth, err) = states

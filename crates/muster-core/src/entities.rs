@@ -316,6 +316,14 @@ pub struct Event {
     pub blocks_planner: bool,
     pub linked_task_id: Option<TaskId>,
     pub updated_at: Timestamp,
+    /// Shown on Calendar / Today (its calendar's `visible` flag, §8.2). Hidden events still
+    /// count as busy for the planner when `blocks_planner` is set.
+    #[serde(default = "event_visible_default")]
+    pub visible: bool,
+}
+
+const fn event_visible_default() -> bool {
+    true
 }
 
 // ---------------------------------------------------------------------------

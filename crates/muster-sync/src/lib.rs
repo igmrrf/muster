@@ -13,10 +13,13 @@
 //! checks only exists with the non-default `dev-fixtures` feature.
 
 pub mod apply;
+pub mod cadence;
 pub mod coalesce;
 pub mod engine;
 #[cfg(any(test, feature = "dev-fixtures"))]
 pub mod fixture;
+pub mod google;
+pub mod ics;
 pub mod mapping;
 pub mod merge;
 pub mod provider;

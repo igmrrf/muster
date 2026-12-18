@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t17_calendar_sync_snapshots.rs
+expression: out
+---
+ M   │ Settings                              ◉ All · ⟳ local · Tue 15 Dec 12:05 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Settings                                                                 
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab    
+ 3 ◇ │                                                                          
+ 4 ☑ │ Accounts (2)                                                             
+ 5 ▦ │ ● google/work  auth ok  last sync 30s ago                                
+ 6 ▤ │ ● ics/holidays  auth ok  last sync 30s ago                               
+ 7 ◈ │ Calendars: 4 on (1 hidden, 2 read-only), 1 opt-in off                    
+ , ⚙ │ Outbox: 0 pending, 0 in flight, 1 failed   Conflicts: 1                  
+     │                                                                          
+     │› conflict  #1 Write report  task changed remotely while a…               
+     │  failed   upsert_time_block #1 Write report  attempts 1  conflict: H…    
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │ r retry  R retry all  d discard  enter inspect  1 local  2 remote        
+     │──────────────────────────────────────────────────────────────────────────
+     │1 open · 0 inbox · ⚠ 2 sync errors              ctrl-k cmd  ? help  q quit

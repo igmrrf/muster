@@ -15,19 +15,23 @@ use muster_sync::secrets::SecretStore;
 use muster_sync::{SyncEngine, SyncOptions, SyncReport};
 use serde_json::json;
 
-use crate::scheduler::{JobError, SyncHook, SyncOutcome, SyncRequest};
+use crate::scheduler::{JobError, Role, SyncHook, SyncOutcome, SyncRequest};
 
 /// [`SyncHook`] running the real sync engine.
 #[derive(Debug)]
 pub struct EngineSyncHook {
     engine: SyncEngine,
+    cadence: Option<muster_sync::engine::Cadence>,
 }
 
 impl EngineSyncHook {
     /// Hook around an engine.
     #[must_use]
     pub fn new(engine: SyncEngine) -> Self {
-        Self { engine }
+        Self {
+            engine,
+            cadence: None,
+        }
     }
 
     /// Hook for `config` reading credentials from `secrets`.
@@ -58,6 +62,19 @@ fn outcome(integrations: usize, report: &SyncReport) -> SyncOutcome {
 impl SyncHook for EngineSyncHook {
     fn integrations(&self) -> usize {
         self.engine.integrations()
+    }
+
+    fn set_role(&mut self, role: Role) {
+        let cadence = match role {
+            Role::Daemon => muster_sync::engine::Cadence::Daemon,
+            Role::Tui => muster_sync::engine::Cadence::Tui,
+        };
+        self.cadence = Some(cadence);
+        self.engine.set_cadence(cadence);
+    }
+
+    fn pull_interval(&self) -> Option<std::time::Duration> {
+        self.cadence.and_then(|c| self.engine.min_pull_interval(c))
     }
 
     fn run(

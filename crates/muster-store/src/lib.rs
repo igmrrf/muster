@@ -29,6 +29,11 @@ pub use query::{
 };
 pub use repo::BatchTx;
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
+pub use repo::calendar_sync::{
+    CalendarBinding, CalendarRow, CalendarSyncRepo, EventSyncMeta, OP_DELETE_EVENT,
+    OP_DELETE_TIME_BLOCK, OP_UPSERT_EVENT, PROVIDER_GOOGLE, PROVIDER_ICS, RemoteEvent,
+    TaskBlockLink,
+};
 pub use repo::categories::CategoriesRepo;
 pub use repo::events::EventsRepo;
 pub use repo::feed_readability::{CachedArticle, READABILITY_CACHE_DAYS};

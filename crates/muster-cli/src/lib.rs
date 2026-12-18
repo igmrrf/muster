@@ -13,6 +13,7 @@ pub mod daemon;
 pub mod doctor;
 pub mod error;
 pub mod feed;
+pub mod google_auth;
 pub mod launch;
 pub mod output;
 pub mod plan;
@@ -215,7 +216,7 @@ pub enum Commands {
 
     /// Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action: status. `daemon start` exits 1 when a daemon already runs; with --launchd (the LaunchAgent) it logs and exits 0.
     #[command(
-        after_help = "The daemon runs integration sync (no integrations yet), reminders, feed refresh (at twice the TUI interval, never more often than [refresh] daemon_floor_minutes) and housekeeping while no TUI is open. It listens on $XDG_STATE_HOME/muster/muster.sock (mode 0600) and holds daemon.lock / scheduler.lock (flock). Open TUIs yield the scheduler to it and refresh instantly on its db_changed events. Environment: MUSTER_LAUNCH_AGENTS_DIR overrides ~/Library/LaunchAgents, MUSTER_LAUNCHCTL overrides /bin/launchctl. See docs/daemon.md."
+        after_help = "The daemon runs integration sync (configured accounts), reminders, feed refresh (at twice the TUI interval, never more often than [refresh] daemon_floor_minutes) and housekeeping while no TUI is open. It listens on $XDG_STATE_HOME/muster/muster.sock (mode 0600) and holds daemon.lock / scheduler.lock (flock). Open TUIs yield the scheduler to it and refresh instantly on its db_changed events. Environment: MUSTER_LAUNCH_AGENTS_DIR overrides ~/Library/LaunchAgents, MUSTER_LAUNCHCTL overrides /bin/launchctl. See docs/daemon.md."
     )]
     Daemon {
         /// Daemon action (default: status).
@@ -223,12 +224,18 @@ pub enum Commands {
         action: Option<DaemonAction>,
     },
 
-    /// Inspect integration credentials: `muster auth status` (the default) lists configured accounts, whether a token exists in the macOS Keychain (never its value) and the last auth state. Provider sign-in (`muster auth github`, ...) ships with each integration.
+    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. Sign-in for other providers ships with each integration.
+    #[command(
+        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md."
+    )]
     Auth {
         /// `status` (default) or a provider name.
         provider: Option<String>,
         /// Account id for a provider sign-in.
         account: Option<String>,
+        /// Google: path to the downloaded Desktop OAuth client JSON.
+        #[arg(long, value_name = "PATH")]
+        client_json: Option<std::path::PathBuf>,
     },
 
     /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted).

@@ -128,6 +128,7 @@ pub fn render_sync_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
         }
         top.push(Line::from(spans));
     }
+    calendar_lines(model, width, area.height < 30, &mut top);
     top.push(Line::from(vec![
         Span::styled(
             format!(
@@ -176,6 +177,67 @@ pub fn render_sync_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
     }
     if let Some(d) = detail_area {
         render_detail(frame, model, d);
+    }
+}
+
+/// Mirrored Google / ICS calendars with their `visible` / `blocks_planner` flags (ticket 17).
+/// Flags are set in `config.toml`; only `primary` and `Muster` are enabled by default.
+/// Short terminals get a one-line summary so the outbox line stays visible.
+fn calendar_lines(model: &Model, width: usize, compact: bool, top: &mut Vec<Line<'static>>) {
+    let cals = &model.sync.health.calendars;
+    if cals.is_empty() {
+        return;
+    }
+    if compact {
+        let on = cals.iter().filter(|c| c.enabled).count();
+        let hidden = cals.iter().filter(|c| c.enabled && !c.visible).count();
+        let read_only = cals.iter().filter(|c| c.enabled && c.read_only).count();
+        top.push(Line::from(vec![
+            Span::styled(format!(" Calendars: {on} on"), model.theme.base_style()),
+            Span::styled(
+                format!(
+                    " ({hidden} hidden, {read_only} read-only), {} opt-in off",
+                    cals.len() - on
+                ),
+                model.theme.muted_style(),
+            ),
+        ]));
+        return;
+    }
+    top.push(Line::from(Span::styled(
+        format!(" Calendars ({})", cals.len()),
+        model.theme.muted_style().add_modifier(Modifier::BOLD),
+    )));
+    for c in cals {
+        let name = truncate(&c.name, if width >= 100 { 32 } else { 18 });
+        let account = format!("{}/{}", c.provider, c.account_id.as_deref().unwrap_or("-"));
+        let mut flags = Vec::new();
+        if c.enabled {
+            flags.push(if c.visible { "visible" } else { "hidden" });
+            flags.push(if c.blocks_planner {
+                "blocks planner"
+            } else {
+                "free"
+            });
+            flags.push(if c.read_only { "read-only" } else { "writable" });
+        } else {
+            flags.push("off (opt-in)");
+        }
+        let style = if c.enabled {
+            model.theme.base_style()
+        } else {
+            model.theme.muted_style()
+        };
+        top.push(Line::from(vec![
+            Span::styled(
+                format!(" {} {account}  {name}", model.glyphs.workspace_dot()),
+                style,
+            ),
+            Span::styled(
+                format!("  {}", flags.join(" · ")),
+                model.theme.muted_style(),
+            ),
+        ]));
     }
 }
 
