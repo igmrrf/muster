@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
-expression: out
+assertion_line: 423
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Tasks                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +27,17 @@ expression: out
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
      │2 open · 2 inbox · 🔑  fixture auth expired      ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1418 fg #181c24 bg #eceff4 -
+  172 fg #c4cad6 bg #f8f9fb -
+   99 fg #646e80 bg #eceff4 -
+   86 fg #181c24 bg #f8f9fb -
+   66 fg #646e80 bg #f8f9fb -
+   22 fg #cc2936 bg #f8f9fb -
+   18 fg #181c24 bg #eceff4 bold
+   14 fg #2563eb bg #f8f9fb bold
+   13 fg #2563eb bg #eceff4 bold
+    5 fg #c4cad6 bg #eceff4 -
+    4 fg #f8f9fb bg #2563eb bold
+    2 fg #22863a bg #eceff4 -
+    1 fg reset bg reset -

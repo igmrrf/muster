@@ -288,12 +288,14 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
             let title = model.display_text(&task.title);
             let fixed = 2 + 2 + prio.chars().count() + meta.chars().count() + 1;
             let room = width.saturating_sub(fixed);
-            let mut t: String = title.chars().take(room).collect();
-            if title.chars().count() > room && room > 1 {
-                t.pop();
-                t.push('~');
-            }
-            let pad = width.saturating_sub(fixed + t.chars().count() - 1);
+            // Measured in cells per grapheme cluster (t28a R3-O1).
+            let t = if room > 1 {
+                super::fit::ellipsize_with(&title, room, "~")
+            } else {
+                super::fit::take_width(&title, room)
+            };
+            let pad =
+                width.saturating_sub((fixed + super::fit::display_width(&t)).saturating_sub(1));
             let selected = idx == model.selected_index;
             let base = if selected && focused {
                 theme.selected_style()

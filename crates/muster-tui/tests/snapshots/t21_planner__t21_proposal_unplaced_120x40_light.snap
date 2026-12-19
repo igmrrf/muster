@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t21_planner.rs
-expression: "render(& m, 120, 40)"
+assertion_line: 572
+expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
  Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Tue 15 Dec 08:30 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,19 @@ expression: "render(& m, 120, 40)"
                       │ PROPOSAL  Day · 2 blocks · 1h15m  enter accept · x reject · w week · esc                        
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │4 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3556 fg #181c24 bg #eceff4 -
+  322 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  196 fg #646e80 bg #eceff4 -
+  145 fg #2563eb bg #eceff4 -
+   80 fg #2563eb bg #eceff4 bold
+   63 fg #646e80 bg #f8f9fb -
+   58 fg #f8f9fb bg #2563eb bold
+   44 fg #c4cad6 bg #eceff4 -
+   41 fg #2563eb bg #eceff4 bold+italic
+   25 fg #646e80 bg #eceff4 bold
+   14 fg #2563eb bg #f8f9fb bold
+   11 fg #181c24 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    4 fg #b46e0c bg #eceff4 -

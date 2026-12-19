@@ -1,21 +1,21 @@
 ---
 source: crates/muster-tui/tests/t22_ai_snapshots.rs
-assertion_line: 253
-expression: out
+assertion_line: 493
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Settings                                                                                                                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Settings                                                                                                                                                                    
- 2 Today                  │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                                                                                  
+ 2 Today                  │ Appearance   Workspaces   Home layout   Sync  ▸AI    h/l or [ ] switch tab                                                                                                  
  3 Inbox (3)              │                                                                                                                                                                             
- 4 Tasks                  │Provider auto → loading…                                                                                                                                                     
- 5 Calendar               │AI on  always preview off  auto order anthropic › openai › gemini › xai › deepseek › openrouter                                                                              
- 6 Feeds                  │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                                                                                                  
- 7 Review                 │Budget   ████████████████████████░░░░░░ 4.1M / 5M weighted (82%)                                                                                                             
+ 4 Tasks                  │ Provider auto → loading…                                                                                                                                                    
+ 5 Calendar               │ AI on  always preview off  auto order anthropic › openai › gemini › xai › deepseek › openrouter                                                                             
+ 6 Feeds                  │ ⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                                                                                                 
+ 7 Review                 │ Budget   ████████████████████████░░░░░░ 4.1M / 5M weighted (82%)                                                                                                            
  , Settings               │                                                                                                                                                                             
-                          │Provider    Kind           Credential                This month in/out/cache       Est.                                                                                      
+                          │ Provider    Kind           Credential                This month in/out/cache       Est.                                                                                     
  WORKSPACES               │                                                                                                                                                                             
-──────────────────────────│Routing (feature → provider / model / effort)                                                                                                                                
+──────────────────────────│ Routing (feature → provider / model / effort)                                                                                                                               
  ◉ All                    │                                                                                                                                                                             
  ● Personal               │                       ╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────────────────────────────╮                                                  
  ● Acme Corp              │                       │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                       │                                                  
@@ -63,3 +63,21 @@ expression: out
                           │ t test request  + / - budget 1M  p always preview  r refresh                                                                                                                
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │3 open · 3 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 5806 fg #181c24 bg #f8f9fb -
+ 4771 fg #181c24 bg #eceff4 -
+  406 fg #c4cad6 bg #f8f9fb -
+  276 fg #2563eb bg #eceff4 bold
+  177 fg #646e80 bg #f8f9fb -
+  171 fg #646e80 bg #eceff4 -
+  132 fg #646e80 bg #f8f9fb bold
+   59 fg #b46e0c bg #eceff4 bold
+   59 fg #b46e0c bg #f8f9fb bold
+   52 fg #c4cad6 bg #eceff4 -
+   27 fg #2563eb bg #f8f9fb bold
+   24 fg #b46e0c bg #f8f9fb -
+   14 fg #181c24 bg #eceff4 bold
+   11 fg #646e80 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    4 fg #2563eb bg #eceff4 -
+    4 fg #f8f9fb bg #2563eb bold

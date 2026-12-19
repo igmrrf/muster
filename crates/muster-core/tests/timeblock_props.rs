@@ -1,9 +1,7 @@
 //! Property tests for side-by-side overlap columns and free-slot search (ticket 09, V1).
 
 use jiff::Timestamp;
-use muster_core::timeblock::{
-    Interval, layout_overlap_columns, merge_intervals, next_free_slot, subtract_busy,
-};
+use muster_core::timeblock::{Interval, layout_overlap_columns, merge_intervals, subtract_busy};
 use proptest::prelude::*;
 
 const BASE: i64 = 1_797_325_920; // 2026-12-15T09:12:00Z
@@ -45,7 +43,6 @@ proptest! {
     fn free_slots_never_overlap_busy(
         windows in prop::collection::vec(interval_strategy(), 1..4),
         busy in prop::collection::vec(interval_strategy(), 0..12),
-        dur in 1i64..180,
     ) {
         let free = subtract_busy(&windows, &busy);
         let merged_windows = merge_intervals(windows.clone());
@@ -55,11 +52,6 @@ proptest! {
                 prop_assert!(!f.overlaps(b));
             }
             prop_assert!(merged_windows.iter().any(|w| w.start <= f.start && f.end <= w.end));
-        }
-        if let Some(slot) = next_free_slot(&free, dur, None) {
-            prop_assert_eq!(slot.duration_min(), dur);
-            prop_assert!(free.iter().any(|f| f.start <= slot.start && slot.end <= f.end));
-            prop_assert_eq!(slot.start.as_second() % 300, 0);
         }
     }
 }

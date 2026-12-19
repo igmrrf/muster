@@ -25,6 +25,7 @@ fn render(model: &Model, w: u16, h: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| view::render(f, model)).unwrap();
     let buf = term.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -280,7 +281,10 @@ fn snapshot_github_widgets_rail() {
     for theme in ["dusk", "light"] {
         for (w, h) in SIZES {
             let m = model(theme, true, cache());
-            insta::assert_snapshot!(format!("github_widgets_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("github_widgets_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
 }
@@ -290,11 +294,17 @@ fn snapshot_github_widget_states() {
     let m = model("dusk", false, GithubCache::default());
     insta::assert_snapshot!(
         "github_widgets_not_connected_120x40_dusk",
-        render(&m, 120, 40)
+        muster_tui::snapshot::styled(render(&m, 120, 40))
     );
     let m = model("dusk", true, GithubCache::default());
-    insta::assert_snapshot!("github_widgets_empty_120x40_dusk", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "github_widgets_empty_120x40_dusk",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
     let mut m = model("light", true, cache());
     m.glyphs.icon_set = IconSet::Ascii;
-    insta::assert_snapshot!("github_widgets_ascii_120x40_light", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "github_widgets_ascii_120x40_light",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
 }

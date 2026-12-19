@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-expression: "render(&m, 120, 40)"
+assertion_line: 1650
+expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
 ---
  Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,83 @@ expression: "render(&m, 120, 40)"
                       │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3120 fg #dce0e8 bg #1a1d26 -
+  425 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  192 fg #808898 bg #1a1d26 -
+  171 fg #dce0e8 bg #111318 bold
+  147 fg #808898 bg #111318 -
+  118 fg #7aa2f7 bg #1a1d26 bold
+  115 fg #74b2e8 bg #1a1d26 -
+   91 fg #363c4a bg #1a1d26 -
+   42 fg #808898 bg #1a1d26 bold
+   34 fg #dce0e8 bg #111318 underlined
+   20 fg #808898 bg #1a1d26 italic
+   14 fg #7aa2f7 bg #111318 bold
+   11 fg #dce0e8 bg #1a1d26 bold
+    2 fg #dce0e8 bg #1a1d26 underlined
+    1 fg #082ea0 bg #0811a0 -
+    1 fg #086ea0 bg #084ea0 -
+    1 fg #08ada0 bg #088da0 -
+    1 fg #08eaa0 bg #08cda0 -
+    1 fg #172ea0 bg #1711a0 -
+    1 fg #176ea0 bg #174ea0 -
+    1 fg #17ada0 bg #178da0 -
+    1 fg #17eaa0 bg #17cda0 -
+    1 fg #272ea0 bg #2711a0 -
+    1 fg #276ea0 bg #274ea0 -
+    1 fg #27ada0 bg #278da0 -
+    1 fg #27eaa0 bg #27cda0 -
+    1 fg #372ea0 bg #3711a0 -
+    1 fg #376ea0 bg #374ea0 -
+    1 fg #37ada0 bg #378da0 -
+    1 fg #37eaa0 bg #37cda0 -
+    1 fg #462ea0 bg #4611a0 -
+    1 fg #466ea0 bg #464ea0 -
+    1 fg #46ada0 bg #468da0 -
+    1 fg #46eaa0 bg #46cda0 -
+    1 fg #562ea0 bg #5611a0 -
+    1 fg #566ea0 bg #564ea0 -
+    1 fg #56ada0 bg #568da0 -
+    1 fg #56eaa0 bg #56cda0 -
+    1 fg #662ea0 bg #6611a0 -
+    1 fg #666ea0 bg #664ea0 -
+    1 fg #66ada0 bg #668da0 -
+    1 fg #66eaa0 bg #66cda0 -
+    1 fg #762ea0 bg #7611a0 -
+    1 fg #766ea0 bg #764ea0 -
+    1 fg #76ada0 bg #768da0 -
+    1 fg #76eaa0 bg #76cda0 -
+    1 fg #862ea0 bg #8611a0 -
+    1 fg #866ea0 bg #864ea0 -
+    1 fg #86ada0 bg #868da0 -
+    1 fg #86eaa0 bg #86cda0 -
+    1 fg #962ea0 bg #9611a0 -
+    1 fg #966ea0 bg #964ea0 -
+    1 fg #96ada0 bg #968da0 -
+    1 fg #96eaa0 bg #96cda0 -
+    1 fg #a62ea0 bg #a611a0 -
+    1 fg #a66ea0 bg #a64ea0 -
+    1 fg #a6ada0 bg #a68da0 -
+    1 fg #a6eaa0 bg #a6cda0 -
+    1 fg #b62ea0 bg #b611a0 -
+    1 fg #b66ea0 bg #b64ea0 -
+    1 fg #b6ada0 bg #b68da0 -
+    1 fg #b6eaa0 bg #b6cda0 -
+    1 fg #c62ea0 bg #c611a0 -
+    1 fg #c66ea0 bg #c64ea0 -
+    1 fg #c6ada0 bg #c68da0 -
+    1 fg #c6eaa0 bg #c6cda0 -
+    1 fg #d62ea0 bg #d611a0 -
+    1 fg #d66ea0 bg #d64ea0 -
+    1 fg #d6ada0 bg #d68da0 -
+    1 fg #d6eaa0 bg #d6cda0 -
+    1 fg #e62ea0 bg #e611a0 -
+    1 fg #e66ea0 bg #e64ea0 -
+    1 fg #e6ada0 bg #e68da0 -
+    1 fg #e6eaa0 bg #e6cda0 -
+    1 fg #f42ea0 bg #f411a0 -
+    1 fg #f46ea0 bg #f44ea0 -
+    1 fg #f4ada0 bg #f48da0 -
+    1 fg #f4eaa0 bg #f4cda0 -

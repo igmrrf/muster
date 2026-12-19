@@ -20,9 +20,6 @@ pub const MIN_BLOCK_MIN: i64 = 15;
 /// Default length of a block created with `a` at the cursor slot.
 pub const DEFAULT_NEW_BLOCK_MIN: i64 = 30;
 
-/// Start-time alignment grid for `S` (schedule at next free slot), matching the planner (§6.6).
-pub const SLOT_ALIGN_MIN: i64 = 5;
-
 /// Padding applied before and after `blocks_planner` events when searching free slots (§6.6).
 pub const EVENT_BUFFER_MIN: i64 = 10;
 
@@ -332,33 +329,6 @@ pub fn work_windows_for_day(work_hours: &WorkHours, date: Date, tz: &TimeZone) -
         .collect()
 }
 
-/// Earliest free slot of `duration_min` within `free`, starting no earlier than `not_before`
-/// and aligned to [`SLOT_ALIGN_MIN`] (§6.6 `S`: earliest free slot, `now` cutoff, no splitting).
-#[must_use]
-pub fn next_free_slot(
-    free: &[Interval],
-    duration_min: i64,
-    not_before: Option<Timestamp>,
-) -> Option<Interval> {
-    if duration_min <= 0 {
-        return None;
-    }
-    for slot in free {
-        let mut start = slot.start;
-        if let Some(nb) = not_before
-            && nb > start
-        {
-            start = nb;
-        }
-        let start = ceil_to_minutes(start, SLOT_ALIGN_MIN).ok()?;
-        let end = add_minutes(start, duration_min).ok()?;
-        if end <= slot.end {
-            return Some(Interval { start, end });
-        }
-    }
-    None
-}
-
 /// Pad an interval by `before` / `after` minutes (used for event buffers).
 #[must_use]
 pub fn pad_interval(iv: Interval, before_min: i64, after_min: i64) -> Interval {
@@ -510,25 +480,12 @@ mod tests {
     }
 
     #[test]
-    fn free_slots_and_next_free_slot() {
+    fn free_slots_subtract_busy_time() {
         let windows = [iv(9, 0, 18, 0)];
         let busy = [iv(9, 0, 10, 0), iv(9, 30, 11, 0), iv(13, 0, 14, 0)];
         let free = subtract_busy(&windows, &busy);
         assert_eq!(free, vec![iv(11, 0, 13, 0), iv(14, 0, 18, 0)]);
         assert_eq!(total_minutes(&free), 360);
-
-        // 45m fits at 11:00.
-        assert_eq!(next_free_slot(&free, 45, None), Some(iv(11, 0, 11, 45)));
-        // now cutoff 12:31 -> aligned to 12:35; 30m fits before 13:00.
-        assert_eq!(
-            next_free_slot(&free, 25, Some(ts(12, 31))),
-            Some(iv(12, 35, 13, 0))
-        );
-        // 3h only fits in the afternoon slot.
-        assert_eq!(next_free_slot(&free, 180, None), Some(iv(14, 0, 17, 0)));
-        // 5h never fits.
-        assert_eq!(next_free_slot(&free, 300, None), None);
-        assert_eq!(next_free_slot(&free, 0, None), None);
     }
 
     #[test]

@@ -1,16 +1,16 @@
 ---
 source: crates/muster-tui/tests/t22_ai_snapshots.rs
-assertion_line: 242
-expression: out
+assertion_line: 412
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout   Sync   AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync  ▸AI    h/l switch          
  3 ◇ │                                                                          
- 4 ☑ │Provider auto → loading…                                                  
- 5 ▦ │AI on  always preview off                                                 
- 6 ▤ │⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month          
+ 4 ☑ │ Provider auto → loading…                                                 
+ 5 ▦ │ AI on  always preview off                                                
+ 6 ▤ │ ⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month         
  7╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────╮  
  ,│⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month          │  
   │Monthly AI budget reached: nothing was sent.                              │  
@@ -27,3 +27,15 @@ expression: out
      │ t test request  + / - budget 1M  p always preview  r refresh             
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  688 fg #dce0e8 bg #111318 -
+  380 fg #dce0e8 bg #1a1d26 -
+  199 fg #808898 bg #1a1d26 -
+  187 fg #7aa2f7 bg #1a1d26 bold
+  164 fg #363c4a bg #111318 -
+  108 fg #eb6f80 bg #1a1d26 bold
+   92 fg #808898 bg #111318 -
+   64 fg #eb6f80 bg #111318 bold
+   27 fg #7aa2f7 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    5 fg #363c4a bg #1a1d26 -

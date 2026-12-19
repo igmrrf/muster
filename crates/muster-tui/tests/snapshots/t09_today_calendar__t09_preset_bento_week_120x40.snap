@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t09_today_calendar.rs
-expression: "render(& m, 120, 40)"
+assertion_line: 1013
+expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
 ╭ Muster · Tue 15 Dec 12:05 · ◉ All · ⟳ local ─────────────────────────────────────────────────────────────────────────╮
 │ 1 Home   2 Today   3 Inbox   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                                  │
@@ -41,4 +42,17 @@ expression: "render(& m, 120, 40)"
 │20:30 │               │               │               │               │               │               │               │
 │ Standup Tue 15 Dec 09:00-09:30 · o join · m move · +/- resize · u undo                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-6 open · 0 inbox                                                                         @ ctx ctrl-k cmd ? help q quit
+6 open · 0 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 3445 fg #dce0e8 bg #111318 -
+  432 fg #808898 bg #111318 -
+  384 fg #7aa2f7 bg #111318 bold
+  197 fg #363c4a bg #111318 -
+  119 fg #dce0e8 bg #1a1d26 -
+   72 fg #808898 bg #1a1d26 -
+   42 fg #808898 bg #111318 bold
+   38 fg #111318 bg #7aa2f7 bold
+   28 fg #38bdf8 bg #111318 -
+   19 fg #7aa2f7 bg #111318 -
+   17 fg #7aa2f7 bg #1a1d26 bold
+    7 fg #eb6f80 bg #111318 -

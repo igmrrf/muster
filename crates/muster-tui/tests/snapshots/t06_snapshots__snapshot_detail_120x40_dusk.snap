@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t06_snapshots.rs
-expression: "render_buf(&m, 120, 40)"
+assertion_line: 313
+expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
 ---
  Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,22 @@ expression: "render_buf(&m, 120, 40)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1948 fg #dce0e8 bg #1a1d26 -
+ 1857 fg #dce0e8 bg #111318 -
+  209 fg #7aa2f7 bg #1a1d26 bold
+  206 fg #363c4a bg #111318 -
+  114 fg #808898 bg #111318 -
+  104 fg #74b2e8 bg #111318 -
+   89 fg #808898 bg #1a1d26 -
+   66 fg #808898 bg #111318 bold
+   63 fg #dce0e8 bg #1a1d26 bold
+   44 fg #363c4a bg #1a1d26 -
+   44 fg #7aa2f7 bg #111318 bold
+   22 fg #808898 bg #1a1d26 bold
+    9 fg #eb6f80 bg #1a1d26 -
+    9 fg #ecb866 bg #1a1d26 -
+    7 fg #dce0e8 bg #111318 bold
+    5 fg #74b2e8 bg #1a1d26 -
+    2 fg #38bdf8 bg #1a1d26 -
+    2 fg #7aa2f7 bg #1a1d26 -

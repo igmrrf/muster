@@ -63,17 +63,18 @@ fn cred_label(c: &Result<CredentialSource, String>) -> String {
 }
 
 fn trunc(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_owned()
-    } else {
-        let mut t: String = s.chars().take(max.saturating_sub(1)).collect();
-        t.push('…');
-        t
-    }
+    super::fit::ellipsize(s, max)
 }
 
 /// Settings → AI.
 pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
+    // One-column left inset, like the Sync tab and the tab header row (P-98).
+    let area = Rect::new(
+        area.x.saturating_add(1).min(area.right()),
+        area.y,
+        area.width.saturating_sub(1),
+        area.height,
+    );
     let ai = &model.config.config.ai;
     let muted = model.theme.muted_style();
     let accent = model.theme.accent_style();
@@ -388,9 +389,16 @@ pub fn render_ai_dialog(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     // Long JSON strings (the redacted context) wrap so the whole payload is readable.
     let para = Paragraph::new(lines)
         .style(model.theme.surface_style())
-        .wrap(Wrap { trim: false })
-        .scroll((scroll, 0));
-    frame.render_widget(para, body_area);
+        .wrap(Wrap { trim: false });
+    let mut scroll = scroll;
+    if matches!(d.stage, AiStage::Preview { .. }) {
+        // P-92: never scroll past the last line; the key handler clamps to this value.
+        let total = u16::try_from(para.line_count(body_area.width)).unwrap_or(u16::MAX);
+        let max = total.saturating_sub(body_area.height);
+        d.preview_max_scroll.set(max);
+        scroll = scroll.min(max);
+    }
+    frame.render_widget(para.scroll((scroll, 0)), body_area);
     frame.render_widget(
         Paragraph::new(footer).style(model.theme.surface_style()),
         foot_area,

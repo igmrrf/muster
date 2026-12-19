@@ -190,7 +190,10 @@ fn render_page_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             .as_deref()
             .map(|c| format!(" @{}", c.trim_start_matches('@')))
             .unwrap_or_default();
-        spans.push(Span::styled(format!(" {}{ctx} ", p.name), style));
+        spans.push(Span::styled(
+            format!("{}{}{ctx} ", g.marker_or_space(active), p.name),
+            style,
+        ));
         spans.push(Span::raw(" "));
     }
     let hint = if model.home.editor.is_some() {
@@ -207,7 +210,8 @@ fn render_page_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             model.theme.warn_style(),
         ));
     }
-    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    let line = super::fit::fit_line(Line::from(spans), usize::from(area.width));
+    frame.render_widget(Paragraph::new(line), area);
 }
 
 fn render_widget_tabs(
@@ -230,7 +234,8 @@ fn render_widget_tabs(
         };
         let label = default_title(&widgets[i].kind);
         let label = widgets[i].title.as_deref().unwrap_or(label);
-        spans.push(Span::styled(format!(" {label} "), style));
+        let mark = model.glyphs.marker_or_space(i == focused);
+        spans.push(Span::styled(format!("{mark}{label} "), style));
     }
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
@@ -424,7 +429,12 @@ pub fn render_widget(
     w: &WidgetConfig,
     focused: bool,
 ) {
-    let mut block = panel_block(model, widget_title(model, w), focused);
+    let title = if focused {
+        format!("{} {}", model.glyphs.focus_marker(), widget_title(model, w))
+    } else {
+        widget_title(model, w)
+    };
+    let mut block = panel_block(model, title, focused);
     if model.preset == UiPreset::Rail {
         // Rail stays borderless: a thin top rule carries the title and separates tiles.
         block = block
@@ -503,7 +513,9 @@ pub fn render_widget(
     }
 }
 
+/// Tile body: a line wider than the tile ends with `…` instead of being cut mid-word (P-22).
 fn body(frame: &mut Frame<'_>, lines: Vec<Line<'static>>, area: Rect) {
+    let lines = super::fit::fit_lines(lines, usize::from(area.width));
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -1408,13 +1420,21 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             inner,
         );
     }
-    let mut foot = vec![Line::from(vec![
-        Span::styled(" EDIT ", model.theme.reversed_accent_style()),
-        Span::styled(
-            " hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit",
-            model.theme.muted_style(),
-        ),
-    ])];
+    // P-22: a shorter hint row when the full one does not fit (80 columns), then `…` if needed.
+    const HINTS: &str = " hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit";
+    const SHORT_HINTS: &str = " hjkl move  HJKL size  tab next  a add  # del  esc save";
+    let hints = if usize::from(footer.width) >= 6 + super::fit::display_width(HINTS) {
+        HINTS
+    } else {
+        SHORT_HINTS
+    };
+    let mut foot = vec![super::fit::fit_line(
+        Line::from(vec![
+            Span::styled(" EDIT ", model.theme.reversed_accent_style()),
+            Span::styled(hints, model.theme.muted_style()),
+        ]),
+        usize::from(footer.width),
+    )];
     let msg = ed.message.clone().unwrap_or_else(|| {
         ed.widgets.get(ed.selected).map_or_else(
             || "No widgets on this page.".to_owned(),

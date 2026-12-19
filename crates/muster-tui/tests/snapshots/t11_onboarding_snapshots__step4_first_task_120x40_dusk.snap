@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-expression: out
+assertion_line: 275
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster setup  Step 4/4 · ✓ Appearance - ✓ Workspaces - ✓ Shell & setup - ● First task                                  
                                                                                                                         
@@ -41,4 +42,15 @@ expression: out
                                                                                                                         
                                                                                                                         
                                                                                                                         
- enter create & open Home  tab skip task  shift-tab back  esc skip setup
+ enter create & open Home  tab skip task  shift-tab back  esc skip setup                                                
+-- styles (cells) --
+ 4388 fg #dce0e8 bg #111318 -
+  115 fg #808898 bg #111318 -
+   83 fg #dce0e8 bg #1a1d26 -
+   72 fg #808898 bg #1a1d26 -
+   39 fg #8ac492 bg #1a1d26 -
+   32 fg #7aa2f7 bg #1a1d26 bold
+   28 fg #7aa2f7 bg #111318 bold
+   17 fg #ecb866 bg #111318 -
+   14 fg #111318 bg #7aa2f7 bold
+   12 fg #74b2e8 bg #111318 -

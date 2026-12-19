@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-expression: out
+assertion_line: 112
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster setup  Step 1/4 · ● Appearance - ○ - ○ - ○                              
                                                                                 
@@ -25,4 +26,17 @@ expression: out
  │     │──────────────────────────────────────────────────────────────────────│ 
  │     │4 open · 1 inbox                            ctrl-k cmd  ? help  q quit│ 
  └────────────────────────────────────────────────────────────────────────────┘ 
- j/k row  h/l change  enter next  esc skip setup
+ j/k row  h/l change  enter next  esc skip setup                                
+-- styles (cells) --
+  618 fg #dce0e8 bg #111318 -
+  463 fg #dce0e8 bg #1a1d26 -
+  214 fg #7aa2f7 bg #111318 bold
+  183 fg #808898 bg #111318 -
+  171 fg #808898 bg #1a1d26 -
+  152 fg #363c4a bg #111318 -
+   49 fg #dce0e8 bg #1a1d26 bold
+   41 fg #7aa2f7 bg #1a1d26 bold
+   18 fg #111318 bg #7aa2f7 bold
+    5 fg #363c4a bg #1a1d26 -
+    4 fg #ecb866 bg #1a1d26 -
+    2 fg #74b2e8 bg #1a1d26 -

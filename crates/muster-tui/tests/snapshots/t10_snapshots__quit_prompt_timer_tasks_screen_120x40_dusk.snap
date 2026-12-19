@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t10_snapshots.rs
-expression: out
+assertion_line: 204
+expression: "muster_tui::snapshot::styled(out)"
 ---
  Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,20 @@ expression: out
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │▶ 14:30 Write the focus spec · 2 open · 0 inbox                        ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3613 fg #dce0e8 bg #1a1d26 -
+  501 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  124 fg #7aa2f7 bg #1a1d26 bold
+   81 fg #808898 bg #1a1d26 -
+   67 fg #808898 bg #111318 -
+   44 fg #363c4a bg #1a1d26 -
+   31 fg #dce0e8 bg #1a1d26 bold
+   28 fg #8ac492 bg #111318 -
+   27 fg #ecb866 bg #111318 -
+   14 fg #7aa2f7 bg #111318 bold
+   14 fg #ecb866 bg #1a1d26 bold
+   11 fg #808898 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    2 fg #7aa2f7 bg #1a1d26 -
+    2 fg #ecb866 bg #1a1d26 -

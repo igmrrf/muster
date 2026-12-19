@@ -23,8 +23,12 @@ use crate::home::worker::WidgetWorker;
 use crate::model::{EffectCmd, Message, Model};
 use crate::motion::MotionEngine;
 use crate::opener::{SystemOpener, UrlOpener};
+use crate::term_backend::AnchoredBackend;
 use crate::theme::ColorCapability;
 use crate::view;
+
+/// The TUI terminal: crossterm, with complex grapheme clusters anchored (t28a R3-O1).
+type Tui = Terminal<AnchoredBackend<CrosstermBackend<Stdout>>>;
 
 /// 60 fps frame interval (~16 ms).
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -39,9 +43,15 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     let mut model = Model::new(config.clone(), Some(paths.themes_dir()), color_cap, now);
     model.time.export_dir = paths.db_file().parent().map(|dir| dir.join("exports"));
     model.init_home(paths.home_file(), paths.config_file(), now);
-    model.home.paths.workspace_trash_file =
-        Some(paths.state_dir.join("workspace-config-trash.toml"));
+    model.set_workspace_trash_file(Some(paths.state_dir.join("workspace-config-trash.toml")));
     let mut motion = MotionEngine::new(config.config.ui.animations);
+    // P-31: stray fd 2 writes (macOS NSLog on notification post) go to a log file while the
+    // alternate screen is up instead of corrupting the rendered screen.
+    crate::stderr_redirect::configure_sink(Some(
+        &paths
+            .logs_dir()
+            .join(crate::stderr_redirect::SINK_FILE_NAME),
+    ));
     let widgets = WidgetWorker::spawn(Some(paths.state_dir.join("weather-cache.json")));
     // Feeds: cached rows load at once (no network); the first Home visit schedules a refresh.
     model.init_feeds(Some(paths.feeds_file()));
@@ -112,7 +122,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
 }
 
 fn run_event_loop(
-    terminal: &mut Terminal<CrosstermBackend<Stdout>>,
+    terminal: &mut Tui,
     model: &mut Model,
     motion: &mut MotionEngine,
     fx: &Fx<'_>,
@@ -243,7 +253,7 @@ struct Fx<'a> {
 }
 
 fn handle_effects(
-    terminal: &mut Terminal<CrosstermBackend<Stdout>>,
+    terminal: &mut Tui,
     model: &mut Model,
     motion: &mut MotionEngine,
     fx: &Fx<'_>,
@@ -341,18 +351,20 @@ fn post_notifications(
         });
 }
 
-fn enter_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {
+fn enter_terminal() -> Result<Tui> {
     enable_raw_mode().context("failed to enable raw terminal mode")?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen, EnableMouseCapture)
         .context("failed to enter alternate screen")?;
-    let backend = CrosstermBackend::new(stdout);
+    let backend = AnchoredBackend::new(CrosstermBackend::new(stdout));
     let mut terminal = Terminal::new(backend).context("failed to initialize ratatui terminal")?;
     terminal.clear().context("failed to clear terminal")?;
+    crate::stderr_redirect::divert();
     Ok(terminal)
 }
 
-fn leave_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
+fn leave_terminal(terminal: &mut Tui) -> Result<()> {
+    crate::stderr_redirect::restore();
     disable_raw_mode().context("failed to disable raw terminal mode")?;
     execute!(
         terminal.backend_mut(),
@@ -364,7 +376,7 @@ fn leave_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<(
     Ok(())
 }
 
-fn reenter_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
+fn reenter_terminal(terminal: &mut Tui) -> Result<()> {
     enable_raw_mode().context("failed to re-enable raw mode after resume")?;
     execute!(
         terminal.backend_mut(),
@@ -373,11 +385,12 @@ fn reenter_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result
     )
     .context("failed to re-enter alternate screen after resume")?;
     terminal.clear().context("failed to redraw after resume")?;
+    crate::stderr_redirect::divert();
     Ok(())
 }
 
 /// Suspend to the parent shell on `ctrl-z` without using any `unsafe` code.
-fn suspend_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
+fn suspend_terminal(terminal: &mut Tui) -> Result<()> {
     leave_terminal(terminal)?;
     #[cfg(unix)]
     {
@@ -393,6 +406,8 @@ fn install_panic_hook() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(panic_hook(
         || {
+            // The panic message (printed by `prev`) must reach the terminal, not the log.
+            crate::stderr_redirect::restore();
             let _ = disable_raw_mode();
             let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
         },

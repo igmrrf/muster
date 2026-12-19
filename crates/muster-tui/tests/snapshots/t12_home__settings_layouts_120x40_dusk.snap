@@ -1,19 +1,19 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-assertion_line: 1564
-expression: "render(&m, w, h)"
+assertion_line: 1844
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Settings                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 2 Today              │ Appearance   Workspaces  ▸Home layout   Sync   AI    h/l or [ ] switch tab                      
  3 Inbox (2)          │                                                                                                 
  4 Tasks              │ Layout presets                    Live preview  pages: Home, News                               
- 5 Calendar           │ Default                           Daily Brief ────────────────────────────  Agenda ─────────────
+ 5 Calendar           │▸Default                           Daily Brief ────────────────────────────  Agenda ─────────────
  6 Feeds              │   Home + News pages               Good morning · Monday 15 December         Next: Standup in 18m
  7 Review             │ Daily driver                      Meetings   2 today, next 09:30 Standup      09:30 ● Standup   
- , Settings           │   Brief, agenda, tasks, focus     Overdue    1  1 due today                   13:00 ▪ Plan sprin
-                      │ Ambient                           Wins       1 completed yesterday            15:00 ● Design rev
+ , Settings           │   Brief, agenda, tasks, focus     Overdue    1  1 due today                   13:00 ▪ Plan spri…
+                      │ Ambient                           Wins       1 completed yesterday            15:00 ● Design re…
  WORKSPACES           │   Clock, weather, system, notes   Top 3:                                                        
 ──────────────────────│ Minimal                            1. Ship webhook retry backoff                                
  ◉ All                │   Brief and Next up                                                                             
@@ -43,3 +43,22 @@ expression: "render(&m, w, h)"
                       │ j/k preview preset  enter apply  e open layout editor                                           
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3120 fg #dce0e8 bg #1a1d26 -
+  406 fg #808898 bg #1a1d26 -
+  377 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  197 fg reset bg reset -
+  156 fg #363c4a bg #1a1d26 -
+   79 fg #808898 bg #1a1d26 bold
+   64 fg #808898 bg #111318 -
+   41 fg #7aa2f7 bg #1a1d26 bold
+   27 fg #111318 bg #7aa2f7 bold
+   23 fg #dce0e8 bg #1a1d26 bold
+   21 fg #8ac492 bg #1a1d26 -
+   17 fg #7aa2f7 bg #111318 bold
+   14 fg #eb6f80 bg #1a1d26 -
+    9 fg #ecb866 bg #1a1d26 -
+    7 fg #dce0e8 bg #111318 bold
+    4 fg #74b2e8 bg #1a1d26 -
+    4 fg #7aa2f7 bg #1a1d26 -

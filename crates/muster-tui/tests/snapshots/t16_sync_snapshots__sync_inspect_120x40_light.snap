@@ -1,12 +1,12 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
-assertion_line: 254
-expression: out
+assertion_line: 255
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 2 Today              │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l or [ ] switch tab                      
  3 Inbox (2)          │                                                                                                 
  4 Tasks              │ Accounts (2)                                                                                    
  5 Calendar           │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m                                     
@@ -43,3 +43,22 @@ expression: out
                       │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                               
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │2 open · 2 inbox · 🔑  fixture auth expired                             ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3456 fg #181c24 bg #eceff4 -
+  479 fg #181c24 bg #f8f9fb -
+  333 fg #646e80 bg #eceff4 -
+  234 fg #c4cad6 bg #f8f9fb -
+   66 fg #646e80 bg #f8f9fb -
+   44 fg #c4cad6 bg #eceff4 -
+   33 fg #f8f9fb bg #2563eb bold
+   32 fg #b46e0c bg #eceff4 -
+   24 fg #646e80 bg #eceff4 bold
+   22 fg #cc2936 bg #f8f9fb -
+   17 fg #2563eb bg #f8f9fb bold
+   14 fg #181c24 bg #eceff4 bold
+   14 fg #cc2936 bg #eceff4 -
+   13 fg #2563eb bg #eceff4 bold
+    9 fg #22863a bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    2 fg #2563eb bg #eceff4 -
+    1 fg reset bg reset -

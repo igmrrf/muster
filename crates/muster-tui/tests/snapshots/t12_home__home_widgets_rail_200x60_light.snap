@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, 200, 60)"
+assertion_line: 1764
+expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │  All   · [ ] pages  tab focus  enter open  e edit                                                                                                                           
- 2 Today                  │ Daily Brief ────────────────────────────────────────────  Agenda ────────────────────────────────────────────────  Next up ─────────────────────────────────────────────────
+ 1 Home                   │ ▸All   · [ ] pages  tab focus  enter open  e edit                                                                                                                           
+ 2 Today                  │ ▸ Daily Brief ──────────────────────────────────────────  Agenda ────────────────────────────────────────────────  Next up ─────────────────────────────────────────────────
  3 Inbox (2)              │ Good morning · Monday 15 December                         Next: Standup in 18m                                     ◐ Ship webhook retry backoff  @acme                      
  4 Tasks                  │ Meetings   2 today, next 09:30 Standup                      09:30 ● Standup                                        ◎ Review Q1 roadmap  @acme                               
  5 Calendar               │ Overdue    1  1 due today                                   13:00 ▪ Plan sprint                                    ○ Renew passport  @personal                              
@@ -21,7 +22,7 @@ expression: "render(&m, 200, 60)"
                           │                                                                                                                                                                             
                           │ Inbox (2) ─────────────────  Focus ─────────────────────  Capacity ──────────────────────────────────────────────  Countdown ───────────────────────────────────────────────
                           │ 2 untriaged  enter: triage   No focus session running.    Today      3h30m planned / 10h45m free                   Launch: 4 days                                           
-                          │ ◇ Idea: weekly digest        enter: focus on Ship webhoo  █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░                 Vacation: 46 days                                        
+                          │ ◇ Idea: weekly digest        enter: focus on Ship webho…  █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░                 Vacation: 46 days                                        
                           │ ◇ Call the plumber           Today      2h focused        Week       3h30m planned / 74h45m free                                                                            
                           │                                                           █                                                                                                                 
                           │                                                           █                                                                                                                 
@@ -62,3 +63,24 @@ expression: "render(&m, 200, 60)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │6 open · 2 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 7235 fg #181c24 bg #eceff4 -
+ 2175 fg #181c24 bg #f8f9fb -
+  707 fg #c4cad6 bg #eceff4 -
+  530 fg #2563eb bg #eceff4 bold
+  425 fg #646e80 bg #eceff4 -
+  406 fg #c4cad6 bg #f8f9fb -
+  154 fg #646e80 bg #eceff4 bold
+  107 fg #646e80 bg #f8f9fb -
+   86 fg #1d70b8 bg #eceff4 -
+   54 fg #22863a bg #eceff4 -
+   54 fg #b46e0c bg #eceff4 -
+   14 fg #cc2936 bg #eceff4 -
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #181c24 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    7 fg #646e80 bg #eceff4 crossed-out
+    6 fg green bg #f8f9fb -
+    5 fg #f8f9fb bg #2563eb bold
+    4 fg #2563eb bg #eceff4 -
+    1 fg #b46e0c bg #eceff4 bold

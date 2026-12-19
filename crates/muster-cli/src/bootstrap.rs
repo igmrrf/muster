@@ -56,6 +56,8 @@ impl From<&OnboardingChoices> for ConfigSeed {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FileReport {
     pub created: Vec<PathBuf>,
+    /// Existing files rewritten by `--force` (each one backed up first, P-28).
+    pub rewritten: Vec<PathBuf>,
     pub kept: Vec<PathBuf>,
     pub backed_up: Vec<(PathBuf, PathBuf)>,
     pub db_created: bool,
@@ -189,7 +191,8 @@ fn write_file(
     force: bool,
     report: &mut FileReport,
 ) -> Result<(), CliError> {
-    if path.exists() {
+    let existed = path.exists();
+    if existed {
         if !force {
             report.kept.push(path.to_path_buf());
             return Ok(());
@@ -204,8 +207,63 @@ fn write_file(
         fs::create_dir_all(parent)?;
     }
     fs::write(path, content)?;
-    report.created.push(path.to_path_buf());
+    if existed {
+        report.rewritten.push(path.to_path_buf());
+    } else {
+        report.created.push(path.to_path_buf());
+    }
     Ok(())
+}
+
+/// Carry the `[workspaces.<slug>]` tables of the `config.toml` that `--force` replaces into the
+/// freshly rendered one (P-29). Keys the render sets (the seed's `kind`, `ai`, `color`) win;
+/// every other key (`parent`, `work_hours`, `ai_provider`, …) and every table the render lacks
+/// (child workspaces) is kept with its comments. An unparsable old file is left out.
+fn merge_old_workspaces(rendered: &str, old: &str) -> String {
+    let (Ok(mut new_doc), Ok(old_doc)) = (
+        rendered.parse::<toml_edit::DocumentMut>(),
+        old.parse::<toml_edit::DocumentMut>(),
+    ) else {
+        return rendered.to_owned();
+    };
+    let Some(old_ws) = old_doc
+        .get("workspaces")
+        .and_then(toml_edit::Item::as_table)
+    else {
+        return rendered.to_owned();
+    };
+    let Some(new_ws) = new_doc
+        .get_mut("workspaces")
+        .and_then(toml_edit::Item::as_table_mut)
+    else {
+        return rendered.to_owned();
+    };
+    for (slug, old_item) in old_ws {
+        let Some(old_table) = old_item.as_table() else {
+            continue;
+        };
+        match new_ws.get_mut(slug).and_then(toml_edit::Item::as_table_mut) {
+            Some(new_table) => {
+                for (key, value) in old_table {
+                    if !new_table.contains_key(key) {
+                        new_table.insert(key, value.clone());
+                        if let (Some(mut k), Some(old_k)) =
+                            (new_table.key_mut(key), old_table.key(key))
+                        {
+                            *k.leaf_decor_mut() = old_k.leaf_decor().clone();
+                        }
+                    }
+                }
+            }
+            None => {
+                let mut table = old_table.clone();
+                // Ordered after the rendered tables, in the old file's order.
+                table.set_position(None);
+                new_ws.insert(slug, toml_edit::Item::Table(table));
+            }
+        }
+    }
+    new_doc.to_string()
 }
 
 /// Write `config.toml`, `feeds.toml`, and `home.toml` (missing only, or all with `force`).
@@ -215,12 +273,11 @@ pub fn write_config_files(
     force: bool,
     report: &mut FileReport,
 ) -> Result<(), CliError> {
-    write_file(
-        &paths.config_file(),
-        &render_config_toml(seed),
-        force,
-        report,
-    )?;
+    let mut config = render_config_toml(seed);
+    if force && let Ok(old) = fs::read_to_string(paths.config_file()) {
+        config = merge_old_workspaces(&config, &old);
+    }
+    write_file(&paths.config_file(), &config, force, report)?;
     write_file(&paths.feeds_file(), &render_feeds_toml()?, force, report)?;
     write_file(&paths.home_file(), &render_home_toml()?, force, report)?;
     Ok(())
@@ -408,6 +465,9 @@ pub fn summary_lines(
     for p in &report.files.created {
         out.push(format!("created  {}", p.display()));
     }
+    for p in &report.files.rewritten {
+        out.push(format!("rewrote  {}", p.display()));
+    }
     for (p, bak) in &report.files.backed_up {
         out.push(format!("backup   {} -> {}", p.display(), bak.display()));
     }
@@ -548,6 +608,93 @@ mod tests {
                 .unwrap()
                 .contains("dusk")
         );
+    }
+
+    /// P-28: `--force` reports rewritten files as `rewrote`, not `created`.
+    #[test]
+    fn p28_force_reports_rewritten_files_separately() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = MusterPaths::from_roots(
+            tmp.path().join("c"),
+            tmp.path().join("d"),
+            tmp.path().join("s"),
+        );
+        let mut r = FileReport::default();
+        write_config_files(&paths, &ConfigSeed::default(), false, &mut r).unwrap();
+        assert_eq!((r.created.len(), r.rewritten.len()), (3, 0));
+        let mut forced = FileReport::default();
+        write_config_files(&paths, &ConfigSeed::default(), true, &mut forced).unwrap();
+        assert!(forced.created.is_empty(), "{:?}", forced.created);
+        assert_eq!(forced.rewritten.len(), 3);
+        assert_eq!(forced.backed_up.len(), 3);
+        let report = ApplyReport {
+            files: forced,
+            ..ApplyReport::default()
+        };
+        let (probe, _) = sandbox_probe(tmp.path());
+        let lines = summary_lines(&report, &probe, true, &paths);
+        assert_eq!(
+            lines.iter().filter(|l| l.starts_with("rewrote  ")).count(),
+            3,
+            "{lines:?}"
+        );
+        assert!(
+            !lines.iter().any(|l| l.starts_with("created  ")),
+            "{lines:?}"
+        );
+    }
+
+    /// P-29: `--force` keeps every `[workspaces.<slug>]` key the seed does not set (`parent`,
+    /// `work_hours`, `ai_provider`, and child workspaces), while the seed's own keys win.
+    #[test]
+    fn p29_force_keeps_workspace_parent_and_work_hours() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = MusterPaths::from_roots(
+            tmp.path().join("c"),
+            tmp.path().join("d"),
+            tmp.path().join("s"),
+        );
+        fs::create_dir_all(&paths.config_dir).unwrap();
+        fs::write(
+            paths.config_file(),
+            "[ui]\ntheme = \"nord\"\n\n[workspaces.acme]\nkind = \"company\"\nai = false\n\
+             work_hours = \"08:00-16:00\"\nai_provider = \"ollama\"\n\n\
+             [workspaces.acme-web]\nkind = \"product\"\nparent = \"acme\"   # Settings\n\
+             work_hours = \"09:00-17:30\"\n",
+        )
+        .unwrap();
+        let seed = ConfigSeed {
+            workspaces: vec![WorkspaceDraft {
+                name: "Acme".to_owned(),
+                slug: "acme".to_owned(),
+                kind: WorkspaceKind::Company,
+                ai: true,
+                color: "#7aa2f7".to_owned(),
+            }],
+            ..ConfigSeed::default()
+        };
+        let mut r = FileReport::default();
+        write_config_files(&paths, &seed, true, &mut r).unwrap();
+        let text = fs::read_to_string(paths.config_file()).unwrap();
+        let cfg = Config::parse_toml(&text, "config.toml").unwrap();
+        let acme = &cfg.workspaces["acme"];
+        assert_eq!(acme.ai, Some(true), "the seed's own keys win");
+        assert_eq!(acme.color.as_deref(), Some("#7aa2f7"));
+        assert_eq!(acme.work_hours.as_deref(), Some("08:00-16:00"));
+        assert_eq!(acme.ai_provider.as_deref(), Some("ollama"));
+        let web = &cfg.workspaces["acme-web"];
+        assert_eq!(web.parent.as_deref(), Some("acme"));
+        assert_eq!(web.work_hours.as_deref(), Some("09:00-17:30"));
+        assert_eq!(web.kind.as_deref(), Some("product"));
+        assert_eq!(
+            cfg.ui.theme, "dusk",
+            "non-workspace sections are regenerated"
+        );
+        assert!(text.contains("parent = \"acme\"   # Settings"), "{text}");
+        // A plain re-run keeps the file as is.
+        let mut again = FileReport::default();
+        write_config_files(&paths, &seed, true, &mut again).unwrap();
+        assert_eq!(fs::read_to_string(paths.config_file()).unwrap(), text);
     }
 
     fn sandbox_probe(tmp: &Path) -> (ShellProbe, PathBuf) {

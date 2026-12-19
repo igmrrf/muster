@@ -588,6 +588,7 @@ fn init(
         json!({
             "mode": "headless",
             "created": report.files.created.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
+            "rewritten": report.files.rewritten.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
             "kept": report.files.kept.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
             "backed_up": report.files.backed_up.iter().map(|(a, b)| json!({"file": a.display().to_string(), "backup": b.display().to_string()})).collect::<Vec<_>>(),
             "db_created": report.files.db_created,

@@ -2219,6 +2219,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+ "toml_edit",
  "tracing",
 ]
 
@@ -2350,6 +2351,7 @@ dependencies = [
  "ratatui",
  "ratatui-image",
  "reqwest",
+ "rustix 1.1.6",
  "serde",
  "serde_json",
  "sysinfo",
@@ -2361,6 +2363,8 @@ dependencies = [
  "tracing",
  "tui-big-text",
  "tui-textarea-2",
+ "unicode-segmentation",
+ "unicode-width",
  "wiremock",
 ]
 

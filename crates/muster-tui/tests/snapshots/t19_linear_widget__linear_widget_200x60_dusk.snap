@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t19_linear_widget.rs
-expression: "render(&m, w, h)"
+assertion_line: 229
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 12:00 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │  Work   · [ ] pages  tab focus  enter open  e edit                                                                                                                          
- 2 Today                  │ Linear ────────────────────────────────────────────────────────────────────────────────────────────  Inbox (0) ─────────────────────────────────────────────────────────────
+ 1 Home                   │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                                                                                                          
+ 2 Today                  │ ▸ Linear ──────────────────────────────────────────────────────────────────────────────────────────  Inbox (0) ─────────────────────────────────────────────────────────────
  3 Inbox                  │ ENG Cycle 12 · 5 issues · 7d left                                                                    0 untriaged  inbox zero                                                
  4 Tasks                  │ In Progress (1)                                                                                                                                                             
  5 Calendar               │  ▍ ENG-101 Stream parser for large payloads                                                  Dec 17                                                                         
@@ -62,3 +63,18 @@ expression: "render(&m, w, h)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 7933 fg #dce0e8 bg #1a1d26 -
+ 3096 fg #dce0e8 bg #111318 -
+  406 fg #363c4a bg #111318 -
+  150 fg #7aa2f7 bg #1a1d26 bold
+  130 fg #808898 bg #1a1d26 -
+  113 fg #363c4a bg #1a1d26 -
+  107 fg #808898 bg #111318 -
+   22 fg #808898 bg #1a1d26 bold
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #dce0e8 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    6 fg #eb6f80 bg #1a1d26 -
+    1 fg #8ac492 bg #1a1d26 bold

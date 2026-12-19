@@ -119,6 +119,22 @@ impl Glyphs {
         }
     }
 
+    /// Marker in front of the focused tile title, the active page / tab and the selected Settings
+    /// row, so focus is never shown by colour alone (SPEC §12.3, P-21).
+    #[must_use]
+    pub const fn focus_marker(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => ">",
+            IconSet::Nerd | IconSet::Unicode => "▸",
+        }
+    }
+
+    /// [`Self::focus_marker`] when `on`, else one space (same width either way).
+    #[must_use]
+    pub const fn marker_or_space(self, on: bool) -> &'static str {
+        if on { self.focus_marker() } else { " " }
+    }
+
     /// Context dot marker in the header and workspace rail.
     #[must_use]
     pub const fn context_dot(self) -> &'static str {

@@ -60,7 +60,8 @@ fn render_tabs(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         } else {
             model.theme.muted_style()
         };
-        spans.push(Span::styled(format!(" {} ", tab.title()), style));
+        let mark = model.glyphs.marker_or_space(tab == model.home.settings.tab);
+        spans.push(Span::styled(format!("{mark}{} ", tab.title()), style));
         spans.push(Span::raw(" "));
     }
     let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
@@ -150,7 +151,10 @@ fn render_appearance(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     for (i, label) in APPEARANCE_ROWS.iter().enumerate() {
         let selected = i == st.appearance_row;
         lines.push(Line::from(vec![
-            Span::styled(format!(" {label:<12} "), row_style(model, selected)),
+            Span::styled(
+                format!("{}{label:<12} ", model.glyphs.marker_or_space(selected)),
+                row_style(model, selected),
+            ),
             Span::styled(format!("[{}]", values[i]), model.theme.accent_style()),
             Span::styled(format!("  {}", notes[i]), model.theme.muted_style()),
         ]));
@@ -161,21 +165,28 @@ fn render_appearance(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         model.theme.muted_style(),
     )));
     let g = model.glyphs;
-    lines.push(Line::from(Span::styled(
-        format!(
-            " {} inbox  {} todo  {} next  {} active  {} waiting  {} someday  {} done  {} cancelled  {} blocked",
-            g.status(TaskStatus::Inbox, false),
-            g.status(TaskStatus::Todo, false),
-            g.status(TaskStatus::Next, false),
-            g.status(TaskStatus::InProgress, false),
-            g.status(TaskStatus::Waiting, false),
-            g.status(TaskStatus::Someday, false),
-            g.status(TaskStatus::Done, false),
-            g.status(TaskStatus::Cancelled, false),
-            g.status(TaskStatus::Todo, true),
-        ),
-        model.theme.base_style(),
-    )));
+    // P-22: the legend wraps between entries instead of being cut at 80 columns.
+    let legend: Vec<String> = [
+        (g.status(TaskStatus::Inbox, false), "inbox"),
+        (g.status(TaskStatus::Todo, false), "todo"),
+        (g.status(TaskStatus::Next, false), "next"),
+        (g.status(TaskStatus::InProgress, false), "active"),
+        (g.status(TaskStatus::Waiting, false), "waiting"),
+        (g.status(TaskStatus::Someday, false), "someday"),
+        (g.status(TaskStatus::Done, false), "done"),
+        (g.status(TaskStatus::Cancelled, false), "cancelled"),
+        (g.status(TaskStatus::Todo, true), "blocked"),
+    ]
+    .iter()
+    .map(|(glyph, name)| format!("{glyph} {name}"))
+    .collect();
+    for row in super::fit::wrap_items(&legend, "  ", usize::from(area.width).saturating_sub(1)) {
+        lines.push(Line::from(Span::styled(
+            format!(" {row}"),
+            model.theme.base_style(),
+        )));
+    }
+    let lines = super::fit::fit_lines(lines, usize::from(area.width));
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -215,7 +226,14 @@ fn render_workspaces(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
     }
     for (i, ws) in list.iter().enumerate() {
         let selected = i == st.ws_row;
-        let indent = if ws.parent_id.is_some() { "   " } else { " " };
+        let mark = model
+            .glyphs
+            .marker_or_space(selected && st.ws_field.is_none());
+        let indent = if ws.parent_id.is_some() {
+            format!("{mark}  ")
+        } else {
+            mark.to_owned()
+        };
         lines.push(Line::from(vec![
             Span::styled(
                 format!("{indent}{} ", model.glyphs.workspace_dot()),
@@ -242,23 +260,27 @@ fn render_workspaces(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         || "none (top level)".to_owned(),
         |p| model.workspace_name(p),
     );
+    // `inherit (…)` shows the resolved value: a child inherits from its parent (P-26).
+    let resolved = ws
+        .resolve_settings_in(&model.workspaces)
+        .unwrap_or_else(|_| ws.resolve_settings(None));
     let ai = match ws.ai_enabled {
         None => format!(
             "inherit ({})",
-            if ws.kind.default_ai_enabled() {
-                "on"
-            } else {
-                "off"
-            }
+            if resolved.ai_enabled { "on" } else { "off" }
         ),
         Some(true) => "on".to_owned(),
         Some(false) => "off".to_owned(),
+    };
+    let hours = match ws.work_hours.as_ref() {
+        None => format!("inherit ({})", work_hours_label(Some(&resolved.work_hours))),
+        Some(h) => work_hours_label(Some(h)),
     };
     let values = [
         model.display_text(&ws.name),
         format!("{:?}", ws.kind).to_lowercase(),
         parent,
-        work_hours_label(ws.work_hours.as_ref()),
+        hours,
         ai,
     ];
     let tasks = model
@@ -273,7 +295,10 @@ fn render_workspaces(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
     for (i, label) in WORKSPACE_FIELDS.iter().enumerate() {
         let selected = st.ws_field == Some(i);
         detail.push(Line::from(vec![
-            Span::styled(format!(" {label:<11} "), row_style(model, selected)),
+            Span::styled(
+                format!("{}{label:<11} ", model.glyphs.marker_or_space(selected)),
+                row_style(model, selected),
+            ),
             Span::styled(values[i].clone(), model.theme.base_style()),
         ]));
     }
@@ -291,7 +316,7 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
     for (i, p) in all.iter().enumerate() {
         let selected = i == st.preset_row;
         lines.push(Line::from(Span::styled(
-            format!(" {} ", p.name),
+            format!("{}{} ", model.glyphs.marker_or_space(selected), p.name),
             row_style(model, selected),
         )));
         if left.width >= 30 {
@@ -301,6 +326,7 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
             )));
         }
     }
+    let lines = super::fit::fit_lines(lines, usize::from(left.width));
     frame.render_widget(Paragraph::new(lines), left);
 
     let Some(preset) = all.get(st.preset_row) else {
@@ -315,13 +341,16 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
     let header = Rect::new(right.x, right.y, right.width, 1);
     let pages: Vec<&str> = preset.home.page.iter().map(|p| p.name.as_str()).collect();
     frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(" Live preview ", model.theme.reversed_accent_style()),
-            Span::styled(
-                format!(" pages: {}", pages.join(", ")),
-                model.theme.muted_style(),
-            ),
-        ])),
+        Paragraph::new(super::fit::fit_line(
+            Line::from(vec![
+                Span::styled(" Live preview ", model.theme.reversed_accent_style()),
+                Span::styled(
+                    format!(" pages: {}", pages.join(", ")),
+                    model.theme.muted_style(),
+                ),
+            ]),
+            usize::from(header.width),
+        )),
         header,
     );
     let canvas = Rect::new(right.x, right.y + 1, right.width, right.height - 1);

@@ -1,16 +1,16 @@
 ---
 source: crates/muster-tui/tests/t22_ai_snapshots.rs
-assertion_line: 243
-expression: out
+assertion_line: 413
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout   Sync   AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync  ▸AI    h/l switch          
  3 ◇ │                                                                          
- 4 ☑ │Provider auto → loading…                                                  
- 5 ▦ │AI on  always preview off                                                 
- 6 ▤ │⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month          
+ 4 ☑ │ Provider auto → loading…                                                 
+ 5 ▦ │ AI on  always preview off                                                
+ 6 ▤ │ ⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month         
  7╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────╮  
  ,│⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month          │  
   │Monthly AI budget reached: nothing was sent.                              │  
@@ -27,3 +27,15 @@ expression: out
      │ t test request  + / - budget 1M  p always preview  r refresh             
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  688 fg #181c24 bg #f8f9fb -
+  380 fg #181c24 bg #eceff4 -
+  199 fg #646e80 bg #eceff4 -
+  187 fg #2563eb bg #eceff4 bold
+  164 fg #c4cad6 bg #f8f9fb -
+  108 fg #cc2936 bg #eceff4 bold
+   92 fg #646e80 bg #f8f9fb -
+   64 fg #cc2936 bg #f8f9fb bold
+   27 fg #2563eb bg #f8f9fb bold
+    6 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -

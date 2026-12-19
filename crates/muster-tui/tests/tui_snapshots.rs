@@ -117,6 +117,7 @@ fn render_to_string(model: &Model, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(backend).unwrap();
     terminal.draw(|frame| view::render(frame, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..height {
         for x in 0..width {
@@ -142,7 +143,9 @@ fn snapshot_rail_80x24_dusk() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 80, 24
+    )));
 }
 
 #[test]
@@ -153,7 +156,9 @@ fn snapshot_rail_80x24_light() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 80, 24
+    )));
 }
 
 #[test]
@@ -164,7 +169,9 @@ fn snapshot_rail_120x40_dusk() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 120, 40
+    )));
 }
 
 #[test]
@@ -175,7 +182,9 @@ fn snapshot_rail_120x40_light() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 120, 40
+    )));
 }
 
 #[test]
@@ -186,7 +195,9 @@ fn snapshot_rail_200x60_dusk() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 200, 60
+    )));
 }
 
 #[test]
@@ -197,7 +208,9 @@ fn snapshot_rail_200x60_light() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 200, 60
+    )));
 }
 
 #[test]
@@ -208,7 +221,9 @@ fn snapshot_bento_120x40_smoke() {
         IconSet::Unicode,
         ColorCapability::TrueColor,
     );
-    insta::assert_snapshot!(render_to_string(&model, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 120, 40
+    )));
 }
 
 #[test]
@@ -220,7 +235,9 @@ fn snapshot_cockpit_120x40_smoke() {
         ColorCapability::TrueColor,
     );
     model.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_to_string(&model, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_to_string(
+        &model, 120, 40
+    )));
 }
 
 // ---------------------------------------------------------------------------
@@ -448,6 +465,7 @@ fn ac3_no_color_leaves_every_cell_with_reset_colors() {
     let mut terminal = Terminal::new(backend).unwrap();
     terminal.draw(|frame| view::render(frame, &model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     for y in 0..30 {
         for x in 0..100 {
             let cell = &buf[(x, y)];

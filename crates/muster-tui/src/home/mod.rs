@@ -47,7 +47,8 @@ pub struct HomePaths {
     pub home_file: Option<PathBuf>,
     pub config_file: Option<PathBuf>,
     /// Record of `[workspaces.<slug>]` tables removed by workspace deletes (state dir), so `u`
-    /// undo can restore them verbatim even after a restart. `None` keeps the record in memory.
+    /// undo restores them verbatim. Cleared at launch, because undo does not survive a restart
+    /// (P-25). `None` keeps the record in memory.
     pub workspace_trash_file: Option<PathBuf>,
 }
 
@@ -213,6 +214,19 @@ impl Model {
         self.home.focused = 0;
         self.apply_page_context();
         self.dirty = true;
+    }
+
+    /// Set where deleted `[workspaces.<slug>]` tables are recorded for undo, at launch.
+    ///
+    /// Undo lives in memory, so a record left by an earlier session can never be restored: it is
+    /// removed here instead of piling up stale copies of deleted config (P-25). Another TUI that
+    /// is still open keeps its own in-memory copy and writes it back on its next delete.
+    pub fn set_workspace_trash_file(&mut self, path: Option<PathBuf>) {
+        if let Some(file) = &path {
+            let _ = std::fs::remove_file(file);
+        }
+        self.home.settings.deleted_tables = crate::home::workspace_config::DeletedTables::default();
+        self.home.paths.workspace_trash_file = path;
     }
 
     /// Current Home page (clamped).

@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t21_planner.rs
-expression: "render(& m, 80, 24)"
+assertion_line: 725
+expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
 ---
  M   │ Today                                 ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +27,18 @@ expression: "render(& m, 80, 24)"
      │ PROPOSAL  Day · 3 blocks · 2h25m  enter accept · x reject · w week · esc 
      │──────────────────────────────────────────────────────────────────────────
      │5 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  982 fg #dce0e8 bg #1a1d26 -
+  172 fg #363c4a bg #111318 -
+  156 fg #808898 bg #1a1d26 -
+  149 fg #dce0e8 bg #111318 -
+   99 fg #74b2e8 bg #1a1d26 -
+   84 fg #7aa2f7 bg #1a1d26 -
+   72 fg #7aa2f7 bg #1a1d26 bold
+   63 fg #808898 bg #111318 -
+   54 fg #111318 bg #7aa2f7 bold
+   54 fg #7aa2f7 bg #1a1d26 bold+italic
+   14 fg #7aa2f7 bg #111318 bold
+   14 fg #808898 bg #1a1d26 bold
+    5 fg #363c4a bg #1a1d26 -
+    2 fg #ecb866 bg #1a1d26 -

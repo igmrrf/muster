@@ -420,16 +420,17 @@ fn extra_definition_files(env: &ShellEnv) -> Vec<PathBuf> {
 
 /// If `line` defines `mr` (alias or function), return its target (`muster`, `myrepos`, `?`).
 /// Functions (`mr() {`, `mr () {`, `function mr`, fish `function mr`) report `function`.
+/// Each command of the line is checked (split on `;`, `&&`, `||` and `|` outside quotes), so a
+/// definition after another command counts too (P-30).
 fn mr_definition_target(line: &str) -> Option<String> {
+    command_segments(line)
+        .into_iter()
+        .find_map(|segment| segment_mr_target(segment.trim()))
+}
+
+fn segment_mr_target(line: &str) -> Option<String> {
     if let Some(rest) = line.strip_prefix("alias ") {
-        let rest = rest.trim_start();
-        if let Some(value) = rest.strip_prefix("mr=") {
-            return Some(clean_target(value));
-        }
-        if let Some(value) = rest.strip_prefix("mr ") {
-            return Some(clean_target(value));
-        }
-        return None;
+        return alias_mr_target(rest);
     }
     if let Some(rest) = line.strip_prefix("function ") {
         let rest = rest.trim_start();
@@ -442,6 +443,82 @@ fn mr_definition_target(line: &str) -> Option<String> {
         .trim_start()
         .starts_with("()")
         .then(|| "function".to_owned())
+}
+
+/// The words after `alias`: options (`-g`, `-s`, `--`, fish `--save`) are skipped, then every
+/// `name=value` word is checked (`alias ll='ls -l' mr=myrepos`), and the fish / csh form
+/// `alias mr 'value'` is accepted when `mr` is the first name.
+fn alias_mr_target(rest: &str) -> Option<String> {
+    let words = shell_words(rest);
+    let names: Vec<&String> = words.iter().skip_while(|w| w.starts_with('-')).collect();
+    if let Some(value) = names.iter().find_map(|w| w.strip_prefix("mr=")) {
+        return Some(clean_target(value));
+    }
+    match names.as_slice() {
+        [first, value, ..] if first.as_str() == "mr" => Some(clean_target(value)),
+        _ => None,
+    }
+}
+
+/// Split a shell line into commands on `;`, `&&`, `||` and `|` outside quotes.
+fn command_segments(line: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut start = 0;
+    let mut chars = line.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(c),
+            (None, ';' | '&' | '|') => {
+                out.push(&line[start..i]);
+                let mut end = i + c.len_utf8();
+                if let Some(&(j, next)) = chars.peek()
+                    && next == c
+                {
+                    chars.next();
+                    end = j + next.len_utf8();
+                }
+                start = end;
+            }
+            _ => {}
+        }
+    }
+    out.push(&line[start..]);
+    out
+}
+
+/// Whitespace-separated words with simple `'…'` / `"…"` quoting removed.
+fn shell_words(text: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut cur = String::new();
+    let mut in_word = false;
+    let mut quote: Option<char> = None;
+    for c in text.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => cur.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                in_word = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if in_word {
+                    words.push(std::mem::take(&mut cur));
+                    in_word = false;
+                }
+            }
+            (None, c) => {
+                cur.push(c);
+                in_word = true;
+            }
+        }
+    }
+    if in_word {
+        words.push(cur);
+    }
+    words
 }
 
 /// `true` when `rest` (text after `mr`) ends the identifier: end, whitespace, `(`, `{` or `;`.
@@ -699,6 +776,43 @@ mod tests {
             "fish",
             "function mr --wraps myrepos\n  myrepos $argv\nend\n",
         );
+    }
+
+    /// P-30: alias options, several aliases on one line, and a definition after another
+    /// command are detected, so `alias mr=muster` is never appended over them.
+    #[test]
+    fn p30_uncommon_mr_definition_forms_are_detected() {
+        for (line, target) in [
+            ("alias -g mr=myrepos", "myrepos"),
+            ("alias -- mr=myrepos", "myrepos"),
+            ("alias -s mr=myrepos", "myrepos"),
+            ("alias ll='ls -l' mr=myrepos", "myrepos"),
+            ("alias ll=\"ls -l\" mr='myrepos --stats'", "myrepos"),
+            ("true; mr() { myrepos \"$@\"; }", "function"),
+            ("true && alias mr=myrepos", "myrepos"),
+            (
+                "[ -x /usr/bin/myrepos ] || function mr { myrepos; }",
+                "function",
+            ),
+            ("alias --save mr 'myrepos'", "myrepos"),
+        ] {
+            assert_eq!(
+                mr_definition_target(line).as_deref(),
+                Some(target),
+                "{line}"
+            );
+        }
+        for line in [
+            "alias ll='ls -l' mrx=foo",
+            "alias ll='mr=1; ls'",
+            "echo mr=1",
+            "export mr=1",
+        ] {
+            assert_eq!(mr_definition_target(line), None, "{line}");
+        }
+        assert_function_conflict("/bin/zsh", "alias -g mr=myrepos\n");
+        assert_function_conflict("/bin/bash", "alias ll='ls -l' mr=myrepos\n");
+        assert_function_conflict("/bin/zsh", "true; mr() { myrepos; }\n");
     }
 
     #[test]

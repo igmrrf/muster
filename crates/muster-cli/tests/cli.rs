@@ -155,6 +155,37 @@ fn existing_config_is_kept_and_db_bootstraps() {
     assert!(sb.config_dir().join("feeds.toml").is_file());
 }
 
+/// Carry-over (t28a): `muster add` prints the quick-add parser warnings that the TUI preview
+/// shows, in the human output and as a `warnings` array in `--json`; `--preview` shows them too.
+#[test]
+fn add_prints_quick_add_parser_warnings() {
+    let sb = Sandbox::new();
+    let out = sb.run(&["add", "Write spec !1 !3 dep:99"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.starts_with("Added #1 Write spec\n"), "{text}");
+    assert!(
+        text.contains("  warning: Duplicate priority: using !3 (overrode !1)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  warning: ") && text.contains("#99"),
+        "{text}"
+    );
+    let (code, v) = sb.json(&["add", "Plain task"]);
+    assert_eq!(code, 0);
+    assert_eq!(v["warnings"], serde_json::json!([]));
+    let (code, v) = sb.json(&["add", "Other !1 !2"]);
+    assert_eq!(code, 0);
+    assert_eq!(v["warnings"].as_array().unwrap().len(), 1, "{v}");
+    let out = sb.run(&["add", "--preview", "Third !1 !2"]);
+    assert!(
+        stdout(&out).contains("  warning: Duplicate priority"),
+        "{}",
+        stdout(&out)
+    );
+}
+
 #[test]
 fn add_prints_id_and_persists_with_json_shape() {
     let sb = Sandbox::new();
@@ -670,6 +701,9 @@ fn init_headless_idempotent_and_force_backup() {
     let (code, v) = sb.json(&["init", "--defaults", "--force", "--no-shell"]);
     assert_eq!(code, 0);
     assert_eq!(v["backed_up"].as_array().unwrap().len(), 3);
+    // P-28: rewritten files are not reported as created.
+    assert_eq!(v["rewritten"].as_array().unwrap().len(), 3);
+    assert_eq!(v["created"].as_array().unwrap().len(), 0);
     assert_eq!(v["shell_directives"].as_array().unwrap().len(), 0);
     assert!(
         fs::read_to_string(sb.config_dir().join("config.toml.bak"))

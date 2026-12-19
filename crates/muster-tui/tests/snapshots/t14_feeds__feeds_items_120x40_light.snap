@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-expression: "render(&m, w, h)"
+assertion_line: 1272
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,18 @@ expression: "render(&m, w, h)"
                       │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3057 fg #181c24 bg #eceff4 -
+  465 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  200 fg #181c24 bg #f8f9fb bold
+  196 fg #646e80 bg #eceff4 -
+  147 fg #646e80 bg #f8f9fb -
+  143 fg #2563eb bg #eceff4 bold
+  115 fg #1d70b8 bg #eceff4 -
+  103 fg #c4cad6 bg #eceff4 -
+   45 fg #181c24 bg #eceff4 bold
+   40 fg #646e80 bg #eceff4 italic
+   29 fg #646e80 bg #eceff4 bold
+   14 fg #2563eb bg #f8f9fb bold
+   12 fg #181c24 bg #f8f9fb underlined

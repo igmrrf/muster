@@ -209,6 +209,7 @@ fn render(model: &Model, w: u16, h: u16) -> String {
     let mut terminal = Terminal::new(backend).unwrap();
     terminal.draw(|f| view::render(f, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -1003,7 +1004,7 @@ macro_rules! snaps {
             #[test]
             fn $name() {
                 let m = $build;
-                insta::assert_snapshot!(render(&m, $w, $h));
+                insta::assert_snapshot!(muster_tui::snapshot::styled(render(&m, $w, $h)));
             }
         )+
     };

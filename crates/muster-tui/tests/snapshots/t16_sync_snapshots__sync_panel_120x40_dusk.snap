@@ -1,12 +1,12 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
-assertion_line: 247
-expression: out
+assertion_line: 248
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 2 Today              │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l or [ ] switch tab                      
  3 Inbox (2)          │                                                                                                 
  4 Tasks              │ Accounts (2)                                                                                    
  5 Calendar           │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m                                     
@@ -43,3 +43,22 @@ expression: out
                       │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                               
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │2 open · 2 inbox · 🔑  fixture auth expired                             ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3551 fg #dce0e8 bg #1a1d26 -
+  378 fg #808898 bg #1a1d26 -
+  296 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+   66 fg #808898 bg #111318 -
+   44 fg #363c4a bg #1a1d26 -
+   44 fg #ecb866 bg #1a1d26 -
+   37 fg #7aa2f7 bg #1a1d26 bold
+   37 fg #dce0e8 bg #1a1d26 bold
+   25 fg #eb6f80 bg #1a1d26 -
+   24 fg #808898 bg #1a1d26 bold
+   22 fg #eb6f80 bg #111318 -
+   17 fg #7aa2f7 bg #111318 bold
+    9 fg #8ac492 bg #1a1d26 -
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    2 fg #7aa2f7 bg #1a1d26 -
+    1 fg reset bg reset -

@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t24_ai_interactive.rs
-expression: "render(& m, 80, 24)"
+assertion_line: 1474
+expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
 ---
  M   │ Tasks                                 ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +27,17 @@ expression: "render(& m, 80, 24)"
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1036 fg #dce0e8 bg #1a1d26 -
+  200 fg #7aa2f7 bg #1a1d26 bold
+  161 fg #363c4a bg #111318 -
+  153 fg #808898 bg #1a1d26 -
+  118 fg #dce0e8 bg #111318 -
+   72 fg #8ac492 bg #1a1d26 -
+   63 fg #808898 bg #111318 -
+   50 fg #dce0e8 bg #1a1d26 bold
+   40 fg #dce0e8 bg #111318 bold
+   14 fg #7aa2f7 bg #111318 bold
+    5 fg #363c4a bg #1a1d26 -
+    4 fg #111318 bg #7aa2f7 bold
+    4 fg #ecb866 bg #1a1d26 -

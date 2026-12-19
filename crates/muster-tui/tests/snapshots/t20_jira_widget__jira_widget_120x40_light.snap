@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t20_jira_widget.rs
-expression: "render(&m, w, h)"
+assertion_line: 155
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ Jira ──────────────────────────────────────────  Jira (other) ──────────────────────────────────
+ 1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ ▸ Jira ────────────────────────────────────────  Jira (other) ──────────────────────────────────
  3 Inbox              │ Sprint 42 ██████████▓▓▓▓░░░░░░ 5/10 done         No Jira issues cached yet.                     
  4 Tasks              │ ends 2025-12-19                                  Sign in with `muster auth jira`, then `muster …
  5 Calendar           │ ENG-142 Fix login redirect loop on expired se…                                                  
@@ -42,3 +43,17 @@ expression: "render(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 2807 fg #181c24 bg #eceff4 -
+ 1255 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  143 fg #646e80 bg #eceff4 -
+  107 fg #646e80 bg #f8f9fb -
+  105 fg #2563eb bg #eceff4 bold
+   78 fg #c4cad6 bg #eceff4 -
+   25 fg #646e80 bg #eceff4 bold
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #181c24 bg #eceff4 bold
+   10 fg #22863a bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    6 fg #f8f9fb bg #2563eb bold

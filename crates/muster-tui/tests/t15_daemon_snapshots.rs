@@ -52,6 +52,7 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| view::render(frame, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..height {
         for x in 0..width {
@@ -74,7 +75,7 @@ macro_rules! daemon_snap {
             let out = render_buf(&m, $w, $h);
             assert!(out.contains("daemon"), "header shows the daemon indicator");
             assert!(out.contains("Added from the CLI"));
-            insta::assert_snapshot!(out);
+            insta::assert_snapshot!(muster_tui::snapshot::styled(out));
         }
     };
 }

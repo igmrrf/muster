@@ -122,11 +122,31 @@ pub fn create_task_from_text(
     create: bool,
     urgency: &UrgencyConfig,
 ) -> Result<Task, CliError> {
+    create_task_with_warnings(store, text, create, urgency).map(|(task, _)| task)
+}
+
+/// [`create_task_from_text`] plus the quick-add parser's non-fatal warnings (duplicate tokens,
+/// an unparsed `every:`, an unknown `dep:`, a DST-shifted block), as the TUI preview shows them.
+fn create_task_with_warnings(
+    store: &mut Store,
+    text: &str,
+    create: bool,
+    urgency: &UrgencyConfig,
+) -> Result<(Task, Vec<String>), CliError> {
     let parsed = parse_against_store(store, text)?;
     if !create && let Some(err) = unknown_entity_error(&parsed) {
         return Err(err);
     }
-    persist_parsed(store, parsed, create, create, create, urgency)
+    let warnings = parsed.warnings.iter().map(ToString::to_string).collect();
+    let task = persist_parsed(store, parsed, create, create, create, urgency)?;
+    Ok((task, warnings))
+}
+
+/// Append `  warning: …` lines to a human rendering.
+fn push_warning_lines(human: &mut String, warnings: &[String]) {
+    for w in warnings {
+        human.push_str(&format!("\n  warning: {w}"));
+    }
 }
 
 /// The onboarding wizard's first task (SPEC §6.1 applied to step 4, mirrored by
@@ -214,6 +234,7 @@ pub fn add(
             "estimate_min": parsed.estimate_min,
             "recurrence": parsed.recurrence.as_ref().map(|r| r.rrule.clone()),
             "unknown": unknown,
+            "warnings": parsed.warnings.iter().map(ToString::to_string).collect::<Vec<_>>(),
         });
         let mut human = format!(
             "Preview (not saved): {}  @{}",
@@ -231,14 +252,17 @@ pub fn add(
         if let Some(u) = unknown {
             human.push_str(&format!("\n  warning: {u} (needs --create)"));
         }
+        let warnings: Vec<String> = parsed.warnings.iter().map(ToString::to_string).collect();
+        push_warning_lines(&mut human, &warnings);
         return Ok(Output::new(human, j));
     }
-    let task = create_task_from_text(store, text, create, urgency)?;
+    let (task, warnings) = create_task_with_warnings(store, text, create, urgency)?;
     let lk = lookups(store)?;
-    Ok(Output::new(
-        format!("Added #{} {}", task.display_id.get(), task.title),
-        task_json(&task, &lk, &clock),
-    ))
+    let mut human = format!("Added #{} {}", task.display_id.get(), task.title);
+    push_warning_lines(&mut human, &warnings);
+    let mut j = task_json(&task, &lk, &clock);
+    j["warnings"] = json!(warnings);
+    Ok(Output::new(human, j))
 }
 
 /// Resolve a user task reference (`12`, `#12`, or a ULID) to a live task (exit 2 if missing).

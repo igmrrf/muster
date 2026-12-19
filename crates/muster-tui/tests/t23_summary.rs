@@ -187,6 +187,7 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| view::render(frame, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..height {
         for x in 0..width {
@@ -669,7 +670,10 @@ fn snapshots_overlay_and_home_widgets() {
     for theme in ["dusk", "light"] {
         for (name, m) in overlay_states(theme) {
             for (w, h) in [(80, 24), (120, 40), (200, 60)] {
-                insta::assert_snapshot!(format!("{name}_{w}x{h}_{theme}"), render_buf(&m, w, h));
+                insta::assert_snapshot!(
+                    format!("{name}_{w}x{h}_{theme}"),
+                    muster_tui::snapshot::styled(render_buf(&m, w, h))
+                );
             }
         }
     }

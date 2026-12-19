@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, w, h)"
+assertion_line: 1746
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
- 2 Today              │ Digest ─────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                                       
+ 2 Today              │ ▸ Digest ───────────────────────────────────────────────────────────────────────────────────────
  3 Inbox (2)          │ No unread feed items yet (R refreshes feeds).                                                   
  4 Tasks              │ Template · r for an AI digest                                                                   
  5 Calendar           │                                                                                                 
@@ -42,3 +43,18 @@ expression: "render(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3463 fg #181c24 bg #eceff4 -
+  440 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  204 fg #c4cad6 bg #eceff4 -
+  133 fg #646e80 bg #eceff4 -
+  113 fg #646e80 bg #f8f9fb -
+  100 fg #2563eb bg #eceff4 bold
+   44 fg #646e80 bg #eceff4 bold
+   29 fg #b46e0c bg #eceff4 -
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #181c24 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    6 fg #f8f9fb bg #2563eb bold
+    4 fg #2563eb bg #eceff4 -

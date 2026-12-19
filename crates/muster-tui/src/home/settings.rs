@@ -529,7 +529,13 @@ impl Model {
                     .as_deref()
                     .and_then(|p| std::fs::read_to_string(p).ok())
                     .unwrap_or_default();
-                let parent_exists = |p: &str| self.workspaces.iter().any(|w| w.slug == p);
+                // Only a top-level workspace can be a parent (ADR-0001 allows one level of
+                // nesting), so a table naming a child as parent is a conflict (P-24).
+                let parent_exists = |p: &str| {
+                    self.workspaces
+                        .iter()
+                        .any(|w| w.slug == p && w.parent_id.is_none())
+                };
                 let mut slug = base.clone();
                 let mut n = 2;
                 // A slug is free when no DB workspace has it and any hand-written config table

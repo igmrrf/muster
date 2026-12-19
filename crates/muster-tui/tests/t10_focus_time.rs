@@ -794,3 +794,27 @@ fn undo_restoring_work_session_turns_dnd_back_on() {
     assert_eq!(shortcut_count(&cmds, "Focus On"), 1, "{cmds:?}");
     assert_eq!(shortcut_count(&cmds, "Focus Off"), 0, "{cmds:?}");
 }
+
+/// P-32: `f` on another task during an active work session switches the session without
+/// running the DND "on" shortcut a second time (and without an "off" in between).
+#[test]
+fn p32_switching_focus_runs_the_dnd_on_shortcut_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("muster.db");
+    seed(&path, &["Alpha", "Gamma"]);
+    let (mut model, db, now) = launch(dnd_cfg(), &path);
+    select_task(&mut model, &db, "Alpha", now);
+    let mut cmds = send_all(&mut model, &db, key('f'), now);
+    cmds.extend(send_all(&mut model, &db, code(KeyCode::Esc), now));
+    select_task(&mut model, &db, "Gamma", now);
+    cmds.extend(send_all(&mut model, &db, key('f'), now));
+    assert_eq!(
+        model.time.focus_session.as_ref().unwrap().task_id,
+        task_id_of(&model, "Gamma")
+    );
+    assert_eq!(shortcut_count(&cmds, "Focus On"), 1, "{cmds:?}");
+    assert_eq!(shortcut_count(&cmds, "Focus Off"), 0, "{cmds:?}");
+    // Stopping the switched session still turns DND off exactly once.
+    let cmds = send_all(&mut model, &db, key('s'), now);
+    assert_eq!(shortcut_count(&cmds, "Focus Off"), 1, "{cmds:?}");
+}

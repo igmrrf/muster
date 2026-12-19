@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t17_calendar_sync_snapshots.rs
-expression: out
+assertion_line: 271
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Today                                                                                                                                    ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -62,3 +63,20 @@ expression: out
                           │ Capacity: 1h planned / 7h30m available · 1 meeting · focus 0m logged                                                                                                        
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │1 open · 0 inbox · ⚠ 2 sync errors                                                                                                                 ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10561 fg #dce0e8 bg #1a1d26 -
+  468 fg #dce0e8 bg #111318 -
+  406 fg #363c4a bg #111318 -
+  162 fg #808898 bg #1a1d26 -
+   91 fg #eb6f80 bg #1a1d26 -
+   76 fg #dce0e8 bg #1a1d26 bold
+   66 fg #808898 bg #111318 -
+   52 fg #363c4a bg #1a1d26 -
+   44 fg #808898 bg #1a1d26 bold
+   15 fg #8ac492 bg #1a1d26 -
+   15 fg #eb6f80 bg #111318 -
+   14 fg #7aa2f7 bg #111318 bold
+   12 fg #7aa2f7 bg #1a1d26 bold
+    8 fg #7aa2f7 bg #1a1d26 -
+    7 fg #dce0e8 bg #111318 bold
+    3 fg #ecb866 bg #1a1d26 -

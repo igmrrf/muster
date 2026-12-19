@@ -405,6 +405,7 @@ fn render(m: &Model, w: u16, h: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
     terminal.draw(|f| view::render(f, m)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -1280,7 +1281,10 @@ fn snapshot_all(state: &str, build: impl Fn(&mut Model, &PathBuf)) {
         let (tmp, mut m) = snap_world(theme);
         build(&mut m, &tmp.0);
         for (w, h) in SIZES {
-            insta::assert_snapshot!(format!("t25_{state}_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("t25_{state}_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
 }

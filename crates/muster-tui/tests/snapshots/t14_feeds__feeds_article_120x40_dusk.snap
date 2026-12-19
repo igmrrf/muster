@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-expression: "render(&m, w, h)"
+assertion_line: 1278
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,19 @@ expression: "render(&m, w, h)"
                       │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3057 fg #dce0e8 bg #1a1d26 -
+  465 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  200 fg #dce0e8 bg #111318 bold
+  196 fg #808898 bg #1a1d26 -
+  147 fg #808898 bg #111318 -
+  140 fg #7aa2f7 bg #1a1d26 bold
+  115 fg #74b2e8 bg #1a1d26 -
+   91 fg #363c4a bg #1a1d26 -
+   46 fg #dce0e8 bg #111318 underlined
+   42 fg #808898 bg #1a1d26 bold
+   40 fg #808898 bg #1a1d26 italic
+   14 fg #7aa2f7 bg #111318 bold
+   11 fg #dce0e8 bg #1a1d26 bold
+    2 fg #dce0e8 bg #1a1d26 underlined

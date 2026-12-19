@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
-expression: out
+assertion_line: 319
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Tasks                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +27,16 @@ expression: out
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
      │2 open · 2 inbox · ⚠ 2 sync errors              ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1418 fg #dce0e8 bg #1a1d26 -
+  172 fg #363c4a bg #111318 -
+   99 fg #808898 bg #1a1d26 -
+   94 fg #dce0e8 bg #111318 -
+   66 fg #808898 bg #111318 -
+   18 fg #dce0e8 bg #1a1d26 bold
+   15 fg #eb6f80 bg #111318 -
+   14 fg #7aa2f7 bg #111318 bold
+   13 fg #7aa2f7 bg #1a1d26 bold
+    5 fg #363c4a bg #1a1d26 -
+    4 fg #111318 bg #7aa2f7 bold
+    2 fg #8ac492 bg #1a1d26 -

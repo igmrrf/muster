@@ -178,6 +178,7 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(backend).unwrap();
     terminal.draw(|frame| view::render(frame, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..height {
         for x in 0..width {
@@ -198,42 +199,42 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
 fn snapshot_tasks_80x24_dusk() {
     let mut m = rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode);
     m.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_tasks_80x24_light() {
     let mut m = rich_fixture(UiPreset::Rail, "light", IconSet::Unicode);
     m.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_tasks_120x40_dusk() {
     let mut m = rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode);
     m.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_tasks_120x40_light() {
     let mut m = rich_fixture(UiPreset::Rail, "light", IconSet::Unicode);
     m.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_tasks_200x60_dusk() {
     let mut m = rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode);
     m.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 #[test]
 fn snapshot_tasks_200x60_light() {
     let mut m = rich_fixture(UiPreset::Rail, "light", IconSet::Unicode);
     m.screen = Screen::Tasks;
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 // ---------------------------------------------------------------------------
@@ -244,42 +245,42 @@ fn snapshot_tasks_200x60_light() {
 fn snapshot_projects_80x24_dusk() {
     let mut m = rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode);
     m.screen = Screen::Projects;
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_projects_80x24_light() {
     let mut m = rich_fixture(UiPreset::Rail, "light", IconSet::Unicode);
     m.screen = Screen::Projects;
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_projects_120x40_dusk() {
     let mut m = rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode);
     m.screen = Screen::Projects;
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_projects_120x40_light() {
     let mut m = rich_fixture(UiPreset::Rail, "light", IconSet::Unicode);
     m.screen = Screen::Projects;
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_projects_200x60_dusk() {
     let mut m = rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode);
     m.screen = Screen::Projects;
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 #[test]
 fn snapshot_projects_200x60_light() {
     let mut m = rich_fixture(UiPreset::Rail, "light", IconSet::Unicode);
     m.screen = Screen::Projects;
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 // ---------------------------------------------------------------------------
@@ -297,37 +298,37 @@ fn with_detail_open(mut m: Model) -> Model {
 #[test]
 fn snapshot_detail_80x24_dusk() {
     let m = with_detail_open(rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_detail_80x24_light() {
     let m = with_detail_open(rich_fixture(UiPreset::Rail, "light", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_detail_120x40_dusk() {
     let m = with_detail_open(rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_detail_120x40_light() {
     let m = with_detail_open(rich_fixture(UiPreset::Rail, "light", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_detail_200x60_dusk() {
     let m = with_detail_open(rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 #[test]
 fn snapshot_detail_200x60_light() {
     let m = with_detail_open(rich_fixture(UiPreset::Rail, "light", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 // ---------------------------------------------------------------------------
@@ -348,37 +349,37 @@ fn with_quick_add_open(mut m: Model) -> Model {
 #[test]
 fn snapshot_quick_add_80x24_dusk() {
     let m = with_quick_add_open(rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_quick_add_80x24_light() {
     let m = with_quick_add_open(rich_fixture(UiPreset::Rail, "light", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 80, 24)));
 }
 
 #[test]
 fn snapshot_quick_add_120x40_dusk() {
     let m = with_quick_add_open(rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_quick_add_120x40_light() {
     let m = with_quick_add_open(rich_fixture(UiPreset::Rail, "light", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 120, 40)));
 }
 
 #[test]
 fn snapshot_quick_add_200x60_dusk() {
     let m = with_quick_add_open(rich_fixture(UiPreset::Rail, "dusk", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 #[test]
 fn snapshot_quick_add_200x60_light() {
     let m = with_quick_add_open(rich_fixture(UiPreset::Rail, "light", IconSet::Unicode));
-    insta::assert_snapshot!(render_buf(&m, 200, 60));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(render_buf(&m, 200, 60)));
 }
 
 // ---------------------------------------------------------------------------

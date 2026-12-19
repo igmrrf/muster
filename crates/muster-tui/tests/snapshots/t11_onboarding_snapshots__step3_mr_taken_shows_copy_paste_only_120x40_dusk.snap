@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-expression: out
+assertion_line: 321
+expression: "muster_tui::snapshot::styled(out)"
 ---
  Muster setup  Step 3/4 · ✓ Appearance - ✓ Workspaces - ● Shell & setup - ○ First task                                  
                                                                                                                         
@@ -41,4 +42,15 @@ expression: out
                                                                                                                         
                                                                                                                         
                                                                                                                         
- j/k row  space toggle  enter next  shift-tab back  esc skip setup
+ j/k row  space toggle  enter next  shift-tab back  esc skip setup                                                      
+-- styles (cells) --
+ 4073 fg #dce0e8 bg #111318 -
+  283 fg #808898 bg #111318 -
+  116 fg #7aa2f7 bg #111318 bold
+   89 fg #dce0e8 bg #1a1d26 -
+   73 fg #808898 bg #1a1d26 -
+   51 fg #ecb866 bg #111318 -
+   40 fg #7aa2f7 bg #1a1d26 bold
+   37 fg #8ac492 bg #111318 -
+   24 fg #8ac492 bg #1a1d26 -
+   14 fg #111318 bg #7aa2f7 bold

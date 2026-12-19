@@ -268,12 +268,6 @@ fn render_clipped(frame: &mut Frame<'_>, model: &Model, mut lines: Vec<Line<'sta
     frame.render_widget(Paragraph::new(lines), area);
 }
 
-/// Display columns of one char (0 for combining marks, 2 for wide CJK).
-fn char_cols(c: char) -> usize {
-    let mut buf = [0u8; 4];
-    Span::raw(&*c.encode_utf8(&mut buf)).width()
-}
-
 /// Greedy word wrap of `text` to `width` columns; every row keeps the line's leading indent.
 ///
 /// Every pass consumes at least one char, so it always terminates (P-113 / R1-1). The indent
@@ -313,21 +307,22 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
             row.clear();
             row_cols = 0;
         }
-        // The word starts a fresh row; split it wherever the room runs out.
-        for c in word.chars() {
-            let c_cols = char_cols(c);
-            if !row.is_empty() && row_cols + c_cols > room {
+        // The word starts a fresh row; split it wherever the room runs out. Splits fall between
+        // grapheme clusters, measured as drawn: `⚠️` (VS16) and ZWJ emoji are 2 cells (R2-1).
+        for g in unicode_segmentation::UnicodeSegmentation::graphemes(word, true) {
+            let g_cols = cols(g);
+            if !row.is_empty() && row_cols + g_cols > room {
                 rows.push(format!("{indent}{row}"));
                 row.clear();
                 row_cols = 0;
             }
-            if row.is_empty() && c_cols > room {
-                // A wide char that the indent leaves no room for gets a row without it.
-                rows.push(c.to_string());
+            if row.is_empty() && g_cols > room {
+                // A wide cluster that the indent leaves no room for gets a row without it.
+                rows.push(g.to_owned());
                 continue;
             }
-            row.push(c);
-            row_cols += c_cols;
+            row.push_str(g);
+            row_cols += g_cols;
         }
     }
     if !row.is_empty() {
@@ -340,12 +335,7 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
 type Body = (Vec<Line<'static>>, Option<usize>);
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        return s.to_owned();
-    }
-    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
-    out.push('…');
-    out
+    super::fit::ellipsize(s, max)
 }
 
 fn task_row(
@@ -859,7 +849,7 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
 
 #[cfg(test)]
 mod tests {
-    use super::{char_cols, wrap_text};
+    use super::wrap_text;
     use ratatui::text::Span;
     use std::sync::mpsc;
     use std::time::Duration;
@@ -882,7 +872,11 @@ mod tests {
     /// Every row fits, except a lone char wider than the whole row.
     fn assert_rows_fit(rows: &[String], width: usize, text: &str) {
         for row in rows {
-            let lone_wide = row.chars().count() == 1 && row.chars().all(|c| char_cols(c) > width);
+            // A lone grapheme cluster (e.g. `⚠️`, a ZWJ emoji) wider than the whole row.
+            let lone_wide =
+                unicode_segmentation::UnicodeSegmentation::graphemes(row.as_str(), true).count()
+                    == 1
+                    && cols(row) > width;
             assert!(
                 cols(row) <= width || lone_wide,
                 "row {row:?} ({} cols) wider than {width}; text {text:?}",
@@ -895,6 +889,25 @@ mod tests {
     fn assert_content_kept(rows: &[String], text: &str) {
         let squash = |s: &str| s.split_whitespace().collect::<String>();
         assert_eq!(squash(&rows.concat()), squash(text), "rows {rows:?}");
+    }
+
+    /// R2-1 (t28b, fixed in batch c): emoji presentation sequences (`⚠️` = U+26A0 U+FE0F, ZWJ
+    /// sequences) are measured as the 2 cells they draw, so a dense run is split to fit.
+    #[test]
+    fn r2_1_vs16_and_zwj_emoji_rows_fit() {
+        for text in ["⚠\u{fe0f}".repeat(60), "👩\u{200d}💻".repeat(40)] {
+            for width in [1, 2, 3, 7, 74, 80] {
+                let rows = wrap_or_hang(&text, width);
+                assert_rows_fit(&rows, width, &text);
+                assert_content_kept(&rows, &text);
+                // Never split inside a cluster (no row starts with the selector or the joiner).
+                assert!(
+                    rows.iter()
+                        .all(|r| !r.starts_with('\u{fe0f}') && !r.starts_with('\u{200d}')),
+                    "{rows:?}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -962,7 +975,10 @@ mod tests {
     /// and every width 0..=90, `wrap_text` terminates, every row fits and no content is lost.
     #[test]
     fn r1_1_wrap_text_always_terminates_and_rows_fit() {
-        let alphabet: Vec<char> = "abcdefghij  \t日é\u{301}-./".chars().collect();
+        // R2-1 (batch c): VS16 and ZWJ emoji sequences are in the alphabet too.
+        let alphabet: Vec<char> = "abcdefghij  \t日é\u{301}-./⚠\u{fe0f}👩\u{200d}💻"
+            .chars()
+            .collect();
         let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
         let mut next = move || {
             seed ^= seed << 13;

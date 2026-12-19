@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, w, h)"
+assertion_line: 1746
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
- 2 Today              │ Digest ─────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                                       
+ 2 Today              │ ▸ Digest ───────────────────────────────────────────────────────────────────────────────────────
  3 Inbox (2)          │ No unread feed items yet (R refreshes feeds).                                                   
  4 Tasks              │ Template · r for an AI digest                                                                   
  5 Calendar           │                                                                                                 
@@ -42,3 +43,18 @@ expression: "render(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3463 fg #dce0e8 bg #1a1d26 -
+  440 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  204 fg #363c4a bg #1a1d26 -
+  133 fg #808898 bg #1a1d26 -
+  113 fg #808898 bg #111318 -
+  100 fg #7aa2f7 bg #1a1d26 bold
+   44 fg #808898 bg #1a1d26 bold
+   29 fg #ecb866 bg #1a1d26 -
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #dce0e8 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    4 fg #7aa2f7 bg #1a1d26 -

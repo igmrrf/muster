@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t09_today_calendar.rs
-expression: "render(& m, 80, 24)"
+assertion_line: 1013
+expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
 ---
  M   │ Calendar                              ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +27,16 @@ expression: "render(& m, 80, 24)"
      │ Tue 15 Dec: 6 event(s), 3 task(s) · enter open day · hjkl move           
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1169 fg #181c24 bg #eceff4 -
+  282 fg #646e80 bg #eceff4 -
+  172 fg #c4cad6 bg #f8f9fb -
+  128 fg #181c24 bg #f8f9fb -
+   63 fg #646e80 bg #f8f9fb -
+   35 fg #2563eb bg #eceff4 bold
+   21 fg #646e80 bg #eceff4 bold
+   17 fg #2563eb bg #f8f9fb bold
+   14 fg #1d70b8 bg #eceff4 -
+    8 fg #646e80 bg #eceff4 dim
+    6 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -

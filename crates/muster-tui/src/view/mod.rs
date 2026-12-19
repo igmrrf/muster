@@ -9,6 +9,7 @@ pub mod board;
 pub mod calendar;
 pub mod cockpit;
 pub mod feeds;
+pub mod fit;
 pub mod focus;
 pub mod github_widgets;
 pub mod home;
@@ -118,6 +119,8 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     if toast_visible && !model.toasts.is_empty() {
         overlays::render_toasts(frame, model, area);
     }
+    // Draw VS16 emoji in a width every terminal agrees on (t28b R2-2).
+    fit::normalize_emoji(frame.buffer_mut());
 }
 
 /// Compact mode (`< 60` cols, SPEC §4.3): Today list + quick-add hint only.

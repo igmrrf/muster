@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t17_all_day_tz.rs
-expression: out
+assertion_line: 218
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Fri 18 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -62,3 +63,18 @@ expression: out
                           │ Fri 18 Dec 09:00 · a add block here · hjkl move cursor                                                                                                                      
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10367 fg #dce0e8 bg #1a1d26 -
+  437 fg #dce0e8 bg #111318 -
+  410 fg #808898 bg #1a1d26 -
+  406 fg #363c4a bg #111318 -
+   68 fg #dce0e8 bg #1a1d26 bold
+   63 fg #808898 bg #111318 -
+   54 fg #eb6f80 bg #1a1d26 -
+   52 fg #363c4a bg #1a1d26 -
+   52 fg #7aa2f7 bg #1a1d26 bold
+   33 fg #7aa2f7 bg #1a1d26 -
+   23 fg #808898 bg #1a1d26 bold
+   17 fg #7aa2f7 bg #111318 bold
+   11 fg #111318 bg #7aa2f7 bold
+    7 fg #dce0e8 bg #111318 bold

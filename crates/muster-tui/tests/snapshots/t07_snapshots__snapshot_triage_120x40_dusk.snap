@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t07_snapshots.rs
-expression: "render_buf(& m, 120, 40)"
+assertion_line: 247
+expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
 ---
  Muster  [rail]       │ Inbox                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,17 @@ expression: "render_buf(& m, 120, 40)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │10 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3848 fg #dce0e8 bg #1a1d26 -
+  245 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  141 fg #7aa2f7 bg #1a1d26 bold
+  128 fg #808898 bg #1a1d26 -
+   64 fg #808898 bg #111318 -
+   44 fg #363c4a bg #1a1d26 -
+   31 fg #dce0e8 bg #111318 bold
+   21 fg #74b2e8 bg #1a1d26 -
+   15 fg #dce0e8 bg #1a1d26 bold
+   14 fg #7aa2f7 bg #111318 bold
+   11 fg #808898 bg #1a1d26 bold
+    4 fg #7aa2f7 bg #1a1d26 -

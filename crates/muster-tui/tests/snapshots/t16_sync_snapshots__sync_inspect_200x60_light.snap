@@ -1,12 +1,12 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
-assertion_line: 256
-expression: out
+assertion_line: 257
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Settings                                                                                                                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Settings                                                                                                                                                                    
- 2 Today                  │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                                                                                  
+ 2 Today                  │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l or [ ] switch tab                                                                                                  
  3 Inbox (2)              │                                                                                                                                                                             
  4 Tasks                  │ Accounts (2)                                                                                                                                                                
  5 Calendar               │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m                                                                                                                 
@@ -63,3 +63,22 @@ expression: out
                           │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                                                                                                           
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │2 open · 2 inbox · 🔑  fixture auth expired                                                                                                         ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10017 fg #181c24 bg #eceff4 -
+  697 fg #181c24 bg #f8f9fb -
+  506 fg #646e80 bg #eceff4 -
+  406 fg #c4cad6 bg #f8f9fb -
+   66 fg #646e80 bg #f8f9fb -
+   52 fg #c4cad6 bg #eceff4 -
+   44 fg #b46e0c bg #eceff4 -
+   37 fg #2563eb bg #eceff4 bold
+   35 fg #181c24 bg #eceff4 bold
+   33 fg #f8f9fb bg #2563eb bold
+   25 fg #cc2936 bg #eceff4 -
+   24 fg #646e80 bg #eceff4 bold
+   22 fg #cc2936 bg #f8f9fb -
+   17 fg #2563eb bg #f8f9fb bold
+    9 fg #22863a bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    2 fg #2563eb bg #eceff4 -
+    1 fg reset bg reset -

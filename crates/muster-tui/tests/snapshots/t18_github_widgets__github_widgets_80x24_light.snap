@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t18_github_widgets.rs
-expression: "render(&m, w, h)"
+assertion_line: 284
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Work   · [ ] pages  tab focus  enter open  e edit                       
- 2 ☀ │ GitHub Inbox ────────────────────────────────────────────────────────────
+ 1 ⌂ │ ▸Work   · [ ] pages  tab focus  enter open  e edit                       
+ 2 ☀ │ ▸ GitHub Inbox ──────────────────────────────────────────────────────────
  3 ◇ │ 2 reviews · 1 assigned · 1 failing CI · 1 mention                        
  4 ☑ │ review   example/lib#8 PR ●  Add streaming parser                        
  5 ▦ │ review   acme/api#3 PR ✓  Bump TLS backend                               
@@ -26,3 +27,19 @@ expression: "render(&m, w, h)"
      │ Repo Pulse acme/api ★ 119 (-1)                                           
      │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  817 fg #181c24 bg #eceff4 -
+  320 fg #c4cad6 bg #f8f9fb -
+  311 fg #181c24 bg #f8f9fb -
+  134 fg #646e80 bg #f8f9fb -
+   83 fg #646e80 bg #eceff4 -
+   82 fg #2563eb bg #eceff4 bold
+   59 fg #1d70b8 bg #eceff4 -
+   49 fg #181c24 bg #f8f9fb bold
+   34 fg #646e80 bg #f8f9fb bold
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -
+    1 fg #22863a bg #eceff4 -
+    1 fg #b46e0c bg #eceff4 -
+    1 fg #cc2936 bg #eceff4 -

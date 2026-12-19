@@ -25,13 +25,7 @@ fn centered(area: Rect, w: u16, h: u16) -> Rect {
 }
 
 fn trunc(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_owned()
-    } else {
-        let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
-        out.push('~');
-        out
-    }
+    super::fit::ellipsize_with(s, max, "~")
 }
 
 fn hints(model: &Model, keys: &[(&str, &str)], width: usize) -> Line<'static> {

@@ -696,13 +696,7 @@ fn kind_name(kind: muster_core::WorkspaceKind) -> &'static str {
 }
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_owned()
-    } else {
-        let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
-        out.push('~');
-        out
-    }
+    super::fit::ellipsize_with(s, max, "~")
 }
 
 trait HexStyle {

@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-expression: "render(&m, 120, 40)"
+assertion_line: 1348
+expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
 ---
  Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,16 @@ expression: "render(&m, 120, 40)"
                       │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 2928 fg #dce0e8 bg #1a1d26 -
+  428 fg #dce0e8 bg #111318 -
+  340 fg #808898 bg #1a1d26 -
+  265 fg #7aa2f7 bg #1a1d26 bold
+  234 fg #363c4a bg #111318 -
+  147 fg #808898 bg #111318 -
+  132 fg #dce0e8 bg #111318 bold
+  117 fg #74b2e8 bg #1a1d26 -
+  103 fg #363c4a bg #1a1d26 -
+   63 fg #dce0e8 bg #1a1d26 bold
+   29 fg #808898 bg #1a1d26 bold
+   14 fg #7aa2f7 bg #111318 bold

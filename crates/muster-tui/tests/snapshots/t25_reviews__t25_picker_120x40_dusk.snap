@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t25_reviews.rs
-expression: "render(&m, w, h)"
+assertion_line: 1205
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Review                                                       ◉ All · ⟳ local · Thu 17 Dec 12:00 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,17 @@ expression: "render(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3902 fg #dce0e8 bg #1a1d26 -
+  251 fg #808898 bg #1a1d26 -
+  234 fg #363c4a bg #111318 -
+  182 fg #dce0e8 bg #111318 -
+   63 fg #808898 bg #111318 -
+   44 fg #363c4a bg #1a1d26 -
+   34 fg #7aa2f7 bg #1a1d26 bold
+   33 fg #dce0e8 bg #111318 bold
+   27 fg #dce0e8 bg #1a1d26 bold
+   15 fg #7aa2f7 bg #111318 bold
+   11 fg #808898 bg #1a1d26 bold
+    2 fg #7aa2f7 bg #1a1d26 -
+    2 fg blue bg #1a1d26 -

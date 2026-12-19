@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-expression: "render(&m, w, h)"
+assertion_line: 1278
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Feeds                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +27,16 @@ expression: "render(&m, w, h)"
      │ enter read  c comments  s save  a task  m mute  o open  r refresh        
      │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1102 fg #dce0e8 bg #1a1d26 -
+  172 fg #363c4a bg #111318 -
+  172 fg #dce0e8 bg #111318 -
+  170 fg #808898 bg #111318 -
+  132 fg #7aa2f7 bg #1a1d26 bold
+   55 fg #808898 bg #1a1d26 -
+   40 fg #808898 bg #1a1d26 italic
+   29 fg #dce0e8 bg #111318 bold
+   17 fg #111318 bg #7aa2f7 bold
+   14 fg #7aa2f7 bg #111318 bold
+   12 fg #dce0e8 bg #111318 underlined
+    5 fg #363c4a bg #1a1d26 -

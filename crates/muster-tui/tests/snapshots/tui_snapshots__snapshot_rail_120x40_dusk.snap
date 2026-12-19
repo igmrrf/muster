@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/tui_snapshots.rs
-expression: "render_to_string(&model, 120, 40)"
+assertion_line: 172
+expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
- 2 Today              │ Daily Brief ───────────────────────────────────  Agenda ────────────────────────────────────────
+ 1 Home               │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                                       
+ 2 Today              │ ▸ Daily Brief ─────────────────────────────────  Agenda ────────────────────────────────────────
  3 Inbox (1)          │ Good morning · Monday 15 December                Nothing else scheduled today                   
  4 Tasks              │ Meetings   0 today                               No events or time blocks.                      
  5 Calendar           │ Overdue    0  0 due today                        `2` Today  `5` Calendar                        
@@ -42,3 +43,20 @@ expression: "render_to_string(&model, 120, 40)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │4 open · 1 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3064 fg #dce0e8 bg #1a1d26 -
+  780 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  223 fg #808898 bg #1a1d26 -
+  196 fg #363c4a bg #1a1d26 -
+  113 fg #808898 bg #111318 -
+   74 fg #7aa2f7 bg #1a1d26 bold
+   51 fg #808898 bg #1a1d26 bold
+   21 fg #8ac492 bg #1a1d26 -
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #dce0e8 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    4 fg #7aa2f7 bg #1a1d26 -
+    2 fg #38bdf8 bg #1a1d26 -
+    2 fg #ecb866 bg #1a1d26 -

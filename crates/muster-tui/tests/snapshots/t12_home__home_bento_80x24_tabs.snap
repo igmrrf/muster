@@ -1,13 +1,14 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, 80, 24)"
+assertion_line: 1778
+expression: "muster_tui::snapshot::styled(render(&m, 80, 24))"
 ---
 ╭ Muster · Mon 15 Dec 09:12 · ◉ All · ⟳ 2m ago ────────────────────────────────╮
 │ 1 Home   2 Today   3 Inbox(2)   4 Tasks   5 Calendar   6 Feeds   7 Review   ,│
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  Home   News   · [ ] pages  tab focus  enter open  e edit                      
- Daily Brief  Agenda  Tasks  GitHub Trending  Feed                              
-╭ Daily Brief ─────────────────────────────────────────────────────────────────╮
+ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                      
+▸Daily Brief  Agenda  Tasks  GitHub Trending  Feed                              
+╭ ▸ Daily Brief ───────────────────────────────────────────────────────────────╮
 │ Good morning · Monday 15 December                                            │
 │ Meetings   2 today, next 09:30 Standup                                       │
 │ Overdue    1  1 due today                                                    │
@@ -25,4 +26,15 @@ expression: "render(&m, 80, 24)"
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-6 open · 2 inbox                                 @ ctx ctrl-k cmd ? help q quit
+6 open · 2 inbox                                 @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 1196 fg #dce0e8 bg #111318 -
+  276 fg #7aa2f7 bg #111318 bold
+  209 fg #808898 bg #111318 -
+  116 fg #363c4a bg #111318 -
+   32 fg #808898 bg #1a1d26 -
+   32 fg #dce0e8 bg #1a1d26 -
+   21 fg #8ac492 bg #111318 -
+   14 fg #111318 bg #7aa2f7 bold
+   14 fg #eb6f80 bg #111318 -
+   10 fg #7aa2f7 bg #1a1d26 bold

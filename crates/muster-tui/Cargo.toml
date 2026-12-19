@@ -21,7 +21,8 @@ muster-feeds.workspace = true
 muster-store.workspace = true
 muster-sync.workspace = true
 nucleo-matcher = "0.3.1"
-ratatui.workspace = true
+# `Paragraph::line_count` clamps the AI preview scroll to its wrapped length (P-92).
+ratatui = { workspace = true, features = ["unstable-rendered-line-info"] }
 ratatui-image.workspace = true
 reqwest.workspace = true
 serde.workspace = true
@@ -35,6 +36,13 @@ toml_edit.workspace = true
 tracing.workspace = true
 tui-textarea-2.workspace = true
 tui-big-text.workspace = true
+# Grapheme-aware width and truncation (emoji VS16 / ZWJ sequences); already in the graph via
+# ratatui-core.
+unicode-segmentation = "1.14.0"
+unicode-width = "0.2.3"
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [dev-dependencies]
 # In-memory secret store default in tests (never the Keychain).

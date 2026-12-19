@@ -98,6 +98,51 @@ fn new_widget_table(w: &WidgetConfig) -> Table {
     t
 }
 
+/// Give a new `[[page.widget]]` table the layout of its previous sibling (P-23): the same
+/// header prefix (blank line and indentation, comments excluded) and the same key indentation.
+fn indent_like(table: &mut Table, sibling: &Table) {
+    let indent_of = |raw: Option<&str>| -> String {
+        let raw = raw.unwrap_or_default();
+        let last = raw.rsplit('\n').next().unwrap_or_default();
+        last.chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .collect()
+    };
+    let header = sibling
+        .decor()
+        .prefix()
+        .and_then(toml_edit::RawString::as_str);
+    let blank = if header.is_some_and(|h| h.starts_with('\n')) {
+        "\n"
+    } else {
+        ""
+    };
+    table
+        .decor_mut()
+        .set_prefix(format!("{blank}{}", indent_of(header)));
+    let key_indent = sibling
+        .iter()
+        .next()
+        .and_then(|(k, _)| sibling.key(k))
+        .map(|k| {
+            indent_of(
+                k.leaf_decor()
+                    .prefix()
+                    .and_then(toml_edit::RawString::as_str),
+            )
+        })
+        .unwrap_or_default();
+    if key_indent.is_empty() {
+        return;
+    }
+    let keys: Vec<String> = table.iter().map(|(k, _)| k.to_owned()).collect();
+    for key in keys {
+        if let Some(mut k) = table.key_mut(&key) {
+            k.leaf_decor_mut().set_prefix(key_indent.clone());
+        }
+    }
+}
+
 fn widget_array(page: &mut Table) -> Result<&mut ArrayOfTables, String> {
     let replace = match page.get("widget") {
         None => true,
@@ -169,7 +214,13 @@ pub fn edit_home_page(
                     set_int(t, "h", w.config.h);
                 }
             }
-            None => aot.push(new_widget_table(&w.config)),
+            None => {
+                let mut table = new_widget_table(&w.config);
+                if let Some(sibling) = aot.iter().last() {
+                    indent_like(&mut table, sibling);
+                }
+                aot.push(table);
+            }
         }
     }
     Ok(doc.to_string())
@@ -257,6 +308,38 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// P-23 (verify): a widget added by the editor copies the indentation of the sibling
+    /// `[[page.widget]]` tables (header and keys) in a hand-written, indented `home.toml`.
+    #[test]
+    fn p23_added_widget_table_copies_sibling_indentation() {
+        let text = "[[page]]\nname = \"Home\"\n\n  [[page.widget]]\n  type = \"agenda\"\n  col = 0\n  row = 0\n  w = 4\n  h = 4\n";
+        let widgets = vec![
+            EditedWidget {
+                config: WidgetConfig::new("agenda", 0, 0, 4, 4),
+                orig_index: Some(0),
+            },
+            EditedWidget {
+                config: WidgetConfig::new("clock", 4, 0, 4, 2),
+                orig_index: None,
+            },
+        ];
+        let out = edit_home_page(text, 0, 1, &widgets).unwrap();
+        assert!(
+            out.ends_with(
+                "\n\n  [[page.widget]]\n  type = \"clock\"\n  col = 4\n  row = 0\n  w = 4\n  h = 2\n"
+            ),
+            "{out}"
+        );
+        assert!(out.starts_with(text), "existing table untouched:\n{out}");
+        // A flush-left file stays flush-left.
+        let flat = text.replace("  ", "");
+        let out = edit_home_page(&flat, 0, 1, &widgets).unwrap();
+        assert!(
+            out.contains("\n[[page.widget]]\ntype = \"clock\"\n"),
+            "{out}"
+        );
+    }
 
     const HOME: &str = r#"# My dashboard — keep this comment
 [[page]]

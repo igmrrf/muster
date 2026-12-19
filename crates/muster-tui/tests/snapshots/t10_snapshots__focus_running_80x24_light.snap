@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t10_snapshots.rs
-expression: out
+assertion_line: 125
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster · Focus · session 2/4                                                   
                                                                                 
@@ -25,4 +26,12 @@ expression: out
                                                                                 
                                                                                 
                                                                                 
-      space pause  enter done  + extend  s stop  b break  esc back  q quit
+      space pause  enter done  + extend  s stop  b break  esc back  q quit      
+-- styles (cells) --
+ 1334 fg #181c24 bg #f8f9fb -
+  368 fg #2563eb bg #f8f9fb bold
+   82 fg #646e80 bg #eceff4 -
+   63 fg #181c24 bg #eceff4 -
+   51 fg #646e80 bg #f8f9fb -
+   15 fg #2563eb bg #eceff4 bold
+    7 fg #22863a bg #f8f9fb -

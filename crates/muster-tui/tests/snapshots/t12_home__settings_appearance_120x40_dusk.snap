@@ -1,14 +1,14 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-assertion_line: 1547
-expression: "render(&m, w, h)"
+assertion_line: 1827
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Settings                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 2 Today              │▸Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
  3 Inbox (2)          │                                                                                                 
- 4 Tasks              │ UI preset    [rail]  rail / bento / cockpit                                                     
+ 4 Tasks              │▸UI preset    [rail]  rail / bento / cockpit                                                     
  5 Calendar           │ Theme        [dusk]  dusk, light, catppuccin, tokyo-night, ...                                  
  6 Feeds              │ Icons        [unicode]  nerd / unicode / ascii                                                  
  7 Review             │ Animations   [off]  subtle transitions (NO_MOTION also disables)                                
@@ -43,3 +43,17 @@ expression: "render(&m, w, h)"
                       │ j/k select  enter/space cycle (live, saved to config.toml)                                      
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3645 fg #dce0e8 bg #1a1d26 -
+  353 fg #808898 bg #1a1d26 -
+  337 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+   64 fg #808898 bg #111318 -
+   44 fg #363c4a bg #1a1d26 -
+   44 fg #7aa2f7 bg #1a1d26 bold
+   28 fg #dce0e8 bg #1a1d26 bold
+   17 fg #7aa2f7 bg #111318 bold
+   12 fg #111318 bg #7aa2f7 bold
+   11 fg #808898 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    4 fg #7aa2f7 bg #1a1d26 -

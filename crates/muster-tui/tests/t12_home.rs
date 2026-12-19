@@ -53,6 +53,7 @@ fn render(model: &Model, w: u16, h: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| view::render(f, model)).unwrap();
     let buf = term.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -405,6 +406,146 @@ fn ac1_invalid_home_toml_falls_back_with_warning() {
     );
     let out = render(&m, 120, 40);
     assert!(out.contains("home.toml invalid - default layout"));
+}
+
+/// P-21: focus is not shown by colour alone. The focused tile title, the active Home page, the
+/// active Settings tab and the selected Settings rows carry a `▸` marker (`>` with ASCII
+/// icons), which `tab` / `]` / `j` move.
+#[test]
+fn p21_focus_and_selection_have_a_marker_besides_colour() {
+    let marker_rows = |out: &str| -> Vec<String> {
+        out.lines()
+            .filter(|l| l.contains('▸'))
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    let out = render(&m, 120, 40);
+    let rows = marker_rows(&out);
+    assert!(
+        rows.iter().any(|r| r.contains("▸Home ")),
+        "active page: {rows:?}"
+    );
+    assert!(
+        rows.iter().any(|r| r.contains("▸ Daily Brief")),
+        "focused tile: {rows:?}"
+    );
+    m.update(Message::Key(code(KeyCode::Tab)), Instant::now());
+    let rows = marker_rows(&render(&m, 120, 40));
+    assert!(
+        !rows.iter().any(|r| r.contains("▸ Daily Brief")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.iter().any(|r| r.contains("▸ Agenda")),
+        "focus moved: {rows:?}"
+    );
+    m.update(Message::Key(key(']')), Instant::now());
+    let rows = marker_rows(&render(&m, 120, 40));
+    assert!(
+        rows.iter().any(|r| r.contains("▸News ")),
+        "page moved: {rows:?}"
+    );
+
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.update(Message::Key(key(',')), Instant::now());
+    let rows = marker_rows(&render(&m, 120, 40));
+    assert!(
+        rows.iter().any(|r| r.contains("▸Appearance ")),
+        "tab: {rows:?}"
+    );
+    assert!(
+        rows.iter().any(|r| r.contains("▸UI preset ")),
+        "row: {rows:?}"
+    );
+    m.update(Message::Key(key('j')), Instant::now());
+    let rows = marker_rows(&render(&m, 120, 40));
+    assert!(
+        rows.iter().any(|r| r.contains("▸Theme ")),
+        "row moved: {rows:?}"
+    );
+    m.update(Message::Key(key('l')), Instant::now());
+    m.update(Message::Key(key('l')), Instant::now());
+    let rows = marker_rows(&render(&m, 120, 40));
+    assert!(
+        rows.iter().any(|r| r.contains("▸Default ")),
+        "preset row: {rows:?}"
+    );
+
+    // ASCII icons use `>`.
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.config.config.ui.icons = IconSet::Ascii;
+    m.glyphs = muster_tui::icons::Glyphs::new(IconSet::Ascii);
+    let out = render(&m, 120, 40);
+    assert!(
+        out.contains(">Home ") && out.contains("> Daily Brief"),
+        "{out}"
+    );
+}
+
+/// P-22 (verify part, R2-3): at 80x24 a toast does not cover the layout editor's footer (key
+/// hints and the `Cannot move` / `No room for …` message); it sits above it.
+#[test]
+fn p22_toast_does_not_cover_the_layout_editor_footer() {
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.update(Message::Key(key('e')), Instant::now());
+    m.update(Message::Key(key('l')), Instant::now()); // blocked by agenda
+    assert!(!m.toasts.is_empty(), "the editor shows its hint toast");
+    let out = render(&m, 80, 24);
+    let foot = out
+        .lines()
+        .find(|l| l.contains(" EDIT "))
+        .unwrap_or_default();
+    assert!(foot.contains("hjkl move"), "footer row visible: {out}");
+    assert!(out.contains("Cannot move"), "editor message visible: {out}");
+}
+
+/// P-22: Home text that does not fit ends with `…` instead of being cut mid-word: the 80-column
+/// editor footer, the unknown-widget hint, the Settings glyph legend and a long toast.
+#[test]
+fn p22_home_text_is_ellipsized_not_hard_clipped() {
+    // `stem` is on the row and directly followed by the screen edge (cut mid-word).
+    let ends_cut = |row: &str, stem: &str| {
+        row.find(stem)
+            .is_some_and(|i| row[i + stem.len()..].trim_end().is_empty())
+    };
+    // Editor footer at 80 columns: the key hints end with a whole word.
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.update(Message::Key(key('e')), Instant::now());
+    m.toasts.clear();
+    let out = render(&m, 80, 24);
+    let foot = out.lines().find(|l| l.contains("hjkl")).unwrap();
+    assert!(foot.contains("esc save"), "{foot}");
+    assert!(!ends_cut(foot, "esc save & exi"), "{foot}");
+    // Unknown-widget hint in a narrow tile ends with an ellipsis.
+    let m = with_page(fixture(UiPreset::Rail, "dusk"), all_widgets_page());
+    let out = render(&m, 120, 40);
+    let hint = out.lines().find(|l| l.contains("Check `type`")).unwrap();
+    if !hint.contains("home-widgets.md).") {
+        assert!(hint.contains('…'), "{hint}");
+    }
+    // Settings glyph legend at 80 columns: wrapped, every status visible.
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.update(Message::Key(key(',')), Instant::now());
+    let out = render(&m, 80, 24);
+    assert!(out.contains("× cancelled"), "{out}");
+    assert!(out.contains("blocked"), "{out}");
+    // A toast longer than the screen ends with an ellipsis.
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.push_toast(
+        muster_tui::model::ToastLevel::Warn,
+        format!(
+            "home.toml invalid, showing default layout: {}",
+            "x ".repeat(60)
+        ),
+        Instant::now(),
+    );
+    let out = render(&m, 80, 24);
+    let toast = out
+        .lines()
+        .find(|l| l.contains("home.toml invalid"))
+        .unwrap();
+    assert!(toast.contains('…'), "{toast}");
 }
 
 #[test]
@@ -1377,6 +1518,80 @@ ai_provider = \"ollama\" # privacy pin\nkind = \"company\" # set by Settings\n\n
     db.send(DbRequest::Shutdown);
 }
 
+/// P-26: a child workspace's `inherit (…)` labels show what it resolves to through its parent
+/// (here a client under a product: AI on, the product's work hours), not its own kind default.
+#[test]
+fn p26_settings_inherit_labels_follow_the_parent() {
+    let dir = tempfile::tempdir().unwrap();
+    let hand = "[workspaces.prod]\nkind = \"product\"\nwork_hours = \"10:00-16:00\"\n\n\
+[workspaces.cli]\nparent = \"prod\"\nkind = \"client\"\n";
+    let (mut m, db, db_path) = settings_harness(dir.path(), hand);
+    let now = Instant::now();
+    press(&mut m, &db, key(','), now);
+    press(&mut m, &db, key('l'), now);
+    for name in ["Prod", "Cli"] {
+        press(&mut m, &db, key('a'), now);
+        type_text(&mut m, &db, name, now);
+        press(&mut m, &db, code(KeyCode::Enter), now);
+    }
+    let cli = db_workspace(&db_path, "cli");
+    assert_eq!((cli.ai_enabled, cli.work_hours.is_none()), (None, true));
+    assert!(cli.parent_id.is_some());
+    let screen = render(&m, 120, 40);
+    let line = |label: &str| {
+        screen
+            .lines()
+            .find(|l| l.contains(label) && l.contains("inherit"))
+            .unwrap_or_else(|| panic!("{label} row:\n{screen}"))
+            .to_owned()
+    };
+    assert!(line("AI    ").contains("inherit (on)"), "{screen}");
+    assert!(
+        line("Work hours").contains("inherit (Mon-Fri 10:00-16:00)"),
+        "{screen}"
+    );
+    db.send(DbRequest::Shutdown);
+}
+
+/// P-25: undo lives in memory, so a launch drops the deleted-table record a previous session left
+/// behind (it could never be restored); deletes and undo in the new session still work.
+#[test]
+fn p25_launch_clears_the_stale_workspace_trash_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut m, db, db_path) = settings_harness(dir.path(), "");
+    let config_path = dir.path().join("config.toml");
+    let trash = dir.path().join("state").join("workspace-config-trash.toml");
+    std::fs::create_dir_all(trash.parent().unwrap()).unwrap();
+    std::fs::write(
+        &trash,
+        "[[entry]]\nid = \"01J000000000000000000000ZZ\"\nslug = \"zeta\"\nmirrored = \"\"\n\
+toml = \"[workspaces.zeta]\\nai_provider = \\\"ollama\\\"\\n\"\n",
+    )
+    .unwrap();
+    m.set_workspace_trash_file(Some(trash.clone()));
+    assert!(!trash.exists(), "stale record removed at launch");
+    assert!(m.home.settings.deleted_tables.entry.is_empty());
+
+    let now = Instant::now();
+    press(&mut m, &db, key(','), now);
+    press(&mut m, &db, key('l'), now);
+    press(&mut m, &db, key('a'), now);
+    type_text(&mut m, &db, "Acme", now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    let hand = std::fs::read_to_string(&config_path).unwrap();
+    press(&mut m, &db, key('#'), now);
+    press(&mut m, &db, key('y'), now);
+    let record = std::fs::read_to_string(&trash).unwrap();
+    assert!(
+        record.contains("acme") && !record.contains("zeta"),
+        "{record}"
+    );
+    press(&mut m, &db, key('u'), now);
+    assert_eq!(std::fs::read_to_string(&config_path).unwrap(), hand);
+    assert_config_matches_db(&db_path, &config_path, &[]);
+    db.send(DbRequest::Shutdown);
+}
+
 /// R2-2 regression: creating a workspace whose slug has a hand-written config table (no DB row)
 /// seeds the row from it — `ai = false` stays off — and leaves the table untouched; a table that
 /// Settings could not represent faithfully makes Settings pick another slug instead.
@@ -1411,6 +1626,40 @@ ai = false # never send Client Q to AI\nai_provider = \"ollama\"\n\n\
         "hand-written tables untouched:\n{text}"
     );
     assert_config_matches_db(&db_path, &config_path, &["client-r"]);
+    db.send(DbRequest::Shutdown);
+}
+
+/// P-24: a hand-written table whose `parent` is itself a child workspace cannot seed a create
+/// (ADR-0001 allows one level of nesting), so Settings picks `<slug>-2` instead of failing.
+#[test]
+fn p24_handwritten_nested_parent_falls_back_to_next_slug() {
+    let dir = tempfile::tempdir().unwrap();
+    let hand = "[workspaces.alpha]\nkind = \"company\"\n\n[workspaces.sub]\nparent = \"alpha\"\n\n\
+[workspaces.deep]\nparent = \"sub\"\n";
+    let (mut m, db, db_path) = settings_harness(dir.path(), hand);
+    let config_path = dir.path().join("config.toml");
+    let now = Instant::now();
+    press(&mut m, &db, key(','), now);
+    press(&mut m, &db, key('l'), now);
+    for name in ["Alpha", "Sub", "Deep"] {
+        press(&mut m, &db, key('a'), now);
+        type_text(&mut m, &db, name, now);
+        press(&mut m, &db, code(KeyCode::Enter), now);
+    }
+    let alpha = db_workspace(&db_path, "alpha");
+    assert_eq!(db_workspace(&db_path, "sub").parent_id, Some(alpha.id));
+    let deep = db_workspace(&db_path, "deep-2");
+    assert_eq!((deep.name.as_str(), deep.parent_id), ("Deep", None));
+    assert!(
+        !m.toasts.iter().any(|t| t.message.contains("not changed")),
+        "no failure toast"
+    );
+    let text = std::fs::read_to_string(&config_path).unwrap();
+    assert!(
+        text.contains("[workspaces.deep]\nparent = \"sub\"\n"),
+        "the conflicting table is untouched:\n{text}"
+    );
+    assert_config_matches_db(&db_path, &config_path, &["deep"]);
     db.send(DbRequest::Shutdown);
 }
 
@@ -1506,9 +1755,15 @@ fn snapshot_home_pages_rail() {
     for theme in ["dusk", "light"] {
         for (w, h) in SIZES {
             let mut m = fixture(UiPreset::Rail, theme);
-            insta::assert_snapshot!(format!("home_p1_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("home_p1_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
             m.update(Message::Key(key(']')), Instant::now());
-            insta::assert_snapshot!(format!("home_news_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("home_news_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
 }
@@ -1517,22 +1772,43 @@ fn snapshot_home_pages_rail() {
 fn snapshot_home_all_widgets() {
     for (w, h) in SIZES {
         let m = with_page(fixture(UiPreset::Rail, "dusk"), all_widgets_page());
-        insta::assert_snapshot!(format!("home_widgets_rail_{w}x{h}_dusk"), render(&m, w, h));
+        insta::assert_snapshot!(
+            format!("home_widgets_rail_{w}x{h}_dusk"),
+            muster_tui::snapshot::styled(render(&m, w, h))
+        );
     }
     let m = with_page(fixture(UiPreset::Rail, "light"), all_widgets_page());
-    insta::assert_snapshot!("home_widgets_rail_200x60_light", render(&m, 200, 60));
+    insta::assert_snapshot!(
+        "home_widgets_rail_200x60_light",
+        muster_tui::snapshot::styled(render(&m, 200, 60))
+    );
     let m = with_page(fixture(UiPreset::Bento, "dusk"), all_widgets_page());
-    insta::assert_snapshot!("home_widgets_bento_200x60_dusk", render(&m, 200, 60));
+    insta::assert_snapshot!(
+        "home_widgets_bento_200x60_dusk",
+        muster_tui::snapshot::styled(render(&m, 200, 60))
+    );
 }
 
 #[test]
 fn snapshot_home_bento_and_cockpit() {
     let m = fixture(UiPreset::Bento, "dusk");
-    insta::assert_snapshot!("home_bento_80x24_tabs", render(&m, 80, 24));
-    insta::assert_snapshot!("home_bento_120x40", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "home_bento_80x24_tabs",
+        muster_tui::snapshot::styled(render(&m, 80, 24))
+    );
+    insta::assert_snapshot!(
+        "home_bento_120x40",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
     let m = fixture(UiPreset::Cockpit, "dusk");
-    insta::assert_snapshot!("home_cockpit_80x24_kpis", render(&m, 80, 24));
-    insta::assert_snapshot!("home_cockpit_200x60", render(&m, 200, 60));
+    insta::assert_snapshot!(
+        "home_cockpit_80x24_kpis",
+        muster_tui::snapshot::styled(render(&m, 80, 24))
+    );
+    insta::assert_snapshot!(
+        "home_cockpit_200x60",
+        muster_tui::snapshot::styled(render(&m, 200, 60))
+    );
 }
 
 #[test]
@@ -1543,14 +1819,20 @@ fn snapshot_layout_editor() {
             m.update(Message::Key(key('e')), Instant::now());
             m.update(Message::Key(key('l')), Instant::now()); // blocked by agenda
             m.toasts.clear();
-            insta::assert_snapshot!(format!("layout_editor_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("layout_editor_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
     let mut m = fixture(UiPreset::Rail, "dusk");
     m.update(Message::Key(key('e')), Instant::now());
     m.update(Message::Key(key('a')), Instant::now());
     m.toasts.clear();
-    insta::assert_snapshot!("layout_editor_catalog_120x40", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "layout_editor_catalog_120x40",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
 }
 
 #[test]
@@ -1561,7 +1843,7 @@ fn snapshot_settings() {
             m.update(Message::Key(key(',')), Instant::now());
             insta::assert_snapshot!(
                 format!("settings_appearance_{w}x{h}_{theme}"),
-                render(&m, w, h)
+                muster_tui::snapshot::styled(render(&m, w, h))
             );
         }
     }
@@ -1572,13 +1854,13 @@ fn snapshot_settings() {
         m.update(Message::Key(code(KeyCode::Enter)), Instant::now());
         insta::assert_snapshot!(
             format!("settings_workspaces_{w}x{h}_{theme}"),
-            render(&m, w, h)
+            muster_tui::snapshot::styled(render(&m, w, h))
         );
         m.update(Message::Key(code(KeyCode::Esc)), Instant::now());
         m.update(Message::Key(key('l')), Instant::now());
         insta::assert_snapshot!(
             format!("settings_layouts_{w}x{h}_{theme}"),
-            render(&m, w, h)
+            muster_tui::snapshot::styled(render(&m, w, h))
         );
     }
 }

@@ -75,9 +75,9 @@ pub use sync_config::{AccountConfig, ProviderIntegration, RouteRuleConfig, SyncC
 pub use task::{Energy, ExternalRef, Priority, Task};
 pub use timeblock::{
     BLOCK_STEP_MIN, Capacity, DEFAULT_NEW_BLOCK_MIN, EVENT_BUFFER_MIN, Interval, LaneSlot,
-    MIN_BLOCK_MIN, SLOT_ALIGN_MIN, all_day_covers, all_day_dates, day_bounds, format_duration_min,
-    layout_overlap_columns, next_free_slot, resize_block, shift_block, shift_block_days,
-    subtract_busy, work_windows_for_day,
+    MIN_BLOCK_MIN, all_day_covers, all_day_dates, day_bounds, format_duration_min,
+    layout_overlap_columns, resize_block, shift_block, shift_block_days, subtract_busy,
+    work_windows_for_day,
 };
 pub use urgency::{
     AGE_SATURATION_DAYS, DUE_PROXIMITY_HORIZON_DAYS, UrgencyBreakdown, UrgencyContext, age_norm,

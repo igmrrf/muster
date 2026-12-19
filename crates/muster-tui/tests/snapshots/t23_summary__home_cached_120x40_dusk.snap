@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t23_summary.rs
-expression: "render_buf(&m, w, h)"
+assertion_line: 641
+expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                         ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Home   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ Daily Brief ────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ ▸Home   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ ▸ Daily Brief ──────────────────────────────────────────────────────────────────────────────────
  3 Inbox              │ Good morning. Gym at 12:00; one busy block at 14:00.                                            
  4 Tasks              │ Start with #1 Renew passport, then keep #2 Draft newsletter moving.                             
  5 Calendar           │ Nothing overdue.                                                                                
@@ -42,3 +43,17 @@ expression: "render_buf(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3439 fg #dce0e8 bg #1a1d26 -
+  595 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  134 fg #808898 bg #1a1d26 -
+  133 fg #363c4a bg #1a1d26 -
+  106 fg #808898 bg #111318 -
+  100 fg #7aa2f7 bg #1a1d26 bold
+   19 fg #808898 bg #1a1d26 bold
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #dce0e8 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    4 fg #7aa2f7 bg #1a1d26 -

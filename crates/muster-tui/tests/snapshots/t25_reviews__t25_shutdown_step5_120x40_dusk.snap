@@ -1,6 +1,7 @@
 ---
 source: crates/muster-tui/tests/t25_reviews.rs
-expression: "render(&m, w, h)"
+assertion_line: 1205
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Review                                                       ◉ All · ⟳ local · Thu 17 Dec 12:00 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +43,22 @@ expression: "render(&m, w, h)"
                       │P plan tomorrow  n finish  N back                                                                
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3801 fg #dce0e8 bg #1a1d26 -
+  234 fg #363c4a bg #111318 -
+  222 fg #dce0e8 bg #111318 -
+  141 fg #363c4a bg #1a1d26 -
+  127 fg #808898 bg #1a1d26 -
+   63 fg #808898 bg #111318 -
+   39 fg #7aa2f7 bg #1a1d26 bold
+   37 fg #8ac492 bg #1a1d26 -
+   32 fg #74b2e8 bg #1a1d26 bold
+   24 fg #74b2e8 bg #1a1d26 -
+   15 fg #7aa2f7 bg #111318 bold
+   15 fg #dce0e8 bg #111318 bold
+   12 fg #111318 bg #7aa2f7 bold
+   12 fg #dce0e8 bg #1a1d26 bold
+   11 fg #808898 bg #1a1d26 bold
+   11 fg #ecb866 bg #1a1d26 -
+    2 fg #7aa2f7 bg #1a1d26 -
+    2 fg blue bg #1a1d26 -

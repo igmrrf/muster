@@ -724,9 +724,11 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let Some(toast) = model.toasts.last() else {
         return;
     };
-    let w = (toast.message.chars().count() as u16 + 4)
-        .min(area.width.saturating_sub(2))
-        .max(16);
+    let w = (u16::try_from(super::fit::display_width(&toast.message))
+        .unwrap_or(u16::MAX)
+        .saturating_add(4))
+    .min(area.width.saturating_sub(2))
+    .max(16);
     if area.height < 4 {
         return;
     }
@@ -744,6 +746,11 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     {
         rect.y = bar.y - 3;
     }
+    // Sit above the Home layout editor's 2-row footer (key hints + `Cannot move` / `No room`
+    // message) instead of covering it (P-22, t12 R2-3).
+    if model.home.editor.is_some() && rect.y >= area.y + 3 {
+        rect.y -= 3;
+    }
     frame.render_widget(Clear, rect);
 
     let style = match toast.level {
@@ -759,7 +766,9 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         .style(model.theme.surface_style());
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
-    frame.render_widget(Paragraph::new(toast.message.clone()).style(style), inner);
+    // P-22: a message longer than the toast ends with `…` instead of being cut mid-word.
+    let message = super::fit::ellipsize(&toast.message, usize::from(inner.width));
+    frame.render_widget(Paragraph::new(message).style(style), inner);
 }
 
 fn centered_rect(area: Rect, width: u16, height: u16) -> Rect {

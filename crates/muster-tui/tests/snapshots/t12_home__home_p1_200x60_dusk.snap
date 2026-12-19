@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, w, h)"
+assertion_line: 1741
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │  Home   News   · [ ] pages  tab focus  enter open  e edit                                                                                                                   
- 2 Today                  │ Daily Brief ─────────────────────────────────────────────────────────────────────────────────────────────────────  Agenda ──────────────────────────────────────────────────
+ 1 Home                   │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                                                                                                                   
+ 2 Today                  │ ▸ Daily Brief ───────────────────────────────────────────────────────────────────────────────────────────────────  Agenda ──────────────────────────────────────────────────
  3 Inbox (2)              │ Good morning · Monday 15 December                                                                                  Next: Standup in 18m                                     
  4 Tasks                  │ Meetings   2 today, next 09:30 Standup                                                                               09:30 ● Standup                                        
  5 Calendar               │ Overdue    1  1 due today                                                                                            13:00 ▪ Plan sprint                                    
@@ -62,3 +63,21 @@ expression: "render(&m, w, h)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │6 open · 2 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 9311 fg #dce0e8 bg #1a1d26 -
+ 1336 fg #dce0e8 bg #111318 -
+  406 fg #363c4a bg #111318 -
+  356 fg #363c4a bg #1a1d26 -
+  186 fg #808898 bg #1a1d26 -
+  153 fg #7aa2f7 bg #1a1d26 bold
+  113 fg #808898 bg #111318 -
+   51 fg #808898 bg #1a1d26 bold
+   21 fg #8ac492 bg #1a1d26 -
+   14 fg #eb6f80 bg #1a1d26 -
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #dce0e8 bg #1a1d26 bold
+    9 fg #ecb866 bg #1a1d26 -
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    4 fg #74b2e8 bg #1a1d26 -
+    4 fg #7aa2f7 bg #1a1d26 -

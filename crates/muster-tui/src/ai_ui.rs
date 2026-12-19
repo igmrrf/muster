@@ -198,6 +198,9 @@ pub struct AiDialog {
     pub cancel: CancelToken,
     /// Ticket 23: a summary call (handed to the summary overlay once it is sent).
     pub summary: Option<crate::ai_summary_ui::SummaryHook>,
+    /// Largest preview scroll that still shows text, written by the last render (P-92).
+    /// `u16::MAX` until the preview was drawn once.
+    pub preview_max_scroll: std::cell::Cell<u16>,
 }
 
 /// AI state kept on the model.
@@ -451,6 +454,7 @@ impl Model {
             previewed: false,
             cancel: CancelToken::new(),
             summary,
+            preview_max_scroll: std::cell::Cell::new(u16::MAX),
         };
         let cmds = self.ai_advance(&mut dialog);
         self.ai_keep_dialog(dialog);
@@ -587,9 +591,14 @@ impl Model {
                 _ => {}
             },
             AiStage::Preview { back, scroll } => match key.code {
-                KeyCode::Char('j') | KeyCode::Down => *scroll = scroll.saturating_add(1),
+                // Clamped to the last rendered length, so `k` moves at once after a long `j`.
+                KeyCode::Char('j') | KeyCode::Down => {
+                    *scroll = scroll.saturating_add(1).min(d.preview_max_scroll.get());
+                }
                 KeyCode::Char('k') | KeyCode::Up => *scroll = scroll.saturating_sub(1),
-                KeyCode::PageDown | KeyCode::Char(' ') => *scroll = scroll.saturating_add(10),
+                KeyCode::PageDown | KeyCode::Char(' ') => {
+                    *scroll = scroll.saturating_add(10).min(d.preview_max_scroll.get());
+                }
                 KeyCode::PageUp => *scroll = scroll.saturating_sub(10),
                 KeyCode::Char('g') | KeyCode::Home => *scroll = 0,
                 KeyCode::Enter => match back.take() {
