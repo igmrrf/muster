@@ -13,7 +13,8 @@
 //! - [`consent`], [`budget`], [`pricing`]: consent triggers, the monthly weighted budget and
 //!   informational USD estimates.
 //! - [`session`]: one call end to end (prepare → preview → send → usage row).
-//! - [`features`]: the features built on a session (ticket 23: summaries, brief, digest).
+//! - [`features`]: the features built on a session: per-feature prompts, schemas and reply
+//!   validation (ticket 23: summaries, brief, digest; ticket 24: parse, plan, breakdown, ask).
 
 pub mod budget;
 pub mod consent;

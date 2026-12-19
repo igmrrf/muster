@@ -44,8 +44,8 @@ _arguments "${_arguments_options[@]}" : \
 '--provider=[Override AI provider for this call (requires --ai)]:PROVIDER:_default' \
 '--model=[Override AI model for this call (requires --ai)]:MODEL:_default' \
 '--create[Create unknown +project / @workspace / ^category instead of failing]' \
-'--ai[Use AI fallback for natural-language parsing (not available in this build)]' \
-'--preview[Preview parsed fields without saving]' \
+'--ai[Parse natural language with AI (explicit only; never silent)]' \
+'--preview[Preview parsed fields without saving (with --ai\: print the exact AI request, send nothing)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
 '--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
@@ -116,9 +116,12 @@ _arguments "${_arguments_options[@]}" : \
 (plan)
 _arguments "${_arguments_options[@]}" : \
 '(--week)--day=[Plan a single day\: YYYY-MM-DD, today, or tomorrow (default\: today)]:DATE:_default' \
+'--provider=[Override AI provider for this call (requires --ai)]:PROVIDER:_default' \
+'--model=[Override AI model for this call (requires --ai)]:MODEL:_default' \
 '--week[Plan the current week (Monday-Sunday) day by day from today]' \
 '--apply[Write the proposal as time blocks (one undoable batch)]' \
-'--ai[Enable AI plan re-roll (not available in this build)]' \
+'--ai[AI re-roll of the proposal, validated by the planner invariants (deterministic fallback)]' \
+'--preview[Print the exact AI request without sending it (requires --ai)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
 '--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
@@ -672,7 +675,7 @@ esac
 _muster_commands() {
     local commands; commands=(
 'launch:Open the configured terminal application running Muster (\[launch\] terminal_app / terminal_args)' \
-'add:Capture a task using quick-add syntax; prints the new task id' \
+'add:Capture a task using quick-add syntax (--ai\: parse natural language with AI); prints the new task id' \
 'ls:List tasks matching an optional query (default\: open tasks by urgency)' \
 'today:Print today'\''s agenda as a single status-bar line (full buckets with --json)' \
 'next:Print the single highest-urgency next task as one line' \
@@ -680,7 +683,7 @@ _muster_commands() {
 'start:Start working on a task\: sets it in progress and starts its timer (auto-stops any other)' \
 'stop:Stop the running task timer (no-op when none is running)' \
 'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
-'plan:Run the deterministic planner and print the proposal; --apply writes it as time blocks' \
+'plan:Run the deterministic planner and print the proposal (--ai\: validated AI re-roll); --apply writes it as time blocks' \
 'summary:Daily, weekly, or standup summary\: AI when a provider is configured, else the template' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
@@ -934,7 +937,7 @@ _muster__subcmd__feed__subcmd__unmute_commands() {
 _muster__subcmd__help_commands() {
     local commands; commands=(
 'launch:Open the configured terminal application running Muster (\[launch\] terminal_app / terminal_args)' \
-'add:Capture a task using quick-add syntax; prints the new task id' \
+'add:Capture a task using quick-add syntax (--ai\: parse natural language with AI); prints the new task id' \
 'ls:List tasks matching an optional query (default\: open tasks by urgency)' \
 'today:Print today'\''s agenda as a single status-bar line (full buckets with --json)' \
 'next:Print the single highest-urgency next task as one line' \
@@ -942,7 +945,7 @@ _muster__subcmd__help_commands() {
 'start:Start working on a task\: sets it in progress and starts its timer (auto-stops any other)' \
 'stop:Stop the running task timer (no-op when none is running)' \
 'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
-'plan:Run the deterministic planner and print the proposal; --apply writes it as time blocks' \
+'plan:Run the deterministic planner and print the proposal (--ai\: validated AI re-roll); --apply writes it as time blocks' \
 'summary:Daily, weekly, or standup summary\: AI when a provider is configured, else the template' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \

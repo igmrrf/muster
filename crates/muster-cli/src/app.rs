@@ -134,10 +134,6 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             no_shell,
             force,
         } => ok(init(&paths, defaults, no_shell, force)?),
-        Commands::Plan { ai: true, .. } => Err(CliError::user(
-            "AI plan re-roll (--ai) is not available in this build",
-        )
-        .with_hint("drop --ai: the deterministic planner always runs")),
         Commands::Sync {
             provider,
             full,
@@ -231,10 +227,72 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             &format!("auth {}", provider.unwrap_or_default()),
             "provider sign-in ships with each integration; inspect credentials with `muster auth status`",
         )),
-        Commands::Add { ai: true, .. } => Err(CliError::user(
-            "AI parsing (--ai) is not available in this build",
-        )
-        .with_hint("drop --ai: the deterministic quick-add parser always runs")),
+        Commands::Add {
+            ai: true,
+            text,
+            create,
+            provider,
+            model,
+            preview,
+        } => {
+            let (mut store, _report) = bootstrap::bootstrap(&paths)?;
+            let config = bootstrap::load_config(&paths)?;
+            let secrets = muster_sync::default_store();
+            let out = crate::ai_interactive::add(
+                &mut store,
+                &config.config,
+                &text,
+                create,
+                &crate::ai_interactive::AiOptions {
+                    provider,
+                    model,
+                    preview,
+                },
+                crate::ai_interactive::AiEnv {
+                    env: &muster_ai::ProcessEnv,
+                    secrets: secrets.as_ref(),
+                },
+            )?;
+            drop(store);
+            if !preview {
+                daemon::notify_changed(&paths);
+            }
+            ok(out)
+        }
+        Commands::Plan {
+            ai: true,
+            day,
+            week,
+            apply,
+            provider,
+            model,
+            preview,
+        } => {
+            let (mut store, _report) = bootstrap::bootstrap(&paths)?;
+            let config = bootstrap::load_config(&paths)?;
+            let secrets = muster_sync::default_store();
+            let out = crate::ai_interactive::plan(
+                &mut store,
+                &config.config,
+                day.as_deref(),
+                week,
+                apply,
+                &crate::ai_interactive::AiOptions {
+                    provider,
+                    model,
+                    preview,
+                },
+                crate::ai_interactive::AiEnv {
+                    env: &muster_ai::ProcessEnv,
+                    secrets: secrets.as_ref(),
+                },
+            )?;
+            drop(store);
+            if apply && !preview {
+                daemon::notify_changed(&paths);
+            }
+            ok(out)
+        }
         other => {
             let writes = is_write(&other);
             let (mut store, _report) = bootstrap::bootstrap(&paths)?;

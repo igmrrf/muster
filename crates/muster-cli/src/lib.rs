@@ -8,6 +8,7 @@
 //! runtime lives inside `muster_feeds::refresh_blocking`.
 
 pub mod ai;
+pub mod ai_interactive;
 pub mod app;
 pub mod atlassian;
 pub mod bootstrap;
@@ -70,9 +71,9 @@ pub enum Commands {
         dry_run: bool,
     },
 
-    /// Capture a task using quick-add syntax; prints the new task id.
+    /// Capture a task using quick-add syntax (--ai: parse natural language with AI); prints the new task id.
     #[command(
-        after_help = "Unknown +project, @workspace or ^category tokens fail with exit code 1 and a closest-match suggestion unless --create is passed. Unknown #tags are created automatically."
+        after_help = "Unknown +project, @workspace or ^category tokens fail with exit code 1 and a closest-match suggestion unless --create is passed. Unknown #tags are created automatically.\n\n--ai parses natural language with the configured AI provider (feature `parse`): the text, now, the timezone and the AI-enabled workspaces, projects and tags are sent; the reply is rewritten as quick-add syntax and saved through the same path. A workspace with ai = false (or pinned to another provider) is refused before anything is sent. --ai --preview prints the exact redacted request and sends nothing. See docs/ai.md."
     )]
     Add {
         /// Quick-add task text (e.g. "Ship release @acme +v1 #ops tomorrow !3").
@@ -80,7 +81,7 @@ pub enum Commands {
         /// Create unknown +project / @workspace / ^category instead of failing.
         #[arg(long)]
         create: bool,
-        /// Use AI fallback for natural-language parsing (not available in this build).
+        /// Parse natural language with AI (explicit only; never silent).
         #[arg(long)]
         ai: bool,
         /// Override AI provider for this call (requires --ai).
@@ -89,7 +90,7 @@ pub enum Commands {
         /// Override AI model for this call (requires --ai).
         #[arg(long, requires = "ai")]
         model: Option<String>,
-        /// Preview parsed fields without saving.
+        /// Preview parsed fields without saving (with --ai: print the exact AI request, send nothing).
         #[arg(long)]
         preview: bool,
     },
@@ -131,9 +132,9 @@ pub enum Commands {
         id: String,
     },
 
-    /// Run the deterministic planner and print the proposal; --apply writes it as time blocks.
+    /// Run the deterministic planner and print the proposal (--ai: validated AI re-roll); --apply writes it as time blocks.
     #[command(
-        after_help = "Plans today by default (from the next 5-minute mark), --day DATE (YYYY-MM-DD, today, tomorrow) for one day, or --week for the rest of the current Monday-Sunday week (unplaced tasks spill to the next day; future scheduled_for tasks are never pulled earlier). Tasks are placed in their own workspace's work hours, around blocks_planner events (10m buffers) and existing time blocks, within each workspace's daily focus cap, never split. --apply writes every proposed block in one audited batch. Exit codes: 0 ok (including \"Nothing to plan\"), 1 invalid date, past day, or stale proposal. See docs/planner.md."
+        after_help = "Plans today by default (from the next 5-minute mark), --day DATE (YYYY-MM-DD, today, tomorrow) for one day, or --week for the rest of the current Monday-Sunday week (unplaced tasks spill to the next day; future scheduled_for tasks are never pulled earlier). Tasks are placed in their own workspace's work hours, around blocks_planner events (10m buffers) and existing time blocks, within each workspace's daily focus cap, never split. --apply writes every proposed block in one audited batch. With --ai the proposal is re-rolled by the configured AI provider (feature `plan`): ai = false and other-provider workspaces are sent only as opaque \"Busy\" intervals, and the reply must pass the planner invariants; on any failure the deterministic proposal is printed and nothing is applied (exit 0). --ai --preview prints the exact redacted request. Exit codes: 0 ok (including \"Nothing to plan\"), 1 invalid date, past day, or stale proposal. See docs/planner.md and docs/ai.md."
     )]
     Plan {
         /// Plan a single day: YYYY-MM-DD, today, or tomorrow (default: today).
@@ -145,9 +146,18 @@ pub enum Commands {
         /// Write the proposal as time blocks (one undoable batch).
         #[arg(long)]
         apply: bool,
-        /// Enable AI plan re-roll (not available in this build).
+        /// AI re-roll of the proposal, validated by the planner invariants (deterministic fallback).
         #[arg(long)]
         ai: bool,
+        /// Override AI provider for this call (requires --ai).
+        #[arg(long, requires = "ai")]
+        provider: Option<String>,
+        /// Override AI model for this call (requires --ai).
+        #[arg(long, requires = "ai")]
+        model: Option<String>,
+        /// Print the exact AI request without sending it (requires --ai).
+        #[arg(long, requires = "ai")]
+        preview: bool,
     },
 
     /// Daily, weekly, or standup summary: AI when a provider is configured, else the template.
@@ -434,6 +444,7 @@ mod tests {
         for (name, src) in [
             ("lib.rs", include_str!("lib.rs")),
             ("ai.rs", include_str!("ai.rs")),
+            ("ai_interactive.rs", include_str!("ai_interactive.rs")),
             ("app.rs", include_str!("app.rs")),
             ("bootstrap.rs", include_str!("bootstrap.rs")),
             ("daemon.rs", include_str!("daemon.rs")),

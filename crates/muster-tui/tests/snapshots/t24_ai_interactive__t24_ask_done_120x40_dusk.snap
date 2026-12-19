@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t24_ai_interactive.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (3)                                                                                       
+ 2 Today              │  ◎ Renew passport                                                                               
+ 3 Inbox              │    @personal · #1 · next                                                                        
+ 4 Tasks  ╭ Ask Muster · AI · fixture · Personal · 1 workspace excluded ─────────────────────────────────────╮          
+ 5 Calenda│Q what should I do first today?                                                                   │          
+ 6 Feeds  │Start with #1 Renew passport (the office closes at 5pm),                                          │          
+ 7 Review │then block an hour for #3 Write Q1 roadmap.                                                       │          
+ , Setting│                                                                                                  │          
+          │Tasks: #1 #3                                                                                      │          
+ WORKSPACE│                                                                                                  │          
+──────────│                                                                                                  │          
+ ◉ All    │                                                                                                  │          
+ ● Persona│                                                                                                  │          
+ ● Acme   │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │                                                                                                  │          
+          │? _                                                                                               │          
+          │enter ask  tab pick #id  enter jump (empty input)  esc close & forget                             │          
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

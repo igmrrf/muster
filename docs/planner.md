@@ -42,7 +42,7 @@ single `u` (undo) removes the whole proposal.
 | `x` | Reject the selected ghost block. The task stays out of this proposal, also after `w`. |
 | `w` | Toggle Day ↔ Week. Week plans Monday–Sunday day by day, starting today. |
 | `enter` | Accept: write all ghost blocks in one undoable batch. |
-| `r` | AI re-roll. This needs AI support (ticket 24); for now it shows a note and keeps the proposal. |
+| `r` | AI re-roll: the reply must pass `validate_proposal`; any failure keeps the deterministic proposal with an error toast. See [ai.md](ai.md#planner-re-roll-plan). |
 | `esc` | Cancel. Nothing is written. |
 
 When there is nothing to plan, `P` shows **Nothing to plan** and does not open the mode. A past day

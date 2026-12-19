@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t24_ai_interactive.rs
+expression: "render(& m, 200, 60)"
+---
+ Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Tasks (3)                                                                                               Detail                                                              
+ 2 Today                  │  ◎ Renew passport                                                                                      #1 Renew passport                                                    
+ 3 Inbox                  │    @personal · #1 · next                                                                                                                                                    
+ 4 Tasks                  │  ◎ Plan weekend hike                                                                                   Status:    ◎ next                                                    
+ 5 Calendar               │    @personal · #2 · next                                                                               Priority:  none                                                      
+ 6 Feeds                  │  ◎ Write Q1 roadmap                                                                                    Workspace: @personal                                                 
+ 7 Review                 │    @personal · #3 · next                                                                               Project:   -                                                         
+ , Settings               │                                                                                                        Category:  -                                                         
+                          │                                                                                                        Due:       -                                                         
+ WORKSPACES               │                                                                                                        Scheduled: -                                                         
+──────────────────────────│                                                                                                        Estimate:  -                                                         
+ ◉ All                    │                                                                                                        Tags:      -                                                         
+ ● Personal               │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
+ ● Acme                   │                       ╭ Ask Muster · AI · fixture · Personal · 1 workspace excluded ─────────────────────────────────────╮ to set)                                          
+                          │                       │Q what is next?                                                                                   │                                                  
+                          │                       │Next up: #2 Plan weekend hike                                                                     │to edit):                                         
+                          │                       │... streaming (esc cancels)                                                                       │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │]:                                                
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │? _                                                                                               │                                                  
+                          │                       │enter ask  esc close & forget                                                                     │                                                  
+                          │                       ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯                                                  
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

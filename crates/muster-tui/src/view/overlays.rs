@@ -12,7 +12,7 @@ use crate::keymap::KeyScope;
 use crate::model::{ContextSwitcherState, HelpState, Model, Overlay, PaletteState, ToastLevel};
 use crate::quick_add::QuickAddState;
 use crate::tasks_state::{InlinePromptState, format_estimate};
-use crate::view::{focus, recurrence, screens};
+use crate::view::{ai_interactive, focus, recurrence, screens};
 
 pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     match &model.overlay {
@@ -69,12 +69,16 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         " Quick-Add (Bare) ".to_owned()
     };
 
-    let block = Block::default()
+    let mut block = Block::default()
         .borders(Borders::ALL)
         .border_set(model.glyphs.rounded_borders())
         .border_style(model.theme.border_style(true))
         .title(Span::styled(mode_label, model.theme.accent_style()))
         .style(model.theme.surface_style());
+    // `ctrl-a` Parse with AI state / `AI off` privacy indicator (ticket 24).
+    if let Some(badge) = ai_interactive::quick_add_badge(model, state) {
+        block = block.title_top(badge);
+    }
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
 
@@ -215,6 +219,7 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
 
     // 4. Inline confirm prompt OR autocomplete list OR warnings
     let mut mid_lines: Vec<Line<'static>> = Vec::new();
+    mid_lines.extend(ai_interactive::quick_add_note(model, state));
     // Next-5-dates preview whenever an `every:` / `every!:` token parsed (§6.7).
     if state.pending_confirm.is_none()
         && state.suggestions.is_empty()
@@ -420,6 +425,14 @@ fn render_command_palette(frame: &mut Frame<'_>, model: &Model, area: Rect, stat
         chunks[1],
     );
 
+    if state.query.starts_with('?') {
+        frame.render_widget(
+            Paragraph::new(ai_interactive::palette_ask_lines(model, &state.query))
+                .wrap(Wrap { trim: false }),
+            chunks[2],
+        );
+        return;
+    }
     let visible_rows = (chunks[2].height as usize).max(1);
     let scroll = state
         .selected

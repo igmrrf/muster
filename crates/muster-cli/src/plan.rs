@@ -12,8 +12,8 @@ use jiff::civil::Date;
 use muster_core::planner::energy_label;
 use muster_core::timeblock::format_duration_min;
 use muster_core::{
-    AuditActor, Config, PlanInput, PlanSpan, PlanWorkspace, Proposal, ProposedBlock,
-    UnplacedReason, WorkspaceId, plan,
+    AuditActor, Config, Event, PlanInput, PlanSpan, PlanWorkspace, Proposal, ProposedBlock, Task,
+    UnplacedReason, Workspace, WorkspaceId, plan,
 };
 use muster_store::{
     PlanBlocksRepo, PlannedBlock, Store, TaskFilter, TasksRepo, TimeBlocksRepo, WorkspacesRepo,
@@ -68,6 +68,48 @@ pub fn run_with_clock(
     apply: bool,
     clock: &Clock,
 ) -> Result<Output, CliError> {
+    let planned = compute(store, config, day, week, clock)?;
+    let proposal = planned.proposal.clone();
+    emit(store, config, &planned, &proposal, apply, clock)
+}
+
+/// The deterministic proposal plus the planner input it was computed from (shared with
+/// `plan --ai`, which re-rolls and validates against exactly this input).
+pub struct Planned {
+    pub span: PlanSpan,
+    pub mode: &'static str,
+    pub workspaces: Vec<Workspace>,
+    pub tasks: Vec<Task>,
+    pub events: Vec<Event>,
+    pub resolved: Vec<PlanWorkspace>,
+    pub proposal: Proposal,
+}
+
+impl Planned {
+    /// Planner input (whole store, no context filter, no rejections).
+    #[must_use]
+    pub fn input<'a>(&'a self, config: &'a Config, clock: &Clock) -> PlanInput<'a> {
+        PlanInput {
+            now: clock.now,
+            tz: clock.tz.clone(),
+            workspaces: &self.resolved,
+            tasks: &self.tasks,
+            events: &self.events,
+            context: None,
+            rejected: std::collections::HashSet::new(),
+            config: &config.planner,
+        }
+    }
+}
+
+/// Resolve the span and run the deterministic planner (no writes besides urgency refresh).
+pub fn compute(
+    store: &mut Store,
+    config: &Config,
+    day: Option<&str>,
+    week: bool,
+    clock: &Clock,
+) -> Result<Planned, CliError> {
     let target = day.map_or(Ok(clock.today), |raw| parse_day(raw, clock.today))?;
     let (span, mode) = if week {
         let offset = i64::from(target.weekday().to_monday_zero_offset());
@@ -87,20 +129,38 @@ pub fn run_with_clock(
     let tasks = TasksRepo::list(store.connection(), &TaskFilter::default())?;
     let events = TimeBlocksRepo::list_events(store.connection())?;
     let resolved = PlanWorkspace::resolve_all(&workspaces);
-    let input = PlanInput {
-        now: clock.now,
-        tz: clock.tz.clone(),
-        workspaces: &resolved,
-        tasks: &tasks,
-        events: &events,
-        context: None,
-        rejected: std::collections::HashSet::new(),
-        config: &config.planner,
+    let mut planned = Planned {
+        span,
+        mode,
+        workspaces,
+        tasks,
+        events,
+        resolved,
+        proposal: Proposal {
+            span,
+            blocks: Vec::new(),
+            unplaced: Vec::new(),
+            load: Vec::new(),
+        },
     };
-    let proposal = plan(&input, span);
-    let slugs: HashMap<WorkspaceId, String> =
-        resolved.iter().map(|w| (w.id, w.slug.clone())).collect();
+    planned.proposal = plan(&planned.input(config, clock), span);
+    Ok(planned)
+}
 
+/// Print `proposal` (and write it with `--apply`, in one audited batch).
+pub fn emit(
+    store: &mut Store,
+    config: &Config,
+    planned: &Planned,
+    proposal: &Proposal,
+    apply: bool,
+    clock: &Clock,
+) -> Result<Output, CliError> {
+    let slugs: HashMap<WorkspaceId, String> = planned
+        .resolved
+        .iter()
+        .map(|w| (w.id, w.slug.clone()))
+        .collect();
     let mut applied = None;
     if apply && !proposal.blocks.is_empty() {
         let blocks: Vec<PlannedBlock> = proposal
@@ -121,8 +181,15 @@ pub fn run_with_clock(
         applied = Some((report, token));
     }
 
-    let json = render_json(&proposal, mode, clock, &slugs, applied.as_ref());
-    let human = render_human(&proposal, mode, clock, &slugs, apply, applied.as_ref());
+    let json = render_json(proposal, planned.mode, clock, &slugs, applied.as_ref());
+    let human = render_human(
+        proposal,
+        planned.mode,
+        clock,
+        &slugs,
+        apply,
+        applied.as_ref(),
+    );
     Ok(Output::new(human, json))
 }
 

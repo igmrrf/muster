@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t24_ai_interactive.rs
+expression: "render(& m, 80, 24)"
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Mon 14 Dec 08:30 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (3)                                                                
+ 2 ☀ │  ◎ Renew passport                                                        
+ 3 ◇ │    @personal · #1 · next                                                 
+ 4 ☑ │  ◎ Plan weekend hike                                                     
+ 5╭ Breakdown #3 · AI · fixture · Personal · 1 workspace excluded ───────────╮  
+ 6│Suggested subtasks for: Write Q1 roadmap                                  │  
+ 7│Tick the ones to create; nothing is saved until enter.                    │  
+ ,│                                                                          │  
+  │  [x] Collect last quarter's metrics  ~30m                                │  
+  │> [ ] Draft three themes with owners  ~45m                                │  
+  │  [x] Review the draft with the team  ~30m                                │  
+  │  [ ] Publish the roadmap page                                            │  
+  │                                                                          │  
+  │space toggle  a all  enter create 2  j/k move  esc cancel                 │  
+  ╰──────────────────────────────────────────────────────────────────────────╯  
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

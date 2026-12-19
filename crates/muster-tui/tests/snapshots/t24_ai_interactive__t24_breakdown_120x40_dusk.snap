@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t24_ai_interactive.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (3)                                                                                       
+ 2 Today              │  ◎ Renew passport                                                                               
+ 3 Inbox              │    @personal · #1 · next                                                                        
+ 4 Tasks              │  ◎ Plan weekend hike                                                                            
+ 5 Calendar           │    @personal · #2 · next                                                                        
+ 6 Feeds              │  ◎ Write Q1 roadmap                                                                             
+ 7 Review             │    @personal · #3 · next                                                                        
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal       ╭ Breakdown #3 · AI · fixture · Personal · 1 workspace excluded ───────────────────╮                  
+ ● Acme           │Suggested subtasks for: Write Q1 roadmap                                          │                  
+                  │Tick the ones to create; nothing is saved until enter.                            │                  
+                  │                                                                                  │                  
+                  │  [x] Collect last quarter's metrics  ~30m                                        │                  
+                  │> [ ] Draft three themes with owners  ~45m                                        │                  
+                  │  [x] Review the draft with the team  ~30m                                        │                  
+                  │  [ ] Publish the roadmap page                                                    │                  
+                  │                                                                                  │                  
+                  │space toggle  a all  enter create 2  j/k move  esc cancel                         │                  
+                  ╰──────────────────────────────────────────────────────────────────────────────────╯                  
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

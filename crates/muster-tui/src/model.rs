@@ -434,6 +434,8 @@ pub struct Model {
     pub ai: crate::ai_ui::AiUiState,
     /// Ticket 23: Brief overlay, summary streams and the Home summary cache.
     pub ai_summary: crate::ai_summary_ui::SummaryUiState,
+    /// Interactive AI: parse, plan re-roll, breakdown and Ask Muster state (ticket 24).
+    pub interactive: crate::ai_interactive_ui::InteractiveUi,
     /// Focus mode, time tracking, and reminder polling state (ticket 10).
     pub time: crate::focus::TimeUiState,
 
@@ -520,6 +522,7 @@ impl Model {
             sync: crate::sync_ui::SyncUiState::default(),
             ai: crate::ai_ui::AiUiState::default(),
             ai_summary: crate::ai_summary_ui::SummaryUiState::default(),
+            interactive: crate::ai_interactive_ui::InteractiveUi::default(),
             time: crate::focus::TimeUiState::default(),
             toasts: Vec::new(),
             next_toast_id: 1,
@@ -932,7 +935,11 @@ impl Model {
             }
             Message::Feed(resp) => self.apply_feed_response(resp, now),
             Message::Daemon(ev) => self.handle_daemon_event(ev, now),
-            Message::Ai(ev) => self.ai_event(ev),
+            Message::Ai(ev) => {
+                let mut cmds = self.ai_event(ev);
+                cmds.extend(self.ai_interactive_after_event(now));
+                cmds
+            }
             Message::Db(resp) => {
                 let mut cmds = self.handle_db(resp, now);
                 cmds.extend(self.take_time_effects());
@@ -1027,6 +1034,7 @@ impl Model {
         match resp {
             DbResponse::Ai(res) => self.ai_db_result(res, now),
             DbResponse::AiSummary(res) => self.summary_db_result(res),
+            DbResponse::AiInteractive(res) => self.ai_interactive_loaded(res, now),
             DbResponse::SyncPanel {
                 snapshot,
                 message,
@@ -1168,6 +1176,11 @@ impl Model {
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
         // An open AI dialog (consent / preview / streaming) is modal above everything (ticket 22).
         if let Some(cmds) = self.ai_pre_key(key, now) {
+            return cmds;
+        }
+        // Breakdown / Ask Muster modals, `ctrl-a` in Quick-add, `?` in the palette (ticket 24).
+        // Runs before the summary hook so an open Ask / Breakdown modal keeps every key.
+        if let Some(cmds) = self.ai_interactive_pre_key(key, now) {
             return cmds;
         }
         // The summary overlay (Brief, ticket 23) is modal too; Home `r` on brief / digest.
@@ -1339,6 +1352,13 @@ impl Model {
     pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
         if let Some(cmds) = self.summary_action(action, now) {
             return cmds;
+        }
+        if matches!(action, Action::AiBreakdown) {
+            // `B` on the selected task (ticket 24).
+            return match self.selected_task().map(|t| t.id) {
+                Some(id) => self.ai_breakdown_task(id, now),
+                None => Vec::new(),
+            };
         }
         if let Some(cmds) = self.feeds_action(action, now) {
             return cmds;
@@ -2099,6 +2119,7 @@ impl Model {
             }
             KeyCode::Char('T') => self.open_time_entries(tid),
             KeyCode::Char('f') => self.focus_task(tid),
+            KeyCode::Char('B') => self.ai_breakdown_task(tid, now),
             KeyCode::Char('E') => {
                 if let Some(task) = self.task_by_id(tid).cloned() {
                     vec![EffectCmd::OpenExternalEditor(task)]

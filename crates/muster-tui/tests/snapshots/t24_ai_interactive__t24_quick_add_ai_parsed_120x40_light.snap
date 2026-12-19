@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t24_ai_interactive.rs
+expression: "render(& m, 120, 40)"
+---
+ Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (3)                                                                                       
+ 2 Today              │  ◎ Renew passport                                                                               
+ 3 Inbox              │    @personal · #1 · next                                                                        
+ 4 Tasks              │  ◎ Plan weekend hike                                                                            
+ 5 Calendar           │    @personal · #2 · next                                                                        
+ 6 Feeds              │  ◎ Write Q1 roadmap                                                                             
+ 7 Review             │    @personal · #3 · next                                                                        
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│╭ Quick-Add ────────────────────────────────────────────────── AI parsed ╮                       
+ ◉ All                ││+ Renew passport @personal #errands !2 due:2026-12-18 17:00 ~1h_        │                       
+ ● Personal           ││────────────────────────────────────────────────────────────────────────│                       
+ ● Acme               ││Title: Renew passport                                                   │                       
+                      ││[@personal] [!2] [due:2026-12-18 17:00] [~1h] [#errands +new]           │                       
+                      ││                                                                        │                       
+                      ││AI parsed: review the chips; enter saves, esc discards (AI · fixture ·  │                       
+                      ││Personal · 1 workspace excluded)                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││enter save  S-enter +detail  C-enter +next  tab complete  esc close     │                       
+                      │╰────────────────────────────────────────────────────────────────────────╯                       
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
