@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t17_calendar_sync_snapshots.rs
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +42,21 @@ expression: out
                       │ Capacity: 1h planned / 7h30m available · 1 meeting · focus 0m logged                            
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │1 open · 0 inbox · ⚠ 2 sync errors                                     ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3839 fg #181c24 bg #eceff4 -
+  281 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  127 fg #646e80 bg #eceff4 -
+   66 fg #646e80 bg #f8f9fb -
+   48 fg #cc2936 bg #eceff4 -
+   44 fg #646e80 bg #eceff4 bold
+   44 fg #c4cad6 bg #eceff4 -
+   43 fg #181c24 bg #eceff4 bold
+   15 fg #22863a bg #eceff4 -
+   15 fg #cc2936 bg #f8f9fb -
+   14 fg #2563eb bg #f8f9fb bold
+   12 fg #2563eb bg #eceff4 bold
+    8 fg #2563eb bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    3 fg #b46e0c bg #eceff4 -
+-- style runs (row, columns, style) hash f1848fef36bc99ed --

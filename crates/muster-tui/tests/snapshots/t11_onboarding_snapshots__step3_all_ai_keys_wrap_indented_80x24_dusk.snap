@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-expression: out
+expression: "muster_tui::snapshot::styled(out)"
 ---
  Muster setup  Step 3/4 · ✓ - ✓ - ● Shell & setup - ○                           
                                                                                 
@@ -25,4 +25,15 @@ expression: out
                                                                                 
                                                                                 
                                                                                 
- j/k row  space toggle  enter next  shift-tab back  esc skip setup
+ j/k row  space toggle  enter next  shift-tab back  esc skip setup              
+-- styles (cells) --
+ 1216 fg #dce0e8 bg #111318 -
+  362 fg #808898 bg #111318 -
+  136 fg #7aa2f7 bg #111318 bold
+   62 fg #808898 bg #1a1d26 -
+   46 fg #8ac492 bg #111318 -
+   42 fg #dce0e8 bg #1a1d26 -
+   40 fg #7aa2f7 bg #1a1d26 bold
+   14 fg #111318 bg #7aa2f7 bold
+    2 fg #8ac492 bg #1a1d26 -
+-- style runs (row, columns, style) hash d08b615455325ea5 --

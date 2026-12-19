@@ -1,11 +1,11 @@
 ---
 source: crates/muster-tui/tests/t23_summary.rs
-expression: "render_buf(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  M   │ Home                                  ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Home   · expanded - enter/esc collapse                                  
- 2 ☀ │ Daily Brief ─────────────────────────────────────────────────────────────
+ 1 ⌂ │ ▸Home   · expanded - enter/esc collapse                                  
+ 2 ☀ │ ▸ Daily Brief ───────────────────────────────────────────────────────────
  3 ◇ │ Good morning · Tuesday 15 December                                       
  4 ☑ │ Meetings   0 today                                                       
  5╭ Daily Brief ─────────────────────────────────────────────────────────────╮  
@@ -26,3 +26,15 @@ expression: "render_buf(&m, w, h)"
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  941 fg #181c24 bg #eceff4 -
+  292 fg #2563eb bg #eceff4 bold
+  250 fg #181c24 bg #f8f9fb -
+  160 fg #c4cad6 bg #f8f9fb -
+  126 fg #646e80 bg #eceff4 -
+   95 fg #646e80 bg #f8f9fb -
+   28 fg #646e80 bg #eceff4 bold
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -
+-- style runs (row, columns, style) hash 5f394f2d2dd5453b --

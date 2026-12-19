@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t10_snapshots.rs
-expression: out
+expression: "muster_tui::snapshot::styled(out)"
 ---
  Muster · Focus                                                                                                         
                                                                                                                         
@@ -41,4 +41,11 @@ expression: out
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                  enter next  b break  n focus again  esc back  q quit
+                                  enter next  b break  n focus again  esc back  q quit                                  
+-- styles (cells) --
+ 4275 fg #181c24 bg #f8f9fb -
+  285 fg #22863a bg #f8f9fb -
+  173 fg #181c24 bg #eceff4 -
+   52 fg #646e80 bg #eceff4 -
+   15 fg #2563eb bg #eceff4 bold
+-- style runs (row, columns, style) hash 5aafd9b4e2046c06 --

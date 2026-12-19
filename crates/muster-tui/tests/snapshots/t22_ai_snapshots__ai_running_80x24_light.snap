@@ -1,7 +1,6 @@
 ---
 source: crates/muster-tui/tests/t22_ai_snapshots.rs
-assertion_line: 249
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────╮──
@@ -27,3 +26,15 @@ expression: out
   │esc cancel                                                                │  
   ╰──────────────────────────────────────────────────────────────────────────╯──
      │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1369 fg #181c24 bg #eceff4 -
+  197 fg #2563eb bg #eceff4 bold
+  155 fg #181c24 bg #f8f9fb -
+   63 fg #646e80 bg #f8f9fb -
+   59 fg #b46e0c bg #eceff4 bold
+   50 fg #646e80 bg #eceff4 -
+   17 fg #2563eb bg #f8f9fb bold
+    6 fg #c4cad6 bg #f8f9fb -
+    2 fg #c4cad6 bg #eceff4 -
+    2 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash 3a142d9a0a68d20a --

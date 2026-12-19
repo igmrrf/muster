@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t07_snapshots.rs
-expression: "render_buf(& m, 200, 60)"
+expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -62,3 +62,23 @@ expression: "render_buf(& m, 200, 60)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │10 open · 2 inbox                                                                                                                                  ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 6845 fg #181c24 bg #eceff4 -
+ 4143 fg #181c24 bg #f8f9fb -
+  406 fg #c4cad6 bg #f8f9fb -
+  143 fg #646e80 bg #eceff4 -
+  122 fg #646e80 bg #f8f9fb -
+   68 fg #2563eb bg #eceff4 bold
+   66 fg #646e80 bg #f8f9fb bold
+   52 fg #c4cad6 bg #eceff4 -
+   39 fg #2563eb bg #f8f9fb bold
+   36 fg #181c24 bg #eceff4 bold
+   27 fg #1d70b8 bg #f8f9fb -
+   19 fg #646e80 bg #eceff4 bold
+    8 fg #b46e0c bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    7 fg #1d70b8 bg #eceff4 -
+    6 fg #cc2936 bg #eceff4 -
+    4 fg #2563eb bg #eceff4 -
+    2 fg #22863a bg #eceff4 -
+-- style runs (row, columns, style) hash 36d2e25d8f9f3d99 --

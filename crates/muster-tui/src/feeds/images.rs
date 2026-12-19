@@ -184,7 +184,9 @@ pub const PROBE_REPLY_MAX_KEYS: usize = 256;
 /// crossterm already discards the device-attributes, cell-size and status-report CSI replies; the
 /// Kitty graphics reply is an APC string (`ESC _ G… ESC \`), which crossterm decodes as `alt-_`,
 /// printable keys and `alt-\`. The filter buffers a burst that starts with `alt-_` (APC),
-/// `alt-]` (OSC) or `alt-P` (DCS) and drops it when it ends with ST (`alt-\`) or BEL. Anything
+/// `alt-]` (OSC) or `alt-P` (DCS), or with a bare Esc followed by a plain `_`, `]` or `P` (a reply
+/// split after ESC on a slow link, P-37), and drops it when it ends with ST (`alt-\`) or BEL. A
+/// real Esc press is therefore delayed by up to [`PROBE_REPLY_GAP`] inside the window. Anything
 /// else (a slow gap, a non-printable key, an over-long burst) replays the buffered keys unchanged,
 /// so a real `alt-_` press is only delayed by [`PROBE_REPLY_GAP`], never lost. Active for
 /// [`PROBE_REPLY_WINDOW`] after a probe that queried the terminal.
@@ -214,12 +216,25 @@ impl ProbeReplyFilter {
         let mut out = self.flush_stale(now);
         let armed = self.armed_until.is_some_and(|until| now <= until);
         if self.pending.is_empty() {
-            if armed && is_reply_introducer(&key) {
+            // A bare Esc may be the first half of a reply split after ESC (P-37).
+            if armed && (is_reply_introducer(&key) || is_bare_esc(&key)) {
                 self.pending.push(key);
                 self.last = Some(now);
             } else {
                 out.push(key);
             }
+            return out;
+        }
+        if self.pending.len() == 1 && is_bare_esc(&self.pending[0]) {
+            if is_split_introducer(&key) {
+                self.pending.push(key);
+                self.last = Some(now);
+                return out;
+            }
+            // Not a reply: replay the Esc, then handle this key normally.
+            out.append(&mut self.pending);
+            self.last = None;
+            out.extend(self.push(key, now));
             return out;
         }
         if is_reply_terminator(&key) {
@@ -264,6 +279,18 @@ fn is_alt_char(key: &crossterm::event::KeyEvent, c: char) -> bool {
 
 fn is_reply_introducer(key: &crossterm::event::KeyEvent) -> bool {
     is_alt_char(key, '_') || is_alt_char(key, ']') || is_alt_char(key, 'P')
+}
+
+fn is_bare_esc(key: &crossterm::event::KeyEvent) -> bool {
+    key.code == crossterm::event::KeyCode::Esc && key.modifiers.is_empty()
+}
+
+/// `_` (APC), `]` (OSC) or `P` (DCS) as a plain key: the introducer of a reply whose ESC
+/// arrived alone (a slow link split it), so crossterm emitted a bare Esc first.
+fn is_split_introducer(key: &crossterm::event::KeyEvent) -> bool {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    matches!(key.code, KeyCode::Char('_' | ']' | 'P'))
+        && (key.modifiers - KeyModifiers::SHIFT).is_empty()
 }
 
 fn is_reply_terminator(key: &crossterm::event::KeyEvent) -> bool {
@@ -743,5 +770,143 @@ mod tests {
         out.extend(f.flush_stale(t0 + PROBE_REPLY_GAP * 2));
         assert_eq!(out.len(), PROBE_REPLY_MAX_KEYS + 2);
         assert_eq!(out[0], alt_us);
+    }
+
+    /// P-37: a slow link splits the reply after ESC, so crossterm emits a bare `Esc` and then
+    /// plain `_`, `G`, … keys. The filter still recognises and drops the reply.
+    #[test]
+    fn p37_reply_split_after_esc_is_dropped() {
+        let t0 = Instant::now();
+        let at = t0 + Duration::from_secs(1);
+        let mut f = ProbeReplyFilter::new(true, t0);
+        let esc = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
+        // Second write, after crossterm's ESC disambiguation: plain chars and the ST as alt-\.
+        let rest = decode("_Gi=31;OK\x1b\\");
+        let mut out = f.push(esc, at);
+        out.extend(feed(&mut f, &rest, at + Duration::from_millis(30)));
+        assert!(
+            out.is_empty(),
+            "late split reply dispatched as keys: {out:?}"
+        );
+        assert!(!f.is_pending());
+        // OSC / DCS split the same way.
+        for reply in ["]11;rgb:0000/0000/0000\x07", "P1$r0m\x1b\\"] {
+            let mut out = f.push(esc, at);
+            out.extend(feed(&mut f, &decode(reply), at + Duration::from_millis(30)));
+            assert!(out.is_empty(), "{reply:?}: {out:?}");
+        }
+    }
+
+    /// P-37: a real Esc press is only delayed by the burst gap, never lost or reordered.
+    #[test]
+    fn p37_real_esc_is_replayed() {
+        let t0 = Instant::now();
+        let at = t0 + Duration::from_secs(1);
+        let mut f = ProbeReplyFilter::new(true, t0);
+        let esc = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
+        let j = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE);
+        let us = KeyEvent::new(KeyCode::Char('_'), KeyModifiers::NONE);
+        // Esc alone: replayed once the burst goes quiet.
+        assert!(f.push(esc, at).is_empty());
+        assert_eq!(f.flush_stale(at + PROBE_REPLY_GAP * 2), vec![esc]);
+        // Esc then a non-introducer key: both at once, in order.
+        assert!(f.push(esc, at).is_empty());
+        assert_eq!(f.push(j, at), vec![esc, j]);
+        // Esc then `_` typed slowly: both replayed in order.
+        assert!(f.push(esc, at).is_empty());
+        assert_eq!(f.push(us, at + PROBE_REPLY_GAP * 2), vec![esc, us]);
+        // Esc + `_` + payload with no terminator: replayed after the gap.
+        assert!(f.push(esc, at).is_empty());
+        assert!(f.push(us, at).is_empty());
+        assert!(f.push(j, at).is_empty());
+        assert_eq!(f.flush_stale(at + PROBE_REPLY_GAP * 2), vec![esc, us, j]);
+        // Unarmed (no probe / window over): Esc passes straight through.
+        let mut off = ProbeReplyFilter::new(false, t0);
+        assert_eq!(off.push(esc, at), vec![esc]);
+    }
+
+    /// P-38: termios regression through a real pty with a silent peer. Runs the probe in a child
+    /// process under `script(1)` and compares `stty -g` before and after. `#[ignore]`d: it needs
+    /// `script` and takes the probe timeout. CI runs it in its own step (`.github/workflows/ci.yml`,
+    /// "Probe termios regression"); locally: `cargo test -p muster-tui --lib -- --ignored p38`.
+    #[test]
+    #[ignore = "spawns script(1) with a pty; run explicitly"]
+    fn p38_probe_restores_termios_on_a_silent_pty() {
+        use std::io::Read as _;
+        use std::process::{Command, Stdio};
+        if std::env::var_os("MUSTER_P38_CHILD").is_some() {
+            // Child: inside the pty. Probe (enters raw mode, queries, times out), then leave raw
+            // mode as `run_tui` does when it does not enter the TUI terminal.
+            let probe = probe_terminal_graphics(true);
+            let _ = crossterm::terminal::disable_raw_mode();
+            println!("queried={}", probe.queried);
+            return;
+        }
+        let exe = std::env::current_exe().unwrap();
+        let inner = format!(
+            "stty -g; MUSTER_P38_CHILD=1 '{}' --exact feeds::images::tests::p38_probe_restores_termios_on_a_silent_pty --ignored --nocapture --test-threads=1; stty -g",
+            exe.display()
+        );
+        let mut cmd = Command::new("script");
+        if cfg!(target_os = "macos") {
+            cmd.args(["-q", "/dev/null", "sh", "-c", &inner]);
+        } else {
+            cmd.args(["-qec", &inner, "/dev/null"]);
+        }
+        let mut child = cmd
+            .env_remove("TMUX")
+            .env_remove("STY")
+            .env_remove("TERM_PROGRAM")
+            .env("TERM", "xterm-256color")
+            // A pipe that never gets data: the pty peer stays silent (no ^D from EOF).
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("script(1) available");
+        let _hold_stdin = child.stdin.take();
+        let mut out = String::new();
+        child
+            .stdout
+            .take()
+            .unwrap()
+            .read_to_string(&mut out)
+            .unwrap();
+        let _ = child.wait();
+        let stty: Vec<String> = out
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.starts_with("gfmt1") || l.matches(':').count() > 10)
+            .map(without_pendin)
+            .collect();
+        assert!(out.contains("queried=true"), "probe did not query: {out}");
+        assert_eq!(stty.len(), 2, "{out}");
+        assert_eq!(stty[0], stty[1], "termios changed by the probe");
+    }
+
+    /// Clear `PENDIN` from an `stty -g` line. The tty driver sets it on every switch back to
+    /// canonical mode and clears it on the next read; it is not part of the saved state.
+    fn without_pendin(line: &str) -> String {
+        if let Some(rest) = line.strip_prefix("gfmt1:") {
+            // macOS / BSD: `lflag=<hex>`, PENDIN = 0x2000_0000.
+            let fields: Vec<String> = rest
+                .split(':')
+                .map(|f| match f.strip_prefix("lflag=") {
+                    Some(hex) => {
+                        let v = u64::from_str_radix(hex, 16).unwrap_or(0) & !0x2000_0000;
+                        format!("lflag={v:x}")
+                    }
+                    None => f.to_owned(),
+                })
+                .collect();
+            return format!("gfmt1:{}", fields.join(":"));
+        }
+        // Linux: `iflag:oflag:cflag:lflag:cc...` in hex, PENDIN = 0o40000.
+        let mut fields: Vec<String> = line.split(':').map(str::to_owned).collect();
+        if let Some(lflag) = fields.get_mut(3) {
+            let v = u64::from_str_radix(lflag, 16).unwrap_or(0) & !0o40000;
+            *lflag = format!("{v:x}");
+        }
+        fields.join(":")
     }
 }

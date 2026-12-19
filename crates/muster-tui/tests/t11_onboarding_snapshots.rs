@@ -81,6 +81,7 @@ fn render(s: &mut OnboardingState, w: u16, h: u16) -> String {
         .draw(|f| muster_tui::view::onboarding::render(f, s))
         .unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -101,7 +102,7 @@ macro_rules! step_snap {
             let out = render(&mut s, $w, $h);
             assert!(out.contains($needle), "missing {:?}:\n{out}", $needle);
             assert!(out.contains("esc"), "skip hint missing");
-            insta::assert_snapshot!(out);
+            insta::assert_snapshot!(muster_tui::snapshot::styled(out));
         }
     };
 }
@@ -317,7 +318,7 @@ fn step3_mr_taken_shows_copy_paste_only_120x40_dusk() {
     assert!(out.contains("taken by /usr/local/bin/mr"));
     assert!(out.contains("alias mst=muster"));
     assert!(!out.contains("[ ] Add to"));
-    insta::assert_snapshot!(out);
+    insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }
 
 #[test]
@@ -331,7 +332,7 @@ fn step3_no_shell_120x40_light() {
     s.step = OnboardingStep::Shell;
     let out = render(&mut s, 120, 40);
     assert!(out.contains("--no-shell"));
-    insta::assert_snapshot!(out);
+    insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }
 
 #[test]
@@ -344,7 +345,7 @@ fn step1_ascii_bento_live_preview_120x40_dusk() {
     assert!(out.contains("< bento >"));
     assert!(out.contains("< ascii >"));
     assert!(out.is_ascii() || !out.contains('\u{f0130}'));
-    insta::assert_snapshot!(out);
+    insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }
 
 #[test]
@@ -370,7 +371,7 @@ fn step3_all_ai_keys_wrap_indented_80x24_dusk() {
         line.starts_with("   "),
         "continuation row is indented: {line:?}"
     );
-    insta::assert_snapshot!(out);
+    insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }
 
 /// Step 4 with an unknown `@workspace` and `^category` plus a new `+project` (SPEC §6.1): the
@@ -403,17 +404,23 @@ fn step4_unknown_entities(theme: &str, w: u16, h: u16) -> String {
 
 #[test]
 fn step4_unknown_entities_80x24_dusk() {
-    insta::assert_snapshot!(step4_unknown_entities("dusk", 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(step4_unknown_entities(
+        "dusk", 80, 24
+    )));
 }
 
 #[test]
 fn step4_unknown_entities_80x24_light() {
-    insta::assert_snapshot!(step4_unknown_entities("light", 80, 24));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(step4_unknown_entities(
+        "light", 80, 24
+    )));
 }
 
 #[test]
 fn step4_unknown_entities_120x40_dusk() {
-    insta::assert_snapshot!(step4_unknown_entities("dusk", 120, 40));
+    insta::assert_snapshot!(muster_tui::snapshot::styled(step4_unknown_entities(
+        "dusk", 120, 40
+    )));
 }
 
 /// Interactive `muster init` re-run on an existing DB: the starter is skipped (copy says so) and
@@ -432,5 +439,5 @@ fn step4_init_rerun_starter_skipped_80x24_dusk() {
     assert!(out.contains("Existing database: Enter skips the starter task"));
     assert!(out.contains("enter create & finish"));
     assert!(!out.contains("open Home"));
-    insta::assert_snapshot!(out);
+    insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }

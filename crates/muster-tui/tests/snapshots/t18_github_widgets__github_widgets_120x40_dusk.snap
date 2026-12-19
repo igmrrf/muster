@@ -1,17 +1,17 @@
 ---
 source: crates/muster-tui/tests/t18_github_widgets.rs
-expression: "render(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ GitHub Inbox ──────────────────────────────────  GitHub Notifications ──────────────────────────
+ 1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ ▸ GitHub Inbox ────────────────────────────────  GitHub Notifications ──────────────────────────
  3 Inbox              │ 2 rev · 1 asg · 1 CI fail · 1 @                  3 unread in 2 repos                            
- 4 Tasks              │ review   example/lib#8 PR ●  Add streaming pars  acme/web (2)                                   
+ 4 Tasks              │ review   example/lib#8 PR ●  Add streaming par…  acme/web (2)                                   
  5 Calendar           │ review   acme/api#3 PR ✓  Bump TLS backend         • Login redirect loops on Safari  mention    
- 6 Feeds              │ assigned acme/web#1 issue  Login redirect loops    • Cache invalidation for feeds  CI           
- 7 Review             │ CI       acme/web#7 PR ✗  Cache invalidation fo  example/lib (1)                                
- , Settings           │ mention  acme/docs#4 issue  Document the sync o    • Add streaming parser  review requested     
+ 6 Feeds              │ assigned acme/web#1 issue  Login redirect loop…    • Cache invalidation for feeds  CI           
+ 7 Review             │ CI       acme/web#7 PR ✗  Cache invalidation f…  example/lib (1)                                
+ , Settings           │ mention  acme/docs#4 issue  Document the sync …    • Add streaming parser  review requested     
                       │                                                                                                 
  WORKSPACES           │                                                                                                 
 ──────────────────────│                                                                                                 
@@ -42,3 +42,21 @@ expression: "render(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3236 fg #dce0e8 bg #1a1d26 -
+  553 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  182 fg #808898 bg #1a1d26 -
+  155 fg #363c4a bg #1a1d26 -
+  124 fg #74b2e8 bg #1a1d26 -
+  107 fg #808898 bg #111318 -
+   66 fg #7aa2f7 bg #1a1d26 bold
+   57 fg #dce0e8 bg #111318 bold
+   45 fg #808898 bg #1a1d26 bold
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #dce0e8 bg #1a1d26 bold
+   10 fg #ecb866 bg #1a1d26 -
+    6 fg #111318 bg #7aa2f7 bold
+    1 fg #8ac492 bg #1a1d26 -
+    1 fg #eb6f80 bg #1a1d26 -
+-- style runs (row, columns, style) hash b80d955d2472cd95 --

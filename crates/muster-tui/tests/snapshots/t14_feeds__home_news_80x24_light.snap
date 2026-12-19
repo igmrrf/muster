@@ -1,11 +1,11 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-expression: "render(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
- 2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                
+ 2 ☀ │ ▸ Digest ────────────────────────────────────────────────────────────────
  3 ◇ │ ai                                                                       
  4 ☑ │   On-device AI inference on a laptop (HN)                                
  5 ▦ │ tui                                                                      
@@ -26,3 +26,16 @@ expression: "render(&m, w, h)"
      │ GitHub Trending sample/termdraw · 2 unread                               
      │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  732 fg #181c24 bg #eceff4 -
+  394 fg #c4cad6 bg #f8f9fb -
+  371 fg #181c24 bg #f8f9fb -
+  211 fg #646e80 bg #f8f9fb -
+   94 fg #2563eb bg #eceff4 bold
+   33 fg #646e80 bg #f8f9fb bold
+   29 fg #b46e0c bg #eceff4 -
+   28 fg #646e80 bg #eceff4 -
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -
+-- style runs (row, columns, style) hash ba5859f5239ff670 --

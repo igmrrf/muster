@@ -109,6 +109,7 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| view::render(frame, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..height {
         for x in 0..width {
@@ -231,7 +232,7 @@ macro_rules! snap {
                 !out.contains("ACME-CONFIDENTIAL"),
                 "excluded title rendered:\n{out}"
             );
-            insta::assert_snapshot!(out);
+            insta::assert_snapshot!(muster_tui::snapshot::styled(out));
         }
     };
 }
@@ -783,4 +784,62 @@ fn p90_optimistic_grant_merges_with_the_earlier_grant() {
             .unwrap();
     assert!(grant.workspace_ids.contains(&earlier), "{grant:?}");
     assert!(grant.workspace_ids.len() >= 2, "{grant:?}");
+}
+
+/// P-92: scrolling the preview stops at its last line; it never scrolls into blank rows, and
+/// `k` moves up at once after holding `j` (no hidden overshoot to work off).
+#[test]
+fn p92_preview_scroll_is_clamped_to_the_last_line() {
+    let mut m = state("dusk", State::Preview);
+    let first = render_buf(&m, 120, 40);
+    for _ in 0..500 {
+        m.update(key(KeyCode::Char('j')), Instant::now());
+        render_buf(&m, 120, 40);
+    }
+    let bottom = render_buf(&m, 120, 40);
+    let scroll = |m: &Model| match &m.ai.dialog.as_ref().unwrap().stage {
+        AiStage::Preview { scroll, .. } => *scroll,
+        _ => panic!("preview expected"),
+    };
+    let max = scroll(&m);
+    assert!(max > 0 && max < 500, "clamped scroll {max}");
+    // The body still shows text on its first row (not blank space past the end).
+    let body_row = bottom
+        .lines()
+        .find(|l| {
+            l.contains('│')
+                && !l
+                    .trim_matches(|c: char| c == '│' || c.is_whitespace())
+                    .is_empty()
+        })
+        .unwrap_or_default();
+    assert!(!body_row.is_empty(), "{bottom}");
+    assert_ne!(first, bottom, "scrolled");
+    m.update(key(KeyCode::PageDown), Instant::now());
+    m.update(key(KeyCode::Char(' ')), Instant::now());
+    assert_eq!(scroll(&m), max, "page down stays clamped");
+    m.update(key(KeyCode::Char('k')), Instant::now());
+    assert_eq!(scroll(&m), max - 1, "k moves up at once");
+}
+
+/// P-98: the Settings > AI body starts one column in from the border, like the Sync tab.
+#[test]
+fn p98_ai_tab_body_has_a_one_column_inset() {
+    let m = state("dusk", State::Settings);
+    for (w, h) in [(80, 24), (120, 40), (200, 60)] {
+        let screen = render_buf(&m, w, h);
+        let row = screen
+            .lines()
+            .find(|l| l.contains("Provider "))
+            .unwrap_or_else(|| panic!("{w}x{h}:\n{screen}"));
+        let before: String = row
+            .split("Provider ")
+            .next()
+            .unwrap()
+            .chars()
+            .rev()
+            .take(2)
+            .collect();
+        assert_eq!(before, " │", "{w}x{h}: {row}");
+    }
 }

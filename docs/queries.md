@@ -44,7 +44,9 @@ text:"webhook"  est:<30m  energy:low
 
 ## Dates
 
-Relative: `today`, `tomorrow`, `yesterday`, `sow` (Monday of the current week), `eow` (end of the work week: Friday of the current week, or next Friday on Saturday and Sunday). This matches the quick-add `due:eow` alias except on a Friday after EOD (the workspace work-hours end, default 17:00): quick-add then rolls to next Friday, while the query `eow` stays on this Friday, because query dates are whole calendar days, `som` / `eom` (start / end of month), and signed offsets `-3d`, `+1w`, `+2m` (days, weeks, months). Absolute: `YYYY-MM-DD`.
+Relative: `today`, `tomorrow`, `yesterday`, `sow` (Monday of the current week), `eow` (end of the work week: Friday of the current week, or next Friday on Saturday and Sunday), `som` / `eom` (start / end of month), and signed offsets `-3d`, `+1w`, `+2m` (days, weeks, months). Absolute: `YYYY-MM-DD`.
+
+The query `eow` matches the quick-add `due:eow` alias, with one exception. On a Friday after EOD (the workspace work-hours end, default 17:00), quick-add rolls to next Friday, while the query `eow` stays on this Friday, because query dates are whole calendar days.
 
 Comparisons use the task's calendar date in your local time zone: `due:today` matches anything due today regardless of time, `due:<=eow` everything due by Friday, and `updated:>-2d` anything changed after the day two days ago. A comparison against an unset field never matches, so `-due:<today` includes undated tasks.
 

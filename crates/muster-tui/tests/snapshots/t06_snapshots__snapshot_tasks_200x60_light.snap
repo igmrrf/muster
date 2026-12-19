@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t06_snapshots.rs
-expression: "render_buf(&m, 200, 60)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -12,7 +12,7 @@ expression: "render_buf(&m, 200, 60)"
  6 Feeds                  │▎ ● Renew domain certificates                                                                           Workspace: @acme                                                     
  7 Review                 │    @personal · #3 · +Home Admin · done                                                                 Project:   +Payments API                                             
  , Settings               │  ○ Add unit tests for jitter                                                                           Category:  ^Technical                                                
-                          │    @acme · #4 · +Payments API · todo                                                                   Due:       2026-12-15T11:12:00Z (in 2h)                              
+                          │    @acme · #4 · +Payments API · todo                                                                   Due:       Tue 15 Dec 2026 (in 2h)                                   
  WORKSPACES               │                                                                                                        Scheduled: -                                                         
 ──────────────────────────│                                                                                                        Estimate:  ~45m                                                      
  ◉ All                    │                                                                                                        Tags:      #backend #review                                          
@@ -62,3 +62,24 @@ expression: "render_buf(&m, 200, 60)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 6939 fg #181c24 bg #eceff4 -
+ 3932 fg #181c24 bg #f8f9fb -
+  406 fg #c4cad6 bg #f8f9fb -
+  207 fg #646e80 bg #eceff4 -
+  114 fg #646e80 bg #f8f9fb -
+  104 fg #1d70b8 bg #f8f9fb -
+   70 fg #2563eb bg #f8f9fb bold
+   66 fg #646e80 bg #f8f9fb bold
+   52 fg #c4cad6 bg #eceff4 -
+   37 fg #181c24 bg #eceff4 bold
+   19 fg #646e80 bg #eceff4 bold
+   16 fg #2563eb bg #eceff4 bold
+    9 fg #b46e0c bg #eceff4 -
+    9 fg #cc2936 bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    7 fg #1d70b8 bg #eceff4 -
+    2 fg #22863a bg #eceff4 -
+    2 fg #2563eb bg #eceff4 -
+    2 fg #38bdf8 bg #eceff4 -
+-- style runs (row, columns, style) hash 033a5a1a9e28c7f7 --

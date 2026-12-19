@@ -1,0 +1,82 @@
+---
+source: crates/muster-tui/tests/t21_planner.rs
+expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
+---
+ Muster  [rail]           │ Today                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Proposal · Day · Mon 14 Dec                                                                         Unplaced (1)                                                            
+ 2 Today                  │09:00 ▇▇ 09:00-09:30 Standup                                                                        ○ #5 Rewrite ledger                                                      
+ 3 Inbox                  │09:15 ▇▇                                                                                              needs 4h; max slot 2h50m — press B to break down                       
+ 4 Tasks                  │09:30 ▒▒ 09:40-10:05 Review PR #482 25m high                                                                                                                                 
+ 5 Calendar               │09:45 ▒▒                                                                                            Selected #4 Review PR #482                                               
+ 6 Feeds                  │10:00 ▒▒                                                                                              Mon 14 09:40-10:05 · 25m high                                          
+ 7 Review                 │10:15                                                                                                                                                                        
+ , Settings               │10:30                                                                                               Focus cap                                                                
+                          │10:45                                                                                                 @acme 2h25m / 6h                                                       
+ WORKSPACES               │11:00 ▇▇ 11:00-11:30 1:1 with lead                                                                                                                                           
+──────────────────────────│11:15 ▇▇                                                                                                                                                                     
+ ◉ All                    │11:30                                                                                                                                                                        
+ ● Acme                   │11:45                                                                                                                                                                        
+                          │12:00 ▒▒ 12:00-13:30 Write Q1 roadmap draft 1h30m medium                                                                                                                     
+                          │12:15 ▒▒                                                                                                                                                                     
+                          │12:30 ▒▒                                                                                                                                                                     
+                          │12:45 ▒▒                                                                                                                                                                     
+                          │13:00 ▒▒                                                                                                                                                                     
+                          │13:15 ▒▒                                                                                                                                                                     
+                          │13:30                                                                                                                                                                        
+                          │13:45                                                                                                                                                                        
+                          │14:00 ▇▇ 14:00-15:00 Architecture sync                                                                                                                                       
+                          │14:15 ▇▇                                                                                                                                                                     
+                          │14:30 ▇▇                                                                                                                                                                     
+                          │14:45 ▇▇                                                                                                                                                                     
+                          │15:00                                                                                                                                                                        
+                          │15:15                                                                                                                                                                        
+                          │15:30 ▒▒ 15:30-16:00 Triage Sentry alerts ~30m? low                                                                                                                          
+                          │15:45 ▒▒                                                                                                                                                                     
+                          │16:00                                                                                                                                                                        
+                          │16:15                                                                                                                                                                        
+                          │16:30                                                                                                                                                                        
+                          │16:45                                                                                                                                                                        
+                          │17:00                                                                                                                                                                        
+                          │17:15                                                                                                                                                                        
+                          │17:30                                                                                                                                                                        
+                          │17:45                                                                                                                                                                        
+                          │18:00                                                                                                                                                                        
+                          │18:15                                                                                                                                                                        
+                          │18:30                                                                                                                                                                        
+                          │18:45                                                                                                                                                                        
+                          │19:00                                                                                                                                                                        
+                          │19:15                                                                                                                                                                        
+                          │19:30                                                                                                                                                                        
+                          │19:45                                                                                                                                                                        
+                          │20:00                                                                                                                                                                        
+                          │20:15                                                                                                                                                                        
+                          │20:30                                                                                                                                                                        
+                          │20:45                                                                                                                                                                        
+                          │21:00                                                                                                                                                                        
+                          │21:15                                                                                                                                                                        
+                          │21:30                                                                                                                                                                        
+                          │21:45                                                                                                                                      ╭───────────────────────────────╮ 
+                          │22:00                                                                                                                                      │Rejected #1 Fix webhook retry  │ 
+                          │22:15                                                                                                                                      ╰───────────────────────────────╯ 
+                          │ PROPOSAL  Day · 3 blocks · 2h25m  j/k select · enter accept · x reject · w week · r AI · esc cancel                                                                         
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │5 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10182 fg #dce0e8 bg #1a1d26 -
+  460 fg #dce0e8 bg #111318 -
+  406 fg #363c4a bg #111318 -
+  344 fg #808898 bg #1a1d26 -
+  107 fg #7aa2f7 bg #1a1d26 bold+italic
+   99 fg #74b2e8 bg #1a1d26 -
+   94 fg #7aa2f7 bg #1a1d26 -
+   73 fg #7aa2f7 bg #1a1d26 bold
+   63 fg #808898 bg #111318 -
+   52 fg #111318 bg #7aa2f7 bold
+   52 fg #363c4a bg #1a1d26 -
+   34 fg #808898 bg #1a1d26 bold
+   14 fg #7aa2f7 bg #111318 bold
+   11 fg #dce0e8 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    2 fg #ecb866 bg #1a1d26 -
+-- style runs (row, columns, style) hash 6fa2327ffd749a15 --

@@ -1,10 +1,10 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Home   News   LAYOUT EDITOR                                             
+ 1 ⌂ │ ▸Home   News   LAYOUT EDITOR                                             
  2 ☀ │╭ Daily Brief ──────────────────────────────────╮╭ Agenda ───────────────╮
  3 ◇ ││brief · col 0 row 0                            ││agenda · col 8 row 0   │
  4 ☑ ││8 x 4                                          ││4 x 8                  │
@@ -22,7 +22,19 @@ expression: "render(&m, w, h)"
      │┆     ┆     ┆      ┆     ┆     ┆     ┆     ┆     ┆      ┆     ┆     ┆     
      │┆     ┆     ┆      ┆     ┆     ┆     ┆     ┆     ┆      ┆     ┆     ┆     
      │┆     ┆     ┆      ┆     ┆     ┆     ┆     ┆     ┆      ┆     ┆     ┆     
-     │ EDIT  hjkl move  HJKL resize  tab select  a add  # remove  esc save & exi
+     │ EDIT  hjkl move  HJKL size  tab next  a add  # del  esc save             
      │ Cannot move: another widget is in the way                                
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  585 fg #181c24 bg #f8f9fb -
+  488 fg #646e80 bg #f8f9fb -
+  458 fg #c4cad6 bg #f8f9fb -
+  126 fg #181c24 bg #eceff4 -
+  102 fg #2563eb bg #f8f9fb bold
+   83 fg #646e80 bg #eceff4 -
+   42 fg #b46e0c bg #eceff4 -
+   29 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -
+    2 fg #2563eb bg #eceff4 bold
+-- style runs (row, columns, style) hash 607a47de1fd565a8 --

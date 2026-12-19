@@ -512,3 +512,56 @@ fn overdue_smart_list_honours_date_only_dues_until_local_midnight() {
         "overdue date-only due renders red after local midnight"
     );
 }
+
+/// P-15: triage `m` with an unknown `+project` refuses with a warning; the project is kept.
+#[test]
+fn p15_move_with_unknown_project_refuses_and_keeps_project() {
+    let (_dir, path, mut model, db) = boot();
+    send(&mut model, &db, key('A'));
+    type_str(&mut model, &db, "Has a project +alpha");
+    send(&mut model, &db, code(KeyCode::Enter));
+    if !matches!(model.overlay, Overlay::None) {
+        // Unknown-entity prompt: create `+alpha`.
+        send(&mut model, &db, key('y'));
+    }
+    assert!(
+        matches!(model.overlay, Overlay::None),
+        "{:?}",
+        model.overlay
+    );
+    let project_of = |title: &str| {
+        let store = Store::open(&path).unwrap();
+        TasksRepo::list(store.connection(), &TaskFilter::default())
+            .unwrap()
+            .into_iter()
+            .find(|t| t.title == title)
+            .and_then(|t| t.project_id)
+    };
+    let before = project_of("Has a project");
+    assert!(before.is_some(), "fixture task has a project");
+
+    send(&mut model, &db, key('3'));
+    send(&mut model, &db, key('T'));
+    assert!(model.triage_active());
+    send(&mut model, &db, key('m'));
+    let Overlay::InlinePrompt(prompt) = &mut model.overlay else {
+        panic!("expected the move prompt, got {:?}", model.overlay);
+    };
+    prompt.input = "@personal +ops".to_owned();
+    let cmds = send(&mut model, &db, code(KeyCode::Enter));
+    assert!(
+        !cmds
+            .iter()
+            .any(|c| matches!(c, EffectCmd::Db(DbRequest::UpdateTasks { .. }))),
+        "{cmds:?}"
+    );
+    assert!(
+        model
+            .toasts
+            .iter()
+            .any(|t| t.message.contains("Unknown project") && t.message.contains("ops")),
+        "{:?}",
+        model.toasts
+    );
+    assert_eq!(project_of("Has a project"), before, "project kept");
+}

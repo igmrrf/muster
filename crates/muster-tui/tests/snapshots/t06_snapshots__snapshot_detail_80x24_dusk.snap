@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t06_snapshots.rs
-expression: "render_buf(&m, 80, 24)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
 ---
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -12,7 +12,7 @@ expression: "render_buf(&m, 80, 24)"
  6 │Workspace: @acme                                                        │   
  7 │Project:   +Payments API                                                │   
  , │Category:  ^Technical                                                   │   
-   │Due:       2026-12-15T11:12:00Z (in 2h)                                 │   
+   │Due:       Tue 15 Dec 2026 (in 2h)                                      │   
    │Scheduled: -                                                            │   
    │Estimate:  ~45m                                                         │   
    │Tags:      #backend #review                                             │   
@@ -26,3 +26,17 @@ expression: "render_buf(&m, 80, 24)"
    ╰────────────────────────────────────────────────────────────────────────╯   
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1136 fg #dce0e8 bg #111318 -
+  186 fg #7aa2f7 bg #1a1d26 bold
+  152 fg #363c4a bg #111318 -
+  109 fg #dce0e8 bg #1a1d26 -
+  106 fg #808898 bg #111318 -
+  104 fg #74b2e8 bg #111318 -
+   44 fg #7aa2f7 bg #111318 bold
+   28 fg #808898 bg #111318 bold
+   26 fg #dce0e8 bg #1a1d26 bold
+   21 fg #808898 bg #1a1d26 -
+    5 fg #363c4a bg #1a1d26 -
+    3 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash 423366278cb4f2ee --

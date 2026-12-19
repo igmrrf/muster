@@ -1,12 +1,12 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, 200, 60)"
+expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
 ---
 ╭ Muster · Mon 15 Dec 09:12 · ◉ All · ⟳ 2m ago ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ 1 Home   2 Today   3 Inbox(2)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  All   · [ ] pages  tab focus  enter open  e edit                                                                                                                                                      
-╭ Daily Brief ───────────────────────────────────────────────────╮ ╭ Agenda ───────────────────────────────────────────────────────╮ ╭ Next up ────────────────────────────────────────────────────────╮
+ ▸All   · [ ] pages  tab focus  enter open  e edit                                                                                                                                                      
+╭ ▸ Daily Brief ─────────────────────────────────────────────────╮ ╭ Agenda ───────────────────────────────────────────────────────╮ ╭ Next up ────────────────────────────────────────────────────────╮
 │ Good morning · Monday 15 December                              │ │ Next: Standup in 18m                                          │ │ ◐ Ship webhook retry backoff  @acme                             │
 │ Meetings   2 today, next 09:30 Standup                         │ │   09:30 ● Standup                                             │ │ ◎ Review Q1 roadmap  @acme                                      │
 │ Overdue    1  1 due today                                      │ │   13:00 ▪ Plan sprint                                         │ │ ○ Renew passport  @personal                                     │
@@ -22,7 +22,7 @@ expression: "render(&m, 200, 60)"
                                                                                                                                                                                                         
 ╭ Inbox (2) ───────────────────╮ ╭ Focus ────────────────────────╮ ╭ Capacity ─────────────────────────────────────────────────────╮ ╭ Countdown ──────────────────────────────────────────────────────╮
 │ 2 untriaged  enter: triage   │ │ No focus session running.     │ │ Today      3h30m planned / 10h45m free                        │ │ Launch: 4 days                                                  │
-│ ◇ Idea: weekly digest        │ │ enter: focus on Ship webhook r│ │ █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░                      │ │ Vacation: 46 days                                               │
+│ ◇ Idea: weekly digest        │ │ enter: focus on Ship webhook …│ │ █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░                      │ │ Vacation: 46 days                                               │
 │ ◇ Call the plumber           │ │ Today      2h focused         │ │ Week       3h30m planned / 74h45m free                        │ │                                                                 │
 │                              │ │                               │ │ █                                                             │ │                                                                 │
 │                              │ │                               │ │ █                                                             │ │                                                                 │
@@ -61,4 +61,21 @@ expression: "render(&m, 200, 60)"
 │                                                                                                 │ │                                                                                                  │
 │                                                                                                 │ │                                                                                                  │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-6 open · 2 inbox                                                                                                                                                         @ ctx ctrl-k cmd ? help q quit
+6 open · 2 inbox                                                                                                                                                         @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 8103 fg #dce0e8 bg #111318 -
+ 2289 fg #363c4a bg #111318 -
+  670 fg #7aa2f7 bg #111318 bold
+  522 fg #808898 bg #111318 -
+  152 fg #dce0e8 bg #1a1d26 -
+   73 fg #74b2e8 bg #111318 -
+   54 fg #8ac492 bg #111318 -
+   54 fg #ecb866 bg #111318 -
+   32 fg #808898 bg #1a1d26 -
+   14 fg #eb6f80 bg #111318 -
+   13 fg #111318 bg #7aa2f7 bold
+   10 fg #7aa2f7 bg #1a1d26 bold
+    7 fg #808898 bg #111318 crossed-out
+    6 fg green bg #111318 -
+    1 fg #ecb866 bg #111318 bold
+-- style runs (row, columns, style) hash b084d7a7cc0343bf --

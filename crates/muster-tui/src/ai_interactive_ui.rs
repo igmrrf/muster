@@ -735,6 +735,7 @@ impl Model {
             previewed: false,
             cancel: CancelToken::new(),
             summary: None,
+            preview_max_scroll: std::cell::Cell::new(u16::MAX),
         };
         let cmds = self.ai_advance(&mut dialog);
         self.ai.dialog = Some(dialog);
@@ -1172,6 +1173,7 @@ impl Model {
                 if let Some(state) = self.planner.proposal.as_mut() {
                     state.proposal = revised.proposal;
                     state.selected = 0;
+                    state.ai_rerolled = true;
                 }
                 let why = if revised.rationale.is_empty() {
                     String::new()

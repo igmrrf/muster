@@ -12,13 +12,12 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use muster_core::timeblock::{
-    EVENT_BUFFER_MIN, all_day_covers, local_date, local_minute_of_day, merge_intervals,
-    pad_interval, total_minutes,
+    all_day_covers, local_date, local_minute_of_day, merge_intervals, pad_interval, total_minutes,
 };
 use muster_core::{
     Capacity, Event, EventId, EventStatus, EventTransparency, Interval, LaneSlot, Task, TaskId,
-    TaskStatus, TimeEntry, WorkspaceId, day_bounds, layout_overlap_columns, next_free_slot,
-    subtract_busy, work_windows_for_day,
+    TaskStatus, TimeEntry, WorkspaceId, day_bounds, layout_overlap_columns, subtract_busy,
+    work_windows_for_day,
 };
 use ratatui::layout::Rect;
 
@@ -36,6 +35,10 @@ pub const TIME_ENTRY_LOOKBACK_DAYS: i64 = 400;
 /// Events are loaded into the snapshot for this many days either side of now (P-10). It
 /// covers the Google sync window (−30 to +180 days) and the Year view with room to spare.
 pub const EVENT_WINDOW_DAYS: i64 = 400;
+
+/// Days loaded either side of a viewed range that lies outside the window around now (t28a
+/// R1-5). Navigating within the margin needs no reload.
+pub const EVENT_VIEW_MARGIN_DAYS: i64 = 120;
 
 /// Calendar slice of the store snapshot.
 #[derive(Debug, Clone, Default)]
@@ -206,6 +209,8 @@ pub struct HitMap {
     pub blocks: Vec<(Rect, BlockRef)>,
     pub cells: Vec<(Rect, Date)>,
     pub list_rows: Vec<(Rect, usize)>,
+    /// Bottom mode bar (Proposal mode) that toasts must not cover (P-46).
+    pub mode_bar: Option<Rect>,
 }
 
 impl HitMap {
@@ -214,6 +219,7 @@ impl HitMap {
         self.blocks.clear();
         self.cells.clear();
         self.list_rows.clear();
+        self.mode_bar = None;
     }
 }
 
@@ -251,6 +257,9 @@ pub struct CalendarUi {
     /// Pending `a` block awaiting its title prompt.
     pub pending_new: Option<(Interval, Date)>,
     pub hit: RefCell<HitMap>,
+    /// Extra event range requested from the DB worker for a viewed period outside the window
+    /// around now (`[from, to)` local dates; t28a R1-5).
+    pub event_view: Option<(Date, Date)>,
 }
 
 impl Default for CalendarUi {
@@ -270,6 +279,7 @@ impl Default for CalendarUi {
             drag_columns: Vec::new(),
             pending_new: None,
             hit: RefCell::new(HitMap::default()),
+            event_view: None,
         }
     }
 }
@@ -757,29 +767,6 @@ impl Model {
             meetings,
             focus_min,
         }
-    }
-
-    /// Earliest free slot on `date` for `task` (§6.6 `S`): its workspace's work hours minus
-    /// padded `blocks_planner` events and other time blocks, never before `now` today.
-    #[must_use]
-    pub fn next_free_slot_for(&self, task: &Task, date: Date) -> Option<Interval> {
-        let ws = self.workspaces.iter().find(|w| w.id == task.workspace_id)?;
-        let hours = ws
-            .resolve_settings_in(&self.workspaces)
-            .map(|s| s.work_hours)
-            .unwrap_or_else(|_| ws.kind.default_work_hours());
-        let windows = work_windows_for_day(&hours, date, &self.calendar.tz);
-        let mut busy = self.busy_event_intervals(date, EVENT_BUFFER_MIN);
-        busy.extend(
-            self.tasks
-                .iter()
-                .filter(|t| t.id != task.id && t.status.is_open() && Self::task_has_block(t))
-                .filter_map(Self::task_block_interval),
-        );
-        let free = subtract_busy(&windows, &busy);
-        let duration = i64::from(task.estimate_min.unwrap_or(30).max(5));
-        let not_before = (date == self.cal_today()).then(|| self.now_timestamp());
-        next_free_slot(&free, duration, not_before)
     }
 
     /// Open tasks with only a due date (no time block) due on `date` — Week header flags.

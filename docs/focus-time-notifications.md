@@ -156,5 +156,13 @@ long_break_every = 4
 extend_min = 5
 ```
 
+**Stray terminal output.** On macOS, posting a desktop notification can make the system print a
+line such as `muster[1234] ApplePersistence=NO` to standard error. While the TUI shows its
+screen, Muster sends standard error to `$XDG_STATE_HOME/muster/logs/tui-stderr.log`, so such
+lines never land on the screen. Standard error goes back to the terminal when the TUI exits,
+suspends (`ctrl-z`), opens `$EDITOR`, or panics, so error messages stay visible.
+
 Automated tests use a recording mock notifier and a fake clock. They never post real
-notifications or run `shortcuts`.
+notifications or run `shortcuts`. Development builds (`--features dev-fixtures`) also accept
+`MUSTER_NOTIFIER=stderr`, a fake backend that posts nothing and writes one such line to
+standard error per notification.

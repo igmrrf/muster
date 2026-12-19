@@ -1,0 +1,42 @@
+---
+source: crates/muster-tui/tests/t08_snapshots.rs
+expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Tasks (3)                                                                
+ 2 ☀ │▍ ○ Pay rent ↺  2026-12-31                                                
+ 3 ╭ Quick-Add ─────────────────────────────────────────────────────────────╮   
+ 4 │+ Renew passport @personal defer:2026-12-21 due:2027-01-08_             │   
+ 5 │────────────────────────────────────────────────────────────────────────│   
+ 6 │Title: Renew passport                                                   │   
+ 7 │[@personal] [due:2027-01-08] [defer:2026-12-21]                         │   
+ , │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │enter save  S-enter +detail  C-enter +next  tab complete  esc close     │   
+   ╰────────────────────────────────────────────────────────────────────────╯   
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1104 fg #181c24 bg #eceff4 -
+  214 fg #2563eb bg #eceff4 bold
+  157 fg #c4cad6 bg #f8f9fb -
+  143 fg #181c24 bg #f8f9fb -
+   91 fg #646e80 bg #eceff4 -
+   77 fg #c4cad6 bg #eceff4 -
+   63 fg #646e80 bg #f8f9fb -
+   31 fg #b46e0c bg #eceff4 -
+   14 fg #1d70b8 bg #eceff4 -
+   14 fg #2563eb bg #f8f9fb bold
+    8 fg #181c24 bg #eceff4 bold
+    4 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash 9f635c70e46df8db --

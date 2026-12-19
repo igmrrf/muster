@@ -1,14 +1,13 @@
 ---
 source: crates/muster-tui/tests/t22_ai_snapshots.rs
-assertion_line: 311
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout   Sync   AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync  ▸AI    h/l switch          
  3 ◇ │                                                                          
- 4 ☑ │Provider auto → loading…                                                  
+ 4 ☑ │ Provider auto → loading…                                                 
  5╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────╮  
  6│⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)               │  
  7│First AI request                                                          │  
@@ -27,3 +26,15 @@ expression: out
      │ t test request  + / - budget 1M  p always preview  r refresh             
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  613 fg #dce0e8 bg #111318 -
+  536 fg #dce0e8 bg #1a1d26 -
+  238 fg #808898 bg #1a1d26 -
+  208 fg #7aa2f7 bg #1a1d26 bold
+  161 fg #363c4a bg #111318 -
+   72 fg #808898 bg #111318 -
+   59 fg #ecb866 bg #1a1d26 bold
+   22 fg #7aa2f7 bg #111318 bold
+    6 fg #111318 bg #7aa2f7 bold
+    5 fg #363c4a bg #1a1d26 -
+-- style runs (row, columns, style) hash b2561dca98d4bb42 --

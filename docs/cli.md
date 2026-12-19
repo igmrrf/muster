@@ -20,8 +20,14 @@ in `docs/completions/` are regenerated with `cargo xtask man && cargo xtask comp
 | `muster init --defaults`, or `muster init` without a TTY | Headless: writes missing files, prints a summary and copy-paste alias directives, exits `0`. |
 
 `muster init` never drops or overwrites `muster.db` and only creates missing files. `--force` first
-copies each existing `config.toml` / `feeds.toml` / `home.toml` to `*.bak`, then rewrites it.
-`--no-shell` skips all shell setup.
+copies each existing `config.toml` / `feeds.toml` / `home.toml` to `*.bak`, then rewrites it. The
+summary lists those files as `rewrote` (`rewritten` in `--json`), and new files as `created`. A
+forced `config.toml` keeps every `[workspaces.<slug>]` table of the old file: keys that the setup
+choices do not set, such as `parent`, `work_hours` and `ai_provider`, survive with their comments,
+and so do tables for child workspaces. A headless `--force` (`--defaults`, or no TTY) chooses
+nothing, so it also keeps the values already set for keys it would seed, such as a hand-set
+`ai = false` and its comment; defaults only fill keys and tables the old file lacks. In the wizard,
+the values you choose replace the old ones. `--no-shell` skips all shell setup.
 
 In the wizard, `Esc` on any step saves safe defaults plus the choices made so far. It never touches
 your shell rc or `launchd`. The daemon checkbox only records your opt-in; nothing is installed until
@@ -55,9 +61,8 @@ existing one:
   `function mr`). They also read common sourced files without running your shell: `.zshenv` and
   `.zsh_aliases` (zsh), `~/.bash_aliases` and `~/.bash_profile` (bash), `~/.aliases`, and fish's
   `functions/mr.fish` and `conf.d/*.fish`. Definitions in other sourced files are not detected.
-  Some uncommon forms are also missed: `alias -g mr=…` (an option before the name), several
-  aliases on one `alias` line, and a definition after another command on the same line
-  (`true; mr() { … }`). If you use one of these, leave the wizard's alias toggle off or run `muster init --no-shell`.
+  Options before the name (`alias -g mr=…`), several aliases on one `alias` line, and a
+  definition after another command on the same line (`true; mr() { … }`) are detected.
 - If `mr` is free, the wizard shows the exact lines and adds them only after you explicitly toggle
   the confirmation. The lines go in a marked block, written once:
 
@@ -77,7 +82,7 @@ existing one:
 | Command | Purpose |
 |---------|---------|
 | `muster` | Launch the TUI (first-run wizard when nothing is set up). |
-| `muster add "<text>" [--create] [--preview] [--ai]` | Capture a task with quick-add syntax and print `Added #<id> <title>`. If `+project`, `@workspace` or `^category` is unknown, it fails with exit `1` and suggests the closest match, unless you pass `--create`. Unknown `#tags` are created automatically. `--preview` shows the parsed fields without saving. `--ai [--provider ID] [--model ID]` parses natural language with AI (feature `parse`; see `docs/ai.md`): the reply is rewritten as quick-add syntax, printed (`Parsed with AI (...)`) and saved through the same path, so `--create` rules still apply; `--json` adds an `ai` object (`provider`, `model`, `quick_add`, `pill`). A target `@workspace` with `ai = false`, pinned to another provider, or not yet created exits `1` before anything is sent; a reply naming a workspace or project that was not offered to the model is ignored (the task stays in the checked target); so does a missing consent (confirm it once in the TUI). `--ai --preview` prints the exact redacted request and sends nothing. |
+| `muster add "<text>" [--create] [--preview] [--ai]` | Capture a task with quick-add syntax and print `Added #<id> <title>`. If `+project`, `@workspace` or `^category` is unknown, it fails with exit `1` and suggests the closest match, unless you pass `--create`. Unknown `#tags` are created automatically. Quick-add parser warnings (a repeated token, an `every:` phrase that did not parse, an unknown `dep:` task, a time block moved out of a DST gap) are printed as `warning:` lines after `Added …`, and as a `warnings` array in `--json`; the task is still saved. `--preview` shows the parsed fields without saving. `--ai [--provider ID] [--model ID]` parses natural language with AI (feature `parse`; see `docs/ai.md`): the reply is rewritten as quick-add syntax, printed (`Parsed with AI (...)`) and saved through the same path, so `--create` rules still apply; `--json` adds an `ai` object (`provider`, `model`, `quick_add`, `pill`). A target `@workspace` with `ai = false`, pinned to another provider, or not yet created exits `1` before anything is sent; a reply naming a workspace or project that was not offered to the model is ignored (the task stays in the checked target); so does a missing consent (confirm it once in the TUI). `--ai --preview` prints the exact redacted request and sends nothing. |
 | `muster ls [query]` | List tasks by urgency. Uses the §6.5 query language (see `docs/queries.md`). Without a `status:` term, only open tasks are listed. |
 | `muster today` | One status-bar line, e.g. `Today Thu 17 Dec: 1 overdue · 2 due · 1 event · next #4 Write spec !3 (due today)`. `--json` returns the full buckets (`overdue`, `due_today`, `scheduled`, `events`, `next`). |
 | `muster next` | One line for the highest-urgency actionable task (open, not waiting / someday / deferred / blocked), or `No next task`. |

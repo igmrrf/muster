@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t09_today_calendar.rs
-expression: "render(& m, 80, 24)"
+expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
 ---
  M   │ Today                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +26,20 @@ expression: "render(& m, 80, 24)"
      │ Cap 3h15m/9h45m · 5 mtg · 1h20m focus                                    
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1100 fg #181c24 bg #eceff4 -
+  237 fg #181c24 bg #f8f9fb -
+  172 fg #c4cad6 bg #f8f9fb -
+  105 fg #646e80 bg #eceff4 -
+   63 fg #646e80 bg #f8f9fb -
+   53 fg #646e80 bg #eceff4 bold
+   45 fg #f8f9fb bg #2563eb bold
+   33 fg #2563eb bg #eceff4 bold
+   29 fg #38bdf8 bg #eceff4 -
+   28 fg #cc2936 bg #eceff4 bold
+   21 fg #b46e0c bg #eceff4 -
+   14 fg #2563eb bg #f8f9fb bold
+   11 fg #22863a bg #eceff4 -
+    5 fg #c4cad6 bg #eceff4 -
+    4 fg #cc2936 bg #eceff4 -
+-- style runs (row, columns, style) hash b8ae4981cfabaa67 --

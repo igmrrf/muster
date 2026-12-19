@@ -1,10 +1,10 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │  Home   News   LAYOUT EDITOR                                                                                                                                                
+ 1 Home                   │ ▸Home   News   LAYOUT EDITOR                                                                                                                                                
  2 Today                  │╭ Daily Brief ────────────────────────────────────────────────────────────────────────────────────────────────────╮╭ Agenda ────────────────────────────────────────────────╮
  3 Inbox (2)              ││brief · col 0 row 0                                                                                              ││agenda · col 8 row 0                                    │
  4 Tasks                  ││8 x 4                                                                                                            ││4 x 8                                                   │
@@ -62,3 +62,19 @@ expression: "render(&m, w, h)"
                           │ Cannot move: another widget is in the way                                                                                                                                   
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │6 open · 2 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 6762 fg #181c24 bg #f8f9fb -
+ 1948 fg #646e80 bg #f8f9fb -
+ 1610 fg #181c24 bg #eceff4 -
+ 1190 fg #c4cad6 bg #f8f9fb -
+  248 fg #2563eb bg #f8f9fb bold
+   88 fg #646e80 bg #eceff4 -
+   52 fg #c4cad6 bg #eceff4 -
+   42 fg #b46e0c bg #eceff4 -
+   25 fg #f8f9fb bg #2563eb bold
+   11 fg #646e80 bg #eceff4 bold
+   10 fg #181c24 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    4 fg #2563eb bg #eceff4 -
+    3 fg #2563eb bg #eceff4 bold
+-- style runs (row, columns, style) hash 338c5c6e1972a767 --

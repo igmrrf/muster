@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t21_planner.rs
-expression: "render(& m, 120, 40)"
+expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
  Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +42,20 @@ expression: "render(& m, 120, 40)"
                       │ PROPOSAL  Week · 5 blocks · 7h10m  enter accept · x reject · w day · esc                        
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │5 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3575 fg #181c24 bg #eceff4 -
+  234 fg #c4cad6 bg #f8f9fb -
+  203 fg #181c24 bg #f8f9fb -
+  198 fg #181c24 bg #f8f9fb bold
+  173 fg #2563eb bg #eceff4 bold+italic
+  118 fg #2563eb bg #eceff4 bold
+   66 fg #646e80 bg #eceff4 -
+   63 fg #646e80 bg #f8f9fb -
+   53 fg #f8f9fb bg #2563eb bold
+   44 fg #c4cad6 bg #eceff4 -
+   25 fg #646e80 bg #eceff4 bold
+   21 fg #22863a bg #eceff4 -
+   14 fg #2563eb bg #f8f9fb bold
+   11 fg #181c24 bg #eceff4 bold
+    2 fg #2563eb bg #eceff4 -
+-- style runs (row, columns, style) hash 7bb5f1ffc7c15109 --

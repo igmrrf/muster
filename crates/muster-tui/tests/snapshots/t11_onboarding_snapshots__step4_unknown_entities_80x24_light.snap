@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-expression: "step4_unknown_entities(\"light\", 80, 24)"
+expression: "muster_tui::snapshot::styled(step4_unknown_entities(\"light\", 80, 24))"
 ---
  Muster setup  Step 4/4 · ✓ - ✓ - ✓ - ● First task                              
                                                                                 
@@ -25,4 +25,16 @@ expression: "step4_unknown_entities(\"light\", 80, 24)"
                                                                                 
                                                                                 
                                                                                 
- enter create & open Home  tab skip task  shift-tab back  esc skip setup
+ enter create & open Home  tab skip task  shift-tab back  esc skip setup        
+-- styles (cells) --
+ 1376 fg #181c24 bg #f8f9fb -
+  195 fg #646e80 bg #f8f9fb -
+  132 fg #b46e0c bg #f8f9fb -
+   72 fg #646e80 bg #eceff4 -
+   45 fg #2563eb bg #f8f9fb bold
+   39 fg #181c24 bg #eceff4 -
+   32 fg #2563eb bg #eceff4 bold
+   14 fg #f8f9fb bg #2563eb bold
+   12 fg #1d70b8 bg #f8f9fb -
+    3 fg #22863a bg #eceff4 -
+-- style runs (row, columns, style) hash 1ea717e98236b2ec --

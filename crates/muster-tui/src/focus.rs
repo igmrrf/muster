@@ -439,7 +439,10 @@ impl Model {
         })];
         if kind == FocusKind::Work {
             self.time.focus_start_pending = true;
-            cmds.extend(self.dnd(true));
+            // Switching tasks mid-session (P-32): DND is already on, so do not run "on" again.
+            if !self.time.dnd_engaged {
+                cmds.extend(self.dnd(true));
+            }
         }
         cmds
     }

@@ -1,11 +1,11 @@
 ---
 source: crates/muster-tui/tests/t20_jira_widget.rs
-expression: "render(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Work   · [ ] pages  tab focus  enter open  e edit                       
- 2 ☀ │ Jira ────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ ▸Work   · [ ] pages  tab focus  enter open  e edit                       
+ 2 ☀ │ ▸ Jira ──────────────────────────────────────────────────────────────────
  3 ◇ │ Sprint 42 ██████████▓▓▓▓░░░░░░ 5/10 done                                 
  4 ☑ │ ends 2025-12-19                                                          
  5 ▦ │ ENG-142 In Progress    Fix login redirect loop on expired sessions       
@@ -26,3 +26,16 @@ expression: "render(&m, w, h)"
      │ Jira (other) no Jira data yet (muster auth jira, then muster sync)       
      │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  931 fg #181c24 bg #eceff4 -
+  247 fg #181c24 bg #f8f9fb -
+  246 fg #c4cad6 bg #f8f9fb -
+  160 fg #2563eb bg #eceff4 bold
+  160 fg #646e80 bg #f8f9fb -
+  124 fg #646e80 bg #eceff4 -
+   14 fg #646e80 bg #f8f9fb bold
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #22863a bg #eceff4 -
+   10 fg #f8f9fb bg #2563eb bold
+    5 fg #c4cad6 bg #eceff4 -
+-- style runs (row, columns, style) hash 8f61d5de845f002b --

@@ -130,9 +130,10 @@ fn take_key_comment(doc: &mut DocumentMut, key: &str) -> Option<String> {
     prefix.filter(|p| !p.trim().is_empty())
 }
 
-/// Put `comment` (lines ending in `\n`) above the `[[...]]` header of `table`, after a blank line.
+/// Put `comment` (lines ending in `\n`) above the `[[...]]` header of `table`. The comment keeps
+/// its own leading blank lines (none for a comment right under the previous key), so removing
+/// every table later restores the original layout byte for byte (P-27).
 fn attach_comment(table: &mut Table, comment: String) {
-    let comment = comment.trim_start_matches(['\n', '\r']);
     let existing = table
         .decor()
         .prefix()
@@ -140,9 +141,7 @@ fn attach_comment(table: &mut Table, comment: String) {
         .unwrap_or_default()
         .trim_start_matches(['\n', '\r'])
         .to_owned();
-    table
-        .decor_mut()
-        .set_prefix(format!("\n{comment}{existing}"));
+    table.decor_mut().set_prefix(format!("{comment}{existing}"));
 }
 
 /// Clear the decor prefix of `table` and return it, when it holds a comment.
@@ -203,9 +202,7 @@ pub(crate) fn remove_tables(
     if let Some(mut k) = doc.key_mut(key) {
         // The conversion to `[[key]]` cleared the key's decor; restore `key = []` spacing.
         let decor = k.leaf_decor_mut();
-        decor.set_prefix(carried.map_or_else(String::new, |c| {
-            format!("\n{}", c.trim_start_matches(['\n', '\r']))
-        }));
+        decor.set_prefix(carried.unwrap_or_default());
         decor.set_suffix(" ");
     }
     Ok(())
@@ -662,6 +659,12 @@ mod tests {
             assert_eq!(again, next, "{step}: second export not idempotent");
             if want.is_empty() {
                 assert!(next.contains("mute = []"), "{step}:\n{next}");
+                // P-27: removing every rule restores a `mute = []` file byte for byte when
+                // `mute` is the last plain key (as in the seeded feeds.toml); otherwise the
+                // array of tables keeps its new place after the plain keys.
+                if existing.contains("mute = []\n\n[") {
+                    assert_eq!(next, existing, "{step}: not restored byte for byte");
+                }
             }
             text = next;
         }
@@ -677,6 +680,22 @@ mod tests {
             &["# my mute rules", "# keep this block", "# trailing note"],
             &[],
         );
+    }
+
+    /// P-27: the seeded layout (comment right under the previous key, `mute = []` last before
+    /// the tables) is restored byte for byte.
+    #[test]
+    fn p27_seed_layout_is_restored_byte_for_byte() {
+        let existing = "interests = [\"ai\"]\n# Mute rules, e.g.:\n# [[mute]]\nmute = []\n\n[refresh]\nrss_minutes = 60\n";
+        mute_lifecycle(existing, &["# Mute rules, e.g.:", "# [[mute]]"], &[]);
+    }
+
+    /// P-27: the same lifecycle with a blank line above the comment keeps exactly that one.
+    #[test]
+    fn p27_blank_line_above_mute_comment_is_kept_not_doubled() {
+        let existing =
+            "interests = [\"ai\"]\n\n# my mute rules\nmute = []\n\n[refresh]\nrss_minutes = 60\n";
+        mute_lifecycle(existing, &["# my mute rules"], &[]);
     }
 
     /// R3-1: a section comment above a hand-written first `[[mute]]` is not lost when that rule

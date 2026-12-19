@@ -63,13 +63,7 @@ fn task_label(model: &Model, entity_id: &str) -> String {
 }
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_owned()
-    } else {
-        let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
-        out.push('…');
-        out
-    }
+    super::fit::ellipsize(s, max)
 }
 
 /// Render the Sync tab body.

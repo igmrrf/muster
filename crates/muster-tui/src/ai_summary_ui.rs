@@ -125,6 +125,9 @@ pub enum SummaryDbOp {
         feeds: Box<FeedsConfig>,
         now: Timestamp,
         regenerate: bool,
+        /// Zone of the summary period; `None` = the system zone (Home, `b`). The review
+        /// wizards pass `calendar.tz`, the zone of their own data (P-116).
+        tz: Option<jiff::tz::TimeZone>,
     },
     /// Read the cached Home rows (brief for today, latest digest).
     LoadCache { now: Timestamp },
@@ -182,7 +185,9 @@ pub fn handle_summary_op(store: &mut Store, op: SummaryDbOp) -> DbResponse {
             feeds,
             now,
             regenerate,
+            tz: period_tz,
         } => {
+            let tz = period_tz.unwrap_or(tz);
             let items = if kind == SummaryKind::Digest {
                 muster_daemon::ai_jobs::digest_items(conn, &feeds, now).unwrap_or_default()
             } else {
@@ -249,6 +254,25 @@ impl Model {
     /// `regenerate`), otherwise a new AI call or the template. The Shutdown / Weekly reviews
     /// call this with [`SummaryKind::Daily`] / [`SummaryKind::Weekly`].
     pub fn summary_open(&mut self, kind: SummaryKind, regenerate: bool) -> Vec<EffectCmd> {
+        self.summary_open_with(kind, regenerate, None)
+    }
+
+    /// [`Model::summary_open`] for a period in `tz` (the review wizards' `calendar.tz`).
+    pub fn summary_open_in(
+        &mut self,
+        kind: SummaryKind,
+        regenerate: bool,
+        tz: jiff::tz::TimeZone,
+    ) -> Vec<EffectCmd> {
+        self.summary_open_with(kind, regenerate, Some(tz))
+    }
+
+    fn summary_open_with(
+        &mut self,
+        kind: SummaryKind,
+        regenerate: bool,
+        tz: Option<jiff::tz::TimeZone>,
+    ) -> Vec<EffectCmd> {
         if self.ai.dialog.is_some() || self.ai_summary.running.is_some() {
             self.push_toast(
                 ToastLevel::Info,
@@ -271,6 +295,7 @@ impl Model {
             feeds: Box::new(self.config.feeds.clone()),
             now: self.now_timestamp(),
             regenerate,
+            tz,
         }))]
     }
 
@@ -584,6 +609,11 @@ impl Model {
             }
             KeyCode::Char('r') if !streaming => {
                 let kind = self.ai_summary.overlay.as_ref().map(|o| o.kind)?;
+                // Regenerating from a review wizard keeps the wizard's zone (P-116).
+                if self.screen == Screen::Review && self.review.wizard.is_some() {
+                    let tz = self.calendar.tz.clone();
+                    return Some(self.summary_open_in(kind, true, tz));
+                }
                 return Some(self.summary_open(kind, true));
             }
             KeyCode::Char('j') | KeyCode::Down => {

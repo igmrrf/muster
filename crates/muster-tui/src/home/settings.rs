@@ -185,14 +185,44 @@ pub fn work_hours_label(hours: Option<&WorkHours>) -> String {
     };
     format!(
         "{} {}-{}",
-        if h.days.len() == 5 {
-            "Mon-Fri"
-        } else {
-            "custom"
-        },
+        days_label(h),
         first.start.strftime("%H:%M"),
         first.end.strftime("%H:%M")
     )
+}
+
+/// Short name of a weekday (`Mon` … `Sun`).
+const fn weekday_name(day: Weekday) -> &'static str {
+    match day {
+        Weekday::Mon => "Mon",
+        Weekday::Tue => "Tue",
+        Weekday::Wed => "Wed",
+        Weekday::Thu => "Thu",
+        Weekday::Fri => "Fri",
+        Weekday::Sat => "Sat",
+        Weekday::Sun => "Sun",
+    }
+}
+
+/// The schedule's days: `Daily` for all 7, a range such as `Mon-Fri` or `Sat-Sun` when they are
+/// consecutive, otherwise a list such as `Mon,Wed,Fri` (t28c R1-4).
+fn days_label(h: &WorkHours) -> String {
+    let days: Vec<Weekday> = h.days.keys().copied().collect();
+    if days.len() == 7 {
+        return "Daily".to_owned();
+    }
+    // `Weekday` orders Mon..Sun, so consecutive days have consecutive positions.
+    let consecutive = days.windows(2).all(|w| w[1] as u8 == w[0] as u8 + 1);
+    match (days.first(), days.last()) {
+        (Some(a), Some(b)) if consecutive && a != b => {
+            format!("{}-{}", weekday_name(*a), weekday_name(*b))
+        }
+        _ => days
+            .iter()
+            .map(|d| weekday_name(*d))
+            .collect::<Vec<_>>()
+            .join(","),
+    }
 }
 
 const fn next_kind(kind: WorkspaceKind) -> WorkspaceKind {
@@ -529,7 +559,13 @@ impl Model {
                     .as_deref()
                     .and_then(|p| std::fs::read_to_string(p).ok())
                     .unwrap_or_default();
-                let parent_exists = |p: &str| self.workspaces.iter().any(|w| w.slug == p);
+                // Only a top-level workspace can be a parent (ADR-0001 allows one level of
+                // nesting), so a table naming a child as parent is a conflict (P-24).
+                let parent_exists = |p: &str| {
+                    self.workspaces
+                        .iter()
+                        .any(|w| w.slug == p && w.parent_id.is_none())
+                };
                 let mut slug = base.clone();
                 let mut n = 2;
                 // A slug is free when no DB workspace has it and any hand-written config table
@@ -874,5 +910,55 @@ mod tests {
         assert!(parse_work_hours("17:00-09:00").is_err());
         assert!(parse_work_hours("nine to five").is_err());
         assert!(parse_work_hours("25:00-26:00").is_err());
+    }
+
+    /// t28c R1-4: a 7-day schedule reads `Daily`, other day sets name their days, never
+    /// `custom`.
+    #[test]
+    fn r1_4_work_hours_label_names_the_days() {
+        let window = TimeWindow {
+            start: Time::constant(18, 30, 0, 0),
+            end: Time::constant(21, 30, 0, 0),
+        };
+        let with = |days: &[Weekday]| WorkHours {
+            days: days
+                .iter()
+                .map(|d| {
+                    (
+                        *d,
+                        DaySchedule {
+                            windows: vec![window],
+                            daily_focus_cap_min: 180,
+                        },
+                    )
+                })
+                .collect(),
+        };
+        use Weekday::{Fri, Mon, Sat, Sun, Thu, Tue, Wed};
+        let all = [Mon, Tue, Wed, Thu, Fri, Sat, Sun];
+        assert_eq!(work_hours_label(Some(&with(&all))), "Daily 18:30-21:30");
+        assert_eq!(
+            work_hours_label(Some(&with(&[Mon, Tue, Wed, Thu, Fri]))),
+            "Mon-Fri 18:30-21:30"
+        );
+        assert_eq!(
+            work_hours_label(Some(&with(&[Tue, Wed, Thu, Fri, Sat]))),
+            "Tue-Sat 18:30-21:30",
+            "five days that are not Mon-Fri"
+        );
+        assert_eq!(
+            work_hours_label(Some(&with(&[Sat, Sun]))),
+            "Sat-Sun 18:30-21:30"
+        );
+        assert_eq!(
+            work_hours_label(Some(&with(&[Mon, Wed, Fri]))),
+            "Mon,Wed,Fri 18:30-21:30"
+        );
+        assert_eq!(work_hours_label(Some(&with(&[Wed]))), "Wed 18:30-21:30");
+        assert_eq!(
+            work_hours_label(Some(&WorkHours::default_personal())),
+            "Daily 18:30-21:30",
+            "the personal kind default"
+        );
     }
 }

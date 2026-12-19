@@ -481,7 +481,7 @@ fn kind_from_name(name: &str) -> Option<WorkspaceKind> {
 }
 
 /// Read the hand-written `[workspaces.<slug>]` table in `text`, if any. `parent_exists` says
-/// whether a parent slug names an existing workspace.
+/// whether a parent slug names an existing workspace that may hold children (top-level only).
 #[must_use]
 pub fn handwritten_table(
     text: &str,

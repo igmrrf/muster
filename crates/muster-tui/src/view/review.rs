@@ -226,7 +226,11 @@ fn render_wizard(frame: &mut Frame<'_>, model: &Model, area: Rect, w: &Wizard) {
             ReviewKind::Weekly => weekly_lines(model, w, body.width),
         }
     };
-    render_scrolled(frame, lines, cursor_line, body);
+    if w.data.is_some() && w.step == w.kind.summary_step().0 {
+        render_clipped(frame, model, lines, body);
+    } else {
+        render_scrolled(frame, lines, cursor_line, body);
+    }
     frame.render_widget(Paragraph::new(hints).wrap(Wrap { trim: false }), chunks[4]);
 }
 
@@ -250,16 +254,88 @@ fn render_scrolled(
     frame.render_widget(para, area);
 }
 
+/// Render pre-wrapped summary `lines` from the top; when they do not fit, the last row says
+/// so instead of silently clipping (P-113): `enter` opens the scrollable overlay.
+fn render_clipped(frame: &mut Frame<'_>, model: &Model, mut lines: Vec<Line<'static>>, area: Rect) {
+    let height = usize::from(area.height);
+    if lines.len() > height && height > 0 {
+        lines.truncate(height - 1);
+        lines.push(muted(
+            model,
+            truncate("… (enter for the full summary)", usize::from(area.width)),
+        ));
+    }
+    frame.render_widget(Paragraph::new(lines), area);
+}
+
+/// Greedy word wrap of `text` to `width` columns; every row keeps the line's leading indent.
+///
+/// Every pass consumes at least one char, so it always terminates (P-113 / R1-1). The indent
+/// is kept only while it leaves at least half the row for text; a wider indent (e.g. an AI
+/// reply line with 80 leading spaces) is dropped. A word longer than the room left is
+/// hard-split. Every row fits in `width` columns, except a single char wider than the whole
+/// row (a wide char at `width` 1), which gets a row of its own. `width` 0 yields no rows.
+fn wrap_text(text: &str, width: usize) -> Vec<String> {
+    let cols = |s: &str| Span::raw(s).width();
+    if width == 0 {
+        return Vec::new();
+    }
+    if cols(text) <= width {
+        return vec![text.to_owned()];
+    }
+    let indent_cols = text.chars().take_while(|c| *c == ' ').count();
+    let indent = if indent_cols * 2 <= width {
+        " ".repeat(indent_cols)
+    } else {
+        String::new()
+    };
+    // At least ceil(width / 2) >= 1 column of room per row.
+    let room = width - indent.len();
+    let mut rows = Vec::new();
+    let mut row = String::new();
+    let mut row_cols = 0;
+    for word in text.split_whitespace() {
+        let word_cols = cols(word);
+        if !row.is_empty() && row_cols + 1 + word_cols <= room {
+            row.push(' ');
+            row.push_str(word);
+            row_cols += 1 + word_cols;
+            continue;
+        }
+        if !row.is_empty() {
+            rows.push(format!("{indent}{row}"));
+            row.clear();
+            row_cols = 0;
+        }
+        // The word starts a fresh row; split it wherever the room runs out. Splits fall between
+        // grapheme clusters, measured as drawn: `⚠️` (VS16) and ZWJ emoji are 2 cells (R2-1).
+        for g in unicode_segmentation::UnicodeSegmentation::graphemes(word, true) {
+            let g_cols = cols(g);
+            if !row.is_empty() && row_cols + g_cols > room {
+                rows.push(format!("{indent}{row}"));
+                row.clear();
+                row_cols = 0;
+            }
+            if row.is_empty() && g_cols > room {
+                // A wide cluster that the indent leaves no room for gets a row without it.
+                rows.push(g.to_owned());
+                continue;
+            }
+            row.push_str(g);
+            row_cols += g_cols;
+        }
+    }
+    if !row.is_empty() {
+        rows.push(format!("{indent}{row}"));
+    }
+    rows
+}
+
 /// Body lines plus the index of the cursor's line.
 type Body = (Vec<Line<'static>>, Option<usize>);
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        return s.to_owned();
-    }
-    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
-    out.push('…');
-    out
+    super::fit::ellipsize(s, max)
 }
 
 fn task_row(
@@ -354,21 +430,28 @@ fn hm(model: &Model, ts: jiff::Timestamp) -> String {
         .to_string()
 }
 
-fn summary_lines(model: &Model, w: &Wizard) -> Body {
+fn summary_lines(model: &Model, w: &Wizard, width: u16) -> Body {
     let mut lines = Vec::new();
     let (_, kind) = w.kind.summary_step();
+    let width = usize::from(width);
     match &w.summary {
         Some(s) => {
-            lines.push(Line::from(Span::styled(
-                s.label.clone(),
-                model.theme.accent_style(),
-            )));
+            // The label takes at most two rows: when the `(why …)` detail does not fit in two,
+            // only the short label is shown (the overlay shows the full reason, P-113).
+            let full = wrap_text(&s.label, width);
+            let label_rows = match s.label.split_once(" (") {
+                Some((short, _)) if full.len() > 2 => vec![truncate(short, width)],
+                _ if full.len() > 2 => vec![truncate(&s.label, width)],
+                _ => full,
+            };
+            for row in label_rows {
+                lines.push(Line::from(Span::styled(row, model.theme.accent_style())));
+            }
             lines.push(Line::from(""));
             for l in s.text.lines() {
-                lines.push(Line::from(Span::styled(
-                    l.to_owned(),
-                    model.theme.base_style(),
-                )));
+                for row in wrap_text(l, width) {
+                    lines.push(Line::from(Span::styled(row, model.theme.base_style())));
+                }
             }
         }
         None => {
@@ -377,14 +460,14 @@ fn summary_lines(model: &Model, w: &Wizard) -> Body {
                 .overlay
                 .as_ref()
                 .is_some_and(|o| o.kind == kind);
-            lines.push(muted(
-                model,
-                if generating {
-                    "Generating the summary…"
-                } else {
-                    "Press enter to generate the summary (AI when configured, else the template)."
-                },
-            ));
+            let hint = if generating {
+                "Generating the summary…"
+            } else {
+                "Press enter to generate the summary (AI when configured, else the template)."
+            };
+            for row in wrap_text(hint, width) {
+                lines.push(muted(model, row));
+            }
         }
     }
     (lines, None)
@@ -524,7 +607,7 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                 }
             }
         }
-        3 => return summary_lines(model, w),
+        3 => return summary_lines(model, w, width),
         _ => {
             lines.push(muted(
                 model,
@@ -759,7 +842,177 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
             lines.extend(bucket_lines(model, "By project", &s.by_project, width));
             lines.extend(bucket_lines(model, "By category", &s.by_category, width));
         }
-        _ => return summary_lines(model, w),
+        _ => return summary_lines(model, w, width),
     }
     (lines, cursor_line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wrap_text;
+    use ratatui::text::Span;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    fn cols(s: &str) -> usize {
+        Span::raw(s).width()
+    }
+
+    /// Runs `wrap_text` on a helper thread so a regression shows up as a failure, not a hang.
+    fn wrap_or_hang(text: &str, width: usize) -> Vec<String> {
+        let (tx, rx) = mpsc::channel();
+        let owned = text.to_owned();
+        std::thread::spawn(move || {
+            let _ = tx.send(wrap_text(&owned, width));
+        });
+        rx.recv_timeout(Duration::from_secs(5))
+            .unwrap_or_else(|_| panic!("wrap_text did not finish: width {width}, text {text:?}"))
+    }
+
+    /// Every row fits, except a lone char wider than the whole row.
+    fn assert_rows_fit(rows: &[String], width: usize, text: &str) {
+        for row in rows {
+            // A lone grapheme cluster (e.g. `⚠️`, a ZWJ emoji) wider than the whole row.
+            let lone_wide =
+                unicode_segmentation::UnicodeSegmentation::graphemes(row.as_str(), true).count()
+                    == 1
+                    && cols(row) > width;
+            assert!(
+                cols(row) <= width || lone_wide,
+                "row {row:?} ({} cols) wider than {width}; text {text:?}",
+                cols(row)
+            );
+        }
+    }
+
+    /// Non-space content is kept, in order (wrapping only moves whitespace).
+    fn assert_content_kept(rows: &[String], text: &str) {
+        let squash = |s: &str| s.split_whitespace().collect::<String>();
+        assert_eq!(squash(&rows.concat()), squash(text), "rows {rows:?}");
+    }
+
+    /// R2-1 (t28b, fixed in batch c): emoji presentation sequences (`⚠️` = U+26A0 U+FE0F, ZWJ
+    /// sequences) are measured as the 2 cells they draw, so a dense run is split to fit.
+    #[test]
+    fn r2_1_vs16_and_zwj_emoji_rows_fit() {
+        for text in ["⚠\u{fe0f}".repeat(60), "👩\u{200d}💻".repeat(40)] {
+            for width in [1, 2, 3, 7, 74, 80] {
+                let rows = wrap_or_hang(&text, width);
+                assert_rows_fit(&rows, width, &text);
+                assert_content_kept(&rows, &text);
+                // Never split inside a cluster (no row starts with the selector or the joiner).
+                assert!(
+                    rows.iter()
+                        .all(|r| !r.starts_with('\u{fe0f}') && !r.starts_with('\u{200d}')),
+                    "{rows:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn r1_1_indent_equal_to_width_terminates_and_fits() {
+        let text = format!("{}word another", " ".repeat(76));
+        let rows = wrap_or_hang(&text, 76);
+        assert_rows_fit(&rows, 76, &text);
+        assert_content_kept(&rows, &text);
+        assert_eq!(
+            rows,
+            vec!["word another".to_owned()],
+            "a too-wide indent is dropped"
+        );
+    }
+
+    #[test]
+    fn r1_1_indent_wider_than_width_terminates_and_fits() {
+        for (indent, width) in [(80, 76), (10, 8), (74, 74), (200, 40), (5, 1)] {
+            let text = format!("{}alpha beta gamma", " ".repeat(indent));
+            let rows = wrap_or_hang(&text, width);
+            assert_rows_fit(&rows, width, &text);
+            assert_content_kept(&rows, &text);
+        }
+    }
+
+    #[test]
+    fn r1_1_small_indent_is_kept_as_a_hanging_indent() {
+        let rows = wrap_text("    one two three four five six", 16);
+        assert_eq!(rows, vec!["    one two", "    three four", "    five six"]);
+    }
+
+    #[test]
+    fn r1_1_width_zero_and_one() {
+        assert!(wrap_text("anything at all", 0).is_empty());
+        let rows = wrap_or_hang("  ab cd", 1);
+        assert_eq!(rows, vec!["a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn r1_1_very_long_word_is_hard_split_at_the_room_left() {
+        let word = "x".repeat(50);
+        let text = format!("  {word} tail");
+        let rows = wrap_or_hang(&text, 12);
+        assert_rows_fit(&rows, 12, &text);
+        assert_content_kept(&rows, &text);
+        assert!(rows.iter().all(|r| r.starts_with("  ")), "{rows:?}");
+        // A long word in the middle of a line is split too (it used to overflow the row).
+        let text = format!("lead {word}");
+        let rows = wrap_or_hang(&text, 10);
+        assert_rows_fit(&rows, 10, &text);
+        assert_content_kept(&rows, &text);
+    }
+
+    #[test]
+    fn r1_1_wide_chars_never_overflow_or_hang() {
+        let text = "  日本語のテキストを折り返す テスト";
+        for width in 1..=12 {
+            let rows = wrap_or_hang(text, width);
+            assert_rows_fit(&rows, width, text);
+            assert_content_kept(&rows, text);
+        }
+    }
+
+    /// Fuzz-style property: for pseudo-random lines (indents, long words, wide chars, tabs)
+    /// and every width 0..=90, `wrap_text` terminates, every row fits and no content is lost.
+    #[test]
+    fn r1_1_wrap_text_always_terminates_and_rows_fit() {
+        // R2-1 (batch c): VS16 and ZWJ emoji sequences are in the alphabet too.
+        let alphabet: Vec<char> = "abcdefghij  \t日é\u{301}-./⚠\u{fe0f}👩\u{200d}💻"
+            .chars()
+            .collect();
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let (tx, rx) = mpsc::channel();
+        let mut cases = Vec::new();
+        for _ in 0..400 {
+            let indent = usize::try_from(next() % 120).expect("small");
+            let len = usize::try_from(next() % 160).expect("small");
+            let mut text = " ".repeat(indent);
+            for _ in 0..len {
+                let i = usize::try_from(next() % alphabet.len() as u64).expect("small");
+                text.push(alphabet[i]);
+            }
+            cases.push(text);
+        }
+        std::thread::spawn(move || {
+            for text in cases {
+                for width in 0..=90 {
+                    let rows = wrap_text(&text, width);
+                    if width == 0 {
+                        assert!(rows.is_empty());
+                        continue;
+                    }
+                    assert_rows_fit(&rows, width, &text);
+                    assert_content_kept(&rows, &text);
+                }
+            }
+            let _ = tx.send(());
+        });
+        rx.recv_timeout(Duration::from_secs(60))
+            .expect("wrap_text fuzz did not finish (hang or panic)");
+    }
 }

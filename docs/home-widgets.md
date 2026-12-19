@@ -234,7 +234,11 @@ while you were editing, the save is refused.
   not manage such as an `ai_provider` pin, comments, key order and its place in the file. The
   copy is stored in `$XDG_STATE_HOME/muster/workspace-config-trash.toml`, which holds the 64
   most recent deletes. When `u` brings the workspace back, the table is restored from that
-  copy unchanged.
+  copy unchanged. Undo does not survive a restart, so the TUI clears this file when it starts.
+
+  A hand-written table can name only a top-level workspace as its `parent`, because workspaces
+  nest one level deep. If it names a child workspace, Settings creates the new workspace under
+  the next free slug (`<slug>-2`) instead.
 
   Creating a workspace whose slug already has a hand-written table (one with no row in SQLite
   yet) takes the new workspace's kind, AI setting, parent, work hours and color from that

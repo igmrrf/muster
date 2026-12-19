@@ -8,14 +8,16 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent,
 use jiff::civil::{Date, Time};
 use muster_core::timeblock::{
     BLOCK_STEP_MIN, DEFAULT_NEW_BLOCK_MIN, add_minutes, format_duration_min, local_minute_of_day,
+    local_ts,
 };
 use muster_core::{
     Context, Interval, TaskStatus, WorkspaceId, resize_block, shift_block, shift_block_days,
 };
 
 use crate::calendar_state::{
-    BlockRef, CalendarView, DAY_MINUTES, DragState, MoveState, ROW_MINUTES, TimelineBlock,
-    add_days, add_months, add_years, contains, floor_row, ts_local_parts,
+    BlockRef, CalendarView, DAY_MINUTES, DragState, EVENT_VIEW_MARGIN_DAYS, EVENT_WINDOW_DAYS,
+    MoveState, ROW_MINUTES, TimelineBlock, add_days, add_months, add_years, contains, floor_row,
+    ts_local_parts,
 };
 use crate::db::{DbRequest, NewBlockKind};
 use crate::detail::DetailState;
@@ -289,6 +291,59 @@ impl Model {
             self.calendar.cal_minute = Some(minute);
             self.keep_three_day_window(date);
         }
+    }
+
+    /// Local dates `[from, to)` the Today / Calendar screen shows (with a week of slack around
+    /// a month grid); `None` on other screens.
+    #[must_use]
+    pub fn calendar_viewed_range(&self) -> Option<(Date, Date)> {
+        match self.screen {
+            Screen::Today => {
+                let d = self.today_view_date();
+                Some((d, add_days(d, 1)))
+            }
+            Screen::Calendar if self.calendar.view == CalendarView::Year => {
+                let start = self.calendar_cursor_date().first_of_year();
+                Some((start, add_years(start, 1)))
+            }
+            Screen::Calendar => {
+                let month = self.calendar_cursor_date().first_of_month();
+                Some((add_days(month, -7), add_days(add_months(month, 1), 7)))
+            }
+            _ => None,
+        }
+    }
+
+    /// After navigation: when the viewed range leaves both the snapshot's window around now
+    /// (P-10) and the extra range loaded last, ask the DB worker for the viewed range plus
+    /// [`EVENT_VIEW_MARGIN_DAYS`] either side (t28a R1-5).
+    pub(crate) fn calendar_event_view_cmds(&mut self) -> Vec<EffectCmd> {
+        let Some((from, to)) = self.calendar_viewed_range() else {
+            return Vec::new();
+        };
+        let today = self.cal_today();
+        let near = add_days(today, -(EVENT_WINDOW_DAYS - 1));
+        let far = add_days(today, EVENT_WINDOW_DAYS - 1);
+        let covered = |lo: Date, hi: Date| from >= lo && to <= hi;
+        if covered(near, far)
+            || self
+                .calendar
+                .event_view
+                .is_some_and(|(lo, hi)| covered(lo, hi))
+        {
+            return Vec::new();
+        }
+        let lo = add_days(from, -EVENT_VIEW_MARGIN_DAYS);
+        let hi = add_days(to, EVENT_VIEW_MARGIN_DAYS);
+        let ts = |d: Date| local_ts(d, Time::midnight(), &self.calendar.tz).ok();
+        let (Some(from_ts), Some(to_ts)) = (ts(lo), ts(hi)) else {
+            return Vec::new();
+        };
+        self.calendar.event_view = Some((lo, hi));
+        vec![EffectCmd::Db(DbRequest::SetEventView {
+            from: from_ts,
+            to: to_ts,
+        })]
     }
 
     /// Handle Today / Calendar actions; `None` falls through to the generic handler.
@@ -660,8 +715,23 @@ impl Model {
         match self.planner_next_slot(task.id, date) {
             Ok(block) => {
                 let slot = block.interval;
+                // P-43: an open prerequisite without a block cannot order this one; say so in
+                // the result toast (a separate toast would be replaced by it at once).
+                let unscheduled: Vec<String> = task
+                    .depends_on
+                    .iter()
+                    .filter_map(|d| self.task_by_id(*d))
+                    .filter(|p| p.status.is_open() && !p.is_deleted() && p.start_at.is_none())
+                    .map(|p| format!("#{}", p.display_id.get()))
+                    .collect();
+                let warning = if unscheduled.is_empty() {
+                    String::new()
+                } else {
+                    // Short enough that `u undo` survives an 80-column toast (R1-5).
+                    format!(" - needs {} first", unscheduled.join(", "))
+                };
                 let summary = format!(
-                    "Scheduled #{} {} - u undo",
+                    "Scheduled #{} {}{warning} - u undo",
                     task.display_id.get(),
                     self.block_label(slot)
                 );
@@ -708,6 +778,8 @@ impl Model {
         let hit = self.calendar.hit.borrow().clone();
         match ev.kind {
             MouseEventKind::Down(MouseButton::Left) => {
+                // A new press ends any drag whose release was lost (P-19).
+                self.calendar.clear_drag();
                 if let Some((_, idx)) = hit.list_rows.iter().find(|(r, _)| contains(*r, x, y)) {
                     self.focus = FocusPane::Primary;
                     self.selected_index = *idx;

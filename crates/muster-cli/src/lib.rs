@@ -143,7 +143,7 @@ pub enum Commands {
         /// Plan the current week (Monday-Sunday) day by day from today.
         #[arg(long)]
         week: bool,
-        /// Write the proposal as time blocks (one undoable batch).
+        /// Write the proposal as time blocks (one audited batch; no CLI undo, see docs/planner.md).
         #[arg(long)]
         apply: bool,
         /// AI re-roll of the proposal, validated by the planner invariants (deterministic fallback).

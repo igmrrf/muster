@@ -231,6 +231,10 @@ pub enum DbRequest {
     AiInteractive(crate::ai_interactive_ui::InteractiveDbOp),
     /// Shutdown / Weekly review data load (ticket 25; read-only).
     Review(crate::review::db::ReviewDbOp),
+    /// Also load events overlapping `[from, to)` into this and every later snapshot (the
+    /// viewed Calendar / Today range when it lies outside the window around now; t28a R1-5).
+    /// Answers with a fresh [`DbResponse::SnapshotLoaded`].
+    SetEventView { from: Timestamp, to: Timestamp },
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -398,6 +402,14 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             Ok(_) => None,
             Err(err) => Some(DbResponse::Error(err.to_string())),
         },
+        DbRequest::SetEventView { from, to } => {
+            EVENT_VIEW.set(Some((from, to)));
+            Some(
+                load_snapshot(store)
+                    .map(DbResponse::SnapshotLoaded)
+                    .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+            )
+        }
         DbRequest::StopRunningTimer => {
             let result = store.batch(AuditActor::User, Timestamp::now(), |batch| {
                 TimeEntriesRepo::stop_running(batch)
@@ -1279,6 +1291,33 @@ fn run_redo(
     })
 }
 
+thread_local! {
+    /// Extra event range set by [`DbRequest::SetEventView`]. Worker-scoped: each `DbWorker`
+    /// owns one thread, and every snapshot it builds (reloads, mutation results) includes it.
+    static EVENT_VIEW: std::cell::Cell<Option<(Timestamp, Timestamp)>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Events of the window around now (P-10) plus the viewed range set with
+/// [`DbRequest::SetEventView`], each event once, ordered by start.
+fn load_snapshot_events(store: &Store) -> Result<Vec<muster_core::Event>> {
+    let conn = store.connection();
+    let span = jiff::SignedDuration::from_hours(24 * EVENT_WINDOW_DAYS);
+    let now = Timestamp::now();
+    let mut events = TimeBlocksRepo::list_events_between(
+        conn,
+        now.checked_sub(span).unwrap_or(Timestamp::MIN),
+        now.checked_add(span).unwrap_or(Timestamp::MAX),
+    )?;
+    if let Some((from, to)) = EVENT_VIEW.get() {
+        let seen: std::collections::HashSet<_> = events.iter().map(|e| e.id).collect();
+        let extra = TimeBlocksRepo::list_events_between(conn, from, to)?;
+        events.extend(extra.into_iter().filter(|e| !seen.contains(&e.id)));
+        events.sort_by_key(|e| e.start);
+    }
+    Ok(events)
+}
+
 pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let conn = store.connection();
     let workspaces = WorkspacesRepo::list(conn)?;
@@ -1313,15 +1352,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         ))
         .unwrap_or(Timestamp::UNIX_EPOCH);
     let calendar = CalendarData {
-        events: {
-            let span = jiff::SignedDuration::from_hours(24 * EVENT_WINDOW_DAYS);
-            let now = Timestamp::now();
-            TimeBlocksRepo::list_events_between(
-                conn,
-                now.checked_sub(span).unwrap_or(Timestamp::MIN),
-                now.checked_add(span).unwrap_or(Timestamp::MAX),
-            )?
-        },
+        events: load_snapshot_events(store)?,
         time_entries: TimeBlocksRepo::list_time_entries_since(conn, since)?,
     };
     let data_version = store.data_version()?;

@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t09_today_calendar.rs
-expression: "render(& m, 120, 40)"
+expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -42,3 +42,20 @@ expression: "render(& m, 120, 40)"
                       │ Standup Tue 15 Dec 09:00-09:30 · o join · m move · +/- resize · u undo                          
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3645 fg #181c24 bg #eceff4 -
+  299 fg #646e80 bg #eceff4 -
+  278 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+   63 fg #646e80 bg #f8f9fb -
+   59 fg #2563eb bg #eceff4 bold
+   44 fg #c4cad6 bg #eceff4 -
+   40 fg #f8f9fb bg #2563eb bold
+   39 fg #38bdf8 bg #eceff4 -
+   26 fg #646e80 bg #eceff4 bold
+   21 fg #2563eb bg #eceff4 -
+   17 fg #2563eb bg #f8f9fb bold
+   14 fg #181c24 bg #eceff4 bold
+   14 fg #cc2936 bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+-- style runs (row, columns, style) hash eb6b2dea1790aa81 --

@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster setup  Step 2/4 · ✓ Appearance - ● Workspaces - ○ Shell & setup - ○ First task                                                                                                                  
                                                                                                                                                                                                         
@@ -61,4 +61,19 @@ expression: out
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
- type name  <-/-> kind  enter add / next  shift-tab back  esc skip setup
+ type name  <-/-> kind  enter add / next  shift-tab back  esc skip setup                                                                                                                                
+-- styles (cells) --
+11343 fg #dce0e8 bg #111318 -
+  243 fg #dce0e8 bg #1a1d26 -
+  186 fg #808898 bg #111318 -
+   93 fg #808898 bg #1a1d26 -
+   41 fg #7aa2f7 bg #111318 bold
+   38 fg #7aa2f7 bg #1a1d26 bold
+   23 fg #111318 bg #7aa2f7 bold
+   12 fg #8ac492 bg #1a1d26 -
+    6 fg #74b2e8 bg #111318 -
+    6 fg #ecb866 bg #111318 -
+    4 fg #7aa2f7 bg #111318 -
+    4 fg #8ac492 bg #111318 -
+    1 fg #dce0e8 bg #1a1d26 bold
+-- style runs (row, columns, style) hash bed13a37f45f0e17 --

@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t17_calendar_sync_snapshots.rs
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Today                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +26,21 @@ expression: out
      │ Capacity: 1h planned / 7h30m available · 1 meeting · focus 0m logged     
      │──────────────────────────────────────────────────────────────────────────
      │1 open · 0 inbox · ⚠ 2 sync errors              ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1288 fg #dce0e8 bg #1a1d26 -
+  172 fg #363c4a bg #111318 -
+  135 fg #dce0e8 bg #111318 -
+   96 fg #808898 bg #1a1d26 -
+   66 fg #808898 bg #111318 -
+   35 fg #eb6f80 bg #1a1d26 -
+   33 fg #808898 bg #1a1d26 bold
+   22 fg #dce0e8 bg #1a1d26 bold
+   15 fg #8ac492 bg #1a1d26 -
+   15 fg #eb6f80 bg #111318 -
+   14 fg #7aa2f7 bg #111318 bold
+   11 fg #7aa2f7 bg #1a1d26 bold
+    6 fg #7aa2f7 bg #1a1d26 -
+    5 fg #363c4a bg #1a1d26 -
+    4 fg #111318 bg #7aa2f7 bold
+    3 fg #ecb866 bg #1a1d26 -
+-- style runs (row, columns, style) hash 09d9e61e9a47696f --

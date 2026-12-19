@@ -1,0 +1,61 @@
+---
+source: crates/muster-tui/tests/t08_snapshots.rs
+expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
+---
+ Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Tue 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (3)                                                                                       
+ 2 Today              │▍ ○ Pay rent ↺  2026-12-31                                                                       
+ 3 Inbox              │    @personal · #1 · todo                                                                        
+ 4 Tasks              │  ○ Draft Q1 report ↻ rolled 3×                                                                  
+ 5 Calendar           │    @personal · #2 · todo                                                                        
+ 6 Feeds              │  ◎ Call the bank ↻ rolled 1×                                                                    
+ 7 Review             │    @personal · #3 · next                                                                        
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│╭ Quick-Add ─────────────────────────────────────────────────────────────╮                       
+ ◉ All                ││+ Renew passport @personal defer:2026-12-21 due:2027-01-08_             │                       
+ ● Personal           ││────────────────────────────────────────────────────────────────────────│                       
+                      ││Title: Renew passport                                                   │                       
+                      ││[@personal] [due:2027-01-08] [defer:2026-12-21]                         │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││                                                                        │                       
+                      ││enter save  S-enter +detail  C-enter +next  tab complete  esc close     │                       
+                      │╰────────────────────────────────────────────────────────────────────────╯                       
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3603 fg #181c24 bg #eceff4 -
+  278 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  215 fg #2563eb bg #eceff4 bold
+  178 fg #646e80 bg #eceff4 -
+  116 fg #c4cad6 bg #eceff4 -
+   63 fg #646e80 bg #f8f9fb -
+   45 fg #b46e0c bg #eceff4 -
+   19 fg #181c24 bg #eceff4 bold
+   14 fg #1d70b8 bg #eceff4 -
+   14 fg #2563eb bg #f8f9fb bold
+   11 fg #646e80 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    2 fg #2563eb bg #eceff4 -
+    1 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash b0af4bcc855bbdb0 --

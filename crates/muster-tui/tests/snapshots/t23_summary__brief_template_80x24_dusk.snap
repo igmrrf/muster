@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t23_summary.rs
-expression: "render_buf(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  M   │ Home                            ◉ Acme Corp · ⟳ local · Tue 15 Dec 09:12 
 ──╭ Daily Brief ─────────────────────────────────────────────────────────────╮──
@@ -26,3 +26,15 @@ expression: "render_buf(&m, w, h)"
   │ y copy  r regenerate  j/k scroll  esc close                              │  
   ╰──────────────────────────────────────────────────────────────────────────╯──
      │1 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1304 fg #dce0e8 bg #1a1d26 -
+  244 fg #dce0e8 bg #111318 -
+  204 fg #7aa2f7 bg #1a1d26 bold
+   69 fg #808898 bg #111318 -
+   49 fg #808898 bg #1a1d26 -
+   27 fg #ecb866 bg #1a1d26 -
+   13 fg #7aa2f7 bg #111318 bold
+    6 fg #363c4a bg #111318 -
+    2 fg #111318 bg #7aa2f7 bold
+    2 fg #363c4a bg #1a1d26 -
+-- style runs (row, columns, style) hash 93a084a849c65fa0 --

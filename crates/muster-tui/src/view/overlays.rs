@@ -165,6 +165,13 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
                 model.theme.info_style(),
             ));
         }
+        if let Some(defer) = &parsed.defer_until {
+            // P-14: show the deferral the parse found before Enter.
+            chips.push(Span::styled(
+                format!("[defer:{}] ", defer.date()),
+                model.theme.muted_style(),
+            ));
+        }
         if let Some(est) = parsed.estimate_min {
             chips.push(Span::styled(
                 format!("[{}] ", format_estimate(est)),
@@ -227,7 +234,12 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         && let Some(preview) = model.quick_add_recurrence_preview(parsed)
     {
         match preview {
-            Ok(dates) => mid_lines.push(recurrence::preview_line(model, "Next: ", &dates)),
+            Ok(dates) => mid_lines.extend(recurrence::preview_lines(
+                model,
+                "Next: ",
+                &dates,
+                chunks[3].width,
+            )),
             Err(err) => mid_lines.push(Line::from(Span::styled(
                 format!("! {err}"),
                 model.theme.warn_style(),
@@ -712,18 +724,33 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let Some(toast) = model.toasts.last() else {
         return;
     };
-    let w = (toast.message.chars().count() as u16 + 4)
-        .min(area.width.saturating_sub(2))
-        .max(16);
+    let w = (u16::try_from(super::fit::display_width(&toast.message))
+        .unwrap_or(u16::MAX)
+        .saturating_add(4))
+    .min(area.width.saturating_sub(2))
+    .max(16);
     if area.height < 4 {
         return;
     }
-    let rect = Rect::new(
+    let mut rect = Rect::new(
         area.x + area.width.saturating_sub(w + 1),
         area.y + area.height.saturating_sub(4),
         w,
         3,
     );
+    // Sit above a bottom mode bar (Proposal mode) instead of covering its key hints (P-46).
+    if model.proposal_active()
+        && let Some(bar) = model.calendar.hit.borrow().mode_bar
+        && bar.intersects(rect)
+        && bar.y >= area.y + 3
+    {
+        rect.y = bar.y - 3;
+    }
+    // Sit above the Home layout editor's 2-row footer (key hints + `Cannot move` / `No room`
+    // message) instead of covering it (P-22, t12 R2-3).
+    if model.home.editor.is_some() && rect.y >= area.y + 3 {
+        rect.y -= 3;
+    }
     frame.render_widget(Clear, rect);
 
     let style = match toast.level {
@@ -739,7 +766,9 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         .style(model.theme.surface_style());
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
-    frame.render_widget(Paragraph::new(toast.message.clone()).style(style), inner);
+    // P-22: a message longer than the toast ends with `…` instead of being cut mid-word.
+    let message = super::fit::ellipsize(&toast.message, usize::from(inner.width));
+    frame.render_widget(Paragraph::new(message).style(style), inner);
 }
 
 fn centered_rect(area: Rect, width: u16, height: u16) -> Rect {

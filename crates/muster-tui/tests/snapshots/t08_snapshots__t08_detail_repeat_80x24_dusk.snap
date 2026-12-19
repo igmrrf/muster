@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t08_snapshots.rs
-expression: "render_buf(& m, 80, 24)"
+expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
 ---
  M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -12,17 +12,31 @@ expression: "render_buf(& m, 80, 24)"
  6 │Workspace: @personal                                                    │   
  7 │Project:   -                                                            │   
  , │Category:  -                                                            │   
-   │Due:       2026-12-30T23:00:00Z (2026-12-31)                            │   
+   │Due:       Thu 31 Dec 2026                                              │   
    │Scheduled: -                                                            │   
    │Estimate:  -                                                            │   
    │Tags:      -                                                            │   
    │Urgency:   0.0 (press i for breakdown)                                  │   
    │Repeat:    every:monthly on the last day                                │   
-   │  Next 5:  Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr · Mon  │   
-   │31 May                                                                  │   
+   │  Next 5:  Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr        │   
+   │           Mon 31 May                                                   │   
    │                                                                        │   
    │Description (enter to edit):                                            │   
    │  (empty)                                                               │   
    ╰────────────────────────────────────────────────────────────────────────╯   
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1156 fg #dce0e8 bg #111318 -
+  186 fg #7aa2f7 bg #1a1d26 bold
+  152 fg #363c4a bg #111318 -
+  135 fg #808898 bg #111318 -
+  109 fg #dce0e8 bg #1a1d26 -
+   63 fg #74b2e8 bg #111318 -
+   40 fg #dce0e8 bg #1a1d26 bold
+   28 fg #808898 bg #111318 bold
+   22 fg #7aa2f7 bg #111318 bold
+   21 fg #808898 bg #1a1d26 -
+    5 fg #363c4a bg #1a1d26 -
+    3 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash 44abc4dc10b667a8 --

@@ -47,6 +47,7 @@ fn render(model: &Model, w: u16, h: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| view::render(f, model)).unwrap();
     let buf = term.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -1268,10 +1269,16 @@ fn snapshot_feeds_screen() {
     for theme in ["dusk", "light"] {
         for (w, h) in SIZES {
             let m = with_article(fixture(UiPreset::Rail, theme));
-            insta::assert_snapshot!(format!("feeds_items_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("feeds_items_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
             let mut m = m;
             press(&mut m, code(KeyCode::Enter));
-            insta::assert_snapshot!(format!("feeds_article_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("feeds_article_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
 }
@@ -1291,7 +1298,10 @@ fn snapshot_feeds_states() {
         Instant::now(),
     );
     press(&mut m, key('6'));
-    insta::assert_snapshot!("feeds_empty_offline_120x40_dusk", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "feeds_empty_offline_120x40_dusk",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
     // Comments tree, picker and mute picker.
     let mut m = fixture(UiPreset::Rail, "dusk");
     press(&mut m, key('6'));
@@ -1307,7 +1317,10 @@ fn snapshot_feeds_states() {
     assert!(m.feeds.picker.is_some(), "picker open");
     assert!(picker.contains("Open discussion"), "{picker}");
     assert!(!picker.contains("Loading HN comments"), "{picker}");
-    insta::assert_snapshot!("feeds_discussion_picker_120x40_dusk", picker);
+    insta::assert_snapshot!(
+        "feeds_discussion_picker_120x40_dusk",
+        muster_tui::snapshot::styled(picker)
+    );
     press(&mut m, code(KeyCode::Enter));
     let id = m.feeds.selected().unwrap().item.id.clone();
     m.apply_feed_response(
@@ -1317,16 +1330,25 @@ fn snapshot_feeds_states() {
         },
         Instant::now(),
     );
-    insta::assert_snapshot!("feeds_comments_120x40_dusk", render(&m, 120, 40));
-    insta::assert_snapshot!("feeds_comments_80x24_light", {
-        let mut l = m.clone();
-        l.theme = muster_tui::Theme::load("light", None, ColorCapability::TrueColor);
-        render(&l, 80, 24)
-    });
+    insta::assert_snapshot!(
+        "feeds_comments_120x40_dusk",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
+    insta::assert_snapshot!(
+        "feeds_comments_80x24_light",
+        muster_tui::snapshot::styled({
+            let mut l = m.clone();
+            l.theme = muster_tui::Theme::load("light", None, ColorCapability::TrueColor);
+            render(&l, 80, 24)
+        })
+    );
     press(&mut m, code(KeyCode::Esc));
     press(&mut m, code(KeyCode::Esc));
     press(&mut m, key('m'));
-    insta::assert_snapshot!("feeds_mute_picker_120x40_dusk", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "feeds_mute_picker_120x40_dusk",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
 }
 
 #[test]
@@ -1335,7 +1357,10 @@ fn snapshot_home_news_page() {
         for (w, h) in SIZES {
             let mut m = fixture(UiPreset::Rail, theme);
             press(&mut m, key(']'));
-            insta::assert_snapshot!(format!("home_news_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("home_news_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
     let mut m = fixture(UiPreset::Rail, "dusk");
@@ -1349,14 +1374,23 @@ fn snapshot_home_news_page() {
         })),
         Instant::now(),
     );
-    insta::assert_snapshot!("home_news_offline_120x40_dusk", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "home_news_offline_120x40_dusk",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
     let mut m = base_model(UiPreset::Rail, "dusk");
     m.apply_feed_response(FeedResponse::Cache(Ok(Box::default())), Instant::now());
     press(&mut m, key(']'));
-    insta::assert_snapshot!("home_news_empty_120x40_dusk", render(&m, 120, 40));
+    insta::assert_snapshot!(
+        "home_news_empty_120x40_dusk",
+        muster_tui::snapshot::styled(render(&m, 120, 40))
+    );
     let mut m = fixture(UiPreset::Bento, "dusk");
     press(&mut m, key(']'));
-    insta::assert_snapshot!("home_news_bento_200x60_dusk", render(&m, 200, 60));
+    insta::assert_snapshot!(
+        "home_news_bento_200x60_dusk",
+        muster_tui::snapshot::styled(render(&m, 200, 60))
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1615,7 +1649,7 @@ fn r1_1_snapshot_article_with_inline_image() {
     );
     insta::assert_snapshot!(
         "feeds_article_inline_image_120x40_dusk",
-        render(&m, 120, 40)
+        muster_tui::snapshot::styled(render(&m, 120, 40))
     );
 }
 

@@ -183,6 +183,7 @@ fn render(model: &Model, w: u16, h: u16) -> String {
     let mut terminal = Terminal::new(backend).unwrap();
     terminal.draw(|f| view::render(f, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -562,7 +563,7 @@ macro_rules! snaps {
             #[test]
             fn $name() {
                 let m = $build;
-                insta::assert_snapshot!(render(&m, $w, $h));
+                insta::assert_snapshot!(muster_tui::snapshot::styled(render(&m, $w, $h)));
             }
         )+
     };
@@ -589,4 +590,143 @@ snaps! {
     t21_proposal_unplaced_120x40_light => proposal_unplaced("light"), 120, 40;
     t21_proposal_unplaced_200x60_dusk => proposal_unplaced("dusk"), 200, 60;
     t21_proposal_unplaced_200x60_light => proposal_unplaced("light"), 200, 60;
+}
+
+// ---------------------------------------------------------------------------
+// Ticket 28 batch b
+// ---------------------------------------------------------------------------
+
+/// Personal workspace (Mon 18:30-21:30, 2h cap): Alpha 45m, Beta 30m, Gamma 60m.
+fn cap_fixture() -> Model {
+    let mut m = base_model("dusk", IconSet::Unicode, at(MON, 8, 30));
+    let personal = Workspace::new(
+        "Personal",
+        "personal",
+        WorkspaceKind::Personal,
+        None,
+        at(MON, 7, 0),
+    )
+    .unwrap();
+    let mut a = mk(1, "Alpha", &personal, TaskStatus::Next, 30.0);
+    a.estimate_min = Some(45);
+    let mut b = mk(2, "Beta", &personal, TaskStatus::Next, 20.0);
+    b.estimate_min = Some(30);
+    let mut g = mk(3, "Gamma", &personal, TaskStatus::Next, 10.0);
+    g.estimate_min = Some(60);
+    m.apply_snapshot(StoreSnapshot {
+        workspaces: vec![personal],
+        tasks: vec![a, b, g],
+        data_version: 1,
+        ..StoreSnapshot::default()
+    });
+    m.screen = Screen::Today;
+    m
+}
+
+/// P-42: `x` re-plans the freed time, so a task blocked by the cap can take it.
+#[test]
+fn p42_x_replans_the_freed_time() {
+    let mut m = cap_fixture();
+    press(&mut m, key('P'));
+    let st = m.planner.proposal.as_ref().unwrap();
+    assert_eq!(st.proposal.unplaced.len(), 1, "Gamma: cap reached");
+    assert_eq!(st.proposal.blocks[0].title, "Alpha");
+    let cmds = press(&mut m, key('x'));
+    assert!(!has_db(&cmds));
+    let st = m.planner.proposal.as_ref().unwrap();
+    let titles: Vec<&str> = st
+        .proposal
+        .blocks
+        .iter()
+        .map(|b| b.title.as_str())
+        .collect();
+    assert_eq!(titles, vec!["Beta", "Gamma"], "freed cap re-planned");
+    assert!(
+        st.proposal.unplaced.is_empty(),
+        "{:?}",
+        st.proposal.unplaced
+    );
+    assert!(st.rejected.len() == 1);
+    assert!(st.selected < st.proposal.blocks.len());
+}
+
+/// P-43: `S` on a task whose open prerequisite has no block warns (the block is still written).
+#[test]
+fn p43_s_warns_when_an_open_prerequisite_is_unscheduled() {
+    let mut m = cap_fixture();
+    let alpha = m.tasks.iter().find(|t| t.title == "Alpha").unwrap().id;
+    let beta = m.tasks.iter_mut().find(|t| t.title == "Beta").unwrap();
+    beta.depends_on = vec![alpha];
+    m.focus = FocusPane::Primary;
+    let idx = m
+        .today_flat_tasks()
+        .iter()
+        .position(|t| t.title == "Beta")
+        .unwrap();
+    m.selected_index = idx;
+    let cmds = press(&mut m, key('S'));
+    assert!(has_db(&cmds), "the block is still written");
+    // The warning rides on the result toast (the mutation summary), so it is not replaced.
+    let summary = cmds
+        .iter()
+        .find_map(|c| match c {
+            EffectCmd::Db(DbRequest::SetTimeBlock { summary, .. }) => Some(summary.clone()),
+            _ => None,
+        })
+        .expect("SetTimeBlock");
+    assert!(summary.contains(" - needs #1 first - u undo"), "{summary}");
+    // R1-5: the whole result toast, `u undo` included, fits an 80-column terminal.
+    m.push_toast(ToastLevel::Success, summary, Instant::now());
+    let out = render(&m, 80, 24);
+    assert!(
+        out.contains("needs #1 first - u undo"),
+        "toast cut at 80 cols\n{out}"
+    );
+}
+
+/// P-46: a toast never covers the Proposal mode bar (its key hints stay readable).
+#[test]
+fn p46_toast_sits_above_the_proposal_bar() {
+    for (w, h) in [(120u16, 40u16), (80, 24), (200, 60)] {
+        let mut m = day_fixture("dusk", IconSet::Unicode);
+        press(&mut m, key('P'));
+        press(&mut m, key('x'));
+        assert!(!m.toasts.is_empty());
+        let bar_of = |out: &str| {
+            out.lines()
+                .find(|l| l.contains(" PROPOSAL "))
+                .map(str::to_owned)
+                .unwrap_or_else(|| panic!("{w}x{h}: no bar\n{out}"))
+        };
+        let with_toast = render(&m, w, h);
+        let mut quiet = m.clone();
+        quiet.toasts.clear();
+        let without = render(&quiet, w, h);
+        assert_eq!(
+            bar_of(&with_toast),
+            bar_of(&without),
+            "{w}x{h}: toast covers the bar\n{with_toast}"
+        );
+        assert!(
+            with_toast.contains("Rejected #1"),
+            "{w}x{h}: toast shown\n{with_toast}"
+        );
+    }
+}
+
+/// P-46 snapshots: Proposal mode after `x` with its toast lifted above the mode bar.
+fn proposal_after_reject(theme: &str) -> Model {
+    let mut m = day_fixture(theme, IconSet::Unicode);
+    press(&mut m, key('P'));
+    press(&mut m, key('x'));
+    m
+}
+
+snaps! {
+    p46_proposal_toast_80x24_dusk => proposal_after_reject("dusk"), 80, 24;
+    p46_proposal_toast_80x24_light => proposal_after_reject("light"), 80, 24;
+    p46_proposal_toast_120x40_dusk => proposal_after_reject("dusk"), 120, 40;
+    p46_proposal_toast_120x40_light => proposal_after_reject("light"), 120, 40;
+    p46_proposal_toast_200x60_dusk => proposal_after_reject("dusk"), 200, 60;
+    p46_proposal_toast_200x60_light => proposal_after_reject("light"), 200, 60;
 }

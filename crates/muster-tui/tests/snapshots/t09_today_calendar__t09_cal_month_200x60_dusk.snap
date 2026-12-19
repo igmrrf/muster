@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t09_today_calendar.rs
-expression: "render(& m, 200, 60)"
+expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
 ---
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -62,3 +62,21 @@ expression: "render(& m, 200, 60)"
                           │ Tue 15 Dec: 6 event(s), 3 task(s) · enter open day · hjkl move                                                                                                              
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │6 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10268 fg #dce0e8 bg #1a1d26 -
+  686 fg #808898 bg #1a1d26 -
+  406 fg #363c4a bg #111318 -
+  391 fg #dce0e8 bg #111318 -
+   63 fg #808898 bg #111318 -
+   52 fg #363c4a bg #1a1d26 -
+   36 fg #7aa2f7 bg #1a1d26 bold
+   32 fg #808898 bg #1a1d26 bold
+   17 fg #7aa2f7 bg #111318 bold
+   14 fg #74b2e8 bg #1a1d26 -
+   14 fg #dce0e8 bg #1a1d26 bold
+    8 fg #808898 bg #1a1d26 dim
+    7 fg #dce0e8 bg #111318 bold
+    2 fg #111318 bg #7aa2f7 bold
+    2 fg #38bdf8 bg #1a1d26 -
+    2 fg #7aa2f7 bg #1a1d26 -
+-- style runs (row, columns, style) hash e5e6eea987506be6 --

@@ -201,6 +201,7 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| view::render(frame, model)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..height {
         for x in 0..width {
@@ -237,7 +238,7 @@ macro_rules! panel_snap {
                 assert!(out.contains("fixture/alpha"), "{out}");
                 assert!(out.contains("Outbox: 2 pending"), "{out}");
             }
-            insta::assert_snapshot!(out);
+            insta::assert_snapshot!(muster_tui::snapshot::styled(out));
         }
     };
 }
@@ -262,7 +263,7 @@ macro_rules! pill_snap {
             let m = fixture($theme, $pill);
             let out = render_buf(&m, $w, $h);
             assert!(out.contains($needle), "pill `{}` missing:\n{out}", $needle);
-            insta::assert_snapshot!(out);
+            insta::assert_snapshot!(muster_tui::snapshot::styled(out));
         }
     };
 }

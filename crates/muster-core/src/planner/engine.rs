@@ -639,15 +639,19 @@ fn attempt(
     if let Some(cut) = state.cutoff {
         windows = clip_after(&windows, cut);
     }
-    // Largest slot before this plan's own placements (breakdown hint vs "no free slot").
+    // A cap that is already used up is the real reason, whatever the free slots (P-40).
+    let used = state.used.get(&ws.id).copied().unwrap_or(0);
+    if used >= cap {
+        return Err(UnplacedReason::CapReached {
+            workspace: ws.slug.clone(),
+            cap_min: cap,
+        });
+    }
+    // Largest usable slot before this plan's own placements (breakdown hint vs "no free slot").
     let mut raw_busy = state.events.clone();
     raw_busy.extend(state.existing.iter().copied());
     let raw_free = subtract_busy(&windows, &raw_busy);
-    let raw_max = raw_free
-        .iter()
-        .map(Interval::duration_min)
-        .max()
-        .unwrap_or(0);
+    let raw_max = max_usable_slot(&raw_free, input.config);
     let seen = max_slot_seen.entry(task.id).or_insert(0);
     *seen = (*seen).max(raw_max);
     let seen = *seen;
@@ -658,7 +662,6 @@ fn attempt(
             max_slot_min: seen,
         });
     }
-    let used = state.used.get(&ws.id).copied().unwrap_or(0);
     if used + c.dur > cap {
         return Err(UnplacedReason::CapReached {
             workspace: ws.slug.clone(),
@@ -683,6 +686,16 @@ fn attempt(
         }
         None => Err(UnplacedReason::NoFreeSlot),
     }
+}
+
+/// Longest free slot that could hold any block: gaps shorter than `quick_win_min` are unusable
+/// (Ex2), so they never become the breakdown hint's "max slot" (P-40). `0` = none.
+fn max_usable_slot(free: &[Interval], config: &super::PlannerConfig) -> i64 {
+    free.iter()
+        .map(Interval::duration_min)
+        .filter(|m| *m >= i64::from(config.quick_win_min))
+        .max()
+        .unwrap_or(0)
 }
 
 /// Clip windows so nothing starts before `cut`.
@@ -750,8 +763,8 @@ fn day_loads(
 }
 
 /// `S` on Today (PL-09): earliest free slot on `date` for `task_id`, respecting its workspace's
-/// `work_hours`, event buffers, existing blocks and the `now` cutoff, but bypassing the daily
-/// focus cap and energy preferences.
+/// `work_hours`, event buffers, existing blocks, the `now` cutoff and the end of any
+/// time-blocked open prerequisite, but bypassing the daily focus cap and energy preferences.
 pub fn schedule_next_slot(
     input: &PlanInput<'_>,
     task_id: TaskId,
@@ -786,7 +799,21 @@ pub fn schedule_next_slot(
     );
     let free = subtract_busy(&windows, &busy);
     let grid = i64::from(input.config.grid_min.max(1));
-    match find_slot(&free, dur, cutoff, None, None, grid) {
+    // Never before a time-blocked open prerequisite ends (+ task buffer), as `plan` does (P-43).
+    let by_id: HashMap<TaskId, &Task> = input.tasks.iter().map(|t| (t.id, t)).collect();
+    let dep_nb = task
+        .depends_on
+        .iter()
+        .filter_map(|d| by_id.get(d))
+        .filter(|p| !p.is_deleted() && p.status.is_open())
+        .filter_map(|p| stored_block(p))
+        .map(|iv| add_minutes(iv.end, buffer).unwrap_or(iv.end))
+        .max();
+    let not_before = match (cutoff, dep_nb) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    };
+    match find_slot(&free, dur, not_before, None, None, grid) {
         Some(interval) => Ok(ProposedBlock {
             task_id: task.id,
             display_id: task.display_id,
@@ -804,7 +831,7 @@ pub fn schedule_next_slot(
             effective_urgency: task.urgency,
         }),
         None => {
-            let max_slot = free.iter().map(Interval::duration_min).max().unwrap_or(0);
+            let max_slot = max_usable_slot(&free, input.config);
             if max_slot > 0 && dur > max_slot {
                 Err(UnplacedReason::TooLarge {
                     needs_min: dur,

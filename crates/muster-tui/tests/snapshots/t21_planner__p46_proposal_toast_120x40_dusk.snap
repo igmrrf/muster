@@ -1,0 +1,62 @@
+---
+source: crates/muster-tui/tests/t21_planner.rs
+expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
+---
+ Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Proposal · Day · Mon 14 Dec                                                                     
+ 2 Today              │09:00 ▇▇ 09:00-09:30 Standup                                                                     
+ 3 Inbox              │09:30 ▒▒ 09:40-10:05 Review PR #482 25m high                                                     
+ 4 Tasks              │10:00 ▒▒                                                                                         
+ 5 Calendar           │10:30                                                                                            
+ 6 Feeds              │11:00 ▇▇ 11:00-11:30 1:1 with lead                                                               
+ 7 Review             │11:30                                                                                            
+ , Settings           │12:00 ▒▒ 12:00-13:30 Write Q1 roadmap draft 1h30m medium                                         
+                      │12:30 ▒▒                                                                                         
+ WORKSPACES           │13:00 ▒▒                                                                                         
+──────────────────────│13:30                                                                                            
+ ◉ All                │14:00 ▇▇ 14:00-15:00 Architecture sync                                                           
+ ● Acme               │14:30 ▇▇                                                                                         
+                      │15:00                                                                                            
+                      │15:30 ▒▒ 15:30-16:00 Triage Sentry alerts ~30m? low                                              
+                      │16:00                                                                                            
+                      │16:30                                                                                            
+                      │17:00                                                                                            
+                      │17:30                                                                                            
+                      │18:00                                                                                            
+                      │18:30                                                                                            
+                      │19:00                                                                                            
+                      │19:30                                                                                            
+                      │20:00                                                                                            
+                      │20:30                                                                                            
+                      │21:00                                                                                            
+                      │21:30                                                                                            
+                      │22:00                                                                                            
+                      │22:30                                                                                            
+                      │ Unplaced (1)                                                                                    
+                      │○ #5 Rewrite ledger                                                                              
+                      │  needs 4h; max slot 2h50m — press B to break down                                               
+                      │                                                               ╭───────────────────────────────╮ 
+                      │Selected #4 Review PR #482                                     │Rejected #1 Fix webhook retry  │ 
+                      │  Mon 14 09:40-10:05 · 25m high                                ╰───────────────────────────────╯ 
+                      │ PROPOSAL  Day · 3 blocks · 2h25m  enter accept · x reject · w week · esc                        
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │5 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3516 fg #dce0e8 bg #1a1d26 -
+  290 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+  187 fg #808898 bg #1a1d26 -
+   99 fg #74b2e8 bg #1a1d26 -
+   99 fg #7aa2f7 bg #1a1d26 bold+italic
+   86 fg #7aa2f7 bg #1a1d26 -
+   73 fg #7aa2f7 bg #1a1d26 bold
+   63 fg #808898 bg #111318 -
+   50 fg #111318 bg #7aa2f7 bold
+   44 fg #363c4a bg #1a1d26 -
+   25 fg #808898 bg #1a1d26 bold
+   14 fg #7aa2f7 bg #111318 bold
+   11 fg #dce0e8 bg #1a1d26 bold
+    7 fg #dce0e8 bg #111318 bold
+    2 fg #ecb866 bg #1a1d26 -
+-- style runs (row, columns, style) hash 63484829f9bbb2ac --

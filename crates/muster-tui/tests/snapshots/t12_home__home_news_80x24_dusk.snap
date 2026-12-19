@@ -1,11 +1,11 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-expression: "render(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
- 2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                
+ 2 ☀ │ ▸ Digest ────────────────────────────────────────────────────────────────
  3 ◇ │ No unread feed items yet (R refreshes feeds).                            
  4 ☑ │ Template · r for an AI digest                                            
  5 ▦ │                                                                          
@@ -26,3 +26,16 @@ expression: "render(&m, w, h)"
      │ GitHub Trending loading cached items...                                  
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  895 fg #dce0e8 bg #1a1d26 -
+  394 fg #363c4a bg #111318 -
+  210 fg #dce0e8 bg #111318 -
+  182 fg #808898 bg #111318 -
+   76 fg #7aa2f7 bg #1a1d26 bold
+   73 fg #808898 bg #1a1d26 -
+   33 fg #808898 bg #111318 bold
+   29 fg #ecb866 bg #1a1d26 -
+   13 fg #7aa2f7 bg #111318 bold
+   10 fg #111318 bg #7aa2f7 bold
+    5 fg #363c4a bg #1a1d26 -
+-- style runs (row, columns, style) hash 5d714f4d6853a216 --

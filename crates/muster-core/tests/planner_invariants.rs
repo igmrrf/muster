@@ -305,6 +305,24 @@ fn validator_rejection_table() {
         assert!(has(&v, &pred), "{name}: expected violation, got {v:?}");
     }
 
+    // P-41: task buffer between two proposed blocks (task_buffer_min > 0).
+    let mut buffered = table_fixture();
+    buffered.cfg.task_buffer_min = 20;
+    let v = buffered.violations(
+        day,
+        &[
+            buffered.block("A", at(MON, 9, 0), at(MON, 10, 0)),
+            buffered.block("Q", at(MON, 10, 0), at(MON, 10, 15)),
+        ],
+    );
+    assert!(
+        has(&v, |v| matches!(
+            v,
+            ProposalViolation::Buffer { buffer_min: 20, .. }
+        )),
+        "task buffer: {v:?}"
+    );
+
     // Unknown task.
     let mut ghost = f.block("A", at(MON, 9, 0), at(MON, 10, 0));
     ghost.task_id = TaskId::new();
@@ -552,6 +570,71 @@ fn schedule_next_slot_bypasses_cap_and_respects_now_and_buffers() {
     );
 }
 
+/// P-40: gaps shorter than `quick_win_min` are unusable, so they never count as the "max slot"
+/// of the breakdown hint (the day reports `no free slot`), and a cap already used up wins.
+#[test]
+fn p40_breakdown_hint_ignores_unusable_gaps_and_cap_reached_wins() {
+    // Company day 09:00-18:00: an existing block fills the morning, a meeting (+10m buffers)
+    // fills the afternoon, leaving only 17:55-18:00 (5m).
+    let acme = ws("acme", WorkspaceKind::Company);
+    let mut morning = task(1, "Morning", acme.id, TaskStatus::Todo, Some(180));
+    morning.start_at = Some(at(MON, 9, 0));
+    morning.end_at = Some(at(MON, 12, 0));
+    let target = task(2, "Target", acme.id, TaskStatus::Next, Some(30));
+    let meeting = event(acme.id, "Offsite", at(MON, 12, 10), at(MON, 17, 45));
+    let f = Fixture::new(at(MON, 8, 0), &[acme], vec![morning, target], vec![meeting]);
+    let p = f.plan(PlanSpan::day(MON));
+    assert_eq!(p.unplaced.len(), 1, "{p:?}");
+    assert_eq!(p.unplaced[0].reason, UnplacedReason::NoFreeSlot);
+    let id = f.by_title("Target").id;
+    assert_eq!(
+        schedule_next_slot(&f.input(), id, MON).unwrap_err(),
+        UnplacedReason::NoFreeSlot
+    );
+
+    // Personal weekday 18:30-21:30, cap 2h: an existing 2h05m block already used the cap, so
+    // the cap is the reason, not "needs 1h; max slot 55m".
+    let personal = ws("personal", WorkspaceKind::Personal);
+    let mut evening = task(1, "Evening", personal.id, TaskStatus::Todo, Some(125));
+    evening.start_at = Some(at(MON, 18, 30));
+    evening.end_at = Some(at(MON, 20, 35));
+    let big = task(2, "Big", personal.id, TaskStatus::Next, Some(60));
+    let f = Fixture::new(at(MON, 8, 0), &[personal], vec![evening, big], Vec::new());
+    let p = f.plan(PlanSpan::day(MON));
+    assert_eq!(p.unplaced.len(), 1, "{p:?}");
+    assert!(
+        matches!(
+            p.unplaced[0].reason,
+            UnplacedReason::CapReached { cap_min: 120, .. }
+        ),
+        "{:?}",
+        p.unplaced[0].reason
+    );
+}
+
+/// P-43: `S` never places a dependent before its time-blocked open prerequisite ends.
+#[test]
+fn p43_s_starts_after_a_blocked_prerequisite() {
+    let acme = ws("acme", WorkspaceKind::Company);
+    let mut pre = task(1, "Prereq", acme.id, TaskStatus::Todo, Some(60));
+    pre.start_at = Some(at(MON, 13, 0));
+    pre.end_at = Some(at(MON, 14, 0));
+    let mut dep = task(2, "Dependent", acme.id, TaskStatus::Next, Some(30));
+    dep.depends_on = vec![pre.id];
+    let mut f = Fixture::new(at(MON, 8, 0), &[acme], vec![pre, dep], Vec::new());
+    let id = f.by_title("Dependent").id;
+    let b = schedule_next_slot(&f.input(), id, MON).unwrap();
+    assert_eq!(b.interval.start, at(MON, 14, 0), "{b:?}");
+    // With a task buffer the dependent also keeps it after the prerequisite.
+    f.cfg.task_buffer_min = 10;
+    let b = schedule_next_slot(&f.input(), id, MON).unwrap();
+    assert_eq!(b.interval.start, at(MON, 14, 10), "{b:?}");
+    // A done prerequisite no longer constrains it.
+    f.tasks[0].status = TaskStatus::Done;
+    let b = schedule_next_slot(&f.input(), id, MON).unwrap();
+    assert_eq!(b.interval.start, at(MON, 9, 0), "{b:?}");
+}
+
 fn custom_hours(day: Weekday, start: (i8, i8), end: (i8, i8), cap: u16) -> WorkHours {
     let mut days = BTreeMap::new();
     days.insert(
@@ -626,17 +709,28 @@ struct GenTask {
     scheduled: Option<u8>,
     due: Option<(u8, bool, u16)>,
     dep: Option<usize>,
+    /// P-41: `defer_until` as `(day offset, minute)`.
+    defer: Option<(u8, u16)>,
 }
 
 #[derive(Debug, Clone)]
 struct GenDay {
     tasks: Vec<GenTask>,
-    events: Vec<(u8, u16, u16, bool)>,
+    /// `(day offset, start minute, length, personal workspace, kind)`; kind 0 = opaque timed,
+    /// 1 = opaque all-day, 2 = transparent, 3 = cancelled (P-41).
+    events: Vec<(u8, u16, u16, bool, u8)>,
     existing: Vec<(u16, u16)>,
     now_min: u16,
     week: bool,
     buffer: u32,
+    /// P-41: random event buffer, random daily caps (acme, personal) and a DST start date.
+    event_buffer: u32,
+    caps: (Option<u16>, Option<u16>),
+    start: u8,
 }
+
+/// Plan start dates: a plain week, the US spring-forward week and the fall-back week (P-41).
+const STARTS: [Date; 3] = [MON, date(2027, 3, 8), date(2026, 10, 26)];
 
 fn gen_task() -> impl Strategy<Value = GenTask> {
     (
@@ -648,9 +742,10 @@ fn gen_task() -> impl Strategy<Value = GenTask> {
         proptest::option::weighted(0.3, 0u8..7),
         proptest::option::weighted(0.4, (0u8..9, any::<bool>(), 480u16..1200)),
         proptest::option::weighted(0.3, 0usize..12),
+        proptest::option::weighted(0.25, (0u8..7, 0u16..1440)),
     )
         .prop_map(
-            |(est, energy, status, urgency, personal, scheduled, due, dep)| GenTask {
+            |(est, energy, status, urgency, personal, scheduled, due, dep, defer)| GenTask {
                 est,
                 energy,
                 status,
@@ -659,6 +754,7 @@ fn gen_task() -> impl Strategy<Value = GenTask> {
                 scheduled,
                 due,
                 dep,
+                defer,
             },
         )
 }
@@ -666,20 +762,44 @@ fn gen_task() -> impl Strategy<Value = GenTask> {
 fn gen_day() -> impl Strategy<Value = GenDay> {
     (
         proptest::collection::vec(gen_task(), 0..14),
-        proptest::collection::vec((0u8..7, 420u16..1260, 15u16..180, any::<bool>()), 0..8),
+        proptest::collection::vec(
+            (0u8..7, 420u16..1260, 15u16..180, any::<bool>(), 0u8..4),
+            0..8,
+        ),
         proptest::collection::vec((480u16..1140, 15u16..120), 0..3),
         300u16..1320,
         any::<bool>(),
         prop_oneof![Just(0u32), Just(5u32), Just(10u32)],
+        (
+            prop_oneof![Just(0u32), Just(5u32), Just(10u32), Just(15u32)],
+            proptest::option::weighted(0.5, 30u16..480),
+            proptest::option::weighted(0.5, 30u16..300),
+            0u8..3,
+        ),
     )
-        .prop_map(|(tasks, events, existing, now_min, week, buffer)| GenDay {
-            tasks,
-            events,
-            existing,
-            now_min,
-            week,
-            buffer,
-        })
+        .prop_map(
+            |(
+                tasks,
+                events,
+                existing,
+                now_min,
+                week,
+                buffer,
+                (event_buffer, cap_a, cap_p, start),
+            )| {
+                GenDay {
+                    tasks,
+                    events,
+                    existing,
+                    now_min,
+                    week,
+                    buffer,
+                    event_buffer,
+                    caps: (cap_a, cap_p),
+                    start,
+                }
+            },
+        )
 }
 
 fn minute(d: Date, m: u16) -> Timestamp {
@@ -691,6 +811,7 @@ fn minute(d: Date, m: u16) -> Timestamp {
 }
 
 fn build(g: &GenDay) -> (Fixture, PlanSpan) {
+    let start = STARTS[usize::from(g.start)];
     let acme = ws("acme", WorkspaceKind::Company);
     let personal = ws("personal", WorkspaceKind::Personal);
     let statuses = [
@@ -716,11 +837,15 @@ fn build(g: &GenDay) -> (Fixture, PlanSpan) {
         t.energy = gt.energy.map(|e| energies[e as usize]);
         t.scheduled_for = gt
             .scheduled
-            .map(|o| MON.checked_add(i64::from(o).days()).unwrap());
+            .map(|o| start.checked_add(i64::from(o).days()).unwrap());
         if let Some((off, timed, m)) = gt.due {
-            let d = MON.checked_add((i64::from(off) - 2).days()).unwrap();
+            let d = start.checked_add((i64::from(off) - 2).days()).unwrap();
             t.due_at = Some(minute(d, m));
             t.due_has_time = timed;
+        }
+        if let Some((off, m)) = gt.defer {
+            let d = start.checked_add(i64::from(off).days()).unwrap();
+            t.defer_until = Some(minute(d, m.min(1439)));
         }
         if let Some(dep) = gt.dep
             && dep < i
@@ -737,28 +862,44 @@ fn build(g: &GenDay) -> (Fixture, PlanSpan) {
             TaskStatus::Todo,
             Some(u32::from(*len)),
         );
-        t.start_at = Some(minute(MON, *s));
-        t.end_at = Some(minute(MON, (*s + *len).min(1439)));
+        t.start_at = Some(minute(start, *s));
+        t.end_at = Some(minute(start, (*s + *len).min(1439)));
         tasks.push(t);
     }
     let events = g
         .events
         .iter()
-        .map(|(off, s, len, personal_ws)| {
-            let d = MON.checked_add(i64::from(*off).days()).unwrap();
+        .map(|(off, s, len, personal_ws, kind)| {
+            let d = start.checked_add(i64::from(*off).days()).unwrap();
             let wsid = if *personal_ws { personal.id } else { acme.id };
-            event(wsid, "Ev", minute(d, *s), minute(d, (*s + *len).min(1439)))
+            let mut ev = event(wsid, "Ev", minute(d, *s), minute(d, (*s + *len).min(1439)));
+            match kind {
+                1 => {
+                    ev.all_day = true;
+                    ev.start = minute(d, 0);
+                    ev.end = local_ts(d.tomorrow().unwrap(), Time::midnight(), &ny()).unwrap();
+                }
+                2 => ev.transparency = EventTransparency::Transparent,
+                3 => ev.status = EventStatus::Cancelled,
+                _ => {}
+            }
+            ev
         })
         .collect();
-    let mut f = Fixture::new(minute(MON, g.now_min), &[acme, personal], tasks, events);
+    let mut f = Fixture::new(minute(start, g.now_min), &[acme, personal], tasks, events);
     f.cfg.task_buffer_min = g.buffer;
-    let span = if g.week {
-        PlanSpan {
-            start: MON,
-            days: 7,
+    f.cfg.event_buffer_min = g.event_buffer;
+    for (pw, cap) in f.workspaces.iter_mut().zip([g.caps.0, g.caps.1]) {
+        if let Some(cap) = cap {
+            for day in pw.work_hours.days.values_mut() {
+                day.daily_focus_cap_min = cap;
+            }
         }
+    }
+    let span = if g.week {
+        PlanSpan { start, days: 7 }
     } else {
-        PlanSpan::day(MON)
+        PlanSpan::day(start)
     };
     (f, span)
 }
@@ -800,5 +941,100 @@ proptest! {
         let unplaced: HashSet<TaskId> = p.unplaced.iter().map(|u| u.task_id).collect();
         prop_assert_eq!(unplaced.len(), p.unplaced.len());
         prop_assert!(unplaced.is_disjoint(&seen));
+        if let Err(msg) = independent_checks(&f, &p) {
+            prop_assert!(false, "{}", msg);
+        }
     }
+}
+
+/// P-41: work hours, caps, buffers, `defer_until` and all-day events checked from the raw
+/// fixture data (wall-clock arithmetic only, no planner or validator helpers), so a bug in a
+/// helper shared by the engine and `validate_proposal` cannot pass both.
+fn independent_checks(f: &Fixture, p: &Proposal) -> Result<(), String> {
+    let tz = &f.tz;
+    let local = |ts: Timestamp| ts.to_zoned_datetime(tz.clone()).datetime();
+    let existing: Vec<(WorkspaceId, Timestamp, Timestamp)> = f
+        .tasks
+        .iter()
+        .filter_map(|t| Some((t.workspace_id, t.start_at?, t.end_at?)))
+        .collect();
+    let task_buf = i64::from(f.cfg.task_buffer_min) * 60;
+    let ev_buf = i64::from(f.cfg.event_buffer_min) * 60;
+    let gap_ok = |a: (Timestamp, Timestamp), b: (Timestamp, Timestamp), buf: i64| {
+        a.1.as_second() + buf <= b.0.as_second() || b.1.as_second() + buf <= a.0.as_second()
+    };
+    let mut proposed_min: HashMap<(WorkspaceId, Date), i64> = HashMap::new();
+    for (i, b) in p.blocks.iter().enumerate() {
+        let (s, e) = (b.interval.start, b.interval.end);
+        let (ls, le) = (local(s), local(e));
+        let task = f.tasks.iter().find(|t| t.id == b.task_id).unwrap();
+        let ws = f
+            .workspaces
+            .iter()
+            .find(|w| w.id == b.workspace_id)
+            .unwrap();
+        // Work hours: inside one window of that weekday, on one local date.
+        let Some(day) = ws.work_hours.days.get(&Weekday::from(ls.date().weekday())) else {
+            return Err(format!("{}: no work hours on {}", b.title, ls.date()));
+        };
+        let inside = le.date() == ls.date()
+            && day
+                .windows
+                .iter()
+                .any(|w| ls.time() >= w.start && le.time() <= w.end);
+        if !inside {
+            return Err(format!("{}: {ls}..{le} outside work hours", b.title));
+        }
+        *proposed_min.entry((ws.id, ls.date())).or_default() +=
+            (e.as_second() - s.as_second()) / 60;
+        if let Some(defer) = task.defer_until
+            && s < defer
+        {
+            return Err(format!("{}: starts before defer_until", b.title));
+        }
+        for ev in f.events.iter().filter(|ev| {
+            ev.blocks_planner
+                && ev.status != EventStatus::Cancelled
+                && ev.transparency != EventTransparency::Transparent
+        }) {
+            if ev.all_day {
+                if local(ev.start).date() == ls.date() {
+                    return Err(format!("{}: on an opaque all-day event day", b.title));
+                }
+            } else if !gap_ok((s, e), (ev.start, ev.end), ev_buf) {
+                return Err(format!("{}: within the event buffer", b.title));
+            }
+        }
+        for (_, es, ee) in &existing {
+            if !gap_ok((s, e), (*es, *ee), task_buf) {
+                return Err(format!("{}: within the task buffer of a block", b.title));
+            }
+        }
+        for o in p.blocks.iter().skip(i + 1) {
+            if !gap_ok((s, e), (o.interval.start, o.interval.end), task_buf) {
+                return Err(format!("{} / {}: within the task buffer", b.title, o.title));
+            }
+        }
+    }
+    // Daily focus cap: existing blocks of the day plus proposed minutes.
+    for ((wsid, date), proposed) in proposed_min {
+        let ws = f.workspaces.iter().find(|w| w.id == wsid).unwrap();
+        let cap = ws
+            .work_hours
+            .days
+            .get(&Weekday::from(date.weekday()))
+            .map_or(0, |d| i64::from(d.daily_focus_cap_min));
+        let existing_min: i64 = existing
+            .iter()
+            .filter(|(w, es, _)| *w == wsid && local(*es).date() == date)
+            .map(|(_, es, ee)| (ee.as_second() - es.as_second()) / 60)
+            .sum();
+        if existing_min + proposed > cap {
+            return Err(format!(
+                "{} on {date}: {existing_min}m existing + {proposed}m proposed > cap {cap}m",
+                ws.slug
+            ));
+        }
+    }
+    Ok(())
 }

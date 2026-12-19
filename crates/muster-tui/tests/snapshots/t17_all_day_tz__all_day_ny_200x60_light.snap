@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t17_all_day_tz.rs
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Fri 18 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -62,3 +62,19 @@ expression: out
                           │ Fri 18 Dec 09:00 · a add block here · hjkl move cursor                                                                                                                      
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10367 fg #181c24 bg #eceff4 -
+  437 fg #181c24 bg #f8f9fb -
+  410 fg #646e80 bg #eceff4 -
+  406 fg #c4cad6 bg #f8f9fb -
+   68 fg #181c24 bg #eceff4 bold
+   63 fg #646e80 bg #f8f9fb -
+   54 fg #cc2936 bg #eceff4 -
+   52 fg #2563eb bg #eceff4 bold
+   52 fg #c4cad6 bg #eceff4 -
+   33 fg #2563eb bg #eceff4 -
+   23 fg #646e80 bg #eceff4 bold
+   17 fg #2563eb bg #f8f9fb bold
+   11 fg #f8f9fb bg #2563eb bold
+    7 fg #181c24 bg #f8f9fb bold
+-- style runs (row, columns, style) hash 8303e8cfe52785dc --

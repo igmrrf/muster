@@ -247,6 +247,19 @@ impl Model {
 
     /// `gr`: the Review screen with the picker (an open wizard is closed).
     pub(crate) fn review_action(&mut self, action: Action) -> Option<Vec<EffectCmd>> {
+        // `gg` / `G` inside a wizard move its cursor, not the global list cursor (P-116).
+        if matches!(action, Action::GoTop | Action::MoveBottom)
+            && self.screen == Screen::Review
+            && let Some(w) = self.review.wizard.as_mut()
+        {
+            w.selected = if action == Action::GoTop {
+                0
+            } else {
+                w.row_count().saturating_sub(1)
+            };
+            self.dirty = true;
+            return Some(Vec::new());
+        }
         if action != Action::GoReview {
             return None;
         }
@@ -295,7 +308,8 @@ impl Model {
         if regenerate {
             w.summary = None;
         }
-        self.summary_open(kind, regenerate)
+        // The summary period uses the review's zone (t28 P-113 batch b).
+        self.summary_open_in(kind, regenerate, self.calendar.tz.clone())
     }
 
     /// Per-tick: reload stale data and keep the last summary text.
@@ -411,6 +425,10 @@ impl Model {
                 w.selected = w.cursor().saturating_sub(1);
                 self.dirty = true;
                 return Some(Vec::new());
+            }
+            KeyCode::Char('G') => {
+                // Last row of the step (P-116; `gg` arrives as `Action::GoTop`).
+                return self.review_action(Action::MoveBottom);
             }
             _ => {}
         }

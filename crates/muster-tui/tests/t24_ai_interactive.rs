@@ -1285,6 +1285,7 @@ fn render(m: &Model, w: u16, h: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
     terminal.draw(|f| view::render(f, m)).unwrap();
     let buf = terminal.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -1464,7 +1465,7 @@ macro_rules! snaps {
             #[test]
             fn $name() {
                 let m = $build;
-                insta::assert_snapshot!(render(&m, $w, $h));
+                insta::assert_snapshot!(muster_tui::snapshot::styled(render(&m, $w, $h)));
             }
         )+
     };
@@ -1516,4 +1517,52 @@ fn palette_question_mark_shows_the_ask_row() {
     });
     let s = render(&m, 120, 40);
     assert!(s.contains("Ask Muster: what is due"), "{s}");
+}
+
+/// P-42: `x` on a validated AI re-roll removes the block but keeps the AI layout (no
+/// deterministic re-plan over it).
+#[test]
+fn p42_x_after_ai_reroll_keeps_the_ai_layout() {
+    let (_tmp, db, mut m) = open_world("plan-x");
+    enter_proposal(&mut m);
+    let det = m.planner.proposal.as_ref().unwrap().proposal.clone();
+    let id = |t: &str| {
+        det.blocks
+            .iter()
+            .find(|b| b.title == t)
+            .unwrap()
+            .display_id
+            .get()
+    };
+    let cmds = press(&mut m, key('r'));
+    drain(&mut m, &db, cmds);
+    let reply = format!(
+        r#"{{"blocks":[{{"id":{},"start":"2026-12-14T18:30","end":"2026-12-14T19:00"}},{{"id":{},"start":"2026-12-14T19:00","end":"2026-12-14T19:45"}}],"rationale":"Quick call first."}}"#,
+        id("Beta"),
+        id("Alpha")
+    );
+    let cmds = finish(&mut m, &reply, FinishReason::Stop);
+    drain(&mut m, &db, cmds);
+    let st = m.planner.proposal.as_mut().unwrap();
+    assert!(st.ai_rerolled);
+    st.selected = st
+        .proposal
+        .blocks
+        .iter()
+        .position(|b| b.title == "Beta")
+        .unwrap();
+    press(&mut m, key('x'));
+    let st = m.planner.proposal.as_ref().unwrap();
+    assert!(st.proposal.blocks.iter().all(|b| b.title != "Beta"));
+    let alpha = st
+        .proposal
+        .blocks
+        .iter()
+        .find(|b| b.title == "Alpha")
+        .unwrap();
+    assert_eq!(
+        hm(&m, alpha.interval.start),
+        "2026-12-14T19:00",
+        "AI slot kept"
+    );
 }

@@ -32,11 +32,16 @@ pub mod recurrence_ui;
 pub mod review;
 pub mod runtime;
 pub mod shell_setup;
+pub mod snapshot;
+pub mod stderr_redirect;
 pub mod sync_ui;
 pub mod task_views;
 pub mod tasks_state;
+pub mod term_backend;
 pub mod theme;
 pub mod time_db;
+#[cfg(unix)]
+pub mod tty_watch;
 pub mod view;
 
 use anyhow::Result;

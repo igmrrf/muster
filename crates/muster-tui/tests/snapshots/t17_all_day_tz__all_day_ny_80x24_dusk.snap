@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t17_all_day_tz.rs
-expression: out
+expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Calendar                              ◉ All · ⟳ local · Fri 18 Dec 12:05 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +26,18 @@ expression: out
      │ Fri 18 Dec 09:00 · a add block here · hjkl move cursor                   
      │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1190 fg #dce0e8 bg #1a1d26 -
+  224 fg #808898 bg #1a1d26 -
+  172 fg #363c4a bg #111318 -
+   98 fg #dce0e8 bg #111318 -
+   63 fg #808898 bg #111318 -
+   51 fg #7aa2f7 bg #1a1d26 bold
+   31 fg #7aa2f7 bg #1a1d26 -
+   21 fg #dce0e8 bg #1a1d26 bold
+   21 fg #eb6f80 bg #1a1d26 -
+   17 fg #7aa2f7 bg #111318 bold
+   15 fg #111318 bg #7aa2f7 bold
+   12 fg #808898 bg #1a1d26 bold
+    5 fg #363c4a bg #1a1d26 -
+-- style runs (row, columns, style) hash 78fab57a9ef823e2 --

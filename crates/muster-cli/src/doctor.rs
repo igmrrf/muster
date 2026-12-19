@@ -602,13 +602,20 @@ pub fn render(checks: &[Check]) -> (Output, bool) {
     let (ok, warn, fail) = (count(Status::Ok), count(Status::Warn), count(Status::Fail));
     let mut lines = vec!["muster doctor (read-only; secrets redacted)".to_owned()];
     let mut group = "";
+    // The name column fits the longest check name (`credential openrouter`, P-91).
+    let width = checks
+        .iter()
+        .map(|c| c.name.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max(18);
     for c in checks {
         if c.group != group {
             group = c.group;
             lines.push(format!("[{group}]"));
         }
         lines.push(format!(
-            "  {:<5} {:<18} {}",
+            "  {:<5} {:<width$} {}",
             c.status.as_str(),
             c.name,
             c.detail
@@ -626,4 +633,41 @@ pub fn render(checks: &[Check]) -> (Output, bool) {
         "summary": { "ok": ok, "warn": warn, "fail": fail },
     });
     (Output::new(lines.join("\n"), j), fail > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// P-91: the detail column starts at the same offset on every row, even when a check name
+    /// (`credential openrouter`) is longer than the old fixed 18-column field.
+    #[test]
+    fn p91_detail_column_is_aligned_for_long_check_names() {
+        let checks = vec![
+            check("config", "config.toml", Status::Ok, "parsed"),
+            check("ai", "credential anthropic", Status::Warn, "not set"),
+            check("ai", "credential openrouter", Status::Ok, "env"),
+            check("ai", "budget", Status::Ok, "0 of 100000 tokens"),
+        ];
+        let (out, failed) = render(&checks);
+        assert!(!failed);
+        let rows: Vec<&str> = out.human.lines().filter(|l| l.starts_with("  ")).collect();
+        assert_eq!(rows.len(), 4, "{}", out.human);
+        let offsets: Vec<usize> = rows
+            .iter()
+            .zip(["parsed", "not set", "env", "0 of"])
+            .map(|(row, detail)| row.find(detail).unwrap())
+            .collect();
+        assert!(
+            offsets.iter().all(|o| *o == offsets[0]),
+            "misaligned detail column {offsets:?}:\n{}",
+            out.human
+        );
+        assert!(
+            rows.iter()
+                .all(|r| r.contains("credential openrouter ") || !r.contains("openrouter")),
+            "{}",
+            out.human
+        );
+    }
 }

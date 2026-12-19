@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t10_snapshots.rs
-expression: out
+expression: "muster_tui::snapshot::styled(out)"
 ---
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──╭ Weekly Time - week of 2026-12-14 ────────────────────────────────────────╮──
@@ -26,3 +26,16 @@ expression: out
   │[ ] prev/next week  T this week  e export CSV  esc close                  │  
   ╰──────────────────────────────────────────────────────────────────────────╯──
      │▶ 14:30 Write the focus spec · 2 open · 0 inbox ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+  912 fg #181c24 bg #eceff4 -
+  327 fg #181c24 bg #f8f9fb -
+  240 fg #1d70b8 bg #eceff4 -
+  233 fg #2563eb bg #eceff4 bold
+   89 fg #646e80 bg #eceff4 -
+   67 fg #646e80 bg #f8f9fb -
+   28 fg #22863a bg #f8f9fb -
+   14 fg #2563eb bg #f8f9fb bold
+    6 fg #c4cad6 bg #f8f9fb -
+    2 fg #c4cad6 bg #eceff4 -
+    2 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash c043c0ba51d63a29 --

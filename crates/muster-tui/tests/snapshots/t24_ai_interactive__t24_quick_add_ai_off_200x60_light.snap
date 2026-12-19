@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t24_ai_interactive.rs
-expression: "render(& m, 200, 60)"
+expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -62,3 +62,24 @@ expression: "render(& m, 200, 60)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 6779 fg #181c24 bg #eceff4 -
+ 3924 fg #181c24 bg #f8f9fb -
+  406 fg #c4cad6 bg #f8f9fb -
+  197 fg #2563eb bg #eceff4 bold
+  156 fg #646e80 bg #eceff4 -
+  124 fg #c4cad6 bg #eceff4 -
+  123 fg #646e80 bg #f8f9fb -
+   70 fg #b46e0c bg #eceff4 -
+   60 fg #646e80 bg #f8f9fb bold
+   32 fg #181c24 bg #eceff4 bold
+   28 fg #2563eb bg #f8f9fb bold
+   27 fg #1d70b8 bg #f8f9fb -
+   19 fg #646e80 bg #eceff4 bold
+   18 fg #b46e0c bg #eceff4 bold
+   17 fg #b46e0c bg #f8f9fb -
+    8 fg #1d70b8 bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    4 fg #2563eb bg #eceff4 -
+    1 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash 751f9d1ac25ab0b8 --

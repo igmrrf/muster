@@ -1,11 +1,11 @@
 ---
 source: crates/muster-tui/tests/t23_summary.rs
-expression: "render_buf(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                         ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Home   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ Daily Brief ────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ ▸Home   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ ▸ Daily Brief ──────────────────────────────────────────────────────────────────────────────────
  3 Inbox              │ Good morning. Gym at 12:00; one busy block at 14:00.                                            
  4 Tasks              │ Start with #1 Renew passport, then keep #2 Draft newsletter moving.                             
  5 Calendar           │ Nothing overdue.                                                                                
@@ -42,3 +42,18 @@ expression: "render_buf(&m, w, h)"
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3439 fg #181c24 bg #eceff4 -
+  595 fg #181c24 bg #f8f9fb -
+  234 fg #c4cad6 bg #f8f9fb -
+  134 fg #646e80 bg #eceff4 -
+  133 fg #c4cad6 bg #eceff4 -
+  106 fg #646e80 bg #f8f9fb -
+  100 fg #2563eb bg #eceff4 bold
+   19 fg #646e80 bg #eceff4 bold
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #181c24 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    6 fg #f8f9fb bg #2563eb bold
+    4 fg #2563eb bg #eceff4 -
+-- style runs (row, columns, style) hash 7e2ae287cbd59353 --

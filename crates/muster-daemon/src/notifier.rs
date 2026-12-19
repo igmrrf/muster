@@ -13,7 +13,7 @@ use tracing::info;
 /// Category of a Muster notification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NotificationKind {
-    /// Reminder before a task's due date (`remind:` / default lead).
+    /// Reminder before a task's due date (`notifications.default_lead_min`).
     TaskDue,
     /// Reminder before a task's time block starts.
     TimeBlock,
@@ -131,9 +131,39 @@ impl Notifier for RecordingNotifier {
     }
 }
 
+/// `dev-fixtures` only: `MUSTER_NOTIFIER=stderr` swaps in [`StderrNotifier`].
+#[cfg(feature = "dev-fixtures")]
+pub const NOTIFIER_ENV: &str = "MUSTER_NOTIFIER";
+
+/// `dev-fixtures` only: posts nothing and writes one NSLog-style line per notification straight
+/// to fd 2, the way AppKit logs `ApplePersistence=NO` when a real desktop notification is
+/// posted (P-31). Sandboxes use it to check that the TUI keeps such writes off the screen.
+#[cfg(feature = "dev-fixtures")]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StderrNotifier;
+
+#[cfg(feature = "dev-fixtures")]
+impl Notifier for StderrNotifier {
+    fn notify(&self, notification: &Notification) -> Result<(), NotifyError> {
+        use std::io::Write as _;
+        let line = format!(
+            "muster[{}] ApplePersistence=NO (fake notifier: {})\n",
+            std::process::id(),
+            notification.title
+        );
+        std::io::stderr()
+            .write_all(line.as_bytes())
+            .map_err(|e| NotifyError::Backend(e.to_string()))
+    }
+}
+
 /// Build the notifier selected by `[notifications].backend`.
 #[must_use]
 pub fn notifier_from_config(cfg: &NotificationsConfig) -> Box<dyn Notifier> {
+    #[cfg(feature = "dev-fixtures")]
+    if std::env::var(NOTIFIER_ENV).ok().as_deref() == Some("stderr") {
+        return Box::new(StderrNotifier);
+    }
     match cfg.backend {
         NotifierBackend::Desktop => Box::new(DesktopNotifier),
         NotifierBackend::Log => Box::new(LogNotifier),

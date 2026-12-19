@@ -245,3 +245,14 @@ fn invalid_or_past_dates_and_conflicting_flags_are_user_errors() {
     let msg = v["error"]["message"].as_str().unwrap();
     assert!(msg.contains("AI") || msg.contains("provider"), "{msg}");
 }
+
+/// P-44: `plan --apply` help no longer promises an undo (there is no CLI undo).
+#[test]
+fn p44_apply_help_promises_an_audited_batch_not_an_undo() {
+    let sb = Sandbox::new();
+    let out = sb.run(&["plan", "--help"]);
+    assert!(out.status.success());
+    let help = String::from_utf8_lossy(&out.stdout);
+    assert!(help.contains("one audited batch"), "{help}");
+    assert!(!help.contains("undoable"), "{help}");
+}

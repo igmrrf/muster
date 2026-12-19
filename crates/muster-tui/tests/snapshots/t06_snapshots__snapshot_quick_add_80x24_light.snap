@@ -1,6 +1,6 @@
 ---
 source: crates/muster-tui/tests/t06_snapshots.rs
-expression: "render_buf(&m, 80, 24)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
 ---
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
@@ -26,3 +26,18 @@ expression: "render_buf(&m, 80, 24)"
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1038 fg #181c24 bg #eceff4 -
+  216 fg #2563eb bg #eceff4 bold
+  161 fg #181c24 bg #f8f9fb -
+  157 fg #c4cad6 bg #f8f9fb -
+   94 fg #646e80 bg #eceff4 -
+   77 fg #c4cad6 bg #eceff4 -
+   64 fg #646e80 bg #f8f9fb -
+   43 fg #b46e0c bg #eceff4 -
+   26 fg #181c24 bg #eceff4 bold
+   14 fg #22863a bg #eceff4 -
+   14 fg #2563eb bg #f8f9fb bold
+   13 fg #1d70b8 bg #eceff4 -
+    3 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash 95c15a3a67610e4d --

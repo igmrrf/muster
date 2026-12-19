@@ -425,8 +425,10 @@ pub struct Model {
     pub recurrence_rules: HashMap<SeriesId, String>,
     /// Recurrence series keyed by id (rule, mode, EXDATEs, current occurrence) for previews.
     pub recurrence_series: HashMap<SeriesId, muster_core::RecurrenceSeries>,
-    /// Local date the daily rollover job last ran for (§6.7).
+    /// Local date the daily rollover job last ran for (§6.7). Set only when the job succeeded.
     pub last_rollover_date: Option<jiff::civil::Date>,
+    /// Rollover run sent and not answered yet, and when a failed run may be retried (P-17).
+    pub rollover_pending: crate::recurrence_ui::RolloverPending,
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
     pub sync_status: String,
@@ -444,6 +446,8 @@ pub struct Model {
     pub toasts: Vec<Toast>,
     next_toast_id: u64,
     pub clock_label: String,
+    /// Wall-clock minute `clock_label` was computed for (P-12: refreshed on the tick).
+    pub clock_minute: i64,
     /// Optional fixed timestamp for deterministic relative-date rendering in snapshot tests.
     pub reference_now: Option<Timestamp>,
     pub viewport: (u16, u16),
@@ -520,6 +524,7 @@ impl Model {
             recurrence_rules: HashMap::new(),
             recurrence_series: HashMap::new(),
             last_rollover_date: None,
+            rollover_pending: crate::recurrence_ui::RolloverPending::default(),
             running_timer: None,
             data_version: 0,
             sync_status: "local".to_owned(),
@@ -530,7 +535,8 @@ impl Model {
             time: crate::focus::TimeUiState::default(),
             toasts: Vec::new(),
             next_toast_id: 1,
-            clock_label: current_clock_label(),
+            clock_label: clock_label_at(Timestamp::now()),
+            clock_minute: Timestamp::now().as_second().div_euclid(60),
             reference_now: None,
             viewport: (120, 40),
             dirty: true,
@@ -952,11 +958,15 @@ impl Model {
             }
             Message::Key(key) => {
                 let cmds = self.handle_key(key, now);
-                self.intercept_series_edits(cmds)
+                let mut cmds = self.intercept_series_edits(cmds);
+                cmds.extend(self.calendar_event_view_cmds());
+                cmds
             }
             Message::Mouse(ev) => {
                 let cmds = self.handle_mouse(ev, now);
-                self.intercept_series_edits(cmds)
+                let mut cmds = self.intercept_series_edits(cmds);
+                cmds.extend(self.calendar_event_view_cmds());
+                cmds
             }
             Message::EditorFinished(res) => match *res {
                 Ok(updated) => {
@@ -1006,6 +1016,8 @@ impl Model {
             self.dirty = true;
         }
 
+        self.clock_tick();
+
         // Expire old toasts.
         let before = self.toasts.len();
         self.toasts.retain(|t| t.expires_at > now);
@@ -1014,7 +1026,7 @@ impl Model {
         }
 
         // Day-start rollover (startup and local midnight, §6.7).
-        if let Some(cmd) = self.rollover_tick() {
+        if let Some(cmd) = self.rollover_tick(now) {
             cmds.push(cmd);
         }
 
@@ -1136,6 +1148,7 @@ impl Model {
                 vec![EffectCmd::Quit]
             }
             DbResponse::RolloverApplied { snapshot, rolled } => {
+                self.rollover_succeeded();
                 self.apply_snapshot(snapshot);
                 self.announce_rollover(rolled, now)
             }
@@ -1146,6 +1159,7 @@ impl Model {
             }
             DbResponse::Error(err) => {
                 self.views.pending_view_name = None;
+                self.rollover_failed(now);
                 self.push_toast(ToastLevel::Error, db_error_toast(&err), now);
                 Vec::new()
             }
@@ -2903,6 +2917,15 @@ impl Model {
                         })
                         .map(|w| w.id)
                 });
+                if let Some(warning) = self.move_prompt_refusal(
+                    &prompt.target_ids,
+                    ws_slug.as_deref(),
+                    ws_id,
+                    proj_name.as_deref(),
+                ) {
+                    self.push_toast(ToastLevel::Warn, warning, now);
+                    return vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
+                }
                 let tasks: Vec<Task> = prompt
                     .target_ids
                     .iter()
@@ -3297,10 +3320,58 @@ fn filter_contexts(workspaces: &[Workspace], query: &str) -> Vec<Context> {
     out
 }
 
-fn current_clock_label() -> String {
+impl Model {
+    /// Why the Move prompt (`@workspace +project`) must not run (P-15): an unknown workspace,
+    /// or a project name that does not exist in a target task's (new) workspace. Moving with an
+    /// unknown project would silently clear the task's project.
+    fn move_prompt_refusal(
+        &self,
+        target_ids: &[TaskId],
+        ws_slug: Option<&str>,
+        ws_id: Option<muster_core::WorkspaceId>,
+        proj_name: Option<&str>,
+    ) -> Option<String> {
+        if let (Some(slug), None) = (ws_slug, ws_id) {
+            return Some(format!("Unknown workspace: @{slug} - nothing moved"));
+        }
+        let pn = proj_name?;
+        target_ids
+            .iter()
+            .filter_map(|id| self.task_by_id(*id))
+            .map(|t| ws_id.unwrap_or(t.workspace_id))
+            .find(|wid| {
+                !self.projects.iter().any(|p| {
+                    p.workspace_id == *wid
+                        && (p.name.eq_ignore_ascii_case(pn) || p.slug.eq_ignore_ascii_case(pn))
+                })
+            })
+            .map(|wid| {
+                format!(
+                    "Unknown project: +{pn} in @{} - nothing moved",
+                    self.workspace_slug(wid)
+                )
+            })
+    }
+}
+
+fn clock_label_at(ts: Timestamp) -> String {
     // Local (TZ-aware) wall clock, never UTC (§6.3 display rule).
-    let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
+    let now = ts.to_zoned_datetime(jiff::tz::TimeZone::system());
     now.strftime("%a %d %b %H:%M").to_string()
+}
+
+impl Model {
+    /// Refresh the header clock when the wall-clock minute changes (P-12). The redraw also
+    /// refreshes relative due labels across local midnight.
+    fn clock_tick(&mut self) {
+        let ts = self.now_timestamp();
+        let minute = ts.as_second().div_euclid(60);
+        if minute != self.clock_minute {
+            self.clock_minute = minute;
+            self.clock_label = clock_label_at(ts);
+            self.dirty = true;
+        }
+    }
 }
 
 #[cfg(test)]

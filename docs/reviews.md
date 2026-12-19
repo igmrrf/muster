@@ -30,6 +30,7 @@ SPEC §3.2 mentions `R` for the shutdown review. `R` stays **sync / refresh now*
 | `n` / `]` | Next step. On step 5 it finishes the review (toast "… review complete"). |
 | `N` / `[` | Previous step. |
 | `j` / `k` | Move the row cursor. |
+| `gg` / `G` | First / last row of the step (the wizard cursor, not the task list's). |
 | `esc` | Back to the picker. |
 | `u` / `ctrl-r` | Undo / redo. Every change a wizard makes is one undoable batch on the session undo stack. |
 
@@ -96,10 +97,17 @@ The summary steps reuse the ticket 23 summary flow ([ai.md](ai.md#summaries-dail
 - Workspaces with `ai = false` (or pinned to another provider) are never sent. Their events
   appear only as anonymous `Busy` slots. When nothing in the context may be sent, or no AI
   provider is configured, the template is shown and nothing is sent.
-- Closing the overlay keeps its text on the step. `y` copies it from there with OSC 52.
+- Closing the overlay keeps its text on the step. `y` copies it from there with OSC 52. The
+  overlay owns the keys while a reply streams, so the step cannot be left mid-stream: `esc`
+  cancels, and the step then keeps the template it shows.
 - A change made after the summary was shown (completing a task, logging time, an undo, or
   another process writing) makes that text stale: the next visit to the summary step
   regenerates it (a new request, or the template) instead of showing the cached text.
+- The step shows the text from the top. When it does not fit (for example at 80×24), the last
+  row reads `… (enter for the full summary)`; `enter` opens the scrollable overlay. A long
+  `Template · …` label drops its `(why …)` detail to stay on one row; the overlay shows it.
+- The summary period uses the review's zone (`calendar.tz`, the zone of the wizard's data),
+  so it describes the same day or week as the other steps. Home and `b` keep the system zone.
 
 ## Undo
 

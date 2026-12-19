@@ -91,6 +91,7 @@ fn render(model: &Model, w: u16, h: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| view::render(f, model)).unwrap();
     let buf = term.backend().buffer();
+    muster_tui::snapshot::remember(buf);
     let mut out = String::new();
     for y in 0..h {
         for x in 0..w {
@@ -151,7 +152,10 @@ fn snapshot_jira_widget() {
     for theme in ["dusk", "light"] {
         for (w, h) in SIZES {
             let m = model(theme, IconSet::Unicode, cache_from_store());
-            insta::assert_snapshot!(format!("jira_widget_{w}x{h}_{theme}"), render(&m, w, h));
+            insta::assert_snapshot!(
+                format!("jira_widget_{w}x{h}_{theme}"),
+                muster_tui::snapshot::styled(render(&m, w, h))
+            );
         }
     }
 }

@@ -24,7 +24,7 @@ Team sync due:mon 10am every:mon
 
 As you type, the Quick-add preview shows the next 5 dates. If the capture has no `due:` or `sched:` date, the first matching date on or after today becomes a date-only due date.
 
-To set, change or clear a rule on an existing task, open the task detail (`enter`), move to **Repeat**, and press `enter`. The editor accepts `every:…`, `every!:…`, a bare phrase (`month on last`), or a raw RRULE (`FREQ=WEEKLY;BYDAY=TU`). It shows a live preview of the next 5 dates. Leave the field blank (or type `none`) to stop repeating.
+To set, change or clear a rule on an existing task, open the task detail (`enter`), move to **Repeat**, and press `enter`. The editor accepts `every:…`, `every!:…`, a bare phrase (`month on last`), or a raw RRULE (`FREQ=WEEKLY;BYDAY=TU`). It shows a live preview of the next 5 dates. Leave the field blank (or type `none`) to stop repeating. The detail pane's **Next 5** line lists the dates after the current instance; for an overdue fixed (`every!:`) instance it starts after today, because completing it today skips the missed dates.
 
 ## How instances are generated
 
@@ -43,7 +43,7 @@ Editing a field of an open recurring instance (title, dates, priority, project, 
 - **This instance** (`i`): only this instance changes. Later instances still use the series template.
 - **This and following** (`f`): the series splits at this occurrence. The original series is ended, and completed instances keep pointing at it unchanged. A new series, whose template is your edited task, continues from this date.
 
-Changing the rule in **Repeat** always applies to this and following. Only an open task's rule can be changed: on a completed, cancelled or trashed instance, **Repeat** is refused with a warning, because that instance is history and changing the rule from it would end the live series. Submitting the current rule unchanged does nothing.
+Changing the rule in **Repeat** always applies to this and following. Only an open task's rule can be changed: on a completed, cancelled or trashed instance, **Repeat** is refused with a warning, because that instance is history and changing the rule from it would end the live series. Submitting the current rule unchanged does nothing and says `Repeat unchanged`.
 
 ## Daily rollover
 
@@ -51,7 +51,7 @@ At day start (when Muster launches, and again at local midnight while it runs), 
 
 - `rollover_count` increments, and rows and the detail pane show a `↻ rolled n×` badge (`>> rolled nx` with `icons = "ascii"`).
 - Hard due dates (`due_at`) are never changed. Recurring instances never roll over because they follow their own schedule.
-- Rollover is idempotent: running it again on the same day changes nothing.
+- Rollover is idempotent: running it again on the same day changes nothing. The TUI records the day only after the job succeeded; a failed run (for example a locked database) is retried a minute later.
 - After 3 rollovers the badge turns into a warning, and the task is flagged for the Shutdown review ("still relevant? defer / someday / delete").
 
 You can undo recurrence changes (complete, skip, delete, split, set rule) with `u`. Rollover moves are also recorded in the audit log, which shows in each task's Activity timeline.

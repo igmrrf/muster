@@ -40,17 +40,10 @@ pub fn column_label(status: TaskStatus) -> &'static str {
 /// Truncate `text` to `max` characters, appending an ellipsis when cut.
 #[must_use]
 pub fn truncate(text: &str, max: usize, ascii: bool) -> String {
-    let count = text.chars().count();
-    if count <= max {
-        return text.to_owned();
+    if max <= 1 && super::fit::display_width(text) > max {
+        return super::fit::take_width(text, max);
     }
-    if max <= 1 {
-        return text.chars().take(max).collect();
-    }
-    let ellipsis = if ascii { "~" } else { "…" };
-    let mut out: String = text.chars().take(max - 1).collect();
-    out.push_str(ellipsis);
-    out
+    super::fit::ellipsize_with(text, max, if ascii { "~" } else { "…" })
 }
 
 /// Render the Board into `area` (inner area of the Tasks panel).

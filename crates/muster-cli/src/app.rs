@@ -15,7 +15,7 @@ use muster_tui::shell_setup::{
 };
 use serde_json::json;
 
-use crate::bootstrap::{self, ConfigSeed, FileReport};
+use crate::bootstrap::{self, FileReport};
 use crate::error::{CliError, ErrorKind};
 use crate::output::Output;
 use crate::summary::Period;
@@ -573,7 +573,7 @@ fn init(
         ));
     }
     let mut files = FileReport::default();
-    bootstrap::write_config_files(paths, &ConfigSeed::default(), force, &mut files)?;
+    bootstrap::write_default_config_files(paths, force, &mut files)?;
     bootstrap::open_store(paths, &mut files)?;
     let report = bootstrap::ApplyReport {
         files,
@@ -588,6 +588,7 @@ fn init(
         json!({
             "mode": "headless",
             "created": report.files.created.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
+            "rewritten": report.files.rewritten.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
             "kept": report.files.kept.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
             "backed_up": report.files.backed_up.iter().map(|(a, b)| json!({"file": a.display().to_string(), "backup": b.display().to_string()})).collect::<Vec<_>>(),
             "db_created": report.files.db_created,

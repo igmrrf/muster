@@ -1,11 +1,11 @@
 ---
 source: crates/muster-tui/tests/t23_summary.rs
-expression: "render_buf(&m, w, h)"
+expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  Muster  [rail]           │ Home                                                                                                                                     ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │  Home   · expanded - enter/esc collapse                                                                                                                                     
- 2 Today                  │ Daily Brief ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ ▸Home   · expanded - enter/esc collapse                                                                                                                                     
+ 2 Today                  │ ▸ Daily Brief ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  3 Inbox                  │ Good morning · Tuesday 15 December                                                                                                                                          
  4 Tasks                  │ Meetings   0 today                                                                                                                                                          
  5 Calendar               │ Overdue    0  0 due today                                                                                                                                                   
@@ -62,3 +62,19 @@ expression: "render_buf(&m, w, h)"
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10175 fg #181c24 bg #eceff4 -
+  586 fg #181c24 bg #f8f9fb -
+  461 fg #2563eb bg #eceff4 bold
+  406 fg #c4cad6 bg #f8f9fb -
+  125 fg #646e80 bg #eceff4 -
+   95 fg #646e80 bg #f8f9fb -
+   52 fg #c4cad6 bg #eceff4 -
+   39 fg #646e80 bg #eceff4 bold
+   21 fg #22863a bg #eceff4 -
+   13 fg #2563eb bg #f8f9fb bold
+   10 fg #181c24 bg #eceff4 bold
+    7 fg #181c24 bg #f8f9fb bold
+    6 fg #f8f9fb bg #2563eb bold
+    4 fg #2563eb bg #eceff4 -
+-- style runs (row, columns, style) hash c9219ce4dd9130c8 --
