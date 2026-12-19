@@ -9,6 +9,7 @@ pub mod migrations;
 pub mod query;
 pub mod repo;
 pub mod report;
+pub mod review;
 pub mod rollover;
 pub mod seed;
 
@@ -77,6 +78,10 @@ pub use repo::time_entries::{TimeEntriesRepo, entry_secs};
 pub use repo::worklogs::{WORKLOG_MIN_SECS, WorklogsRepo, worklog_seconds};
 pub use repo::workspaces::WorkspacesRepo;
 pub use report::{ReportEntry, TimeBucket, TimeReport, csv_field, time_entries_csv, time_report};
+pub use review::{
+    AgedTask, ProjectHealth, ReviewEntry, STALE_SOMEDAY_DAYS, ShutdownReview, WeeklyReview,
+    WeeklyStats, shutdown_review, weekly_review,
+};
 pub use rollover::{RolloverReport, list_rollover_review};
 pub use seed::{DEFAULT_WORKSPACE_SLUG, SeedReport};
 

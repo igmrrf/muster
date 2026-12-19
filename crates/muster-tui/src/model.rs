@@ -202,6 +202,8 @@ pub enum PaletteCommand {
     DeleteActiveView,
     StartSearch,
     OpenSearchHit(Box<SearchHit>),
+    /// Start the Shutdown / Weekly review wizard (ticket 25).
+    StartReview(crate::review::ReviewKind),
 }
 
 /// One searchable item in the Command Palette (`ctrl-k` / `:`).
@@ -462,6 +464,8 @@ pub struct Model {
     pub planner: crate::planner_ui::PlannerUi,
     /// Daemon connection and scheduler lease state (ticket 15).
     pub daemon: crate::daemon_link::DaemonUiState,
+    /// Review screen: picker and Shutdown / Weekly wizards (ticket 25).
+    pub review: crate::review::ReviewUi,
 }
 
 impl Model {
@@ -537,6 +541,7 @@ impl Model {
             feeds: crate::feeds::FeedsUiState::default(),
             planner: crate::planner_ui::PlannerUi::default(),
             daemon: crate::daemon_link::DaemonUiState::default(),
+            review: crate::review::ReviewUi::default(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
@@ -1025,6 +1030,7 @@ impl Model {
         self.sync_tick();
         cmds.extend(self.ai_tick());
         cmds.extend(self.summary_tick());
+        cmds.extend(self.review_tick());
         cmds.extend(self.home_tick(now));
         cmds.extend(self.feeds_tick(now));
         cmds
@@ -1035,6 +1041,7 @@ impl Model {
             DbResponse::Ai(res) => self.ai_db_result(res, now),
             DbResponse::AiSummary(res) => self.summary_db_result(res),
             DbResponse::AiInteractive(res) => self.ai_interactive_loaded(res, now),
+            DbResponse::Review(res) => self.review_db_result(res, now),
             DbResponse::SyncPanel {
                 snapshot,
                 message,
@@ -1150,6 +1157,7 @@ impl Model {
         let previous_workspaces = std::mem::replace(&mut self.workspaces, snap.workspaces);
         self.after_workspaces_reload(&previous_workspaces);
         self.summary_after_snapshot(&previous_workspaces);
+        self.review_after_snapshot();
         self.projects = snap.projects;
         self.categories = snap.categories;
         self.tags = snap.tags;
@@ -1174,6 +1182,8 @@ impl Model {
     }
 
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        // Keep the summary text on an open review step before an overlay key closes it.
+        self.review_observe_summary();
         // An open AI dialog (consent / preview / streaming) is modal above everything (ticket 22).
         if let Some(cmds) = self.ai_pre_key(key, now) {
             return cmds;
@@ -1230,6 +1240,11 @@ impl Model {
             self.pending_prefix = None;
             self.dirty = true;
             return Vec::new();
+        }
+
+        // Review screen picker and Shutdown / Weekly wizards (ticket 25).
+        if let Some(cmds) = self.review_pre_key(key, now) {
+            return cmds;
         }
 
         // Today / Calendar move mode and timeline cursor keys (§8.1).
@@ -1351,6 +1366,9 @@ impl Model {
 
     pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
         if let Some(cmds) = self.summary_action(action, now) {
+            return cmds;
+        }
+        if let Some(cmds) = self.review_action(action) {
             return cmds;
         }
         if matches!(action, Action::AiBreakdown) {
@@ -3112,6 +3130,7 @@ impl Model {
                 Vec::new()
             }
             PaletteCommand::OpenSearchHit(hit) => self.open_search_hit(&hit, now),
+            PaletteCommand::StartReview(kind) => self.review_start(kind),
         }
     }
 
@@ -3229,6 +3248,15 @@ impl Model {
         });
 
         items.extend(self.view_palette_items());
+        // Ticket 25: Shutdown / Weekly review wizards.
+        for kind in crate::review::ReviewKind::ALL {
+            items.push(PaletteItem {
+                label: kind.title().to_owned(),
+                category: "Review",
+                hint: format!("gr{}", kind.key()),
+                command: PaletteCommand::StartReview(kind),
+            });
+        }
 
         let mut state = PaletteState {
             query: String::new(),

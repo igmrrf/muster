@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Review                                ◉ All · ⟳ local · Thu 17 Dec 12:00 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Weekly review                                                            
+ 2 ☀ │Step 3/5   1 Inbox · 2 Waiting · 3 Projects · 4 Stats · 5 Summary         
+ 3 ◇ │Project health                                                            
+ 4 ☑ │──────────────────────────────────────────────────────────────────────────
+ 5 ▦ │2 active project(s), 1 without a next action                              
+ 6 ▤ │▸ Personal / Garden              open  1 next  1 done  0                  
+ 7 ◈ │  Personal / Taxes               open  1 next  0 done  0  ! no next action
+ , ⚙ │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │enter open project  n/N next/back                                         
+     │──────────────────────────────────────────────────────────────────────────
+     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit

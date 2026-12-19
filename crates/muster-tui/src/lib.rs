@@ -29,6 +29,7 @@ pub mod opener;
 pub mod planner_ui;
 pub mod quick_add;
 pub mod recurrence_ui;
+pub mod review;
 pub mod runtime;
 pub mod shell_setup;
 pub mod sync_ui;

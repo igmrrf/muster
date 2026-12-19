@@ -927,7 +927,7 @@ fn default_action_specs() -> Vec<ActionSpec> {
         ActionSpec {
             scope: KeyScope::Global,
             name: "go_review",
-            description: "Go to Review",
+            description: "Review picker (then s shutdown, w weekly)",
             action: Action::GoReview,
             default_primary: Prefix('g', KeyStroke::char('r')),
             default_aliases: vec![],

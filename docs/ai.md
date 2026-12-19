@@ -351,9 +351,9 @@ a streaming reply at once.
 | Kind | Feature key | Trigger | Period (only these events are loaded and sent) |
 |------|-------------|---------|------------------------------------------------|
 | Daily Brief | `brief` | `b`, Home `brief` widget `r`, `ai.brief_on_launch` | today (completions: yesterday) |
-| Daily summary | `summary` | `muster summary --daily` | today |
-| Standup | `summary` | `muster summary --standup` (the Shutdown review arrives with ticket 25) | events: today; completions: yesterday |
-| Weekly summary | `weekly` | `muster summary --weekly` (the Weekly review arrives with ticket 25) | Monday to Sunday of this week |
+| Daily summary | `summary` | `muster summary --daily`, Shutdown review step 4 (`grs`) | today |
+| Standup | `summary` | `muster summary --standup` | events: today; completions: yesterday |
+| Weekly summary | `weekly` | `muster summary --weekly`, Weekly review step 5 (`grw`) | Monday to Sunday of this week |
 | Feed digest | `digest` | Home `digest` widget `r`, `ai.digest_auto` | unread, unmuted feed items (titles + snippets) and `interests` |
 
 ### What is sent

@@ -19,6 +19,7 @@ pub mod overlays;
 pub mod proposal;
 pub mod rail;
 pub mod recurrence;
+pub mod review;
 pub mod screens;
 pub mod settings;
 pub mod sync_panel;

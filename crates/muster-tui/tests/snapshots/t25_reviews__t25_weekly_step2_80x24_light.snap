@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Review                                ◉ All · ⟳ local · Thu 17 Dec 12:00 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Weekly review                                                            
+ 2 ☀ │Step 2/5   1 Inbox · 2 Waiting · 3 Projects · 4 Stats · 5 Summary         
+ 3 ◇ │Waiting & someday                                                         
+ 4 ☑ │──────────────────────────────────────────────────────────────────────────
+ 5 ▦ │Waiting (1)                                                               
+ 6 ▤ │▸ ◷ #7   Reply to landlord  on landlord 9d                                
+ 7 ◈ │Someday, idle 30+ days (1)                                                
+ , ⚙ │  ◌ #8   Old someday idea  idle 40d                                       
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │f follow up  o reopen  c archive  x done  u undo  n/N next/back           
+     │──────────────────────────────────────────────────────────────────────────
+     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit

@@ -247,7 +247,7 @@ fn ai_settings(workspaces: &[Workspace]) -> Vec<(muster_core::WorkspaceId, bool,
 impl Model {
     /// Open the summary overlay for `kind`: cached AI output when valid (unless
     /// `regenerate`), otherwise a new AI call or the template. The Shutdown / Weekly reviews
-    /// call this with [`SummaryKind::Standup`] / [`SummaryKind::Weekly`].
+    /// call this with [`SummaryKind::Daily`] / [`SummaryKind::Weekly`].
     pub fn summary_open(&mut self, kind: SummaryKind, regenerate: bool) -> Vec<EffectCmd> {
         if self.ai.dialog.is_some() || self.ai_summary.running.is_some() {
             self.push_toast(

@@ -38,6 +38,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `ctrl-z` | Suspend to shell |
 | `gg` / `gt` / `gi` / `gp` / `gw` / `gd` / `gr` / `gc` | Go-to: top / today / inbox / projects / workspace / date / review / context |
 | `gv` | Go to saved views / smart lists (palette pre-filtered to `View:`) |
+| `gr` then `s` / `w` | Review picker; `grs` opens the Shutdown review, `grw` the Weekly review (see [reviews.md](reviews.md)) |
 
 ### Lists (`[lists]`) — Tasks, Inbox list, Today task pane
 
@@ -180,6 +181,31 @@ The palette also offers "Time: Export this week as CSV".
 |-----|--------|
 | `j` / `k` (or `↓` / `↑`) | Move between projects (grouped by workspace with progress bars) |
 | `enter` / `l` | Drill down into Tasks filtered to selected project (`esc` clears filter) |
+
+### Review Screen (`7` / `gr`, fixed keys)
+
+`gr` shows the picker (an open wizard closes); `7` returns to an open wizard. The palette has
+"Shutdown review" and "Weekly review". `R` stays sync / refresh (SPEC §3.2 mentions `R` for the
+shutdown review, but the §12.4 keymap wins). Global keys (`u`, `ctrl-r`, `1`–`7`, `g…`, `?`,
+`ctrl-k`, `q`) keep working inside a wizard. Details: [reviews.md](reviews.md).
+
+| Where | Key | Action |
+|-------|-----|--------|
+| Picker | `s` / `w` | Start the Shutdown / Weekly review (so `grs` / `grw` open them directly) |
+| Picker | `j` / `k`, `enter` | Move, start the selected review |
+| Wizard | `n` / `]`, `N` / `[` | Next / previous step (`n` on step 5 finishes) |
+| Wizard | `j` / `k` | Move the row cursor |
+| Wizard | `esc` | Back to the picker |
+| Shutdown 1 Incomplete today | `x` / `>` / `zt` `zw` `zm` `zd` / `ss` | Done / tomorrow (scheduled; a due date on or before today moves too) / defer / someday |
+| Shutdown 2 Stale rolled | `d` / `s` / `#` / `→` (`l`) | Defer a week / someday / delete (`y` confirms, other keys cancel) / keep for this review (`rollover_count` unchanged); `x` and `z*` work too |
+| Shutdown 3 Time & focus | `a` / `e` (`enter`) | Log time on the row's task / open its time entries to adjust or delete |
+| Shutdown 4, Weekly 5 Summary | `enter` (`o`) / `r` / `y` | Show the summary overlay again (cache, no request) / regenerate / copy (OSC 52) |
+| Shutdown 5 Tomorrow | `P` | Today screen on tomorrow with the Planner proposal |
+| Weekly 1 Inbox | `T` (`enter`) | Triage on the Inbox screen (`7` comes back) |
+| Weekly 2 Waiting & someday | `f` / `o` / `c` / `x` | Follow up (schedule today) / reopen (`next`) / archive (`cancelled`) / done |
+| Weekly 3 Project health | `enter` | Open the project's tasks |
+
+Every task or time-entry change is one undoable batch: `u` / `ctrl-r` inside the wizard.
 
 ### Today (`[today]`)
 
