@@ -86,7 +86,7 @@ existing one:
 | `muster stop` | Stop the running timer. With no timer running, it reports `stopped: false` and exits `0`. |
 | `muster edit <id>` | Open the task in `$VISUAL` / `$EDITOR` as YAML front-matter plus a markdown description, and save your changes. A date-only due is shown as `due_at: YYYY-MM-DD` and a timed due as an RFC 3339 timestamp; a `due_at` you leave unchanged keeps its stored value. |
 | `muster cal [--week]` | Agenda for today, or this week (Monday to Sunday): events, time-blocked tasks, scheduled tasks. |
-| `muster summary [--daily\|--weekly\|--standup] [--no-ai] [--copy]` | Template summary built from local data: done, in progress, due, blockers, time tracked. `--copy` pipes the text to `pbcopy`, or to `$MUSTER_COPY_COMMAND` when set. `--ai` is not available yet (exit `1`). |
+| `muster summary [--daily\|--weekly\|--standup] [--ai\|--no-ai] [--provider <id>] [--model <id>] [--preview] [--copy]` | Daily, weekly (wins, slipped, time by workspace) or standup (Yesterday / Today / Blockers) summary. By default it uses AI when a provider is configured and falls back to the labelled template otherwise. `--ai` requires AI (exit `1` if none is configured). `--no-ai` is template only, with nothing sent. `--provider` / `--model` are one-shot overrides. `--preview` prints the exact redacted request and sends nothing. Consent is asked on a terminal; without one, nothing is sent and the template is printed. Refusal, timeout, network failure and the budget soft stop also print the template, with a note on stderr (exit `0`). On a terminal the reply streams. `--copy` writes an OSC 52 clipboard escape to stderr, or pipes the text to `$MUSTER_COPY_COMMAND` when set; it cannot be combined with `--preview` (exit `1`). See [docs/ai.md](ai.md). |
 | `muster launch [--dry-run]` | Open `[launch] terminal_app` running `muster`. There are built-in arguments for Ghostty, WezTerm, Alacritty, iTerm and Terminal, and `terminal_args` replaces them. Without a configured app, Muster uses `$TERM_PROGRAM`, then Terminal. `--dry-run` prints the command instead of running it. |
 | `muster completions <zsh\|bash\|fish> [--install]` | Print a completion script, or install it (conflict-aware, see above). |
 | `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, daemon (running / stale socket, scheduler lease holder, LaunchAgent), log errors. |
@@ -177,7 +177,7 @@ binary. Warnings, such as a missing alias, still exit `0`.
 | `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_STATE_HOME` / `HOME` | Config, data and state roots |
 | `SHELL`, `ZDOTDIR` | Shell detection and the rc file location for alias / completion setup |
 | `VISUAL` / `EDITOR` | `muster edit` |
-| `MUSTER_COPY_COMMAND` | `muster summary --copy` clipboard command (default `pbcopy`) |
+| `MUSTER_COPY_COMMAND` | `muster summary --copy` clipboard command (default: an OSC 52 escape on stderr) |
 | `TERM_PROGRAM` | `muster launch` fallback terminal |
 | `MUSTER_LAUNCH_AGENTS_DIR` | `muster daemon install` / `uninstall` target directory (default `~/Library/LaunchAgents`) |
 | `MUSTER_LAUNCHCTL` | Program run instead of `/bin/launchctl` by `muster daemon install` / `uninstall` |
@@ -185,3 +185,24 @@ binary. Warnings, such as a missing alias, still exit `0`.
 | `MUSTER_GH` | Development builds only: program run as `gh` by `muster auth github` (a sandbox shim). Unset, development builds never run `gh`. Release builds always run `gh` from `PATH`. |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` (or a custom provider's `api_key_env`) | AI credentials; each wins over the Keychain item `ai_<provider>_api_key` (see [`docs/ai.md`](ai.md)) |
 | `MUSTER_SECRET_STORE` | Development builds only (`--features dev-fixtures`): `file:<path>` (sandbox JSON file), `memory` or `keychain`. Release builds ignore it and always use the macOS Keychain. |
+
+## `muster summary --json`
+
+| Field | Meaning |
+|-------|---------|
+| `period` | `daily`, `weekly` or `standup` |
+| `mode` | `ai` or `template` |
+| `label` | `AI · <Provider> · <model>` or `Template · <why>` |
+| `fallback` | `null` (AI), or `not_requested`, `not_configured`, `ai_off`, `consent_declined`, `budget`, `refusal`, `truncated`, `timeout`, `cancelled`, `failed` |
+| `fallback_detail` | Route hint or error text, or `null` |
+| `provider`, `model` | Route of an AI reply (`null` for templates) |
+| `from`, `to` | Activity window (RFC 3339) |
+| `heading`, `sections[] {title, items[]}`, `tracked_secs` | Local data (template sections, always present) |
+| `text` | The summary (AI text plus footer, or the template); what `--copy` copies |
+| `footer[]` | Local-only lines for excluded workspaces (never sent) |
+| `cached` | The AI reply was stored for Home |
+| `usage` | `{input_tokens, output_tokens, cache_read_tokens}` or `null` |
+| `copied`, `copy_via` | With `--copy`: `true`, `"OSC 52"` or the command name |
+
+`--preview --json` prints the preview object instead (`pill`, `provider`, `model`, `url`,
+`body`, `consent_required`, `budget`, `excluded`) plus `"sent": false` and `period`.

@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t23_summary.rs
+expression: "render_buf(&m, w, h)"
+---
+ Muster  [rail]           │ Home                                                                                                                               ◉ Acme Corp · ⟳ local · Tue 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │  Home   · expanded - enter/esc collapse                                                                                                                                     
+ 2 Today                  │ Daily Brief ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 3 Inbox                  │ Good morning · Tuesday 15 December                                                                                                                                          
+ 4 Tasks                  │ Meetings   0 today                                                                                                                                                          
+ 5 Calendar               │ Overdue    0  0 due today                                                                                                                                                   
+ 6 Feeds                  │ Wins       0 completed yesterday                                                                                                                                            
+ 7 Review                 │ Top 3:                                                                                                                                                                      
+ , Settings               │  1. ACME-CONFIDENTIAL roadmap                                                                                                                                               
+                          │                                                                                                                                                                             
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│                                                                                                                                                                             
+ ◉ All                    │                                                                                                                                                                             
+ ● Personal               │                                                                                                                                                                             
+ ● Acme Corp              │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                         ╭ Daily Brief ─────────────────────────────────────────────────────────────────────────────────╮                                                    
+                          │                         │ Template · AI off for @acme                                                                  │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ Daily Brief - Tuesday 15 December                                                            │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ Meetings:                                                                                    │                                                    
+                          │                         │   - 14:12 ACME board call                                                                    │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ Top tasks:                                                                                   │                                                    
+                          │                         │   - #3 ACME-CONFIDENTIAL roadmap                                                             │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ Overdue:                                                                                     │                                                    
+                          │                         │   - (none)                                                                                   │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ Due today:                                                                                   │                                                    
+                          │                         │   - (none)                                                                                   │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ New external items:                                                                          │                                                    
+                          │                         │   - (none)                                                                                   │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ Done yesterday:                                                                              │                                                    
+                          │                         │   - (none)                                                                                   │                                                    
+                          │                         │                                                                                              │                                                    
+                          │                         │ y copy  r regenerate  j/k scroll  esc close                                                  │                                                    
+                          │                         ╰──────────────────────────────────────────────────────────────────────────────────────────────╯                                                    
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │1 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

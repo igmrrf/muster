@@ -135,6 +135,7 @@ fn loaded(model: &mut Model, data: AiData) -> Vec<EffectCmd> {
         Message::Db(DbResponse::Ai(AiDbResult {
             data: Ok(data),
             start: true,
+            events: Vec::new(),
         })),
         Instant::now(),
     )
@@ -144,7 +145,10 @@ fn start(model: &mut Model, data: AiData) -> Vec<EffectCmd> {
     let cmds = model.ai_start_test();
     assert!(matches!(
         cmds.as_slice(),
-        [EffectCmd::Db(DbRequest::Ai(AiDbOp::Load { start: true }))]
+        [EffectCmd::Db(DbRequest::Ai(AiDbOp::Load {
+            start: true,
+            ..
+        }))]
     ));
     loaded(model, data)
 }
@@ -702,7 +706,7 @@ fn settings_tab_loads_on_visit_and_db_ops_persist() {
     let cmds = m.update(Message::Tick(Instant::now()), Instant::now());
     assert!(cmds.iter().any(|c| matches!(
         c,
-        EffectCmd::Db(DbRequest::Ai(AiDbOp::Load { start: false }))
+        EffectCmd::Db(DbRequest::Ai(AiDbOp::Load { start: false, .. }))
     )));
     let row =
         m.ai.panel

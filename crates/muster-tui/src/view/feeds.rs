@@ -178,7 +178,7 @@ fn window_start(selected: usize, per_item: usize, height: usize) -> usize {
 #[must_use]
 pub fn news_summary(model: &Model, w: &WidgetConfig) -> String {
     if w.kind == "digest" {
-        return "AI digest arrives with the AI features".to_owned();
+        return super::ai_summary::digest_summary(model);
     }
     let Some(rows) = model.feeds.widget_views.get(&widget_key(w)) else {
         return if model.feeds.offline {
@@ -219,13 +219,7 @@ pub fn render_news_widget(
     let t = &model.theme;
     let muted = |s: String| Line::from(Span::styled(s, t.muted_style()));
     if w.kind == "digest" {
-        frame.render_widget(
-            Paragraph::new(vec![
-                muted("AI digest of the top items across your feeds".to_owned()),
-                muted("arrives with the AI features (Phase 5).".to_owned()),
-            ]),
-            area,
-        );
+        super::ai_summary::render_digest_widget(frame, model, area);
         return;
     }
     let mut lines: Vec<Line<'static>> = Vec::new();

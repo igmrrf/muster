@@ -432,6 +432,8 @@ pub struct Model {
     pub sync: crate::sync_ui::SyncUiState,
     /// AI dialog, consent / usage data and Settings → AI panel state (ticket 22).
     pub ai: crate::ai_ui::AiUiState,
+    /// Ticket 23: Brief overlay, summary streams and the Home summary cache.
+    pub ai_summary: crate::ai_summary_ui::SummaryUiState,
     /// Focus mode, time tracking, and reminder polling state (ticket 10).
     pub time: crate::focus::TimeUiState,
 
@@ -517,6 +519,7 @@ impl Model {
             sync_status: "local".to_owned(),
             sync: crate::sync_ui::SyncUiState::default(),
             ai: crate::ai_ui::AiUiState::default(),
+            ai_summary: crate::ai_summary_ui::SummaryUiState::default(),
             time: crate::focus::TimeUiState::default(),
             toasts: Vec::new(),
             next_toast_id: 1,
@@ -1014,6 +1017,7 @@ impl Model {
         cmds.extend(self.time_tick(now));
         self.sync_tick();
         cmds.extend(self.ai_tick());
+        cmds.extend(self.summary_tick());
         cmds.extend(self.home_tick(now));
         cmds.extend(self.feeds_tick(now));
         cmds
@@ -1022,6 +1026,7 @@ impl Model {
     fn handle_db(&mut self, resp: DbResponse, now: Instant) -> Vec<EffectCmd> {
         match resp {
             DbResponse::Ai(res) => self.ai_db_result(res, now),
+            DbResponse::AiSummary(res) => self.summary_db_result(res),
             DbResponse::SyncPanel {
                 snapshot,
                 message,
@@ -1136,6 +1141,7 @@ impl Model {
     pub fn apply_snapshot(&mut self, snap: StoreSnapshot) {
         let previous_workspaces = std::mem::replace(&mut self.workspaces, snap.workspaces);
         self.after_workspaces_reload(&previous_workspaces);
+        self.summary_after_snapshot(&previous_workspaces);
         self.projects = snap.projects;
         self.categories = snap.categories;
         self.tags = snap.tags;
@@ -1162,6 +1168,12 @@ impl Model {
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
         // An open AI dialog (consent / preview / streaming) is modal above everything (ticket 22).
         if let Some(cmds) = self.ai_pre_key(key, now) {
+            return cmds;
+        }
+        // The summary overlay (Brief, ticket 23) is modal too; Home `r` on brief / digest.
+        if matches!(self.overlay, Overlay::None)
+            && let Some(cmds) = self.summary_pre_key(key)
+        {
             return cmds;
         }
 
@@ -1325,6 +1337,9 @@ impl Model {
     }
 
     pub(crate) fn execute_action(&mut self, action: Action, now: Instant) -> Vec<EffectCmd> {
+        if let Some(cmds) = self.summary_action(action, now) {
+            return cmds;
+        }
         if let Some(cmds) = self.feeds_action(action, now) {
             return cmds;
         }

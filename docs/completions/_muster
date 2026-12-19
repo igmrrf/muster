@@ -127,12 +127,15 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (summary)
 _arguments "${_arguments_options[@]}" : \
+'(--no-ai)--provider=[One-shot AI provider override (e.g. \`ollama\`)]:ID:_default' \
+'(--no-ai)--model=[One-shot AI model override]:ID:_default' \
 '--daily[Summarise today (default)]' \
-'--weekly[Summarise the current week]' \
+'--weekly[Summarise the current week (wins, slipped items, time by workspace)]' \
 '--standup[Yesterday / today / blockers standup format]' \
-'--no-ai[Use the deterministic template (default; no AI, no network)]' \
-'--ai[Use AI summarisation (not available in this build)]' \
-'--copy[Copy the summary text to the clipboard (pbcopy, or \$MUSTER_COPY_COMMAND)]' \
+'--ai[Require AI (exit 1 when no provider is configured)]' \
+'--no-ai[Deterministic template only\: no AI, no network]' \
+'--preview[Print the exact redacted AI request (keys hidden) and send nothing]' \
+'(--preview)--copy[Copy the summary to the clipboard (OSC 52, or \$MUSTER_COPY_COMMAND when set)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \
 '--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
 '-h[Print help]' \
@@ -678,7 +681,7 @@ _muster_commands() {
 'stop:Stop the running task timer (no-op when none is running)' \
 'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
 'plan:Run the deterministic planner and print the proposal; --apply writes it as time blocks' \
-'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
+'summary:Daily, weekly, or standup summary\: AI when a provider is configured, else the template' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
 'sync:Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to \`muster daemon\` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network) or an outbox op failed' \
@@ -940,7 +943,7 @@ _muster__subcmd__help_commands() {
 'stop:Stop the running task timer (no-op when none is running)' \
 'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
 'plan:Run the deterministic planner and print the proposal; --apply writes it as time blocks' \
-'summary:Generate a daily, weekly, or standup summary from local data (template mode)' \
+'summary:Daily, weekly, or standup summary\: AI when a provider is configured, else the template' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
 'sync:Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to \`muster daemon\` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network) or an outbox op failed' \

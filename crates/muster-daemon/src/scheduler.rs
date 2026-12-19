@@ -389,6 +389,10 @@ pub struct Scheduler {
     next_feeds: Option<Timestamp>,
     next_sync_check: Option<Timestamp>,
     stats: BTreeMap<Job, JobStats>,
+    /// Opt-in background AI triggers (ticket 23); `None` = off (the default).
+    ai: Option<crate::ai_jobs::AiTriggers>,
+    /// Background AI requests in flight on a worker thread (no store, no lock held).
+    ai_in_flight: Option<std::thread::JoinHandle<Vec<crate::ai_jobs::AiJob>>>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -440,7 +444,17 @@ impl Scheduler {
             next_feeds: None,
             next_sync_check: None,
             stats: BTreeMap::new(),
+            ai: None,
+            ai_in_flight: None,
         }
+    }
+
+    /// Enable the opt-in background AI triggers (`ai.brief_on_launch`, `ai.digest_auto`;
+    /// ticket 23). `None` keeps them off.
+    #[must_use]
+    pub fn with_ai(mut self, ai: Option<crate::ai_jobs::AiTriggers>) -> Self {
+        self.ai = ai;
+        self
     }
 
     /// Role this scheduler runs as.
@@ -547,7 +561,134 @@ impl Scheduler {
                 tracing::warn!(job = job.as_str(), error = %e, "scheduler tick failed");
             }
         }
+        self.tick_ai(store, &mut events);
         events
+    }
+
+    /// Ticket 23: background Daily Brief / Feed digest, only when explicitly enabled.
+    ///
+    /// The provider call never runs inside `tick`: due triggers are claimed and prepared here
+    /// (store access), the requests are sent on a worker thread that holds neither the store
+    /// nor the daemon's core lock, and a later tick records the replies, caches them and posts
+    /// "Daily Brief ready". Reminders and IPC keep running while a request is in flight.
+    fn tick_ai(&mut self, store: &Store, events: &mut Vec<SchedulerEvent>) {
+        if self.ai.is_none() {
+            return;
+        }
+        if let Some(handle) = self.ai_in_flight.take() {
+            if !handle.is_finished() {
+                self.ai_in_flight = Some(handle);
+                return;
+            }
+            self.join_ai(store, handle, events);
+            return;
+        }
+        let now = self.clock.now();
+        let Some(ai) = self.ai.as_ref() else {
+            return;
+        };
+        let jobs = match ai.begin(store, now, &self.tz, &self.holder, self.pid) {
+            Ok(j) => j,
+            Err(e) => {
+                tracing::warn!(error = %e, "background AI trigger failed");
+                return;
+            }
+        };
+        let (send, done): (Vec<_>, Vec<_>) = jobs.into_iter().partition(|j| j.sends());
+        for job in done {
+            self.complete_ai(store, job, events);
+        }
+        if send.is_empty() {
+            return;
+        }
+        let spawned = std::thread::Builder::new()
+            .name("muster-ai-bg".to_owned())
+            .spawn(move || {
+                send.into_iter()
+                    .map(crate::ai_jobs::AiJob::call)
+                    .collect::<Vec<_>>()
+            });
+        match spawned {
+            Ok(h) => self.ai_in_flight = Some(h),
+            Err(e) => tracing::warn!(error = %e, "cannot start background AI worker"),
+        }
+    }
+
+    /// Whether a background AI request is in flight.
+    #[must_use]
+    pub fn ai_in_flight(&self) -> bool {
+        self.ai_in_flight.is_some()
+    }
+
+    /// Block until the in-flight background AI requests finish, then record them (as the next
+    /// tick would). Returns the events that tick would broadcast. For tests and orderly
+    /// hand-over; the daemon loop never calls it.
+    pub fn wait_ai(&mut self, store: &Store) -> Vec<SchedulerEvent> {
+        let mut events = Vec::new();
+        if let Some(handle) = self.ai_in_flight.take() {
+            self.join_ai(store, handle, &mut events);
+        }
+        events
+    }
+
+    fn join_ai(
+        &mut self,
+        store: &Store,
+        handle: std::thread::JoinHandle<Vec<crate::ai_jobs::AiJob>>,
+        events: &mut Vec<SchedulerEvent>,
+    ) {
+        match handle.join() {
+            Ok(jobs) => {
+                for job in jobs {
+                    self.complete_ai(store, job, events);
+                }
+            }
+            Err(_) => tracing::warn!("background AI worker panicked"),
+        }
+    }
+
+    fn complete_ai(
+        &mut self,
+        store: &Store,
+        job: crate::ai_jobs::AiJob,
+        events: &mut Vec<SchedulerEvent>,
+    ) {
+        let Some(ai) = self.ai.as_ref() else {
+            return;
+        };
+        let now = self.clock.now();
+        let run = match ai.complete(store, job, now) {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(error = %e, "background AI trigger failed");
+                return;
+            }
+        };
+        if !matches!(run.outcome, muster_ai::features::run::Background::Cached(_)) {
+            return;
+        }
+        events.push(SchedulerEvent {
+            kind: EventKind::DbChanged,
+            data: json!({ "source": format!("ai.{}", run.kind.key()) }),
+        });
+        if run.kind != muster_ai::features::summary::SummaryKind::Brief {
+            return;
+        }
+        let date = now.to_zoned_datetime(self.tz.clone()).date();
+        match crate::reminders::brief_ready_notification(
+            store,
+            date,
+            now,
+            &self.settings.notifications,
+        ) {
+            Ok(Some(n)) => {
+                if let Err(err) = self.notifier.notify(&n) {
+                    tracing::warn!(%err, "failed to post notification");
+                }
+            }
+            Ok(None) => {}
+            Err(e) => tracing::warn!(error = %e, "brief notification failed"),
+        }
     }
 
     fn tick_sync(

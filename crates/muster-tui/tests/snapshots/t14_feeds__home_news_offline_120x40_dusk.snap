@@ -6,12 +6,12 @@ expression: "render(&m, 120, 40)"
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │  Home   News   · [ ] pages  tab focus  enter open  e edit                                       
  2 Today              │ Digest ─────────────────────────────────────────────────────────────────────────────────────────
- 3 Inbox              │ AI digest of the top items across your feeds                                                    
- 4 Tasks              │ arrives with the AI features (Phase 5).                                                         
- 5 Calendar           │                                                                                                 
- 6 Feeds              │                                                                                                 
- 7 Review             │                                                                                                 
- , Settings           │                                                                                                 
+ 3 Inbox              │ ai                                                                                              
+ 4 Tasks              │   On-device AI inference on a laptop (HN)                                                       
+ 5 Calendar           │ tui                                                                                             
+ 6 Feeds              │   Building TUI layouts with constraints (dev.to)                                                
+ 7 Review             │ HN                                                                                              
+ , Settings           │   Widget: a fast terminal UI toolkit (HN)                                                       
                       │                                                                                                 
  WORKSPACES           │ Feed ──────────────────────────────────────────  OSS News ──────────────────────────────────────
 ──────────────────────│ ● On-device AI inference on a laptop             ● Rust 1.99 is out                             

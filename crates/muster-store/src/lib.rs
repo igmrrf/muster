@@ -29,6 +29,7 @@ pub use query::{
 };
 pub use repo::BatchTx;
 pub use repo::ai::{AiConsent, AiRepo, AiUsageTotals, NewAiUsage};
+pub use repo::ai_summaries::{AiSummariesRepo, AiSummaryRow, scope_key};
 pub use repo::atlassian::{
     AtlassianAccountRow, AtlassianAccountUpsert, AtlassianRepo, AtlassianSiteRow,
     AtlassianSiteUpsert,

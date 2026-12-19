@@ -6,8 +6,8 @@ expression: "render(&m, w, h)"
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
  2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
- 3 ◇ │ AI digest of the top items across your feeds                             
- 4 ☑ │ arrives with the AI features (Phase 5).                                  
+ 3 ◇ │ No unread feed items yet (R refreshes feeds).                            
+ 4 ☑ │ Template · r for an AI digest                                            
  5 ▦ │                                                                          
  6 ▤ │                                                                          
  7 ◈ │                                                                          

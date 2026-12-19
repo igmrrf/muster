@@ -1500,12 +1500,20 @@ _muster() {
             return 0
             ;;
         muster__subcmd__summary)
-            opts="-h --daily --weekly --standup --no-ai --ai --copy --no-color --json --help"
+            opts="-h --daily --weekly --standup --ai --no-ai --provider --model --preview --copy --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --provider)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --model)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
                 *)
                     COMPREPLY=()
                     ;;

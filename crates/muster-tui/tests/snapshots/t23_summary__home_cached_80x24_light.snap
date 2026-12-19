@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t23_summary.rs
+expression: "render_buf(&m, w, h)"
+---
+ M   │ Home                                  ◉ All · ⟳ local · Tue 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Home   · [ ] pages  tab focus  enter open  e edit                       
+ 2 ☀ │ Daily Brief ─────────────────────────────────────────────────────────────
+ 3 ◇ │ Good morning. Gym at 12:00; one busy block at 14:00.                     
+ 4 ☑ │ Start with #1 Renew passport, then keep #2 Draft newsletter moving.      
+ 5 ▦ │ Nothing overdue.                                                         
+ 6 ▤ │ @acme not sent (AI off)                                                  
+ 7 ◈ │ AI · fixture · fx-model · 08:42 · r regenerate                           
+ , ⚙ │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │ Digest Terminals                                                         
+     │──────────────────────────────────────────────────────────────────────────
+     │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit

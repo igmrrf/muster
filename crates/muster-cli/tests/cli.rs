@@ -474,10 +474,11 @@ fn cal_and_summary_template_mode() {
     assert_eq!(v["mode"], "template");
     assert_eq!(v["period"], "daily");
     assert!(v["text"].as_str().unwrap().contains("#2 Wrap up"));
-    for flag in ["--weekly", "--standup"] {
+    // Weekly adds "Slipped" (ticket 23): completed, slipped, by workspace, in progress.
+    for (flag, n) in [("--weekly", 4), ("--standup", 3)] {
         let (code, v) = sb.json(&["summary", flag, "--no-ai"]);
         assert_eq!(code, 0, "{flag}");
-        assert_eq!(v["sections"].as_array().unwrap().len(), 3);
+        assert_eq!(v["sections"].as_array().unwrap().len(), n);
     }
     let (code, v) = sb.json(&["summary", "--ai"]);
     assert_eq!(code, 1);

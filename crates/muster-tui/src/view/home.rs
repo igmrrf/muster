@@ -301,6 +301,9 @@ fn render_kpi_band(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
     let sep = format!(" {} ", model.glyphs.sep_dot());
     match w.kind.as_str() {
+        "brief" if super::ai_summary::brief_summary(model).is_some() => {
+            super::ai_summary::brief_summary(model).unwrap_or_default()
+        }
         "brief" => {
             let b = data::brief(model);
             format!(
@@ -442,7 +445,14 @@ pub fn render_widget(
         inner
     };
     match w.kind.as_str() {
-        "brief" => body(frame, brief_lines(model), inner),
+        // Ticket 23: a cached AI brief when valid, else the template brief.
+        "brief" => match super::ai_summary::brief_widget_lines(model) {
+            Some(lines) => frame.render_widget(
+                Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }),
+                inner,
+            ),
+            None => body(frame, brief_lines(model), inner),
+        },
         "agenda" => body(frame, agenda_lines(model, w), inner),
         "tasks" => body(frame, tasks_lines(model, w, inner.height), inner),
         "inbox" => body(frame, inbox_lines(model), inner),

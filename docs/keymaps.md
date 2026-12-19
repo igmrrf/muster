@@ -26,7 +26,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `?` | Help overlay |
 | `,` | Settings |
 | `@` / `gc` | Switch workspace context |
-| `b` | Daily Brief |
+| `b` | Daily Brief: jump to the Home brief and open the Brief overlay (cached AI brief, a new streamed one, or the template) |
 | `R` | Sync / refresh now: reloads the store, syncs integrations with an immediate outbox flush (via `muster daemon` when it runs) and asks a connected daemon to refresh feeds |
 | `u` / `ctrl-r` | Undo / redo |
 | `f` | Focus mode: start a Pomodoro on the selected task (auto-stops any other timer or session), or return to the running session when it is on that task |
@@ -289,6 +289,21 @@ Opened by an AI action (in this release: `t` in Settings → AI). Its title is t
 | `o` | Budget reached (100 %): Allow once |
 | `s` | Budget reached: open Settings → AI to raise the budget (nothing is sent) |
 | `esc` | Cancel before sending; cancel a streaming reply at once; close when done |
+
+### Summary overlay (Brief `b`; modal, fixed keys)
+
+The overlay streams an AI summary, or shows a cached one or the labelled template (see
+[`docs/ai.md`](ai.md)). The AI dialog above handles consent, budget and `ctrl-p` first.
+
+| Key | Action |
+|-----|--------|
+| `esc` | Cancel a streaming reply (the template is shown, nothing is cached); otherwise close |
+| `q` / `enter` | Close (`q` also cancels a stream) |
+| `y` | Copy the summary and footer (OSC 52) |
+| `r` | Regenerate (skip the cache) |
+| `j` / `k` | Scroll |
+
+On Home, `r` on a focused `brief` or `digest` widget regenerates it.
 
 ### Feeds (`[feeds]`)
 

@@ -119,7 +119,7 @@ libnotify on Linux) for these events:
 | Time block | `default_lead_min` before the task's `start_at` |
 | Calendar event | `notifications.event_lead_min` before start (default 5 min; skips all-day and cancelled events) |
 | Focus session end | When the planned end is reached (it is stored in SQLite, so it fires even after a restart) |
-| Daily Brief ready | Once per day, when the brief is generated |
+| Daily Brief ready | Once per day, when the background brief is generated (`ai.brief_on_launch`: at launch, never before 06:00 local) |
 
 **Sleep / wake coalescing.** A reminder older than `notifications.missed_grace_min` when Muster
 first sees it counts as *missed*, for example because the Mac was asleep or Muster was closed.

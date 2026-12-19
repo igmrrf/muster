@@ -4,6 +4,7 @@
 //! `flock(2)` [`lease`]s, `launchd` agent management ([`launchd`]), and the `muster daemon`
 //! process loop ([`daemon`]).
 
+pub mod ai_jobs;
 pub mod config;
 pub mod daemon;
 pub mod ipc;
