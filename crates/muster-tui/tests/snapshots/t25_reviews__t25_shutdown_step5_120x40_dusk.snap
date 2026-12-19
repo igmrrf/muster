@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]       │ Review                                                       ◉ All · ⟳ local · Thu 17 Dec 12:00 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Shutdown review                                                                                 
+ 2 Today              │Step 5/5   1 Today · 2 Stale · 3 Time · 4 Summary · 5 Tomorrow                                   
+ 3 Inbox (2)          │Tomorrow                                                                                         
+ 4 Tasks              │─────────────────────────────────────────────────────────────────────────────────────────────────
+ 5 Calendar           │Tomorrow · Friday 18 Dec                                                                         
+ 6 Feeds              │Meetings (2)                                                                                     
+ 7 Review             │▸ 09:30-10:00 Team standup                                                                       
+ , Settings           │  14:00-14:30 ACME board call                                                                    
+                      │Due or scheduled (1)                                                                             
+ WORKSPACES           │  ○ #11  Prep slides  due in 22h @personal                                                       
+──────────────────────│                                                                                                 
+ ◉ All                │P opens the Planner for tomorrow.                                                                
+ ● Acme               │                                                                                                 
+ ● Personal           │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │P plan tomorrow  n finish  N back                                                                
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit

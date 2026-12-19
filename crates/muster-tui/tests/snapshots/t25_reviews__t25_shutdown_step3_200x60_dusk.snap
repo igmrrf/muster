@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]           │ Review                                                                                                                                   ◉ All · ⟳ local · Thu 17 Dec 12:00 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Shutdown review                                                                                                                                                             
+ 2 Today                  │Step 3/5   1 Today · 2 Stale · 3 Time · 4 Summary · 5 Tomorrow                                                                                                               
+ 3 Inbox (2)              │Time & focus                                                                                                                                                                 
+ 4 Tasks                  │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 5 Calendar               │Tracked today 1h15m  ·  focus 45m                                                                                                                                            
+ 6 Feeds                  │▸ 09:00-09:45    45m #1   Write report  focus                                                                                                                                
+ 7 Review                 │  10:00-10:30    30m #14  Ship newsletter  manual                                                                                                                            
+ , Settings               │                                                                                                                                                                             
+                          │No time logged yet                                                                                                                                                           
+ WORKSPACES               │  ○ #3   Call plumber                                                                                                                                                        
+──────────────────────────│  ◎ #2   Pay invoice                                                                                                                                                         
+ ◉ All                    │  ○ #4   Clean garage                                                                                                                                                        
+ ● Acme                   │  ○ #5   Learn piano                                                                                                                                                         
+ ● Personal               │  ○ #6   ACME-SECRET roadmap                                                                                                                                                 
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │a log time  e entries  u undo  n/N next/back                                                                                                                                 
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │13 open · 2 inbox                                                                                                                                  ctrl-k cmd  ? help  q quit

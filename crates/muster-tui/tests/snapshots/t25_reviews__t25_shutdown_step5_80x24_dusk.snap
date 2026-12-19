@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Review                                ◉ All · ⟳ local · Thu 17 Dec 12:00 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Shutdown review                                                          
+ 2 ☀ │Step 5/5   1 Today · 2 Stale · 3 Time · 4 Summary · 5 Tomorrow            
+ 3 ◇ │Tomorrow                                                                  
+ 4 ☑ │──────────────────────────────────────────────────────────────────────────
+ 5 ▦ │Tomorrow · Friday 18 Dec                                                  
+ 6 ▤ │Meetings (2)                                                              
+ 7 ◈ │▸ 09:30-10:00 Team standup                                                
+ , ⚙ │  14:00-14:30 ACME board call                                             
+     │Due or scheduled (1)                                                      
+     │  ○ #11  Prep slides  due in 22h @personal                                
+     │                                                                          
+     │P opens the Planner for tomorrow.                                         
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │P plan tomorrow  n finish  N back                                         
+     │──────────────────────────────────────────────────────────────────────────
+     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit

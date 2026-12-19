@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]       │ Review                                                       ◉ All · ⟳ local · Thu 17 Dec 12:00 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Weekly review                                                                                   
+ 2 Today              │Step 3/5   1 Inbox · 2 Waiting · 3 Projects · 4 Stats · 5 Summary                                
+ 3 Inbox (2)          │Project health                                                                                   
+ 4 Tasks              │─────────────────────────────────────────────────────────────────────────────────────────────────
+ 5 Calendar           │2 active project(s), 1 without a next action                                                     
+ 6 Feeds              │▸ Personal / Garden                                open  1 next  1 done  0                       
+ 7 Review             │  Personal / Taxes                                 open  1 next  0 done  0  ! no next action     
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Acme               │                                                                                                 
+ ● Personal           │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │enter open project  n/N next/back                                                                
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit

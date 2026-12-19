@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Review                                ◉ All · ⟳ local · Thu 17 Dec 12:00 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Shutdown review                                                          
+ 2 ☀ │Step 2/5   1 Today · 2 Stale · 3 Time · 4 Summary · 5 Tomorrow            
+ 3 ◇ │Stale rolled tasks                                                        
+ 4 ☑ │──────────────────────────────────────────────────────────────────────────
+ 5 ▦ │Still relevant? [d] Defer  [s] Someday  [#] Delete  [→] Keep              
+ 6 ▤ │Delete #4? y confirms, any other key cancels                              
+ 7 ◈ │▸ ○ #4   Clean garage  sched Thu 17 ↻ rolled 4× @personal                 
+ , ⚙ │  ○ #5   Learn piano  sched Thu 17 ↻ rolled 3× @personal                  
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │d defer 1w  s someday  # delete  → keep  x done  u undo  n/N next/back    
+     │──────────────────────────────────────────────────────────────────────────
+     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit

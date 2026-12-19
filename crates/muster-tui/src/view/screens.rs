@@ -31,14 +31,7 @@ pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp
         Screen::Projects => render_projects(frame, model, area),
         Screen::Calendar => super::calendar::render_calendar(frame, model, area, bp),
         Screen::Feeds => super::feeds::render_feeds(frame, model, area, bp),
-        Screen::Review => render_placeholder(
-            frame,
-            model,
-            area,
-            "Review",
-            "Daily shutdown & weekly review wizards arrive in Ticket 25.",
-            "7 review  b daily brief  u undo",
-        ),
+        Screen::Review => super::review::render_review(frame, model, area, bp),
         Screen::Settings => super::settings::render_settings(frame, model, area, bp),
     }
 }
@@ -982,26 +975,6 @@ fn external_provider_badge(provider: &str) -> &'static str {
         "jira" => "JR",
         _ => "EXT",
     }
-}
-
-fn render_placeholder(
-    frame: &mut Frame<'_>,
-    model: &Model,
-    area: Rect,
-    title: &str,
-    summary: &str,
-    hint: &str,
-) {
-    let block = panel_block(model, title.to_owned(), true);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let lines = vec![
-        Line::from(Span::styled(summary, model.theme.base_style())),
-        Line::from(""),
-        Line::from(Span::styled(hint, model.theme.muted_style())),
-    ];
-    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 pub(crate) fn status_color_style(

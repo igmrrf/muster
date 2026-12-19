@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t25_reviews.rs
+expression: "render(&m, w, h)"
+---
+ Muster  [rail]       │ Review                                                       ◉ All · ⟳ local · Thu 17 Dec 12:00 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Weekly review                                                                                   
+ 2 Today              │Step 2/5   1 Inbox · 2 Waiting · 3 Projects · 4 Stats · 5 Summary                                
+ 3 Inbox (2)          │Waiting & someday                                                                                
+ 4 Tasks              │─────────────────────────────────────────────────────────────────────────────────────────────────
+ 5 Calendar           │Waiting (1)                                                                                      
+ 6 Feeds              │▸ ◷ #7   Reply to landlord  on landlord 9d                                                       
+ 7 Review             │Someday, idle 30+ days (1)                                                                       
+ , Settings           │  ◌ #8   Old someday idea  idle 40d                                                              
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Acme               │                                                                                                 
+ ● Personal           │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │f follow up  o reopen  c archive  x done  u undo  n/N next/back                                  
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
