@@ -302,6 +302,20 @@ fn ac1_tab_cycles_widget_focus_in_reading_order() {
     assert_eq!(m.screen, Screen::Home, "tab never leaves Home");
 }
 
+/// P-11: a real terminal sends shift-tab as `BackTab` with `SHIFT` (crossterm); focus must move back.
+#[test]
+fn p11_shift_tab_from_a_real_terminal_moves_home_focus_back() {
+    let now = Instant::now();
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    assert_eq!(m.home.focused, 0);
+    let real_shift_tab = KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT);
+    m.update(Message::Key(real_shift_tab), now);
+    assert_eq!(m.home.focused, 4, "shift-tab wraps to the last widget");
+    m.update(Message::Key(real_shift_tab), now);
+    assert_eq!(m.home.focused, 3);
+    assert_eq!(m.screen, Screen::Home);
+}
+
 #[test]
 fn ac1_enter_on_inbox_widget_launches_triage() {
     let now = Instant::now();

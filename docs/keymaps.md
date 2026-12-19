@@ -53,7 +53,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `d` / `D` | Set due date / scheduled date |
 | `>` / `<` | Push due date ±1 day |
 | `t` | Edit tags (auto-creates new tags) |
-| `m` | Move workspace / project |
+| `m` | Move workspace / project (`@ws +project`; an unknown workspace or project is refused with a warning, nothing moves) |
 | `c` | Set category |
 | `p0`–`p4` | Set priority (none to urgent) |
 | `st` / `sn` / `sp` / `sw` / `ss` / `sc` | Set status: todo / next / in-progress / waiting / someday / cancelled |
@@ -195,6 +195,7 @@ shutdown review, but the §12.4 keymap wins). Global keys (`u`, `ctrl-r`, `1`–
 | Picker | `j` / `k`, `enter` | Move, start the selected review |
 | Wizard | `n` / `]`, `N` / `[` | Next / previous step (`n` on step 5 finishes) |
 | Wizard | `j` / `k` | Move the row cursor |
+| Wizard | `gg` / `G` | First / last row of the step (the wizard cursor) |
 | Wizard | `esc` | Back to the picker |
 | Shutdown 1 Incomplete today | `x` / `>` / `zt` `zw` `zm` `zd` / `ss` | Done / tomorrow (scheduled; a due date on or before today moves too) / defer / someday |
 | Shutdown 2 Stale rolled | `d` / `s` / `#` / `→` (`l`) | Defer a week / someday / delete (`y` confirms, other keys cancel) / keep for this review (`rollover_count` unchanged); `x` and `z*` work too |
@@ -219,7 +220,7 @@ cursor. See [calendar.md](calendar.md) for details.
 | `[` / `]` | Previous / next day |
 | `T` | Jump to today |
 | `gd` | Jump to date (`YYYY-MM-DD`, `today`, `tomorrow`, `+3d`, …) |
-| `S` | Schedule selected task at the next free slot today (task pane; work hours, buffers, `now`; bypasses the focus cap; undo with `u`) |
+| `S` | Schedule selected task at the next free slot today (task pane; work hours, buffers, `now`, after a time-blocked prerequisite; warns when an open prerequisite has no block; bypasses the focus cap; undo with `u`) |
 | `P` | Run the deterministic planner for the viewed day and open Proposal mode (see [planner.md](planner.md)) |
 | `j` / `k` (`↓` / `↑`) | *timeline* — move the cursor by 30-minute rows |
 | `h` / `l` (`←` / `→`) | *timeline* — cycle between overlapping blocks under the cursor |
@@ -390,7 +391,7 @@ focus-cap usage. Nothing is written until `enter`. See [planner.md](planner.md).
 |-----|--------|
 | `j` / `k` (`↓` / `↑`) | Select the next / previous ghost block (fixed keys) |
 | `enter` | Accept all proposed blocks: one SQLite batch, so a single `u` removes them all |
-| `x` | Reject selected ghost block (the task stays out when you toggle with `w`) |
+| `x` | Reject selected ghost block and re-plan the freed time (after a validated AI re-roll it only removes the block); the task stays out when you toggle with `w` |
 | `r` | AI re-roll: the reply must pass the planner invariants; otherwise the deterministic proposal stays (error toast). Nothing is written until `enter` |
 | `w` | Toggle Day ↔ Week (week = Monday–Sunday, planned day by day from today) |
 | `esc` | Cancel proposal (writes nothing) |
@@ -406,7 +407,7 @@ The Inbox screen (`3`) uses the standard list bindings; `T` (`[triage] enter`) s
 | `n` | Move to `next` |
 | `s` | Move to `someday` |
 | `d` | Set due date |
-| `m` | Move workspace / project |
+| `m` | Move workspace / project (`@ws +project`; an unknown workspace or project is refused with a warning, nothing moves) |
 | `#` | Delete |
 | `→` | Skip item |
 | `u` | Undo last action |

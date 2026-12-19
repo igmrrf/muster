@@ -236,10 +236,9 @@ fn interim_parse(words: &[&str], now: &ZonedDateTime) -> Option<ZonedDateTime> {
     let now = now.clone();
     // Defensive layer: `interim` asserts on some inputs. The vocabulary gate and lowercasing
     // above avoid every known trigger; a panic here must still never reach the caller (TUI).
-    // Limitation: `catch_unwind` stops the unwind but the process panic hook still runs first.
-    // The TUI's hook restores the terminal, so a caught panic here would leave the TUI with
-    // raw mode off. No reachable trigger is known (vocab gate + lowercasing; fuzzed).
-    std::panic::catch_unwind(move || {
+    // The process panic hook still runs first; `catch_unwind_guarded` marks the thread so the
+    // TUI's hook leaves the terminal alone for this caught panic (P-20).
+    crate::panic_guard::catch_unwind_guarded(move || {
         interim::parse_date_string(&candidate, now, interim::Dialect::Us).ok()
     })
     .ok()

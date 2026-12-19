@@ -11,6 +11,7 @@ pub mod entities;
 pub mod error;
 pub mod id;
 pub mod linear_config;
+pub mod panic_guard;
 pub mod paths;
 pub mod planner;
 pub mod position;

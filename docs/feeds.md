@@ -264,8 +264,16 @@ Everywhere else the clean `[image: alt]` caption stays, so the article reads the
 - **Terminal safety.** The query runs in raw mode entered the same way as the TUI's, so quitting
   restores the exact terminal settings you launched with, even when the terminal never answers.
   A reply that arrives after the 300 ms ceiling (slow SSH link, slow terminal) is dropped from the
-  key stream for the first minute instead of being read as keystrokes; a real `alt-_` key press is
-  only delayed by a tenth of a second. Set `[ui] images = false` to skip the query entirely.
+  key stream for the first minute instead of being read as keystrokes, also when a slow link splits
+  it right after its ESC byte. A real `alt-_` or `esc` key press in that minute is only delayed by a
+  tenth of a second. Set `[ui] images = false` to skip the query entirely.
+- **Known limitation: keys typed during the query.** While the query waits for the terminal (at
+  most 300 ms right after launch), `ratatui-image` reads stdin itself, so a key pressed in that
+  window is dropped (press it again). The terminal settings are not affected. Forwarding those
+  bytes would need our own probe and key decoder, since crossterm cannot accept injected input
+  (`ratatui-image` does expose its reply parser, so reading stdin ourselves is possible, but the
+  non-reply bytes could not be handed back to crossterm as key events). `[ui] images = false`
+  avoids the window.
 - **Loading** happens only for the article you open (`enter`), never in the background: at most 6
   `http(s)` images, each capped at 2 MiB, `image/*` responses only, 10 s per image. They are decoded
   (PNG, JPEG, GIF, WebP) with size and allocation limits, downscaled to at most 1024 px, and kept in

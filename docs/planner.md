@@ -39,7 +39,7 @@ single `u` (undo) removes the whole proposal.
 | Key | Action |
 |-----|--------|
 | `j` / `k` | Select the next / previous ghost block. |
-| `x` | Reject the selected ghost block. The task stays out of this proposal, also after `w`. |
+| `x` | Reject the selected ghost block and re-plan the freed time (a task that hit the cap can take it). The task stays out of this proposal, also after `w`. After a validated AI re-roll, `x` only removes the block and keeps the AI layout. |
 | `w` | Toggle Day ↔ Week. Week plans Monday–Sunday day by day, starting today. |
 | `enter` | Accept: write all ghost blocks in one undoable batch. |
 | `r` | AI re-roll: the reply must pass `validate_proposal`; any failure keeps the deterministic proposal with an error toast. See [ai.md](ai.md#planner-re-roll-plan). |
@@ -113,8 +113,8 @@ A task without an estimate is planned at `default_estimate_min` (30 minutes) and
 
   | Reason | When |
   |--------|------|
-  | `needs 2h; max slot 1h10m — press B to break down` | The task is longer than the largest free slot of the day. It wins over `cap reached`, because it would not fit even with room under the cap. |
-  | `cap reached: @personal 2h limit` | Placing it would exceed the workspace's daily focus cap. |
+  | `needs 2h; max slot 1h10m — press B to break down` | The task is longer than the largest usable free slot of the day (gaps shorter than `quick_win_min` do not count). It wins over `cap reached` while the cap still has room, because it would not fit even then. |
+  | `cap reached: @personal 2h limit` | Placing it would exceed the workspace's daily focus cap. A cap that is already used up always wins. |
   | `no free slot` | It would fit an empty day, but the free time is used up (or the day has no free time at all). |
   | `blocked by <title>` | A prerequisite in the proposal could not be placed (cascade skip), or the tasks depend on each other in a cycle. |
 
@@ -122,8 +122,10 @@ A task without an estimate is planned at `default_estimate_min` (30 minutes) and
 - **Week mode** plans one day at a time from today. Unplaced tasks spill to the next day. A task
   with a future `scheduled_for` is never placed before that date.
 - **`S`** places one task in the earliest free slot of the viewed day. It keeps work hours, event
-  buffers, existing blocks and the `now` cutoff, ignores energy bands and **bypasses the daily focus
-  cap**. Without a slot it shows the reason. Undo with `u`.
+  buffers, existing blocks and the `now` cutoff, starts no earlier than the end (plus
+  `task_buffer_min`) of any time-blocked open prerequisite, ignores energy bands and **bypasses the
+  daily focus cap**. When an open prerequisite has no block yet, it still places the task and the
+  result toast says so (`Scheduled #5 … - needs #3 first - u undo`). Without a slot it shows the reason. Undo with `u`.
 
 ## Accepting, undo and Google Calendar
 
@@ -186,8 +188,10 @@ used, chosen to match SPEC §6.6:
 2. **The breakdown hint compares with the day's free slots before this plan's own placements.** In
    Example 2 the changelog (30m) shows `no free slot` although only 10-minute gaps remain, because a
    30-minute slot existed before other tasks took it. The payout refactor (2h > 1h10m) gets the
-   breakdown hint. The hint also wins over `cap reached`. A day with no free time at all (Example 5
-   Monday, OOO) reports `no free slot`.
+   breakdown hint. The hint also wins over `cap reached` while the cap has room left; once the cap
+   is used up, `cap reached` wins. Gaps shorter than `quick_win_min` (15m) are unusable and never
+   count as the max slot, so a day with only such gaps, or no free time at all (Example 5 Monday,
+   OOO), reports `no free slot`.
 3. **Urgency order is the cached task urgency** (SPEC §5.5). The fixtures inject urgencies that
    follow each example's listed order. Ties fall back to task id.
 4. **Blocked tasks with an unplannable prerequisite are excluded, not unplaced** (Example 3 `T3`).
@@ -202,8 +206,6 @@ used, chosen to match SPEC §6.6:
 
 ## Limits
 
-- `x` removes the ghost block but does not re-plan the freed time; `w` re-plans without the
-  rejected tasks.
 - `muster plan --apply` has no CLI undo; the batch id is printed in `--json` (`undo_batch_id`), and
   the TUI undo stack only covers its own session.
 - Undoing an accepted proposal removes still-queued Google outbox rows. Once the sync engine has

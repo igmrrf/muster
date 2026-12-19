@@ -16,7 +16,7 @@ expression: "render_buf(&m, 120, 40)"
  WORKSPACES           │Workspace: @acme                                                          │                      
 ──────────────────────│Project:   +Payments API                                                  │                      
  ◉ All                │Category:  ^Technical                                                     │                      
- ● Personal           │Due:       2026-12-15T11:12:00Z (in 2h)                                   │                      
+ ● Personal           │Due:       Tue 15 Dec 2026 (in 2h)                                        │                      
  ● Acme Corp          │Scheduled: -                                                              │                      
                       │Estimate:  ~45m                                                           │                      
                       │Tags:      #backend #review                                               │                      

@@ -154,6 +154,7 @@ pub fn render_proposal(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
             .style(model.theme.surface_style()),
         rows[1],
     );
+    model.calendar.hit.borrow_mut().mode_bar = Some(rows[1]);
 }
 
 /// Day timeline: 30-minute rows with events `▇`, existing blocks `░`, ghost blocks `▒`.

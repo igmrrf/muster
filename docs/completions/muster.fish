@@ -87,7 +87,7 @@ complete -c muster -n "__fish_muster_using_subcommand plan" -l day -d 'Plan a si
 complete -c muster -n "__fish_muster_using_subcommand plan" -l provider -d 'Override AI provider for this call (requires --ai)' -r
 complete -c muster -n "__fish_muster_using_subcommand plan" -l model -d 'Override AI model for this call (requires --ai)' -r
 complete -c muster -n "__fish_muster_using_subcommand plan" -l week -d 'Plan the current week (Monday-Sunday) day by day from today'
-complete -c muster -n "__fish_muster_using_subcommand plan" -l apply -d 'Write the proposal as time blocks (one undoable batch)'
+complete -c muster -n "__fish_muster_using_subcommand plan" -l apply -d 'Write the proposal as time blocks (one audited batch; no CLI undo, see docs/planner.md)'
 complete -c muster -n "__fish_muster_using_subcommand plan" -l ai -d 'AI re-roll of the proposal, validated by the planner invariants (deterministic fallback)'
 complete -c muster -n "__fish_muster_using_subcommand plan" -l preview -d 'Print the exact AI request without sending it (requires --ai)'
 complete -c muster -n "__fish_muster_using_subcommand plan" -l no-color -d 'Disable coloured output (also honours NO_COLOR)'

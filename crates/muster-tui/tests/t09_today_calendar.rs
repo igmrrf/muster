@@ -1096,3 +1096,68 @@ fn three_day_window_stays_put_while_cursor_moves_across_its_columns() {
     assert_eq!(m.calendar_cursor_date(), date(2026, 12, 18));
     assert_eq!(window(&m)[0], date(2026, 12, 16));
 }
+
+/// P-19 (t09 R2-1): a drag whose release was lost must not survive the next mouse-down.
+/// Down+Drag on Standup with no Up, then Down+Drag+Up on an empty slot: no `SetTimeBlock`.
+#[test]
+fn p19_stale_drag_is_cleared_by_a_new_mouse_down() {
+    let mut m = calendar_at(CalendarView::ThreeDay, DAY, 9 * 60);
+    let _ = render(&m, 120, 40);
+    let standup = event_id(&m, "Standup");
+    let rect = m
+        .calendar
+        .hit
+        .borrow()
+        .blocks
+        .iter()
+        .find(|(_, b)| *b == standup)
+        .unwrap()
+        .0;
+    let now = Instant::now();
+    m.update(
+        mouse(MouseEventKind::Down(MouseButton::Left), rect.x + 1, rect.y),
+        now,
+    );
+    m.update(
+        mouse(
+            MouseEventKind::Drag(MouseButton::Left),
+            rect.x + 1,
+            rect.y + 2,
+        ),
+        now,
+    );
+    assert!(m.calendar.drag.is_some(), "release lost: drag still held");
+    let _ = render(&m, 120, 40);
+    // Find an empty grid cell in the same column (no block under the pointer).
+    let empty_y = (rect.y + 4..rect.y + 20)
+        .find(|y| {
+            !m.calendar.hit.borrow().blocks.iter().any(|(r, _)| {
+                r.x <= rect.x + 1 && rect.x + 1 < r.x + r.width && r.y <= *y && *y < r.y + r.height
+            })
+        })
+        .unwrap();
+    let mut cmds = m.update(
+        mouse(MouseEventKind::Down(MouseButton::Left), rect.x + 1, empty_y),
+        now,
+    );
+    cmds.extend(m.update(
+        mouse(
+            MouseEventKind::Drag(MouseButton::Left),
+            rect.x + 1,
+            empty_y + 2,
+        ),
+        now,
+    ));
+    cmds.extend(m.update(
+        mouse(
+            MouseEventKind::Up(MouseButton::Left),
+            rect.x + 1,
+            empty_y + 2,
+        ),
+        now,
+    ));
+    assert!(
+        set_block_cmd(&cmds).is_none(),
+        "Standup must not move: {cmds:?}"
+    );
+}

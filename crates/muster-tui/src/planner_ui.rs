@@ -55,6 +55,8 @@ pub struct ProposalState {
     pub rejected: HashSet<TaskId>,
     /// Selected ghost block index (chronological).
     pub selected: usize,
+    /// The blocks come from a validated AI re-roll: `x` removes a block without re-planning.
+    pub ai_rerolled: bool,
 }
 
 impl ProposalState {
@@ -154,6 +156,7 @@ impl Model {
             proposal,
             rejected,
             selected: 0,
+            ai_rerolled: false,
         });
         self.dirty = true;
         Vec::new()
@@ -233,6 +236,17 @@ impl Model {
         };
         state.rejected.insert(block.task_id);
         state.proposal.reject(block.task_id);
+        if !state.ai_rerolled {
+            // Re-plan the freed time (P-42), as `w` does; an AI re-roll keeps its layout.
+            let (span, rejected) = (state.span, state.rejected.clone());
+            let proposal = self.compute_proposal(span, &rejected);
+            if let Some(state) = self.planner.proposal.as_mut() {
+                state.proposal = proposal;
+            }
+        }
+        let Some(state) = self.planner.proposal.as_mut() else {
+            return;
+        };
         let len = state.proposal.blocks.len();
         state.selected = state.selected.min(len.saturating_sub(1));
         let msg = format!("Rejected #{} {}", block.display_id.get(), block.title);
@@ -257,6 +271,7 @@ impl Model {
             state.span = span;
             state.proposal = proposal;
             state.selected = 0;
+            state.ai_rerolled = false;
         }
         self.push_toast(ToastLevel::Info, format!("Proposal: {}", mode.label()), now);
         self.dirty = true;

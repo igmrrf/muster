@@ -660,8 +660,23 @@ impl Model {
         match self.planner_next_slot(task.id, date) {
             Ok(block) => {
                 let slot = block.interval;
+                // P-43: an open prerequisite without a block cannot order this one; say so in
+                // the result toast (a separate toast would be replaced by it at once).
+                let unscheduled: Vec<String> = task
+                    .depends_on
+                    .iter()
+                    .filter_map(|d| self.task_by_id(*d))
+                    .filter(|p| p.status.is_open() && !p.is_deleted() && p.start_at.is_none())
+                    .map(|p| format!("#{}", p.display_id.get()))
+                    .collect();
+                let warning = if unscheduled.is_empty() {
+                    String::new()
+                } else {
+                    // Short enough that `u undo` survives an 80-column toast (R1-5).
+                    format!(" - needs {} first", unscheduled.join(", "))
+                };
                 let summary = format!(
-                    "Scheduled #{} {} - u undo",
+                    "Scheduled #{} {}{warning} - u undo",
                     task.display_id.get(),
                     self.block_label(slot)
                 );
@@ -708,6 +723,8 @@ impl Model {
         let hit = self.calendar.hit.borrow().clone();
         match ev.kind {
             MouseEventKind::Down(MouseButton::Left) => {
+                // A new press ends any drag whose release was lost (P-19).
+                self.calendar.clear_drag();
                 if let Some((_, idx)) = hit.list_rows.iter().find(|(r, _)| contains(*r, x, y)) {
                     self.focus = FocusPane::Primary;
                     self.selected_index = *idx;

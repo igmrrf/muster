@@ -32,7 +32,7 @@ use muster_store::{
 use muster_tui::ai_summary_ui::OverlayBody;
 use muster_tui::ai_worker::AiEvent;
 use muster_tui::review::db::{ReviewDbOp, load};
-use muster_tui::review::{ReviewKind, Wizard};
+use muster_tui::review::{CapturedSummary, ReviewKind, Wizard};
 use muster_tui::{
     Action, ColorCapability, DbRequest, DbResponse, DbWorker, DispatchContext, DispatchOutcome,
     EffectCmd, KeyScope, Message, Model, Overlay, Screen, view,
@@ -1311,4 +1311,172 @@ fn snapshots_weekly_steps() {
             with_wizard(m, p, ReviewKind::Weekly, step);
         });
     }
+}
+
+// ---------------------------------------------------------------------------
+// Ticket 28 batch b
+// ---------------------------------------------------------------------------
+
+/// Open Shutdown on the summary step (no AI: the template is captured on the step).
+fn shutdown_summary_step(m: &mut Model, db: &DbWorker) {
+    m.screen = Screen::Review;
+    let cmds = press(m, key('s'));
+    drain(m, db, cmds);
+    for _ in 0..3 {
+        let cmds = press(m, key('n'));
+        drain(m, db, cmds);
+    }
+    press(m, code(KeyCode::Esc)); // close the overlay; the step keeps the text
+    assert_eq!(wizard(m).step, 3);
+    assert!(wizard(m).summary.is_some());
+}
+
+/// P-113: at 80x24 an overflowing summary step says so, and the long "AI not configured"
+/// label takes one row.
+#[test]
+fn p113_summary_step_shows_an_overflow_marker_at_80x24() {
+    let (_tmp, db, mut m) = open_world("p113", false);
+    shutdown_summary_step(&mut m, &db);
+    let out = render(&m, 80, 24);
+    assert!(
+        out.contains("… (enter for the full summary)"),
+        "overflow marker missing\n{out}"
+    );
+    let label = out
+        .lines()
+        .find(|l| l.contains("Template · AI not configured"))
+        .expect("label row");
+    assert!(
+        label.trim_end().ends_with("Template · AI not configured"),
+        "label shortened to one row: {label:?}"
+    );
+    assert!(
+        !out.contains("OPENAI_API_KEY"),
+        "label wrapped over rows\n{out}"
+    );
+    // Wide enough: no marker.
+    let tall = render(&m, 200, 60);
+    assert!(!tall.contains("enter for the full summary"), "{tall}");
+    db.send(DbRequest::Shutdown);
+}
+
+/// R1-4: the label keeps its `(why …)` detail when it fits on two rows (120x40) and drops it
+/// when it needs more (80x24, covered above).
+#[test]
+fn r1_4_summary_label_keeps_the_why_detail_on_two_rows() {
+    let (_tmp, db, mut m) = open_world("r14", false);
+    shutdown_summary_step(&mut m, &db);
+    let out = render(&m, 120, 40);
+    assert!(out.contains("muster auth ai"), "detail dropped\n{out}");
+    assert!(out.contains("OPENAI_API_KEY"), "detail cut\n{out}");
+    db.send(DbRequest::Shutdown);
+}
+
+/// R1-1: a captured summary whose line starts with more spaces than the row is wide renders
+/// (it used to loop forever in `wrap_text`) at every size, and its words stay visible.
+#[test]
+fn r1_1_summary_line_with_a_huge_indent_renders_without_hanging() {
+    let (_tmp, db, mut m) = open_world("r11", false);
+    shutdown_summary_step(&mut m, &db);
+    m.review.wizard.as_mut().expect("wizard").summary = Some(CapturedSummary {
+        label: "AI summary".to_owned(),
+        text: format!(
+            "Top line\n{}deeply indented words here\n{}x\n{}",
+            " ".repeat(300),
+            " ".repeat(74),
+            "y".repeat(400)
+        ),
+    });
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let outs: Vec<String> = [(80u16, 24u16), (120, 40), (200, 60), (20, 10)]
+            .into_iter()
+            .map(|(w, h)| render(&m, w, h))
+            .collect();
+        let _ = tx.send(outs);
+    });
+    let outs = rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("summary step render hung (wrap_text did not terminate)");
+    for out in &outs[..3] {
+        assert!(out.contains("deeply indented words here"), "{out}");
+    }
+    db.send(DbRequest::Shutdown);
+}
+
+/// P-116: `gg` / `G` inside a wizard move the wizard cursor, not the global list cursor.
+#[test]
+fn p116_gg_and_capital_g_move_the_wizard_cursor() {
+    let (_tmp, db, mut m) = open_world("p116g", false);
+    m.screen = Screen::Review;
+    let cmds = press(&mut m, key('s'));
+    drain(&mut m, &db, cmds);
+    let rows = wizard(&m).row_count();
+    assert!(rows >= 3, "{rows}");
+    m.selected_index = 2;
+    press(&mut m, key('G'));
+    assert_eq!(wizard(&m).cursor(), rows - 1, "G: last wizard row");
+    press(&mut m, key('g'));
+    press(&mut m, key('g'));
+    assert_eq!(wizard(&m).cursor(), 0, "gg: first wizard row");
+    assert_eq!(m.selected_index, 2, "global list cursor untouched");
+    db.send(DbRequest::Shutdown);
+}
+
+/// P-116: the review's summary covers the review's day in `calendar.tz`, not the system zone.
+#[test]
+fn p116_summary_gather_uses_the_calendar_zone() {
+    let (_tmp, db, mut m) = open_world("p116tz", false);
+    let system_day = now_ts().to_zoned_datetime(TimeZone::system()).date();
+    let zone = ["Pacific/Kiritimati", "Etc/GMT+12"]
+        .into_iter()
+        .map(|n| TimeZone::get(n).unwrap())
+        .find(|z| now_ts().to_zoned_datetime(z.clone()).date() != system_day)
+        .unwrap();
+    let review_day = now_ts().to_zoned_datetime(zone.clone()).date();
+    m.calendar.tz = zone;
+    shutdown_summary_step(&mut m, &db);
+    let text = &wizard(&m).summary.as_ref().unwrap().text;
+    assert!(
+        text.contains(&format!("Daily summary - {review_day}")),
+        "summary day {review_day} expected: {text}"
+    );
+    db.send(DbRequest::Shutdown);
+}
+
+/// P-116 (`y` gap, not reproduced): the summary overlay is modal, so the step cannot be left
+/// mid-stream; `esc` cancels and the step captures the cancelled template, which `y` copies.
+#[tokio::test]
+async fn p116_summary_step_cannot_be_left_mid_stream_and_y_copies_the_capture() {
+    let server = wiremock::MockServer::start().await;
+    mount_sse(&server).await;
+    let (_tmp, db, mut m) = open_world("p116y", true);
+    use_server(&mut m, &server);
+    m.screen = Screen::Review;
+    let cmds = press(&mut m, key('s'));
+    drain(&mut m, &db, cmds);
+    press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, key('n'));
+    let rest = drain(&mut m, &db, cmds);
+    let job = take_job(&rest);
+    let (_, deltas) = run_job(&job).await;
+    m.update(
+        Message::Ai(AiEvent::Delta {
+            job: job.job,
+            text: deltas[0].clone(),
+        }),
+        Instant::now(),
+    );
+    // `N` / `n` while streaming stay on the step (the overlay owns the keys).
+    press(&mut m, key('N'));
+    press(&mut m, key('n'));
+    assert_eq!(wizard(&m).step, 3);
+    assert!(wizard(&m).summary.is_none(), "nothing finished yet");
+    press(&mut m, code(KeyCode::Esc)); // cancel
+    press(&mut m, code(KeyCode::Esc)); // close
+    let captured = wizard(&m).summary.clone().expect("template captured");
+    let cmds = press(&mut m, key('y'));
+    assert_eq!(copied(&cmds), Some(captured.text));
+    db.send(DbRequest::Shutdown);
 }

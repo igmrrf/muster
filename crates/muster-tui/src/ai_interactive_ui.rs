@@ -1172,6 +1172,7 @@ impl Model {
                 if let Some(state) = self.planner.proposal.as_mut() {
                     state.proposal = revised.proposal;
                     state.selected = 0;
+                    state.ai_rerolled = true;
                 }
                 let why = if revised.rationale.is_empty() {
                     String::new()

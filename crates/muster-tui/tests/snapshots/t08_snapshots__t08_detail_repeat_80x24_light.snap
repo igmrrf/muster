@@ -12,14 +12,14 @@ expression: "render_buf(& m, 80, 24)"
  6 │Workspace: @personal                                                    │   
  7 │Project:   -                                                            │   
  , │Category:  -                                                            │   
-   │Due:       2026-12-30T23:00:00Z (2026-12-31)                            │   
+   │Due:       Thu 31 Dec 2026                                              │   
    │Scheduled: -                                                            │   
    │Estimate:  -                                                            │   
    │Tags:      -                                                            │   
    │Urgency:   0.0 (press i for breakdown)                                  │   
    │Repeat:    every:monthly on the last day                                │   
-   │  Next 5:  Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr · Mon  │   
-   │31 May                                                                  │   
+   │  Next 5:  Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr        │   
+   │           Mon 31 May                                                   │   
    │                                                                        │   
    │Description (enter to edit):                                            │   
    │  (empty)                                                               │   

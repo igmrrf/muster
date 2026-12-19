@@ -128,6 +128,18 @@ pub fn first_instances_preview(
     Ok(dates)
 }
 
+/// Wait before retrying a failed daily rollover run (P-17).
+pub const ROLLOVER_RETRY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Daily rollover run bookkeeping (P-17).
+#[derive(Debug, Clone, Default)]
+pub struct RolloverPending {
+    /// Local day of the run sent to the DB worker and not answered yet.
+    pub in_flight: Option<Date>,
+    /// A failed run is retried at or after this instant.
+    pub retry_at: Option<Instant>,
+}
+
 impl Model {
     /// Local IANA zone used for recurrence projection.
     #[must_use]
@@ -171,7 +183,10 @@ impl Model {
                     .current_occurrence
                     .or_else(|| instance_date(task, &tz))
                     .unwrap_or(series.anchor);
-                eval.occurrences_after(current, PREVIEW_COUNT).ok()?
+                // Completing an overdue instance today jumps past today (`next_after_completion`
+                // uses `max(current, completed_on)`), so preview the same dates (P-17).
+                eval.occurrences_after(current.max(today), PREVIEW_COUNT)
+                    .ok()?
             }
             RecurrenceMode::AfterCompletion => eval
                 .reanchored(today)
@@ -376,6 +391,11 @@ impl Model {
             return Vec::new();
         };
         match parse_recurrence_input(raw, self.now_timestamp()) {
+            Ok(rule) if self.recurrence_unchanged(task_id, rule.as_ref()) => {
+                // P-18: the store treats it as a no-op; say so instead of `Repeat set`.
+                self.push_toast(ToastLevel::Info, "Repeat unchanged", now);
+                vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
+            }
             Ok(rule) => {
                 let summary = match &rule {
                     Some((r, m)) => {
@@ -397,17 +417,63 @@ impl Model {
         }
     }
 
+    /// Whether `rule` equals the task's current active series rule (or clears a non-recurring task).
+    fn recurrence_unchanged(
+        &self,
+        task_id: TaskId,
+        rule: Option<&(String, RecurrenceMode)>,
+    ) -> bool {
+        let current = self
+            .task_by_id(task_id)
+            .and_then(|t| t.series_id)
+            .and_then(|sid| self.recurrence_series.get(&sid))
+            .filter(|s| s.active);
+        match (current, rule) {
+            (None, None) => true,
+            (Some(series), Some((rrule, mode))) => series.rrule == *rrule && series.mode == *mode,
+            _ => false,
+        }
+    }
+
     /// Ask the DB worker to run the rollover job once per local day (startup + midnight).
-    pub(crate) fn rollover_tick(&mut self) -> Option<EffectCmd> {
+    ///
+    /// The day is recorded only when the job succeeded (P-17): while a run is in flight no
+    /// second one is sent, and a failed run is retried after [`ROLLOVER_RETRY`].
+    pub(crate) fn rollover_tick(&mut self, now: Instant) -> Option<EffectCmd> {
         let today = self.today_date();
-        if self.last_rollover_date == Some(today) {
+        if self.last_rollover_date == Some(today) || self.rollover_pending.in_flight.is_some() {
             return None;
         }
-        self.last_rollover_date = Some(today);
+        if self.rollover_pending.retry_at.is_some_and(|at| now < at) {
+            return None;
+        }
+        self.rollover_pending = RolloverPending {
+            in_flight: Some(today),
+            retry_at: None,
+        };
         Some(EffectCmd::Db(DbRequest::RunDailyRollover {
             today,
             urgency_config: self.config.config.urgency.clone(),
         }))
+    }
+
+    /// The in-flight rollover run finished: record its day.
+    pub(crate) fn rollover_succeeded(&mut self) {
+        let day = self
+            .rollover_pending
+            .in_flight
+            .take()
+            .unwrap_or_else(|| self.today_date());
+        self.last_rollover_date = Some(day);
+        self.rollover_pending.retry_at = None;
+    }
+
+    /// A DB error arrived while a rollover run was in flight. The worker answers in order and
+    /// the job is idempotent, so treat it as the rollover failing and retry later.
+    pub(crate) fn rollover_failed(&mut self, now: Instant) {
+        if self.rollover_pending.in_flight.take().is_some() {
+            self.rollover_pending.retry_at = Some(now + ROLLOVER_RETRY);
+        }
     }
 
     /// Toast after a rollover run that moved tasks.

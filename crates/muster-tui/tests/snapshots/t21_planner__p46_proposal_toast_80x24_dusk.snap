@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t21_planner.rs
+expression: "render(& m, 80, 24)"
+---
+ M   │ Today                                 ◉ All · ⟳ local · Mon 14 Dec 08:30 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Proposal · Day · Mon 14 Dec                                              
+ 2 ☀ │09:00 ▇▇ 09:00-09:30 Standup                                              
+ 3 ◇ │09:30 ▒▒ 09:40-10:05 Review PR #482 25m high                              
+ 4 ☑ │10:00 ▒▒                                                                  
+ 5 ▦ │10:30                                                                     
+ 6 ▤ │11:00 ▇▇ 11:00-11:30 1:1 with lead                                        
+ 7 ◈ │11:30                                                                     
+ , ⚙ │12:00 ▒▒ 12:00-13:30 Write Q1 roadmap draft 1h30m medium                  
+     │12:30 ▒▒                                                                  
+     │13:00 ▒▒                                                                  
+     │13:30                                                                     
+     │14:00 ▇▇ 14:00-15:00 Architecture sync                                    
+     │14:30 ▇▇                                                                  
+     │ Unplaced (1)                                                             
+     │○ #5 Rewrite ledger                                                       
+     │  needs 4h; max slot 2h50m — press B to break down                        
+     │                                        ╭───────────────────────────────╮ 
+     │Selected #4 Review PR #482              │Rejected #1 Fix webhook retry  │ 
+     │  Mon 14 09:40-10:05 · 25m high         ╰───────────────────────────────╯ 
+     │ PROPOSAL  Day · 3 blocks · 2h25m  enter accept · x reject · w week · esc 
+     │──────────────────────────────────────────────────────────────────────────
+     │5 open · 0 inbox                                ctrl-k cmd  ? help  q quit

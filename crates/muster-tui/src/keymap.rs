@@ -114,6 +114,11 @@ impl KeyStroke {
         {
             modifiers.remove(KeyModifiers::SHIFT);
         }
+        // crossterm reports shift-tab as `BackTab` + `SHIFT`; the shift is implied by the code
+        // (P-11), so the stroke matches the `shift-tab` binding (`KeyStroke::key(BackTab)`).
+        if event.code == KeyCode::BackTab {
+            modifiers.remove(KeyModifiers::SHIFT);
+        }
         Self {
             code: event.code,
             modifiers,
@@ -1913,6 +1918,51 @@ mod tests {
 
     fn key(c: char) -> KeyEvent {
         KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    /// P-11: crossterm reports shift-tab as `BackTab` + `SHIFT`; it must match `shift-tab`.
+    #[test]
+    fn p11_backtab_with_shift_matches_shift_tab_binding() {
+        let real = KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT);
+        assert_eq!(
+            KeyStroke::from_event(real),
+            KeyStroke::key(KeyCode::BackTab)
+        );
+        assert_eq!(KeyStroke::from_event(real).to_string(), "shift-tab");
+        assert_eq!(
+            parse_chord("shift-tab"),
+            Some(KeyChord::Single(KeyStroke::from_event(real)))
+        );
+        let km = Keymap::default();
+        assert_eq!(
+            km.dispatch(DispatchContext::default(), None, real),
+            DispatchOutcome::Action(Action::CyclePanePrev, KeyScope::Global)
+        );
+        // Every default `shift-tab` binding is reachable from the real terminal event.
+        let mut checked = 0;
+        for spec in default_action_specs() {
+            let chords = std::iter::once(&spec.default_primary).chain(spec.default_aliases.iter());
+            for chord in chords {
+                if *chord == KeyChord::Single(KeyStroke::key(KeyCode::BackTab)) {
+                    let ctx = DispatchContext {
+                        modal: None,
+                        focused_pane: None,
+                        screen: Some(spec.scope),
+                    };
+                    let modal_ctx = DispatchContext {
+                        modal: Some(spec.scope),
+                        ..DispatchContext::default()
+                    };
+                    let hit = [ctx, modal_ctx].into_iter().any(|c| {
+                        km.dispatch(c, None, real)
+                            == DispatchOutcome::Action(spec.action, spec.scope)
+                    });
+                    assert!(hit || spec.scope == KeyScope::Global, "{}", spec.name);
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 1);
     }
 
     #[test]

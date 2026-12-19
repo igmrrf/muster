@@ -69,12 +69,13 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     // event loop reads stdin; skipped in tmux / non-ttys, short timeout. It runs inside crossterm
     // raw mode (pristine termios saved first, restored by `leave_terminal`), and replies that
     // arrive after the timeout are dropped from the key stream by the reply filter.
-    let probe = crate::feeds::images::probe_terminal_graphics(config.config.ui.images);
+    let probe = with_panic_hook_installed(install_panic_hook, || {
+        crate::feeds::images::probe_terminal_graphics(config.config.ui.images)
+    });
     let mut reply_filter =
         crate::feeds::images::ProbeReplyFilter::new(probe.queried, Instant::now());
     model.set_image_picker(probe.picker);
 
-    install_panic_hook();
     let mut terminal = match enter_terminal() {
         Ok(terminal) => terminal,
         Err(err) => {
@@ -390,9 +391,105 @@ fn suspend_terminal(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result
 
 fn install_panic_hook() {
     let prev = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let _ = disable_raw_mode();
-        let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
+    std::panic::set_hook(Box::new(panic_hook(
+        || {
+            let _ = disable_raw_mode();
+            let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
+        },
+        prev,
+    )));
+}
+
+type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
+
+/// The TUI panic hook: restore the terminal, then run the previous hook (prints the message).
+/// A panic that a `catch_unwind_guarded` call will stop (P-20) leaves the terminal and the
+/// screen alone, so the TUI keeps running in raw mode on the alternate screen.
+fn panic_hook(restore: impl Fn() + Send + Sync + 'static, prev: PanicHook) -> PanicHook {
+    Box::new(move |info| {
+        if muster_core::panic_guard::is_guarded() {
+            tracing::warn!(%info, "caught panic inside a guarded call; terminal left as is");
+            return;
+        }
+        restore();
         prev(info);
-    }));
+    })
+}
+
+/// Install the panic hook before the graphics probe runs (P-39): the probe enters raw mode, so
+/// a panic between the probe and `enter_terminal` must already restore the terminal.
+fn with_panic_hook_installed<P>(install: impl FnOnce(), probe: impl FnOnce() -> P) -> P {
+    install();
+    probe()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    /// Every test in this binary that swaps the process-global panic hook holds this lock, so
+    /// two swaps never interleave and lose the default hook (R1-7).
+    static HOOK_SWAP: Mutex<()> = Mutex::new(());
+
+    /// P-20: a caught (guarded) panic does not tear the terminal down; an uncaught one does.
+    #[test]
+    fn p20_guarded_panic_skips_terminal_restore() {
+        let _lock = HOOK_SWAP
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let restores = Arc::new(AtomicUsize::new(0));
+        let previous = Arc::new(AtomicUsize::new(0));
+        let me = std::thread::current().id();
+        let (r, p) = (Arc::clone(&restores), Arc::clone(&previous));
+        let saved = Arc::new(std::panic::take_hook());
+        let forward = Arc::clone(&saved);
+        let hook = panic_hook(
+            move || {
+                if std::thread::current().id() == me {
+                    r.fetch_add(1, Ordering::SeqCst);
+                }
+            },
+            // Another test thread panicking meanwhile keeps its message (R1-7).
+            Box::new(move |info| {
+                if std::thread::current().id() == me {
+                    p.fetch_add(1, Ordering::SeqCst);
+                } else {
+                    forward(info);
+                }
+            }),
+        );
+        std::panic::set_hook(hook);
+        // Test-only panic inside a guarded call (as `interim_parse` guards `interim`).
+        let caught = muster_core::panic_guard::catch_unwind_guarded(|| -> u8 {
+            panic!("test-only interim panic")
+        });
+        let guarded = (
+            restores.load(Ordering::SeqCst),
+            previous.load(Ordering::SeqCst),
+        );
+        // An unguarded panic (would end the program) still restores the terminal.
+        let unguarded = std::panic::catch_unwind(|| -> u8 { panic!("test-only fatal panic") });
+        drop(std::panic::take_hook());
+        match Arc::try_unwrap(saved) {
+            Ok(saved) => std::panic::set_hook(saved),
+            Err(_) => unreachable!("the test hook (the only other owner) was just dropped"),
+        }
+        assert!(caught.is_err() && unguarded.is_err());
+        assert_eq!(guarded, (0, 0), "guarded panic: no restore, no message");
+        assert_eq!(restores.load(Ordering::SeqCst), 1);
+        assert_eq!(previous.load(Ordering::SeqCst), 1);
+    }
+
+    /// P-39: the hook is installed before the probe can enter raw mode.
+    #[test]
+    fn p39_panic_hook_is_installed_before_the_probe() {
+        let order = std::cell::RefCell::new(Vec::new());
+        with_panic_hook_installed(
+            || order.borrow_mut().push("hook"),
+            || order.borrow_mut().push("probe"),
+        );
+        assert_eq!(*order.borrow(), vec!["hook", "probe"]);
+    }
 }

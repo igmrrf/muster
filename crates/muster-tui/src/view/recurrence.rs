@@ -13,13 +13,23 @@ use crate::model::Model;
 use crate::recurrence_ui::{SeriesScopeState, format_preview_date};
 use crate::tasks_state::InlinePromptState;
 
-/// `Next: Thu 31 Dec · Sun 31 Jan '27 · Sun 28 Feb · …` preview line.
+/// `Next: Thu 31 Dec · Sun 31 Jan '27 · Sun 28 Feb · …` preview line (unwrapped).
 #[must_use]
 pub fn preview_line(model: &Model, label: &str, dates: &[Date]) -> Line<'static> {
+    preview_lines(model, label, dates, u16::MAX)
+        .into_iter()
+        .next()
+        .unwrap_or_default()
+}
+
+/// The preview wrapped to `width` columns with a hanging indent under the first date, breaking
+/// only between dates (P-16), so a continuation never starts at column 0 or splits a date.
+#[must_use]
+pub fn preview_lines(model: &Model, label: &str, dates: &[Date], width: u16) -> Vec<Line<'static>> {
     let today = model.today_date();
     let sep = format!(" {} ", model.glyphs.sep_dot());
-    let text = if dates.is_empty() {
-        "no further occurrences".to_owned()
+    let items: Vec<String> = if dates.is_empty() {
+        vec!["no further occurrences".to_owned()]
     } else {
         // Show the year suffix only when it changes (from today, then from the previous date).
         let mut prev = today;
@@ -30,13 +40,39 @@ pub fn preview_line(model: &Model, label: &str, dates: &[Date]) -> Line<'static>
                 prev = *d;
                 label
             })
-            .collect::<Vec<_>>()
-            .join(&sep)
+            .collect()
     };
-    Line::from(vec![
-        Span::styled(label.to_owned(), model.theme.muted_style()),
-        Span::styled(text, model.theme.info_style()),
-    ])
+    let cols = |s: &str| Span::raw(s.to_owned()).width();
+    let indent = cols(label);
+    let width = usize::from(width);
+    let mut rows: Vec<String> = vec![String::new()];
+    for item in items {
+        let row = rows.last_mut().expect("one row");
+        if row.is_empty() {
+            row.push_str(&item);
+            continue;
+        }
+        if indent + cols(row) + cols(&sep) + cols(&item) <= width {
+            row.push_str(&sep);
+            row.push_str(&item);
+        } else {
+            rows.push(item);
+        }
+    }
+    rows.into_iter()
+        .enumerate()
+        .map(|(i, text)| {
+            let head = if i == 0 {
+                label.to_owned()
+            } else {
+                " ".repeat(indent)
+            };
+            Line::from(vec![
+                Span::styled(head, model.theme.muted_style()),
+                Span::styled(text, model.theme.info_style()),
+            ])
+        })
+        .collect()
 }
 
 /// Style for a rollover badge: warning once the task is flagged for Shutdown review.
@@ -73,7 +109,12 @@ pub fn recurring_marker_span(model: &Model, task: &Task) -> Option<Span<'static>
 
 /// Detail-pane lines for recurrence ("Repeat" + next dates) and rollover state.
 #[must_use]
-pub fn detail_lines(model: &Model, task: &Task, repeat_style: Style) -> Vec<Line<'static>> {
+pub fn detail_lines(
+    model: &Model,
+    task: &Task,
+    repeat_style: Style,
+    width: u16,
+) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     match model.series_preview(task) {
         Some((label, dates, active)) => {
@@ -83,7 +124,7 @@ pub fn detail_lines(model: &Model, task: &Task, repeat_style: Style) -> Vec<Line
                 repeat_style,
             )));
             if active {
-                lines.push(preview_line(model, "  Next 5:  ", &dates));
+                lines.extend(preview_lines(model, "  Next 5:  ", &dates, width));
             }
         }
         None => lines.push(Line::from(Span::styled(
@@ -200,7 +241,7 @@ pub fn render_recurrence_prompt(
         Ok((label, dates)) => {
             lines.push(Line::from(Span::styled(label, model.theme.ok_style())));
             if !dates.is_empty() {
-                lines.push(preview_line(model, "Next: ", &dates));
+                lines.extend(preview_lines(model, "Next: ", &dates, inner.width));
             }
         }
         Err(err) => lines.push(Line::from(Span::styled(err, model.theme.warn_style()))),

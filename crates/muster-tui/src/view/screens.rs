@@ -349,12 +349,7 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
         .unwrap_or_else(|| "-".to_owned());
     let due_label = task
         .due_at
-        .map(|ts| {
-            let rel = format_relative_due(task, model.now_timestamp())
-                .map(|(r, _)| format!(" ({r})"))
-                .unwrap_or_default();
-            format!("{ts}{rel}")
-        })
+        .map(|ts| detail_due_label(task, ts, model.now_timestamp()))
         .unwrap_or_else(|| "-".to_owned());
     let sched_label = task
         .scheduled_for
@@ -449,6 +444,7 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
         } else {
             model.theme.info_style()
         },
+        inner.width,
     ));
     if let Some(ext) = &task.external_ref {
         let url_hint = ext.url.as_deref().unwrap_or("-");
@@ -573,6 +569,23 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             .wrap(Wrap { trim: false }),
         inner,
     );
+}
+
+/// Detail `Due:` value (P-13): the local date, plus the local time only for a timed due, then
+/// the relative label when it adds something (beyond a week it is the same date).
+fn detail_due_label(task: &Task, ts: jiff::Timestamp, now: jiff::Timestamp) -> String {
+    let local = crate::tasks_state::ts_to_local_zoned(ts);
+    let mut out = local.strftime("%a %-d %b %Y").to_string();
+    if task.due_has_time {
+        out.push_str(&local.strftime(" %H:%M").to_string());
+    }
+    let iso = local.date().to_string();
+    if let Some((rel, _)) = format_relative_due(task, now)
+        && rel != iso
+    {
+        out.push_str(&format!(" ({rel})"));
+    }
+    out
 }
 
 /// Detail-pane planned vs actual line (ticket 10); shown once time is tracked on the task.

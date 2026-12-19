@@ -8,12 +8,10 @@ expression: "render(&m, w, h)"
  2 ☀ │Step 5/5   1 Inbox · 2 Waiting · 3 Projects · 4 Stats · 5 Summary         
  3 ◇ │Weekly summary                                                            
  4 ☑ │──────────────────────────────────────────────────────────────────────────
- 5 ▦ │Template · AI not configured (no AI provider configured: set an API key   
- 6 ▤ │with `muster auth ai <provider>` or an env var (ANTHROPIC_API_KEY,        
- 7 ◈ │OPENAI_API_KEY, ...))                                                     
+ 5 ▦ │Template · AI not configured                                              
+ 6 ▤ │                                                                          
+ 7 ◈ │Weekly summary - week of 2026-12-14                                       
  , ⚙ │                                                                          
-     │Weekly summary - week of 2026-12-14                                       
-     │                                                                          
      │Completed this week:                                                      
      │  - #14 Ship newsletter                                                   
      │  - #15 Water plants                                                      
@@ -23,6 +21,8 @@ expression: "render(&m, w, h)"
      │  - #4 Clean garage                                                       
      │  - #5 Learn piano                                                        
      │                                                                          
+     │By workspace:                                                             
+     │… (enter for the full summary)                                            
      │enter show  r regenerate  y copy  n finish  N back                        
      │──────────────────────────────────────────────────────────────────────────
      │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit

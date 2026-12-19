@@ -119,7 +119,7 @@ _arguments "${_arguments_options[@]}" : \
 '--provider=[Override AI provider for this call (requires --ai)]:PROVIDER:_default' \
 '--model=[Override AI model for this call (requires --ai)]:MODEL:_default' \
 '--week[Plan the current week (Monday-Sunday) day by day from today]' \
-'--apply[Write the proposal as time blocks (one undoable batch)]' \
+'--apply[Write the proposal as time blocks (one audited batch; no CLI undo, see docs/planner.md)]' \
 '--ai[AI re-roll of the proposal, validated by the planner invariants (deterministic fallback)]' \
 '--preview[Print the exact AI request without sending it (requires --ai)]' \
 '--no-color[Disable coloured output (also honours NO_COLOR)]' \

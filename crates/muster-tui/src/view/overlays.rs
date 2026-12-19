@@ -165,6 +165,13 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
                 model.theme.info_style(),
             ));
         }
+        if let Some(defer) = &parsed.defer_until {
+            // P-14: show the deferral the parse found before Enter.
+            chips.push(Span::styled(
+                format!("[defer:{}] ", defer.date()),
+                model.theme.muted_style(),
+            ));
+        }
         if let Some(est) = parsed.estimate_min {
             chips.push(Span::styled(
                 format!("[{}] ", format_estimate(est)),
@@ -227,7 +234,12 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         && let Some(preview) = model.quick_add_recurrence_preview(parsed)
     {
         match preview {
-            Ok(dates) => mid_lines.push(recurrence::preview_line(model, "Next: ", &dates)),
+            Ok(dates) => mid_lines.extend(recurrence::preview_lines(
+                model,
+                "Next: ",
+                &dates,
+                chunks[3].width,
+            )),
             Err(err) => mid_lines.push(Line::from(Span::styled(
                 format!("! {err}"),
                 model.theme.warn_style(),
@@ -718,12 +730,20 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     if area.height < 4 {
         return;
     }
-    let rect = Rect::new(
+    let mut rect = Rect::new(
         area.x + area.width.saturating_sub(w + 1),
         area.y + area.height.saturating_sub(4),
         w,
         3,
     );
+    // Sit above a bottom mode bar (Proposal mode) instead of covering its key hints (P-46).
+    if model.proposal_active()
+        && let Some(bar) = model.calendar.hit.borrow().mode_bar
+        && bar.intersects(rect)
+        && bar.y >= area.y + 3
+    {
+        rect.y = bar.y - 3;
+    }
     frame.render_widget(Clear, rect);
 
     let style = match toast.level {
