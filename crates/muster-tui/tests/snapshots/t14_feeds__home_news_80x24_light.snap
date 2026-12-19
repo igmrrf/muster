@@ -6,16 +6,16 @@ expression: "render(&m, w, h)"
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │  Home   News   · [ ] pages  tab focus  enter open  e edit                
  2 ☀ │ Digest ──────────────────────────────────────────────────────────────────
- 3 ◇ │ AI digest of the top items across your feeds                             
- 4 ☑ │ arrives with the AI features (Phase 5).                                  
- 5 ▦ │                                                                          
- 6 ▤ │                                                                          
- 7 ◈ │                                                                          
- , ⚙ │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
-     │                                                                          
+ 3 ◇ │ ai                                                                       
+ 4 ☑ │   On-device AI inference on a laptop (HN)                                
+ 5 ▦ │ tui                                                                      
+ 6 ▤ │   Building TUI layouts with constraints (dev.to)                         
+ 7 ◈ │ HN                                                                       
+ , ⚙ │   Widget: a fast terminal UI toolkit (HN)                                
+     │   Crypto moonshot weekly (HN)                                            
+     │ GH Trending                                                              
+     │   sample/termdraw (GH Trending)                                          
+     │ Template · r for an AI digest                                            
      │                                                                          
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────

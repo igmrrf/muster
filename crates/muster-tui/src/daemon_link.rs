@@ -185,7 +185,9 @@ fn open_in_process(paths: &MusterPaths, config: &MusterConfig, holder: &str) -> 
         muster_daemon::sync_hook::hook_from_config(config),
         Box::new(NetworkFeedRefresher),
         holder,
-    );
+    )
+    // Ticket 23: `ai.brief_on_launch` / `ai.digest_auto` (None unless enabled).
+    .with_ai(muster_daemon::ai_jobs::AiTriggers::from_config(config));
     Some(InProcess { scheduler, store })
 }
 

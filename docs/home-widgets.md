@@ -77,7 +77,7 @@ context = "acme"        # optional: switching to this page sets the @acme contex
 
 | Type | Shows | Options |
 |------|-------|---------|
-| `brief` | Daily Brief template: greeting, meetings and the next one, top 3 tasks by urgency, overdue / due today, new external items (last 24 h), yesterday's wins | — |
+| `brief` | Daily Brief. Shows the cached AI brief for today (with the provider / model / time, and one `@ws not sent` line per excluded workspace) when one is valid for the current context. Otherwise shows the template: greeting, meetings and the next one, top 3 tasks by urgency, overdue / due today, new external items (last 24 h), yesterday's wins. `r` regenerates (see [docs/ai.md](ai.md)); `b` opens the Brief overlay. | — |
 | `agenda` | Events and time-blocked tasks, with a countdown to the next item | `days` (default 1) |
 | `tasks` | Any saved view or smart list | `view` (default `Next up`) |
 | `inbox` | Untriaged count and the latest captures | — |
@@ -123,7 +123,7 @@ arrive fade in (tachyonfx `fade_from`, off with `animations = false` or `NO_MOTI
 | `github_trending` | `[github_trending]` (`language = ["rust"]` narrows it) | Newest |
 | `releases` | `releases = ["owner/repo"]` | Newest |
 | `arxiv` | `arxiv_enabled = true` categories | Newest |
-| `digest` | Placeholder until the AI digest ships | - |
+| `digest` | Feed digest. Shows the cached AI digest (top 5 unread items clustered by topic, with one line each on why it matters) when one exists. Otherwise shows the template: the top 5 unread, unmuted items, interest matches first, grouped by interest or source, labelled `Template · r for an AI digest`. `r` generates. | - |
 
 `sources` accepts source keys (`hn:top`), providers (`hn`), feed names, or feed URLs.
 

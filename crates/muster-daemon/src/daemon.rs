@@ -370,7 +370,8 @@ pub fn run(opts: DaemonOptions) -> Result<DaemonExit, DaemonError> {
         sync,
         feeds,
         holder.clone(),
-    );
+    )
+    .with_ai(crate::ai_jobs::AiTriggers::from_config(&config));
     let known = store.data_version().unwrap_or(0);
     let stop_reason: Arc<Mutex<Option<String>>> = Arc::default();
     let shared = Arc::new(Shared {

@@ -6,12 +6,18 @@
 //! Every call goes through [`muster_ai::session::prepare`]; the dialog then walks
 //! consent → budget gate → (preview) → running (streamed, `esc` cancels) → done, and the usage
 //! row / consent grant are persisted through the DB worker ([`AiDbOp`]). Feature tickets
-//! (23, 24) start their calls with [`Model::ai_open`].
+//! (23, 24) start their calls with [`Model::ai_open`] or [`Model::ai_open_request`].
+//!
+//! Calendar events are loaded per request (P-99, ticket 23): every request names the
+//! [`EventWindow`] of its own period, the DB worker loads exactly the events overlapping it
+//! ([`AiDbResult::events`]) and [`session::prepare`] receives those, never whatever range the
+//! Calendar screen last displayed. [`Model::ai_open`] uses today's local day.
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use jiff::Timestamp;
 use muster_ai::budget::{Gate, Trigger};
 use muster_ai::consent::ConsentReason;
 use muster_ai::credentials::{self, CredentialSource, EnvSource};
@@ -20,8 +26,8 @@ use muster_ai::privacy::Limits;
 use muster_ai::route::{self, Feature, Overrides};
 use muster_ai::session::{self, PrepareInput, Prepared, Prompt};
 use muster_ai::{CancelToken, FinishReason, MapEnv, Usage};
-use muster_core::WorkspaceId;
-use muster_store::{AiConsent, AiRepo, AiUsageTotals, NewAiUsage, Store};
+use muster_core::{Event, WorkspaceId};
+use muster_store::{AiConsent, AiRepo, AiUsageTotals, EventsRepo, NewAiUsage, Store};
 use muster_sync::SecretStore;
 use muster_sync::secrets::MemoryStore;
 
@@ -42,12 +48,34 @@ pub struct AiData {
     pub grants: Vec<AiConsent>,
 }
 
+/// The calendar window an AI request may draw events from (half-open `[from, to)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventWindow {
+    pub from: Timestamp,
+    pub to: Timestamp,
+}
+
+/// One AI request waiting for fresh usage / consent rows and its period's events.
+#[derive(Debug, Clone)]
+pub struct AiRequest {
+    pub feature: Feature,
+    pub prompt: Prompt,
+    pub title: String,
+    /// Events overlapping this window are loaded and offered to the payload; `None` = none.
+    pub window: Option<EventWindow>,
+    /// Ticket 23 summaries: payload rebuilt from the snapshot, reply shown in the summary
+    /// overlay, template fallback when nothing is sent.
+    pub summary: Option<crate::ai_summary_ui::SummaryHook>,
+}
+
 /// DB worker operations.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AiDbOp {
-    /// Read usage + consent; `start` = then prepare the pending call.
+    /// Read usage + consent; `start` = then prepare the pending call with the events
+    /// overlapping `window` (P-99).
     Load {
         start: bool,
+        window: Option<EventWindow>,
     },
     GrantConsent {
         provider: String,
@@ -61,6 +89,19 @@ pub enum AiDbOp {
 pub struct AiDbResult {
     pub data: Result<AiData, String>,
     pub start: bool,
+    /// Events of the requested [`EventWindow`] (empty without a window).
+    pub events: Vec<Event>,
+}
+
+/// Visible events overlapping `w` (half-open).
+pub fn load_window_events(
+    store: &Store,
+    w: EventWindow,
+) -> Result<Vec<Event>, muster_store::StoreError> {
+    Ok(EventsRepo::list_range(store.connection(), w.from, w.to)?
+        .into_iter()
+        .filter(|e| e.end > w.from && e.start < w.to)
+        .collect())
 }
 
 /// Run an [`AiDbOp`] on the DB worker.
@@ -75,8 +116,18 @@ pub fn handle_ai_op(store: &mut Store, op: AiDbOp) -> DbResponse {
         } => AiRepo::grant_consent(conn, provider, workspace_ids, now),
         AiDbOp::RecordUsage(row) => AiRepo::record_usage(conn, row, now),
     };
+    let window = match &op {
+        AiDbOp::Load {
+            window: Some(w), ..
+        } => Some(*w),
+        _ => None,
+    };
+    let mut events = Vec::new();
     let data = write
         .and_then(|()| {
+            if let Some(w) = window {
+                events = load_window_events(store, w)?;
+            }
             Ok(AiData {
                 month_usage: session::month_totals(conn, now, &jiff::tz::TimeZone::system())?,
                 grants: AiRepo::consents(conn)?,
@@ -85,7 +136,8 @@ pub fn handle_ai_op(store: &mut Store, op: AiDbOp) -> DbResponse {
         .map_err(|e| e.to_string());
     DbResponse::Ai(AiDbResult {
         data,
-        start: matches!(op, AiDbOp::Load { start: true }),
+        start: matches!(op, AiDbOp::Load { start: true, .. }),
+        events,
     })
 }
 
@@ -144,6 +196,8 @@ pub struct AiDialog {
     pub allow_once: bool,
     pub previewed: bool,
     pub cancel: CancelToken,
+    /// Ticket 23: a summary call (handed to the summary overlay once it is sent).
+    pub summary: Option<crate::ai_summary_ui::SummaryHook>,
 }
 
 /// AI state kept on the model.
@@ -158,8 +212,8 @@ pub struct AiUiState {
     pub tab_loaded: bool,
     pub panel: AiPanelInfo,
     pub dialog: Option<AiDialog>,
-    /// A `t` request waiting for fresh usage / consent data.
-    pub pending: Option<(Feature, Prompt, String)>,
+    /// A request waiting for fresh usage / consent data and its period's events.
+    pub pending: Option<AiRequest>,
     pub next_job: u64,
 }
 
@@ -254,21 +308,56 @@ impl Model {
         }
         self.ai.tab_loaded = true;
         self.ai_refresh_panel();
-        Some(EffectCmd::Db(DbRequest::Ai(AiDbOp::Load { start: false })))
+        Some(EffectCmd::Db(DbRequest::Ai(AiDbOp::Load {
+            start: false,
+            window: None,
+        })))
     }
 
-    /// Start an AI call for `feature`: loads fresh usage / consent rows, then prepares it.
+    /// Today's local day as an [`EventWindow`].
+    #[must_use]
+    pub fn ai_today_window(&self) -> EventWindow {
+        let now = self.now_timestamp();
+        let tz = &self.calendar.tz;
+        let today = now.to_zoned_datetime(tz.clone()).date();
+        muster_core::day_bounds(today, tz).map_or(EventWindow { from: now, to: now }, |b| {
+            EventWindow {
+                from: b.start,
+                to: b.end,
+            }
+        })
+    }
+
+    /// Start an AI call for `feature` over today's events: loads fresh usage / consent rows
+    /// and the events of today, then prepares it.
     pub fn ai_open(
         &mut self,
         feature: Feature,
         prompt: Prompt,
         title: impl Into<String>,
     ) -> Vec<EffectCmd> {
-        if self.ai.dialog.is_some() {
+        let window = Some(self.ai_today_window());
+        self.ai_open_request(AiRequest {
+            feature,
+            prompt,
+            title: title.into(),
+            window,
+            summary: None,
+        })
+    }
+
+    /// Start an AI request with its own event window (P-99). Returns no commands while another
+    /// AI dialog or summary stream is active.
+    pub fn ai_open_request(&mut self, req: AiRequest) -> Vec<EffectCmd> {
+        if self.ai.dialog.is_some() || self.ai_summary.running.is_some() {
             return Vec::new();
         }
-        self.ai.pending = Some((feature, prompt, title.into()));
-        vec![EffectCmd::Db(DbRequest::Ai(AiDbOp::Load { start: true }))]
+        let window = req.window;
+        self.ai.pending = Some(req);
+        vec![EffectCmd::Db(DbRequest::Ai(AiDbOp::Load {
+            start: true,
+            window,
+        }))]
     }
 
     /// Settings → AI `t`: connection test through the full consent / preview / budget path.
@@ -288,20 +377,29 @@ impl Model {
         }
         self.dirty = true;
         if res.start
-            && let Some((feature, prompt, title)) = self.ai.pending.take()
+            && let Some(req) = self.ai.pending.take()
         {
-            return self.ai_begin(feature, prompt, title, now);
+            // A summary whose overlay was closed meanwhile is dropped unsent (R1-5).
+            if req
+                .summary
+                .as_ref()
+                .is_some_and(|hook| !self.summary_request_live(hook))
+            {
+                return Vec::new();
+            }
+            return self.ai_begin(req, &res.events, now);
         }
         Vec::new()
     }
 
-    fn ai_begin(
-        &mut self,
-        feature: Feature,
-        prompt: Prompt,
-        title: String,
-        now: Instant,
-    ) -> Vec<EffectCmd> {
+    fn ai_begin(&mut self, req: AiRequest, events: &[Event], now: Instant) -> Vec<EffectCmd> {
+        let AiRequest {
+            feature,
+            prompt,
+            title,
+            summary,
+            ..
+        } = req;
         let label = self.active_context_label();
         let result = {
             let input = PrepareInput {
@@ -314,7 +412,8 @@ impl Model {
                 context: &self.active_context,
                 context_label: &label,
                 tasks: &self.tasks,
-                events: &self.calendar.data.events,
+                // P-99: only the events of this request's own window.
+                events,
                 grants: &self.ai.data.grants,
                 month_usage: &self.ai.data.month_usage,
                 trigger: Trigger::OnDemand,
@@ -323,13 +422,19 @@ impl Model {
             };
             session::prepare(&input, prompt)
         };
-        let prepared = match result {
+        let mut prepared = match result {
             Ok(p) => p,
             Err(e) => {
+                if let Some(hook) = summary {
+                    return self.summary_prepare_failed(&hook, &e);
+                }
                 self.push_toast(ToastLevel::Warn, e.to_string(), now);
                 return Vec::new();
             }
         };
+        if let Some(hook) = &summary {
+            muster_ai::features::summary::finalize(&mut prepared, &hook.data);
+        }
         let job = self.ai.next_job;
         self.ai.next_job += 1;
         let mut dialog = AiDialog {
@@ -341,11 +446,21 @@ impl Model {
             allow_once: false,
             previewed: false,
             cancel: CancelToken::new(),
+            summary,
         };
         let cmds = self.ai_advance(&mut dialog);
-        self.ai.dialog = Some(dialog);
+        self.ai_keep_dialog(dialog);
         self.dirty = true;
         cmds
+    }
+
+    /// Keep the dialog, or hand a sent summary call to the summary overlay (ticket 23).
+    fn ai_keep_dialog(&mut self, d: AiDialog) {
+        if d.summary.is_some() && matches!(d.stage, AiStage::Running { .. }) {
+            self.summary_handoff(d);
+        } else {
+            self.ai.dialog = Some(d);
+        }
     }
 
     /// Move to the next pre-send stage, or send.
@@ -382,6 +497,8 @@ impl Model {
         self.dirty = true;
         let mut cmds = Vec::new();
         let mut keep = true;
+        // Why a summary call ends without sending (template fallback; ticket 23).
+        let mut not_sent = None;
         let ctrl_p = is_ctrl_p(&key);
         match &mut d.stage {
             AiStage::Consent(_) | AiStage::BudgetStop if ctrl_p => {
@@ -417,6 +534,7 @@ impl Model {
                 }
                 KeyCode::Char('n' | 'N' | 'q') | KeyCode::Esc => {
                     keep = false;
+                    not_sent = Some(muster_ai::features::summary::Fallback::ConsentDeclined);
                     self.push_toast(
                         ToastLevel::Info,
                         "AI request cancelled; nothing was sent",
@@ -432,11 +550,13 @@ impl Model {
                 }
                 KeyCode::Char('s' | 'S') => {
                     keep = false;
+                    not_sent = Some(muster_ai::features::summary::Fallback::BudgetStop);
                     cmds.extend(self.navigate_to(Screen::Settings));
                     self.home.settings.tab = SettingsTab::Ai;
                 }
                 KeyCode::Esc | KeyCode::Char('q') => {
                     keep = false;
+                    not_sent = Some(muster_ai::features::summary::Fallback::BudgetStop);
                     self.push_toast(
                         ToastLevel::Info,
                         "Monthly AI budget reached; nothing was sent",
@@ -459,6 +579,7 @@ impl Model {
                     Some(prev) => d.stage = *prev,
                     None => {
                         keep = false;
+                        not_sent = Some(muster_ai::features::summary::Fallback::Cancelled);
                         self.push_toast(
                             ToastLevel::Info,
                             "AI request cancelled; nothing was sent",
@@ -486,13 +607,18 @@ impl Model {
             }
         }
         if keep {
-            self.ai.dialog = Some(d);
+            self.ai_keep_dialog(d);
+        } else if let (Some(hook), Some(fb)) = (&d.summary, not_sent) {
+            self.summary_not_sent(hook, fb);
         }
         Some(cmds)
     }
 
     /// Worker progress.
     pub(crate) fn ai_event(&mut self, ev: AiEvent) -> Vec<EffectCmd> {
+        if let Some(cmds) = self.summary_ai_event(&ev) {
+            return cmds;
+        }
         let Some(d) = self.ai.dialog.as_mut() else {
             return Vec::new();
         };
@@ -598,6 +724,7 @@ impl Model {
                 self.ai_refresh_panel();
                 Some(vec![EffectCmd::Db(DbRequest::Ai(AiDbOp::Load {
                     start: false,
+                    window: None,
                 }))])
             }
             _ => None,

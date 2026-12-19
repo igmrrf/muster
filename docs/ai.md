@@ -233,7 +233,7 @@ provider = "auto"            # auto | anthropic | openai | gemini | xai | deepse
 # model = "claude-opus-5-5"  # global override (only for the auto / global provider)
 monthly_token_budget = 5_000_000
 cache_read_weight = 0.1
-brief_on_launch = false
+brief_on_launch = false      # opt-in: background Daily Brief once a day, at launch or from 06:00
 digest_auto = false
 always_preview = false
 
@@ -248,11 +248,109 @@ ai = true
 ai_provider = "ollama"       # acme data may only go to local ollama
 ```
 
+## Summaries: Daily Brief, daily / standup, weekly and Feed digest
+
+Ticket 23 adds the four streaming text features. All four stream over SSE, and `esc` cancels
+a streaming reply at once.
+
+| Kind | Feature key | Trigger | Period (only these events are loaded and sent) |
+|------|-------------|---------|------------------------------------------------|
+| Daily Brief | `brief` | `b`, Home `brief` widget `r`, `ai.brief_on_launch` | today (completions: yesterday) |
+| Daily summary | `summary` | `muster summary --daily` | today |
+| Standup | `summary` | `muster summary --standup` (the Shutdown review arrives with ticket 25) | events: today; completions: yesterday |
+| Weekly summary | `weekly` | `muster summary --weekly` (the Weekly review arrives with ticket 25) | Monday to Sunday of this week |
+| Feed digest | `digest` | Home `digest` widget `r`, `ai.digest_auto` | unread, unmuted feed items (titles + snippets) and `interests` |
+
+### What is sent
+
+Each feature loads a local snapshot of its own period through the DB worker (never the range the
+Calendar screen last showed). The request body holds:
+
+- `kind`, `period`.
+- The tasks of each section (for example top / overdue / completed yesterday) and the events
+  of eligible workspaces only.
+- `sections`, which lists task ids by role.
+- `time_by_workspace`.
+- For the digest: `feed_items` and `interests` only. The digest sends no tasks, events or
+  workspace names (its `workspaces`, `tasks` and `events` lists are empty).
+
+Excluded workspaces (`ai = false`, or pinned to another provider) never appear. Their
+`blocks_planner` events are sent only as anonymous `Busy` intervals (start / end). Every
+string goes through the redactor. `ctrl-p` and `muster summary --preview` show this exact body.
+
+### Template fallback
+
+Muster shows the deterministic template, labelled `Template · <why>`, in these cases:
+
+| Case | Label |
+|------|-------|
+| AI not configured (no provider, key or model; AI or the feature disabled) | `Template · AI not configured` |
+| No eligible workspace in the context | `Template · AI off for @acme` |
+| Consent declined | `Template · consent declined, nothing sent` |
+| The 100 % budget soft stop | `Template · monthly AI budget reached` |
+| Refusal | `Template · AI declined to answer` |
+| Truncation (`max_tokens`) | `Template · AI reply was cut off` |
+| Timeout | `Template · AI timed out` |
+| Network or provider error | `Template · AI request failed` |
+| `esc` | `Template · cancelled` |
+| Digest with no unread, unmuted feed items (nothing is sent) | `Template · no unread feed items` |
+
+Templates are built locally for the active context and are never cached. When AI is not
+configured, the template appears without an error banner.
+
+### Mixed `@all`: the local-only footer
+
+When some workspaces in the context are excluded, AI runs on the eligible ones only. Muster
+then appends a footer such as `@acme (AI off): top tasks: 1, events: 1`, built after the call
+from local data. The footer is never part of the request. The digest has no footer, because
+feeds are not workspace data. The digest still runs only when the context has at least one
+AI-eligible workspace (all excluded → `Template · AI off for …`), so turning AI off for every
+workspace in a context also stops its digest.
+
+### Cache
+
+Muster caches successful replies in SQLite (`ai_summaries`, migration 0016), keyed by
+`(kind, period, sorted included workspace ids)`. The period is the local date, `week-<monday>`
+for weekly, and `latest` for the digest, so only the latest digest per scope is kept.
+
+- Home renders the brief and digest from this cache with zero requests. `b` also reuses a valid
+  cached brief; `r` regenerates.
+- A row is shown only when re-resolving the privacy scope for its provider gives exactly its
+  workspace set.
+- Changing a workspace's `ai`, `ai_provider`, `kind` or `parent` deletes every row that included
+  it, or its children, inside the same write (a SQLite trigger). The open TUI drops those rows
+  at once.
+- Refusals, truncated replies and templates are never cached.
+
+### Background triggers
+
+`ai.brief_on_launch` and `ai.digest_auto` are both `false` by default. While they are off,
+nothing is scheduled and no AI credentials are read. When enabled, the scheduler (in the daemon,
+or in the TUI that holds the scheduler lease) runs:
+
+- The Daily Brief once per local day, "morning/launch": on the first scheduler tick at or after
+  06:00 local time. A daemon or TUI launched after 06:00 generates it at launch; one left
+  running overnight generates it at 06:00, never at midnight. A "Daily Brief ready"
+  notification follows (`[notifications] daily_brief`). Muster has no notification quiet hours;
+  the 06:00 boundary keeps the brief and its notification out of the night.
+- The Feed digest at most every 3 hours.
+
+The provider call never holds the scheduler: the due run is claimed and the request prepared
+in one tick, the request is sent on a worker thread with no database access (and, in the
+daemon, without the core lock), and a later tick records usage, caches the reply and posts the
+notification. Reminders, sync and IPC keep running while a background request is in flight.
+
+Background calls never prompt. They send nothing until a consent grant covers the scope, and
+they pause at 100 % of the budget. Each run is logged in `scheduler_runs` (`ai.brief`,
+`ai.digest`) with `generated` / `skipped: <why>` / `failed: <why>`.
+
 ## Development and tests
 
 - All adapter tests use `wiremock` SSE and JSON fixtures (`crates/muster-ai/tests/fixtures/`).
   There are no live calls.
 - Tests pass credentials through an injectable `EnvSource` (`MapEnv`) and an in-memory secret
   store. They never read real key env vars or the Keychain.
+- Summary tests (`crates/muster-ai/tests/summaries.rs`) check every kind's streamed body
+  against wiremock for excluded titles, notes and out-of-period events.
 - Runtime checks use a `dev-fixtures` build with `MUSTER_SECRET_STORE=file:<sandbox>/secrets.json`
   and a custom `[ai.providers.<id>]` pointing at a local fixture server.

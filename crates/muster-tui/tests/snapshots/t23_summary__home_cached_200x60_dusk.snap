@@ -1,0 +1,64 @@
+---
+source: crates/muster-tui/tests/t23_summary.rs
+expression: "render_buf(&m, w, h)"
+---
+ Muster  [rail]           │ Home                                                                                                                                     ◉ All · ⟳ local · Tue 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │  Home   · [ ] pages  tab focus  enter open  e edit                                                                                                                          
+ 2 Today                  │ Daily Brief ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 3 Inbox                  │ Good morning. Gym at 12:00; one busy block at 14:00.                                                                                                                        
+ 4 Tasks                  │ Start with #1 Renew passport, then keep #2 Draft newsletter moving.                                                                                                         
+ 5 Calendar               │ Nothing overdue.                                                                                                                                                            
+ 6 Feeds                  │ @acme not sent (AI off)                                                                                                                                                     
+ 7 Review                 │ AI · fixture · fx-model · 08:42 · r regenerate                                                                                                                              
+ , Settings               │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│                                                                                                                                                                             
+ ◉ All                    │                                                                                                                                                                             
+ ● Personal               │                                                                                                                                                                             
+ ● Acme Corp              │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ Digest ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │ Terminals                                                                                                                                                                   
+                          │   Rust TUI frameworks compared - a map of the ecosystem.                                                                                                                    
+                          │ AI                                                                                                                                                                          
+                          │   Small models on laptops - local inference is now practical.                                                                                                               
+                          │ AI · fixture · fx-model · 08:42 · r regenerate                                                                                                                              
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

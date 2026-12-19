@@ -111,6 +111,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
         }
         Err(e) => return Err(CliError::user(e.to_string())),
     };
+    let json_mode = cli.json;
     let Some(command) = cli.command else {
         return run_tui(&paths, cli.no_color).map(|()| (Output::new("", json!(null)), 0));
     };
@@ -234,10 +235,6 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             "AI parsing (--ai) is not available in this build",
         )
         .with_hint("drop --ai: the deterministic quick-add parser always runs")),
-        Commands::Summary { ai: true, .. } => Err(CliError::user(
-            "AI summaries (--ai) are not available in this build",
-        )
-        .with_hint("use --no-ai for the template summary")),
         other => {
             let writes = is_write(&other);
             let (mut store, _report) = bootstrap::bootstrap(&paths)?;
@@ -283,6 +280,11 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 Commands::Summary {
                     weekly,
                     standup,
+                    ai,
+                    no_ai,
+                    provider,
+                    model,
+                    preview,
                     copy,
                     ..
                 } => {
@@ -293,15 +295,26 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                     } else {
                         Period::Daily
                     };
-                    let mut out = summary::summary(&store, period)?;
-                    if copy {
-                        let text = out.json["text"].as_str().unwrap_or_default().to_owned();
-                        let tool = summary::copy_to_clipboard(&text)?;
-                        out.json["copied"] = json!(true);
-                        out.human
-                            .push_str(&format!("\n(copied to clipboard via {tool})"));
-                    }
-                    out
+                    let mode = if no_ai {
+                        summary::Mode::NoAi
+                    } else if ai {
+                        summary::Mode::Ai
+                    } else {
+                        summary::Mode::Auto
+                    };
+                    summary::run(
+                        &store,
+                        &config,
+                        &summary::SummaryArgs {
+                            period,
+                            mode,
+                            provider,
+                            model,
+                            preview,
+                            copy,
+                            json: json_mode,
+                        },
+                    )?
                 }
                 _ => return Err(CliError::internal("unhandled command")),
             };

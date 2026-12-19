@@ -150,27 +150,36 @@ pub enum Commands {
         ai: bool,
     },
 
-    /// Generate a daily, weekly, or standup summary from local data (template mode).
+    /// Daily, weekly, or standup summary: AI when a provider is configured, else the template.
     #[command(group(ArgGroup::new("period").args(["daily", "weekly", "standup"])))]
     #[command(group(ArgGroup::new("mode").args(["ai", "no_ai"])))]
     Summary {
         /// Summarise today (default).
         #[arg(long)]
         daily: bool,
-        /// Summarise the current week.
+        /// Summarise the current week (wins, slipped items, time by workspace).
         #[arg(long)]
         weekly: bool,
         /// Yesterday / today / blockers standup format.
         #[arg(long)]
         standup: bool,
-        /// Use the deterministic template (default; no AI, no network).
-        #[arg(long)]
-        no_ai: bool,
-        /// Use AI summarisation (not available in this build).
+        /// Require AI (exit 1 when no provider is configured).
         #[arg(long)]
         ai: bool,
-        /// Copy the summary text to the clipboard (pbcopy, or $MUSTER_COPY_COMMAND).
+        /// Deterministic template only: no AI, no network.
         #[arg(long)]
+        no_ai: bool,
+        /// One-shot AI provider override (e.g. `ollama`).
+        #[arg(long, value_name = "ID", conflicts_with = "no_ai")]
+        provider: Option<String>,
+        /// One-shot AI model override.
+        #[arg(long, value_name = "ID", conflicts_with = "no_ai")]
+        model: Option<String>,
+        /// Print the exact redacted AI request (keys hidden) and send nothing.
+        #[arg(long)]
+        preview: bool,
+        /// Copy the summary to the clipboard (OSC 52, or $MUSTER_COPY_COMMAND when set).
+        #[arg(long, conflicts_with = "preview")]
         copy: bool,
     },
 

@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t23_summary.rs
+expression: "render_buf(&m, w, h)"
+---
+ M   │ Home                            ◉ Acme Corp · ⟳ local · Tue 15 Dec 09:12 
+──╭ Daily Brief ─────────────────────────────────────────────────────────────╮──
+ 1│ Template · AI off for @acme                                              │  
+ 2│                                                                          │──
+ 3│ Daily Brief - Tuesday 15 December                                        │  
+ 4│                                                                          │  
+ 5│ Meetings:                                                                │  
+ 6│   - 14:12 ACME board call                                                │  
+ 7│                                                                          │  
+ ,│ Top tasks:                                                               │  
+  │   - #3 ACME-CONFIDENTIAL roadmap                                         │  
+  │                                                                          │  
+  │ Overdue:                                                                 │  
+  │   - (none)                                                               │  
+  │                                                                          │  
+  │ Due today:                                                               │  
+  │   - (none)                                                               │  
+  │                                                                          │  
+  │ New external items:                                                      │  
+  │   - (none)                                                               │  
+  │                                                                          │  
+  │ y copy  r regenerate  j/k scroll  esc close                              │  
+  ╰──────────────────────────────────────────────────────────────────────────╯──
+     │1 open · 0 inbox                                ctrl-k cmd  ? help  q quit
