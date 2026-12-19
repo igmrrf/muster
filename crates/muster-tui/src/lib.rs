@@ -40,6 +40,8 @@ pub mod tasks_state;
 pub mod term_backend;
 pub mod theme;
 pub mod time_db;
+#[cfg(unix)]
+pub mod tty_watch;
 pub mod view;
 
 use anyhow::Result;

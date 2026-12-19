@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t25_reviews.rs
-assertion_line: 1205
 expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Review                                ◉ All · ⟳ local · Thu 17 Dec 12:00 
@@ -43,3 +42,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    14 fg #1d70b8 bg #eceff4 -
     9 fg #22863a bg #eceff4 -
     3 fg #b46e0c bg #eceff4 -
+-- style runs (row, columns, style) hash af004f3bce2f1a8a --

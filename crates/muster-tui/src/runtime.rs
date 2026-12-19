@@ -12,8 +12,8 @@ use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use muster_core::{MusterConfig, MusterPaths};
-use ratatui::Terminal;
-use ratatui::backend::CrosstermBackend;
+use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::{Terminal, TerminalOptions, Viewport};
 
 use crate::daemon_link::{DaemonLink, LinkCmd, is_local_write};
 use crate::db::{DbRequest, DbWorker};
@@ -27,8 +27,11 @@ use crate::term_backend::AnchoredBackend;
 use crate::theme::ColorCapability;
 use crate::view;
 
-/// The TUI terminal: crossterm, with complex grapheme clusters anchored (t28a R3-O1).
-type Tui = Terminal<AnchoredBackend<CrosstermBackend<Stdout>>>;
+/// A TUI screen on backend `B`, with complex grapheme clusters anchored (t28a R3-O1).
+type ScreenTerminal<B> = Terminal<AnchoredBackend<B>>;
+
+/// The TUI terminal: crossterm on stdout.
+type Tui = ScreenTerminal<CrosstermBackend<Stdout>>;
 
 /// 60 fps frame interval (~16 ms).
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -95,6 +98,13 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
             return Err(err);
         }
     };
+    // t28c R1-5: a hung-up terminal (closed window, `screen -X quit`) leaves crossterm spinning
+    // on end-of-file reads, so exit from a watcher thread like the default SIGHUP action would.
+    #[cfg(unix)]
+    let _ = crate::tty_watch::spawn(|| {
+        tracing::warn!("terminal hung up; exiting");
+        std::process::exit(crate::tty_watch::HANGUP_EXIT_CODE);
+    });
     let fx = Fx {
         db: &db,
         widgets: &widgets,
@@ -353,19 +363,47 @@ fn post_notifications(
 
 fn enter_terminal() -> Result<Tui> {
     enable_raw_mode().context("failed to enable raw terminal mode")?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)
+    open_screen(CrosstermBackend::new(io::stdout()), Viewport::Fullscreen)
+}
+
+fn leave_terminal(terminal: &mut Tui) -> Result<()> {
+    close_screen(terminal, disable_raw_mode)
+}
+
+fn reenter_terminal(terminal: &mut Tui) -> Result<()> {
+    enable_raw_mode().context("failed to re-enable raw mode after resume")?;
+    resume_screen(terminal)
+}
+
+/// Enter the alternate screen on `backend`, wrapped in the anchored backend (t28a R3-O1), and
+/// divert stderr while the screen is up (P-31). Raw mode is the caller's (it needs a real tty).
+fn open_screen<B>(mut backend: B, viewport: Viewport) -> Result<ScreenTerminal<B>>
+where
+    B: Backend + Write,
+    B::Error: std::error::Error + Send + Sync + 'static,
+{
+    execute!(backend, EnterAlternateScreen, EnableMouseCapture)
         .context("failed to enter alternate screen")?;
-    let backend = AnchoredBackend::new(CrosstermBackend::new(stdout));
-    let mut terminal = Terminal::new(backend).context("failed to initialize ratatui terminal")?;
+    let backend = AnchoredBackend::new(backend);
+    let mut terminal = Terminal::with_options(backend, TerminalOptions { viewport })
+        .context("failed to initialize ratatui terminal")?;
     terminal.clear().context("failed to clear terminal")?;
     crate::stderr_redirect::divert();
     Ok(terminal)
 }
 
-fn leave_terminal(terminal: &mut Tui) -> Result<()> {
+/// Point stderr back at the terminal, then leave the alternate screen (`$EDITOR`, `ctrl-z`,
+/// exit). `raw_off` turns raw mode off in between.
+fn close_screen<B>(
+    terminal: &mut ScreenTerminal<B>,
+    raw_off: impl FnOnce() -> io::Result<()>,
+) -> Result<()>
+where
+    B: Backend + Write,
+    B::Error: std::error::Error + Send + Sync + 'static,
+{
     crate::stderr_redirect::restore();
-    disable_raw_mode().context("failed to disable raw terminal mode")?;
+    raw_off().context("failed to disable raw terminal mode")?;
     execute!(
         terminal.backend_mut(),
         DisableMouseCapture,
@@ -376,8 +414,12 @@ fn leave_terminal(terminal: &mut Tui) -> Result<()> {
     Ok(())
 }
 
-fn reenter_terminal(terminal: &mut Tui) -> Result<()> {
-    enable_raw_mode().context("failed to re-enable raw mode after resume")?;
+/// Re-enter the alternate screen after `$EDITOR` / `ctrl-z` and divert stderr again (P-31).
+fn resume_screen<B>(terminal: &mut ScreenTerminal<B>) -> Result<()>
+where
+    B: Backend + Write,
+    B::Error: std::error::Error + Send + Sync + 'static,
+{
     execute!(
         terminal.backend_mut(),
         EnterAlternateScreen,
@@ -448,6 +490,15 @@ mod tests {
     /// two swaps never interleave and lose the default hook (R1-7).
     static HOOK_SWAP: Mutex<()> = Mutex::new(());
 
+    /// Tests that open a screen (which diverts the process-global fd 2) hold this lock.
+    static SCREEN: Mutex<()> = Mutex::new(());
+
+    fn screen_lock() -> std::sync::MutexGuard<'static, ()> {
+        SCREEN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// P-20: a caught (guarded) panic does not tear the terminal down; an uncaught one does.
     #[test]
     fn p20_guarded_panic_skips_terminal_restore() {
@@ -506,5 +557,180 @@ mod tests {
             || order.borrow_mut().push("probe"),
         );
         assert_eq!(*order.borrow(), vec!["hook", "probe"]);
+    }
+
+    /// A writer whose bytes the test can read back.
+    #[derive(Clone, Default)]
+    struct Sink(std::rc::Rc<std::cell::RefCell<Vec<u8>>>);
+
+    impl Write for Sink {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.borrow_mut().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn fixed(w: u16, h: u16) -> Viewport {
+        Viewport::Fixed(ratatui::layout::Rect::new(0, 0, w, h))
+    }
+
+    /// Crossterm on a [`Sink`], except that the cursor-position query (which needs a real tty)
+    /// answers the origin.
+    struct NoTty(CrosstermBackend<Sink>);
+
+    fn no_tty(sink: &Sink) -> NoTty {
+        NoTty(CrosstermBackend::new(sink.clone()))
+    }
+
+    impl Write for NoTty {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.write(buf)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Write::flush(&mut self.0)
+        }
+    }
+
+    impl Backend for NoTty {
+        type Error = io::Error;
+        fn draw<'a, I>(&mut self, content: I) -> io::Result<()>
+        where
+            I: Iterator<Item = (u16, u16, &'a ratatui::buffer::Cell)>,
+        {
+            self.0.draw(content)
+        }
+        fn hide_cursor(&mut self) -> io::Result<()> {
+            self.0.hide_cursor()
+        }
+        fn show_cursor(&mut self) -> io::Result<()> {
+            self.0.show_cursor()
+        }
+        fn get_cursor_position(&mut self) -> io::Result<ratatui::layout::Position> {
+            Ok(ratatui::layout::Position::ORIGIN)
+        }
+        fn set_cursor_position<P: Into<ratatui::layout::Position>>(
+            &mut self,
+            position: P,
+        ) -> io::Result<()> {
+            self.0.set_cursor_position(position)
+        }
+        fn clear(&mut self) -> io::Result<()> {
+            self.0.clear()
+        }
+        fn clear_region(&mut self, clear_type: ratatui::backend::ClearType) -> io::Result<()> {
+            self.0.clear_region(clear_type)
+        }
+        fn size(&self) -> io::Result<ratatui::layout::Size> {
+            Ok(ratatui::layout::Size::new(20, 3))
+        }
+        fn window_size(&mut self) -> io::Result<ratatui::backend::WindowSize> {
+            Err(io::Error::other("no tty"))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Backend::flush(&mut self.0)
+        }
+    }
+
+    /// t28c R1-1 (P-31): the runtime's screen lifecycle diverts fd 2 while the alternate screen
+    /// is up (open and resume) and points it back before leaving (close). This is the only
+    /// test in this binary that swaps fd 2 (other screen tests wait on [`SCREEN`]); it checks
+    /// with `contains`, so a stray write from another test cannot make it fail.
+    #[cfg(unix)]
+    #[test]
+    fn r1_1_screen_lifecycle_diverts_fd2_only_while_the_screen_is_up() {
+        let _lock = screen_lock();
+        fn raw(bytes: &[u8]) {
+            // Bypasses Rust's stderr buffering and libtest capture, like an NSLog call.
+            rustix::io::write(io::stderr(), bytes).expect("raw fd 2 write");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let term_path = dir.path().join("terminal.txt");
+        let sink = dir
+            .path()
+            .join("logs")
+            .join(crate::stderr_redirect::SINK_FILE_NAME);
+        let real = rustix::io::dup(io::stderr()).unwrap();
+        let term_file = std::fs::File::create(&term_path).unwrap();
+        rustix::stdio::dup2_stderr(&term_file).unwrap();
+        crate::stderr_redirect::configure_sink(Some(&sink));
+
+        let screen = Sink::default();
+        let result = (|| -> Result<(bool, bool, bool)> {
+            raw(b"r11-before\n");
+            let mut terminal = open_screen(no_tty(&screen), fixed(20, 3))?;
+            let opened = crate::stderr_redirect::is_diverted();
+            raw(b"r11-open\n");
+            close_screen(&mut terminal, || Ok(()))?;
+            let closed = !crate::stderr_redirect::is_diverted();
+            raw(b"r11-editor\n");
+            resume_screen(&mut terminal)?;
+            let resumed = crate::stderr_redirect::is_diverted();
+            raw(b"r11-resumed\n");
+            close_screen(&mut terminal, || Ok(()))?;
+            raw(b"r11-after\n");
+            Ok((opened, closed, resumed))
+        })();
+
+        crate::stderr_redirect::restore();
+        rustix::stdio::dup2_stderr(&real).unwrap();
+        crate::stderr_redirect::configure_sink(None);
+        let (opened, closed, resumed) = result.unwrap();
+        let on_terminal = std::fs::read_to_string(&term_path).unwrap();
+        let in_sink = std::fs::read_to_string(&sink).unwrap_or_default();
+        assert!(opened && closed && resumed, "{opened} {closed} {resumed}");
+        for line in ["r11-before", "r11-editor", "r11-after"] {
+            assert!(
+                on_terminal.contains(line),
+                "{line} on the terminal: {on_terminal:?}"
+            );
+            assert!(
+                !in_sink.contains(line),
+                "{line} not in the sink: {in_sink:?}"
+            );
+        }
+        for line in ["r11-open", "r11-resumed"] {
+            assert!(in_sink.contains(line), "{line} in the sink: {in_sink:?}");
+            assert!(!on_terminal.contains(line), "{line} kept off the screen");
+        }
+        let out = String::from_utf8(screen.0.borrow().clone()).unwrap();
+        assert_eq!(
+            out.matches("\u{1b}[?1049h").count(),
+            2,
+            "enter twice: {out:?}"
+        );
+        assert_eq!(
+            out.matches("\u{1b}[?1049l").count(),
+            2,
+            "leave twice: {out:?}"
+        );
+    }
+
+    /// t28c R1-1 (t28a R3-O1): the runtime's terminal draws through the anchored backend, so
+    /// text after a Devanagari conjunct starts with an explicit cursor move.
+    #[test]
+    fn r1_1_runtime_terminal_anchors_text_after_a_devanagari_cluster() {
+        let _lock = screen_lock();
+        let screen = Sink::default();
+        let mut terminal = open_screen(no_tty(&screen), fixed(20, 1)).unwrap();
+        crate::stderr_redirect::restore();
+        screen.0.borrow_mut().clear();
+        terminal
+            .draw(|f| {
+                f.render_widget(
+                    ratatui::widgets::Paragraph::new("ab\u{928}\u{94d}\u{926}\u{940}cd"),
+                    f.area(),
+                );
+            })
+            .unwrap();
+        let out = String::from_utf8(screen.0.borrow().clone()).unwrap();
+        let cluster = out.find('\u{928}').expect("cluster drawn");
+        let c = out.rfind('c').expect("c drawn");
+        assert!(
+            out[cluster..c].contains("\u{1b}[1;6H"),
+            "cursor move to column 6 before `c`: {out:?}"
+        );
     }
 }

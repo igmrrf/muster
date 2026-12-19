@@ -36,6 +36,10 @@ pub const TIME_ENTRY_LOOKBACK_DAYS: i64 = 400;
 /// covers the Google sync window (−30 to +180 days) and the Year view with room to spare.
 pub const EVENT_WINDOW_DAYS: i64 = 400;
 
+/// Days loaded either side of a viewed range that lies outside the window around now (t28a
+/// R1-5). Navigating within the margin needs no reload.
+pub const EVENT_VIEW_MARGIN_DAYS: i64 = 120;
+
 /// Calendar slice of the store snapshot.
 #[derive(Debug, Clone, Default)]
 pub struct CalendarData {
@@ -253,6 +257,9 @@ pub struct CalendarUi {
     /// Pending `a` block awaiting its title prompt.
     pub pending_new: Option<(Interval, Date)>,
     pub hit: RefCell<HitMap>,
+    /// Extra event range requested from the DB worker for a viewed period outside the window
+    /// around now (`[from, to)` local dates; t28a R1-5).
+    pub event_view: Option<(Date, Date)>,
 }
 
 impl Default for CalendarUi {
@@ -272,6 +279,7 @@ impl Default for CalendarUi {
             drag_columns: Vec::new(),
             pending_new: None,
             hit: RefCell::new(HitMap::default()),
+            event_view: None,
         }
     }
 }

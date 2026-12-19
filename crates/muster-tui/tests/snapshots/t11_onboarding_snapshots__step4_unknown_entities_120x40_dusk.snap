@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-assertion_line: 421
 expression: "muster_tui::snapshot::styled(step4_unknown_entities(\"dusk\", 120, 40))"
 ---
  Muster setup  Step 4/4 · ✓ Appearance - ✓ Workspaces - ✓ Shell & setup - ● First task                                  
@@ -54,3 +53,4 @@ expression: "muster_tui::snapshot::styled(step4_unknown_entities(\"dusk\", 120, 
    32 fg #7aa2f7 bg #1a1d26 bold
    14 fg #111318 bg #7aa2f7 bold
    12 fg #74b2e8 bg #111318 -
+-- style runs (row, columns, style) hash 6d0511ddcbac61f0 --

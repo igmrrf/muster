@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t09_today_calendar.rs
-assertion_line: 1013
 expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
@@ -59,3 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    14 fg #dce0e8 bg #1a1d26 bold
    14 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
+-- style runs (row, columns, style) hash ff5bd99f08b60bca --

@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-assertion_line: 1844
 expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
@@ -42,3 +41,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     9 fg #181c24 bg #eceff4 bold
     7 fg #b46e0c bg #eceff4 -
     2 fg #1d70b8 bg #eceff4 -
+-- style runs (row, columns, style) hash 6ff56c4503cb6f0e --

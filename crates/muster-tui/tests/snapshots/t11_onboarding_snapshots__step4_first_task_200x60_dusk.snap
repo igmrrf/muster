@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t11_onboarding_snapshots.rs
-assertion_line: 291
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster setup  Step 4/4 · ✓ Appearance - ✓ Workspaces - ✓ Shell & setup - ● First task                                                                                                                  
@@ -74,3 +73,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    17 fg #ecb866 bg #111318 -
    14 fg #111318 bg #7aa2f7 bold
    12 fg #74b2e8 bg #111318 -
+-- style runs (row, columns, style) hash bae4a86a55b63091 --

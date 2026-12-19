@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
-assertion_line: 455
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 15 Dec 09:12 
@@ -82,3 +81,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     2 fg #22863a bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
     1 fg reset bg reset -
+-- style runs (row, columns, style) hash e67642118cdc9f1b --

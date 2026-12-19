@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t08_snapshots.rs
-assertion_line: 255
 expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Tue 15 Dec 09:12 
@@ -80,3 +79,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #74b2e8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
+-- style runs (row, columns, style) hash 938cf91cf4c87092 --

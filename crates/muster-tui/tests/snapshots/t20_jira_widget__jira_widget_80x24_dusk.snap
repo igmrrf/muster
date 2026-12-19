@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t20_jira_widget.rs
-assertion_line: 155
 expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
@@ -39,3 +38,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    10 fg #111318 bg #7aa2f7 bold
    10 fg #8ac492 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
+-- style runs (row, columns, style) hash 27afc52f3a390e72 --

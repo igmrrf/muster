@@ -72,8 +72,9 @@ tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt", "reg
 tracing-appender = "0.2.6"
 ulid = { version = "3.0.0", features = ["serde"] }
 tempfile = "3.27.0"
-# Safe fd 2 redirection while the TUI owns the screen (P-31). Already in the graph via crossterm.
-rustix = { version = "1.1.6", default-features = false, features = ["std", "stdio"] }
+# Safe fd 2 redirection while the TUI owns the screen (P-31) and tty hang-up polling (t28c
+# R1-5). Already in the graph via crossterm.
+rustix = { version = "1.1.6", default-features = false, features = ["std", "stdio", "event", "termios"] }
 proptest = "1.6.0"
 rrule = "0.14.0"
 # Diacritic folding for the in-memory `text:` filter (ticket 28, P-06): NFD + combining-mark strip.

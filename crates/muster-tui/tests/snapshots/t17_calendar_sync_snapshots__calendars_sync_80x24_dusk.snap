@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t17_calendar_sync_snapshots.rs
-assertion_line: 243
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Settings                              ◉ All · ⟳ local · Tue 15 Dec 12:05 
@@ -43,3 +42,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    11 fg #eb6f80 bg #1a1d26 -
    10 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
+-- style runs (row, columns, style) hash 0fad81ea20cafbec --

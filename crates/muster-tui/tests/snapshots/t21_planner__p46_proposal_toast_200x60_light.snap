@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t21_planner.rs
-assertion_line: 725
 expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
 ---
  Muster  [rail]           │ Today                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
@@ -80,3 +79,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
    11 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #b46e0c bg #eceff4 -
+-- style runs (row, columns, style) hash ba9cab069c934974 --

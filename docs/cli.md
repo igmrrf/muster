@@ -24,7 +24,10 @@ copies each existing `config.toml` / `feeds.toml` / `home.toml` to `*.bak`, then
 summary lists those files as `rewrote` (`rewritten` in `--json`), and new files as `created`. A
 forced `config.toml` keeps every `[workspaces.<slug>]` table of the old file: keys that the setup
 choices do not set, such as `parent`, `work_hours` and `ai_provider`, survive with their comments,
-and so do tables for child workspaces. `--no-shell` skips all shell setup.
+and so do tables for child workspaces. A headless `--force` (`--defaults`, or no TTY) chooses
+nothing, so it also keeps the values already set for keys it would seed, such as a hand-set
+`ai = false` and its comment; defaults only fill keys and tables the old file lacks. In the wizard,
+the values you choose replace the old ones. `--no-shell` skips all shell setup.
 
 In the wizard, `Esc` on any step saves safe defaults plus the choices made so far. It never touches
 your shell rc or `launchd`. The daemon checkbox only records your opt-in; nothing is installed until

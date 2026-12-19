@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/tui_snapshots.rs
-assertion_line: 238
 expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
 ---
  MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ 2m ago | Mon 15 Dec 09:12       
@@ -52,3 +51,4 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
    95 fg #dce0e8 bg #1a1d26 -
    60 fg #808898 bg #111318 -
     9 fg #7aa2f7 bg #1a1d26 bold
+-- style runs (row, columns, style) hash b7802ae766e5b7c1 --

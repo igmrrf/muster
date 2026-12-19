@@ -4,7 +4,9 @@
 //! `dusk` and `light` themes apart, so a theme or highlight regression would pass. Test render
 //! helpers call [`remember`] with the buffer they drew, and snapshot assertions wrap the text
 //! in [`styled`], which appends the buffer's [`style_digest`]: every distinct
-//! foreground / background / modifier combination with the number of cells drawn in it.
+//! foreground / background / modifier combination with the number of cells drawn in it, and a
+//! hash of where each style is drawn (per-row runs), so a highlight that moves to other cells of
+//! the same count still changes the snapshot (t28c R1-3).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -48,19 +50,50 @@ fn modifiers(m: Modifier) -> String {
         .join("+")
 }
 
-/// Distinct `fg bg modifiers` combinations of `buf` with their cell counts, most used first.
+fn style_key(cell: &ratatui::buffer::Cell) -> String {
+    format!(
+        "fg {} bg {} {}",
+        color(cell.fg),
+        color(cell.bg),
+        modifiers(cell.modifier)
+    )
+}
+
+/// 64-bit FNV-1a: stable across Rust versions and platforms (unlike `DefaultHasher`).
+fn fnv1a(hash: &mut u64, bytes: &[u8]) {
+    for b in bytes {
+        *hash ^= u64::from(*b);
+        *hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+}
+
+/// Hash of every row's style runs: `(row, first column, last column, style)` for each maximal
+/// run of cells with the same style.
+#[must_use]
+pub fn style_layout_hash(buf: &Buffer) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let width = usize::from(buf.area.width).max(1);
+    for (y, row) in buf.content.chunks(width).enumerate() {
+        let mut start = 0;
+        for x in 1..=row.len() {
+            let ends = x == row.len() || style_key(&row[x]) != style_key(&row[start]);
+            if ends {
+                let run = format!("{y}:{start}-{}:{};", x - 1, style_key(&row[start]));
+                fnv1a(&mut hash, run.as_bytes());
+                start = x;
+            }
+        }
+    }
+    hash
+}
+
+/// Distinct `fg bg modifiers` combinations of `buf` with their cell counts, most used first,
+/// then the [`style_layout_hash`] of where they are drawn.
 #[must_use]
 pub fn style_digest(buf: &Buffer) -> String {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for cell in &buf.content {
-        let mods = cell.modifier;
-        let key = format!(
-            "fg {} bg {} {}",
-            color(cell.fg),
-            color(cell.bg),
-            modifiers(mods)
-        );
-        *counts.entry(key).or_default() += 1;
+        *counts.entry(style_key(cell)).or_default() += 1;
     }
     let mut rows: Vec<(String, usize)> = counts.into_iter().collect();
     rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -68,6 +101,11 @@ pub fn style_digest(buf: &Buffer) -> String {
     for (key, n) in rows {
         let _ = write!(out, "\n{n:>5} {key}");
     }
+    let _ = write!(
+        out,
+        "\n-- style runs (row, columns, style) hash {:016x} --",
+        style_layout_hash(buf)
+    );
     out
 }
 
@@ -116,13 +154,40 @@ mod tests {
                 .bg(Color::Rgb(255, 255, 255))
                 .bold(),
         );
-        assert_eq!(
-            style_digest(&dark),
-            "-- styles (cells) --\n    2 fg #ff0000 bg #000000 bold\n    2 fg reset bg reset -"
+        assert!(
+            style_digest(&dark).starts_with(
+                "-- styles (cells) --\n    2 fg #ff0000 bg #000000 bold\n    2 fg reset bg reset -\n\
+                 -- style runs (row, columns, style) hash "
+            ),
+            "{}",
+            style_digest(&dark)
         );
         assert_ne!(style_digest(&dark), style_digest(&light));
         remember(&dark);
-        assert!(styled("ab".to_owned()).ends_with("2 fg reset bg reset -"));
+        assert!(styled("ab".to_owned()).contains("2 fg reset bg reset -\n-- style runs"));
         assert_eq!(styled("ab".to_owned()), "ab", "taken once");
+    }
+
+    /// t28c R1-3: a highlight of the same size on another row or column changes the digest,
+    /// while the same drawing gives the same digest.
+    #[test]
+    fn r1_3_moved_highlight_changes_the_digest() {
+        let area = Rect::new(0, 0, 6, 3);
+        let hl = Style::new()
+            .fg(Color::Rgb(0, 0, 0))
+            .bg(Color::Rgb(255, 255, 0));
+        let draw = |x: u16, y: u16| {
+            let mut buf = Buffer::empty(area);
+            buf.set_string(0, 0, "row one", Style::new());
+            buf.set_string(x, y, "sel", hl);
+            buf
+        };
+        let base = style_digest(&draw(0, 1));
+        assert_eq!(base, style_digest(&draw(0, 1)), "deterministic");
+        assert_ne!(base, style_digest(&draw(0, 2)), "moved to another row");
+        assert_ne!(base, style_digest(&draw(2, 1)), "moved along the row");
+        // Same counts in all three: only the position differs.
+        let counts = |d: &str| d.lines().filter(|l| !l.starts_with("--")).count();
+        assert_eq!(counts(&base), counts(&style_digest(&draw(0, 2))));
     }
 }

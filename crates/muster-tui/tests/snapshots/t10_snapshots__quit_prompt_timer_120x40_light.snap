@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t10_snapshots.rs
-assertion_line: 188
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster · Focus · session 2/4                                                                                           
@@ -53,3 +52,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    27 fg #b46e0c bg #f8f9fb -
    14 fg #b46e0c bg #eceff4 bold
     7 fg #22863a bg #f8f9fb -
+-- style runs (row, columns, style) hash 8bfb297733cd0305 --

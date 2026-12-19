@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t12_home.rs
-assertion_line: 1838
 expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
@@ -20,7 +19,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │▸Name        Personal                                                     
      │ Kind        personal                                                     
      │ Parent      none (top level)                                             
-     │ Work hours  inherit (custom 18:30-21:30)                                 
+     │ Work hours  inherit (Daily 18:30-21:30)                                  
      │ AI          inherit (on)                                                 
      │                                                                          
      │                                                                          
@@ -28,8 +27,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1232 fg #181c24 bg #eceff4 -
-  208 fg #181c24 bg #f8f9fb -
+ 1233 fg #181c24 bg #eceff4 -
+  207 fg #181c24 bg #f8f9fb -
   172 fg #c4cad6 bg #f8f9fb -
   139 fg #646e80 bg #eceff4 -
    64 fg #646e80 bg #f8f9fb -
@@ -40,3 +39,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    13 fg #181c24 bg #eceff4 bold
     6 fg #2563eb bg #f8f9fb -
     5 fg #c4cad6 bg #eceff4 -
+-- style runs (row, columns, style) hash 71da4021ca1926d2 --

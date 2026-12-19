@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t24_ai_interactive.rs
-assertion_line: 1474
 expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
  Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
@@ -59,3 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     2 fg #1d70b8 bg #eceff4 -
     2 fg #b46e0c bg #eceff4 -
     1 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash e419241be7799831 --

@@ -15,7 +15,7 @@ use muster_tui::shell_setup::{
 };
 use serde_json::json;
 
-use crate::bootstrap::{self, ConfigSeed, FileReport};
+use crate::bootstrap::{self, FileReport};
 use crate::error::{CliError, ErrorKind};
 use crate::output::Output;
 use crate::summary::Period;
@@ -573,7 +573,7 @@ fn init(
         ));
     }
     let mut files = FileReport::default();
-    bootstrap::write_config_files(paths, &ConfigSeed::default(), force, &mut files)?;
+    bootstrap::write_default_config_files(paths, force, &mut files)?;
     bootstrap::open_store(paths, &mut files)?;
     let report = bootstrap::ApplyReport {
         files,

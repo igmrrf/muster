@@ -8,8 +8,9 @@ but still block the planner when `blocks_planner` is set. Edits to read-only eve
 people's invites) are refused.
 
 The TUI loads events from 400 days before to 400 days after today (this covers the Google sync
-window of −30 to +180 days). Events further away stay in the database and in `muster` CLI
-output, but the Today and Calendar screens do not show them.
+window of −30 to +180 days). When you move the Today or Calendar screen to a period outside that
+window (`gd`, `[` / `]`, the mouse), it also loads the events of the viewed period plus 120 days
+either side, so far-off events still show. Moving within that range loads nothing more.
 
 All times are shown in your local time zone (the `TZ` environment variable, else the system zone),
 never UTC. Days are real local days, so daylight-saving days are 23 or 25 hours long; the timeline

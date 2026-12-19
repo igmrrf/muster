@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t14_feeds.rs
-assertion_line: 1320
 expression: "muster_tui::snapshot::styled(picker)"
 ---
  Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
@@ -56,3 +55,4 @@ expression: "muster_tui::snapshot::styled(picker)"
    66 fg #dce0e8 bg #1a1d26 bold
    29 fg #808898 bg #1a1d26 bold
    14 fg #7aa2f7 bg #111318 bold
+-- style runs (row, columns, style) hash 09ef7298c721791e --

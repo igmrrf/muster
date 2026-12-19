@@ -958,11 +958,15 @@ impl Model {
             }
             Message::Key(key) => {
                 let cmds = self.handle_key(key, now);
-                self.intercept_series_edits(cmds)
+                let mut cmds = self.intercept_series_edits(cmds);
+                cmds.extend(self.calendar_event_view_cmds());
+                cmds
             }
             Message::Mouse(ev) => {
                 let cmds = self.handle_mouse(ev, now);
-                self.intercept_series_edits(cmds)
+                let mut cmds = self.intercept_series_edits(cmds);
+                cmds.extend(self.calendar_event_view_cmds());
+                cmds
             }
             Message::EditorFinished(res) => match *res {
                 Ok(updated) => {

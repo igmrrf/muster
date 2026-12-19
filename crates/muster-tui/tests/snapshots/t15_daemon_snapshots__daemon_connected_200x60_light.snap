@@ -1,6 +1,5 @@
 ---
 source: crates/muster-tui/tests/t15_daemon_snapshots.rs
-assertion_line: 88
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ daemon · Mon 15 Dec 09:12 
@@ -80,3 +79,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #eceff4 -
     2 fg #b46e0c bg #eceff4 -
+-- style runs (row, columns, style) hash 8c765af6a9bea080 --

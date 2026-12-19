@@ -215,11 +215,22 @@ fn write_file(
     Ok(())
 }
 
+/// Which side wins when a `[workspaces.<slug>]` key is in both the rendered and the old file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SeedKeys {
+    /// The wizard: the user just chose these values, so the render wins.
+    Win,
+    /// Headless `--force`: the render holds defaults nobody chose, so the old value (and its
+    /// comment) wins; the render only fills keys and tables the old file lacks (t28c R1-2).
+    FillMissing,
+}
+
 /// Carry the `[workspaces.<slug>]` tables of the `config.toml` that `--force` replaces into the
-/// freshly rendered one (P-29). Keys the render sets (the seed's `kind`, `ai`, `color`) win;
-/// every other key (`parent`, `work_hours`, `ai_provider`, …) and every table the render lacks
-/// (child workspaces) is kept with its comments. An unparsable old file is left out.
-fn merge_old_workspaces(rendered: &str, old: &str) -> String {
+/// freshly rendered one (P-29). With [`SeedKeys::Win`], keys the render sets (the seed's `kind`,
+/// `ai`, `color`) win; with [`SeedKeys::FillMissing`], the old values win. Every other key
+/// (`parent`, `work_hours`, `ai_provider`, …) and every table the render lacks (child
+/// workspaces) is kept with its comments. An unparsable old file is left out.
+fn merge_old_workspaces(rendered: &str, old: &str, seed_keys: SeedKeys) -> String {
     let (Ok(mut new_doc), Ok(old_doc)) = (
         rendered.parse::<toml_edit::DocumentMut>(),
         old.parse::<toml_edit::DocumentMut>(),
@@ -245,7 +256,7 @@ fn merge_old_workspaces(rendered: &str, old: &str) -> String {
         match new_ws.get_mut(slug).and_then(toml_edit::Item::as_table_mut) {
             Some(new_table) => {
                 for (key, value) in old_table {
-                    if !new_table.contains_key(key) {
+                    if !new_table.contains_key(key) || seed_keys == SeedKeys::FillMissing {
                         new_table.insert(key, value.clone());
                         if let (Some(mut k), Some(old_k)) =
                             (new_table.key_mut(key), old_table.key(key))
@@ -267,15 +278,43 @@ fn merge_old_workspaces(rendered: &str, old: &str) -> String {
 }
 
 /// Write `config.toml`, `feeds.toml`, and `home.toml` (missing only, or all with `force`).
+/// `seed` holds the user's choices: under `force` its workspace keys replace the old ones.
 pub fn write_config_files(
     paths: &MusterPaths,
     seed: &ConfigSeed,
     force: bool,
     report: &mut FileReport,
 ) -> Result<(), CliError> {
+    write_config_files_merged(paths, seed, force, SeedKeys::Win, report)
+}
+
+/// Headless `muster init [--force]`: like [`write_config_files`] with the default seed, but a
+/// forced rewrite keeps every workspace key already in the old `config.toml` (for example a
+/// hand-set `ai = false` and its comment); defaults fill only what is missing (t28c R1-2).
+pub fn write_default_config_files(
+    paths: &MusterPaths,
+    force: bool,
+    report: &mut FileReport,
+) -> Result<(), CliError> {
+    write_config_files_merged(
+        paths,
+        &ConfigSeed::default(),
+        force,
+        SeedKeys::FillMissing,
+        report,
+    )
+}
+
+fn write_config_files_merged(
+    paths: &MusterPaths,
+    seed: &ConfigSeed,
+    force: bool,
+    seed_keys: SeedKeys,
+    report: &mut FileReport,
+) -> Result<(), CliError> {
     let mut config = render_config_toml(seed);
     if force && let Ok(old) = fs::read_to_string(paths.config_file()) {
-        config = merge_old_workspaces(&config, &old);
+        config = merge_old_workspaces(&config, &old, seed_keys);
     }
     write_file(&paths.config_file(), &config, force, report)?;
     write_file(&paths.feeds_file(), &render_feeds_toml()?, force, report)?;
@@ -695,6 +734,53 @@ mod tests {
         let mut again = FileReport::default();
         write_config_files(&paths, &seed, true, &mut again).unwrap();
         assert_eq!(fs::read_to_string(paths.config_file()).unwrap(), text);
+    }
+
+    /// t28c R1-2: headless `--force` (default seed, nobody chose its values) keeps a hand-set
+    /// `ai = false` and its comment on a seed workspace; the wizard's chosen values still win.
+    #[test]
+    fn r1_2_headless_force_keeps_hand_set_seed_workspace_keys() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = MusterPaths::from_roots(
+            tmp.path().join("c"),
+            tmp.path().join("d"),
+            tmp.path().join("s"),
+        );
+        let mut r = FileReport::default();
+        write_default_config_files(&paths, false, &mut r).unwrap();
+        let seeded = fs::read_to_string(paths.config_file()).unwrap();
+        assert!(seeded.contains("[workspaces.personal]"), "{seeded}");
+        let hand_set = seeded.replacen(
+            "[workspaces.personal]\nkind = \"personal\"\nai = true\n",
+            "[workspaces.personal]\nkind = \"personal\"\n# privacy: hand-set\n\
+             ai = false   # never send personal tasks\n",
+            1,
+        );
+        assert_ne!(hand_set, seeded, "seed layout changed");
+        fs::write(paths.config_file(), &hand_set).unwrap();
+
+        let mut forced = FileReport::default();
+        write_default_config_files(&paths, true, &mut forced).unwrap();
+        let text = fs::read_to_string(paths.config_file()).unwrap();
+        let cfg = Config::parse_toml(&text, "config.toml").unwrap();
+        assert_eq!(cfg.workspaces["personal"].ai, Some(false), "{text}");
+        assert!(
+            text.contains("# privacy: hand-set\nai = false   # never send personal tasks"),
+            "{text}"
+        );
+        assert_eq!(forced.rewritten.len(), 3);
+        // Idempotent.
+        let mut again = FileReport::default();
+        write_default_config_files(&paths, true, &mut again).unwrap();
+        assert_eq!(fs::read_to_string(paths.config_file()).unwrap(), text);
+
+        // The wizard path (the user's choices, rendered as `ai = true` for Personal) still
+        // wins over the file.
+        let mut wiz = FileReport::default();
+        write_config_files(&paths, &ConfigSeed::default(), true, &mut wiz).unwrap();
+        let wizard = fs::read_to_string(paths.config_file()).unwrap();
+        let wizard_cfg = Config::parse_toml(&wizard, "config.toml").unwrap();
+        assert_eq!(wizard_cfg.workspaces["personal"].ai, Some(true), "{wizard}");
     }
 
     fn sandbox_probe(tmp: &Path) -> (ShellProbe, PathBuf) {
