@@ -166,6 +166,18 @@ Linear cache in SQLite, which `muster sync` / the daemon fill; it never calls th
 - Only issues of enabled, configured accounts are shown: cached rows of an account you disabled
   or removed are hidden.
 
+### Jira
+
+| Widget | Shows |
+|--------|-------|
+| `jira` | My open Jira issues (key, status, summary) from each Atlassian account's `widget_jql` (default: the account's `jql`), plus the active sprint's progress bar (`done` / `in progress` / `to do` of my issues in `sprint in openSprints()`) and its end date. `sources = ["work"]` limits it to some account ids (default: every account). |
+
+The `jira` widget renders from a cache in SQLite that every Jira sync refreshes (see
+[`integrations.md`](integrations.md#jira)), so it never waits for the network and keeps its last
+rows offline. The footer shows the site and when the cache was last synced. Before the first sync
+it explains how to sign in (`muster auth jira`, then `muster sync`). Narrow tiles drop the status
+column; the ASCII icon set draws the sprint bar with `#`, `+` and `.`.
+
 ## Layout Editor (`e`)
 
 The editor works on the current page. It is a modal: other keys are ignored while it is open.

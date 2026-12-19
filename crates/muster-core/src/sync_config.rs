@@ -186,6 +186,7 @@ pub fn validate_integrations(
                     });
                 }
             }
+            crate::atlassian_config::validate_account(provider, id, account, path)?;
             crate::calendar_config::validate_calendar_account(provider, id, account, path)?;
             crate::linear_config::validate_linear_account(provider, id, account, path)?;
             for (i, rule) in account.rules.iter().enumerate() {

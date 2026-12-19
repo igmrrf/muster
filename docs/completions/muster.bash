@@ -79,6 +79,9 @@ _muster() {
             muster,today)
                 cmd="muster__subcmd__today"
                 ;;
+            muster,worklog)
+                cmd="muster__subcmd__worklog"
+                ;;
             muster__subcmd__daemon,help)
                 cmd="muster__subcmd__daemon__subcmd__help"
                 ;;
@@ -232,6 +235,9 @@ _muster() {
             muster__subcmd__help,today)
                 cmd="muster__subcmd__help__subcmd__today"
                 ;;
+            muster__subcmd__help,worklog)
+                cmd="muster__subcmd__help__subcmd__worklog"
+                ;;
             muster__subcmd__help__subcmd__daemon,install)
                 cmd="muster__subcmd__help__subcmd__daemon__subcmd__install"
                 ;;
@@ -278,7 +284,7 @@ _muster() {
 
     case "${cmd}" in
         muster)
-            opts="-h -V --no-color --json --help --version launch add ls today next done start stop edit plan summary cal feed sync daemon auth comment doctor init completions help"
+            opts="-h -V --no-color --json --help --version launch add ls today next done start stop edit plan summary cal feed sync daemon auth comment worklog doctor init completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -314,13 +320,29 @@ _muster() {
             return 0
             ;;
         muster__subcmd__auth)
-            opts="-h --client-json --no-verify --no-color --json --help"
+            opts="-h --client-json --no-verify --mode --site --email --client-id --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
                 --client-json)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --mode)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --site)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --email)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --client-id)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -872,7 +894,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__help)
-            opts="launch add ls today next done start stop edit plan summary cal feed sync daemon auth comment doctor init completions help"
+            opts="launch add ls today next done start stop edit plan summary cal feed sync daemon auth comment worklog doctor init completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1361,6 +1383,20 @@ _muster() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        muster__subcmd__help__subcmd__worklog)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         muster__subcmd__init)
             opts="-h --defaults --no-shell --force --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
@@ -1492,6 +1528,20 @@ _muster() {
             return 0
             ;;
         muster__subcmd__today)
+            opts="-h --no-color --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__worklog)
             opts="-h --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )

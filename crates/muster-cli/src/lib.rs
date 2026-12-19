@@ -9,6 +9,7 @@
 
 pub mod ai;
 pub mod app;
+pub mod atlassian;
 pub mod bootstrap;
 pub mod daemon;
 pub mod doctor;
@@ -227,9 +228,9 @@ pub enum Commands {
         action: Option<DaemonAction>,
     },
 
-    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. `muster auth github [account]` signs a GitHub account in (reuses `gh auth token` for the default account, else reads a personal access token from stdin without echo). `muster auth linear [account]` reads a Linear personal API key from stdin without echo, verifies it and stores it under linear_<account>_token. `muster auth ai [provider] [--no-verify]` lists AI credential sources and routing, or verifies and stores an AI provider key in the Keychain (ai_<provider>_api_key). Sign-in for other providers ships with each integration.
+    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. `muster auth github [account]` signs a GitHub account in (reuses `gh auth token` for the default account, else reads a personal access token from stdin without echo). `muster auth linear [account]` reads a Linear personal API key from stdin without echo, verifies it and stores it under linear_<account>_token. `muster auth ai [provider] [--no-verify]` lists AI credential sources and routing, or verifies and stores an AI provider key in the Keychain (ai_<provider>_api_key). `muster auth atlassian [account]` (alias `muster auth jira`) signs in to Jira Cloud: scoped or classic API token read from stdin, or oauth_3lo with your own app (--client-id); stored under atlassian_<account>_token. Sign-in for other providers ships with each integration.
     #[command(
-        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md.\n\nGitHub: with no account, the only configured [integrations.github.accounts.<id>] is used, else `default`. The default account first tries `gh auth token --hostname <host>` (host from the account's base_url, default github.com); otherwise, or when GitHub rejects that token, a personal access token is read from stdin (hidden on a terminal; pipe it in for scripts). The token is verified with GET /user and stored in the macOS Keychain (service \"muster\", key github_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md.\n\nLinear: `muster auth linear [account]` reads a personal API key from stdin (hidden on a terminal; pipe it in for scripts), verifies it with `viewer { id name }` (header `Authorization: <KEY>`, no Bearer) and stores it in the Keychain (key linear_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md.\n\nAI providers: `muster auth ai` lists every AI provider's credential source (env / Keychain / none) and the resolved provider and model per feature. `muster auth ai <provider>` (anthropic, openai, gemini, xai, deepseek, openrouter, or a custom [ai.providers.<id>]) reads an API key from stdin (hidden on a terminal), verifies it against the provider's model list (no tokens spent; skip with --no-verify) and stores it in the macOS Keychain as ai_<provider>_api_key. Env vars (ANTHROPIC_API_KEY, ...) take precedence over stored keys. Exit codes: 1 unknown provider, empty or rejected key; 3 verification failed on the network. See docs/ai.md."
+        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md.\n\nGitHub: with no account, the only configured [integrations.github.accounts.<id>] is used, else `default`. The default account first tries `gh auth token --hostname <host>` (host from the account's base_url, default github.com); otherwise, or when GitHub rejects that token, a personal access token is read from stdin (hidden on a terminal; pipe it in for scripts). The token is verified with GET /user and stored in the macOS Keychain (service \"muster\", key github_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md.\n\nLinear: `muster auth linear [account]` reads a personal API key from stdin (hidden on a terminal; pipe it in for scripts), verifies it with `viewer { id name }` (header `Authorization: <KEY>`, no Bearer) and stores it in the Keychain (key linear_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md.\n\nAtlassian / Jira: `muster auth atlassian [account]` (alias `muster auth jira`) signs an account in with its auth mode: scoped_api_token (default; email + API token, routed through api.atlassian.com/ex/jira/{cloudId} after _edge/tenant_info discovery), classic_api_token (email + API token against https://<site>.atlassian.net) or oauth_3lo (your own Developer Console app: --client-id plus the client secret on stdin, browser sign-in on the app's fixed loopback callback, default http://127.0.0.1:8742/callback; rotating refresh tokens). API tokens and client secrets are read from stdin (hidden on a terminal), verified against Jira and stored in the Keychain as atlassian_<account>_token / atlassian_<account>_oauth; never printed. --mode, --site and --email override the account's config.toml settings. See docs/integrations.md.\n\nAI providers: `muster auth ai` lists every AI provider's credential source (env / Keychain / none) and the resolved provider and model per feature. `muster auth ai <provider>` (anthropic, openai, gemini, xai, deepseek, openrouter, or a custom [ai.providers.<id>]) reads an API key from stdin (hidden on a terminal), verifies it against the provider's model list (no tokens spent; skip with --no-verify) and stores it in the macOS Keychain as ai_<provider>_api_key. Env vars (ANTHROPIC_API_KEY, ...) take precedence over stored keys. Exit codes: 1 unknown provider, empty or rejected key; 3 verification failed on the network. See docs/ai.md."
     )]
     Auth {
         /// `status` (default), a provider name, or `ai`.
@@ -242,6 +243,18 @@ pub enum Commands {
         /// `auth ai <provider>`: store the key without verifying it against the provider.
         #[arg(long)]
         no_verify: bool,
+        /// Atlassian: auth mode (scoped_api_token, oauth_3lo, classic_api_token); default from config.
+        #[arg(long, value_name = "MODE")]
+        mode: Option<String>,
+        /// Atlassian: site name or host (`acme` = acme.atlassian.net); default from config.
+        #[arg(long, value_name = "SITE")]
+        site: Option<String>,
+        /// Atlassian API-token modes: the account email; default from config.
+        #[arg(long, value_name = "EMAIL")]
+        email: Option<String>,
+        /// Atlassian oauth_3lo: your Developer Console app's client id (secret read from stdin).
+        #[arg(long, value_name = "ID")]
+        client_id: Option<String>,
     },
 
     /// Post a comment to the remote item (GitHub issue / PR, ...) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next `muster sync` (or the daemon).
@@ -251,6 +264,12 @@ pub enum Commands {
         /// Comment text (Markdown).
         #[arg(required = true, num_args = 1..)]
         text: Vec<String>,
+    },
+
+    /// Queue Jira worklogs for a synced task's finished time entries (at least a minute each, rounded up) that have none yet; the next `muster sync` (or the daemon) sends them. Needs push_worklogs = true on the account. Timer stops queue them automatically.
+    Worklog {
+        /// Task id (`12`, `#12`) or ULID.
+        id: String,
     },
 
     /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted).
@@ -419,6 +438,7 @@ mod tests {
             ("linear_auth.rs", include_str!("linear_auth.rs")),
             ("output.rs", include_str!("output.rs")),
             ("plan.rs", include_str!("plan.rs")),
+            ("atlassian.rs", include_str!("atlassian.rs")),
             ("main.rs", include_str!("main.rs")),
         ] {
             assert!(

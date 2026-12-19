@@ -13,6 +13,7 @@
 //! checks only exists with the non-default `dev-fixtures` feature.
 
 pub mod apply;
+pub mod atlassian;
 pub mod cadence;
 pub mod coalesce;
 pub mod engine;

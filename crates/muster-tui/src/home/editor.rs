@@ -4,7 +4,8 @@
 
 use muster_core::config::WidgetConfig;
 use muster_core::config::{
-    GITHUB_WIDGET_KINDS, LINEAR_WIDGET_KINDS, LOCAL_WIDGET_KINDS, NEWS_WIDGET_KINDS,
+    GITHUB_WIDGET_KINDS, JIRA_WIDGET_KINDS, LINEAR_WIDGET_KINDS, LOCAL_WIDGET_KINDS,
+    NEWS_WIDGET_KINDS,
 };
 
 use crate::home::grid::{Cell, GRID_COLS, MAX_GRID_ROWS, can_place, find_free_slot};
@@ -49,6 +50,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             "github_notifications" => ("Unread GitHub notifications by repo", 6, 6),
             "repo_pulse" => ("Stars / issues / PRs with sparkline deltas", 6, 4),
             "linear" => ("My Linear issues by state for the current cycle", 6, 8),
+            "jira" => ("My open Jira issues + sprint progress", 6, 6),
             _ => ("", 4, 4),
         }
     };
@@ -57,6 +59,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
         .chain(NEWS_WIDGET_KINDS.iter())
         .chain(GITHUB_WIDGET_KINDS.iter())
         .chain(LINEAR_WIDGET_KINDS.iter())
+        .chain(JIRA_WIDGET_KINDS.iter())
         .map(|kind| {
             let (description, w, h) = describe(kind);
             CatalogEntry {
@@ -347,6 +350,7 @@ mod tests {
                 + NEWS_WIDGET_KINDS.len()
                 + GITHUB_WIDGET_KINDS.len()
                 + LINEAR_WIDGET_KINDS.len()
+                + JIRA_WIDGET_KINDS.len()
         );
         assert_eq!(cat[0].kind, "brief");
         assert!(cat.iter().all(|c| !c.description.is_empty()));

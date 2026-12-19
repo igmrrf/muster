@@ -75,10 +75,15 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0014_linear_cache",
         sql: include_str!("../migrations/0014_linear_cache.sql"),
     },
+    Migration {
+        version: 15,
+        name: "0015_atlassian_jira",
+        sql: include_str!("../migrations/0015_atlassian_jira.sql"),
+    },
 ];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 14;
+pub const LATEST_VERSION: i32 = 15;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {

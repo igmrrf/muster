@@ -174,7 +174,7 @@ pub struct Pkce {
     pub challenge: String,
 }
 
-fn random_b64(bytes: usize) -> String {
+pub(crate) fn random_b64(bytes: usize) -> String {
     let mut buf = vec![0_u8; bytes];
     // getrandom only fails when the OS RNG is unavailable; fall back to time-derived bytes so the
     // flow still works (the state check and PKCE then only lose entropy, never correctness).
@@ -530,10 +530,10 @@ async fn respond(stream: &mut tokio::net::TcpStream, status: &str, body: &str) {
 
 /// How long one loopback connection may stay silent before it is dropped (a browser preconnect
 /// socket must not stall the real redirect behind it).
-const CONN_READ_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const CONN_READ_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Accept loopback connections until one carries the OAuth redirect.
-async fn wait_for_code(
+pub(crate) async fn wait_for_code(
     listener: &TcpListener,
     state: &str,
     read_timeout: Duration,

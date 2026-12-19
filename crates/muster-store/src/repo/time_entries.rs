@@ -196,7 +196,8 @@ impl TimeEntriesRepo {
         {
             let stop_at = entry.start.max(running.start);
             running.end = Some(stop_at);
-            Self::update(batch, &running)?;
+            let stopped = Self::update(batch, &running)?;
+            crate::repo::worklogs::WorklogsRepo::on_entry_stopped(batch, &stopped)?;
         }
         insert_time_entry_raw(batch.tx(), entry)?;
         let snapshot = serde_json::to_string(entry)?;
@@ -322,7 +323,10 @@ impl TimeEntriesRepo {
             return Ok(None);
         };
         running.end = Some(batch.now().max(running.start));
-        Ok(Some(Self::update(batch, &running)?))
+        let stopped = Self::update(batch, &running)?;
+        // Ticket 20: queue a worklog push for linked tasks (`push_worklogs = true`).
+        crate::repo::worklogs::WorklogsRepo::on_entry_stopped(batch, &stopped)?;
+        Ok(Some(stopped))
     }
 
     /// Start a running timer for `task_id` at `batch.now()`.

@@ -1,6 +1,7 @@
 //! Repository modules and shared SQLite serialization/deserialization helpers.
 
 pub mod ai;
+pub mod atlassian;
 pub mod audit_log;
 pub mod calendar_sync;
 pub mod categories;
@@ -21,6 +22,7 @@ pub mod tags;
 pub mod tasks;
 pub mod time_blocks;
 pub mod time_entries;
+pub mod worklogs;
 pub mod workspaces;
 
 use std::str::FromStr;

@@ -248,3 +248,101 @@ them by state for the current cycle.
 - **Development:** `base_url` (a local GraphQL fixture server; `/graphql` is appended unless
   present) only works in `dev-fixtures` builds. Release builds always talk to
   `api.linear.app`.
+
+## Jira
+
+Jira Cloud issues assigned to you become tasks, with status pushes, explicit ADF comments and
+worklogs from your timers (SPEC §9.3). Accounts live under `[integrations.atlassian.accounts.<id>]`;
+several accounts with different auth modes coexist, each with its own sites.
+
+```toml
+[integrations.atlassian.accounts.work]
+auth_mode = "scoped_api_token"   # default; or "oauth_3lo" / "classic_api_token"
+site = "acme"                    # acme.atlassian.net (required by the API-token modes)
+email = "me@example.com"         # API-token modes
+# cloud_id = "..."               # skips `_edge/tenant_info` discovery
+jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
+widget_jql = "assignee = currentUser() AND statusCategory != Done ORDER BY priority DESC"
+default_workspace = "acme"
+push_status = true               # transitions (default false)
+push_worklogs = true             # worklogs on timer stop (default false)
+
+[integrations.atlassian.accounts.work.status_map]   # remote status name -> local status
+"In Review" = "waiting"          # every project
+"ENG:Blocked" = "waiting"        # project ENG
+"acme/OPS:Parked" = "someday"    # site acme, project OPS
+
+[[integrations.atlassian.accounts.work.rules]]      # routing scope is `<site>/<PROJECT>`
+match = "acme/ENG"
+workspace = "acme"
+auto_accept = true
+
+[integrations.atlassian.accounts.cloud]
+auth_mode = "oauth_3lo"
+callback_url = "http://127.0.0.1:8742/callback"     # must match the app's Callback URL
+sites = ["acme", "beta"]         # optional filter of the discovered sites
+```
+
+- **Auth modes** (`muster auth atlassian [account]`, alias `muster auth jira`; see
+  [`cli.md`](cli.md)):
+  - `scoped_api_token` (default): HTTP Basic `email:token` through
+    `https://api.atlassian.com/ex/jira/{cloudId}`. The cloud id comes from
+    `GET https://<site>.atlassian.net/_edge/tenant_info` once and is cached in the registry;
+    `cloud_id` in the config overrides it. Scopes: `read:jira-work`, `write:jira-work`,
+    `read:jira-user` (plus `read:sprint:jira-software` for sprint progress). Tokens expire after
+    1-365 days: a `401` marks the account **auth expired** until you sign in again.
+  - `oauth_3lo`: your own Atlassian Developer Console app. Its `client_id` and `client_secret`
+    are stored as `atlassian_<id>_oauth` (the secret is required: Atlassian offers no PKCE).
+    The sign-in listens on the app's fixed loopback callback, requests `offline_access`, and
+    discovers every Jira site through `GET /oauth/token/accessible-resources` (re-checked on
+    each full reconcile; `sites` filters them). Refresh tokens rotate: Muster refreshes the
+    access token 10 minutes before it expires while holding an exclusive `flock` on
+    `$XDG_STATE_HOME/muster/atlassian-<id>.lock`, re-reads the stored token under the lock and
+    writes the new one before releasing it, so the TUI, the daemon and `muster sync` refreshing
+    at once never lose a token.
+  - `classic_api_token`: HTTP Basic `email:token` directly against `https://<site>.atlassian.net`,
+    for orgs that block 3LO apps or endpoints without scoped-token support.
+- **Registry:** each sync records the account (`atlassian_accounts`: auth mode, email, your
+  accountId, verification time) and its sites (`atlassian_sites`: cloud id, URL, products,
+  scopes, your Jira time zone, the Sprint field), so a later Confluence integration can reuse
+  accounts, sites and credentials.
+- **Pull:** `POST /rest/api/3/search/jql` with the bounded `jql`, explicit `fields` and
+  `nextPageToken` pagination (100 per page, at most 50 pages). Incremental pulls ask for
+  `updated >= "<newest seen - 5 min>"` in your Jira time zone (minute precision) for the `jql`
+  filter **or** any issue linked to an open task, so transitions to Done arrive at once; issues
+  Muster pushed to in the last hour go into `reconcileIssues` for read-after-write consistency.
+  The full reconcile (every 6 h, or `muster sync --full`) lists the `jql` again and looks up
+  linked tasks it no longer returns by id: done remotely → `done`; gone or no longer visible →
+  `cancelled` with `Removed remotely on atlassian`; reassigned → per SPEC §9.
+- **Status map:** `statusCategory` `new` → `todo`, `indeterminate` → `in_progress`, `done` →
+  `done`; `status_map` overrides by status name, most specific key first
+  (`site/PROJECT:Status`, `PROJECT:Status`, `Status`). Shared-field merge rules from
+  [`sync.md`](sync.md) apply: unchanged remote statuses never clobber local GTD moves.
+- **Status push** (`push_status = true`): Muster reads the issue's status, then
+  `GET …/transitions` and posts the transition into the configured status name (from
+  `status_map`) or, failing that, into the target status category (`todo` / `next` / `someday` →
+  `new`, `in_progress` / `waiting` → `indeterminate`, `done` / `cancelled` → `done`). An issue
+  already there is a no-op. Without a matching transition the op fails at once with a message
+  listing the available transitions (`Archive -> Archived, …`). The status the issue is in
+  afterwards (the transition's target, or the current status on a no-op) is recorded. If someone
+  then moves the issue back to its earlier status, such as reopening an issue you closed in
+  Muster, the next pull sees the change and applies it under the merge rules above.
+- **Comments:** explicit only, sent as Atlassian Document Format (paragraphs, line breaks,
+  bullet lists, fenced code, inline code, bold, emphasis and links).
+- **Worklogs** (`push_worklogs = true`; Jira only, other providers never queue worklogs):
+  stopping a timer on a Jira task (timer stop, focus end, or starting another timer) queues one
+  worklog when the entry lasted at least 60 s, rounded up to the next minute;
+  `muster worklog <id>` queues a task's earlier entries. Sent with `notifyUsers=false` and
+  `adjustEstimate=auto`; the created worklog id is stored in `time_entries.remote_worklog_id`,
+  so an entry is never sent twice (re-syncs and duplicate ops are acknowledged without a
+  request). `400` / `403` (time tracking disabled, no "Work on issues" permission) fail the op
+  at once, never retried, without expiring the account's auth. `u` after a timer stop also
+  removes its queued worklog.
+- **Errors:** `401` → auth expired; `403` on a push → the op fails (permission), not the
+  account; `429` honours `Retry-After` / `X-RateLimit-Reset` (ISO 8601) and `RateLimit-Reason`;
+  `5xx` / network errors back off per [`sync.md`](sync.md). Error bodies are scrubbed of tokens.
+- **Home widget:** `jira` shows the open issues from `widget_jql` and sprint progress from a
+  cache each sync refreshes (see [`home-widgets.md`](home-widgets.md)).
+- **Development:** `base_url` (API gateway), `site_base_url` (replaces `https://<site>` for
+  site-direct calls and `tenant_info`), `auth_url` and `token_url`, and
+  `MUSTER_BROWSER_OPENER=fetch`, only work in `dev-fixtures` builds.

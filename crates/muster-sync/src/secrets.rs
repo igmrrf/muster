@@ -259,7 +259,13 @@ impl FileStore {
     fn write(&self, map: &BTreeMap<String, String>) -> Result<(), SecretError> {
         let text = serde_json::to_string_pretty(map)
             .map_err(|e| SecretError::Unavailable(e.to_string()))?;
-        std::fs::write(&self.path, text).map_err(|e| SecretError::Unavailable(e.to_string()))
+        // Write a sibling temp file and rename it over the store, so a concurrent reader (another
+        // process refreshing a rotating token) never sees a half-written file.
+        let tmp = self
+            .path
+            .with_extension(format!("tmp{}", std::process::id()));
+        std::fs::write(&tmp, text).map_err(|e| SecretError::Unavailable(e.to_string()))?;
+        std::fs::rename(&tmp, &self.path).map_err(|e| SecretError::Unavailable(e.to_string()))
     }
 }
 
