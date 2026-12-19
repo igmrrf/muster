@@ -170,3 +170,81 @@ Tests and runtime checks use the `dev-fixtures` build: `base_url` points at a lo
 server, `MUSTER_SECRET_STORE=file:<sandbox>/secrets.json` replaces the Keychain, and
 `muster auth github` only runs a `gh` named by `MUSTER_GH` (a sandbox shim). Development builds
 never run the `gh` on your `PATH` otherwise.
+
+## Linear
+
+Multi-account work sync over Linear's GraphQL API (`https://api.linear.app/graphql`) with a
+personal API key. Issues assigned to you become External tasks; the Home `linear` widget shows
+them by state for the current cycle.
+
+- **Accounts:** `[integrations.linear.accounts.<id>]` with the shared account keys
+  (`default_workspace`, `push_status`, ordered `rules` matched on the **team key**, e.g.
+  `match = "ENG"`, and `auto_accept`, default `false`: new issues land in Inbox).
+- **Sign-in:** `muster auth linear [account]` reads the key from stdin (hidden on a terminal),
+  verifies it with `viewer { id name }` using `Authorization: <KEY>` (no `Bearer` prefix) and
+  stores it in the Keychain as `linear_<id>_token`. Create the key in Linear under Settings >
+  Account > Security & Access. It needs Read; pushing also needs Write (or "Create and update
+  issues" and "Create comments"). OAuth is not supported yet.
+- **Pull:**
+  - Full listing (first sync, every 6 h, `muster sync linear --full`): `viewer.assignedIssues`
+    that are not completed, cancelled or duplicate.
+  - Incremental: `issues` with `updatedAt >= <cursor>` assigned to you, `includeArchived: true`.
+    The cursor is the newest remote `updatedAt` seen, so local clock skew does not matter.
+  - Both also look up this account's open linked issues by id (`includeArchived: true`), so an
+    issue reassigned away is cancelled with `Reassigned remotely` (kept `waiting` if it was), a
+    completed one becomes `done`, an archived or trashed open one is cancelled, and one Linear no
+    longer returns at all is cancelled with `Removed remotely on linear` on the full reconcile.
+  - A full listing also looks up your done / cancelled linked issues whose last recorded Linear
+    state is missing or not a closed state (a close Muster never saw land remotely), and records
+    their real state. Each is looked up once; afterwards the cached state is enough.
+  - Tasks are keyed on the stable issue **UUID**, never the `ENG-123` identifier, so moving an
+    issue to another team (`ENG-1` → `OPS-9`) updates the same task.
+  - Title and description are remote-owned. Priority (`1` urgent … `4` low → `!4` … `!1`),
+    `dueDate` (date-only due) and labels (→ tags, additive) are shared fields. The identifier,
+    cycle, team and state are cached in SQLite (`linear_issues`) for the widget.
+- **Status map:** by workflow state `type`: `triage` / `backlog` / `unstarted` → `todo`,
+  `started` → `in_progress`, `completed` → `done`, `canceled` / `duplicate` → `cancelled`.
+  Override per team key by state name (case-insensitive); the `"*"` table applies to every team:
+
+  ```toml
+  [integrations.linear.accounts.work]
+  default_workspace = "acme"
+  push_status = true
+
+  [[integrations.linear.accounts.work.rules]]
+  match = "ENG"
+  workspace = "acme"
+
+  [integrations.linear.accounts.work.status_map.ENG]
+  "In Review" = "waiting"
+
+  [integrations.linear.accounts.work.status_map."*"]
+  "Blocked" = "waiting"
+  ```
+
+  Values are `todo`, `next`, `in_progress`, `waiting`, `someday`, `done` or `cancelled`; other
+  keys in the account table are rejected. A remote state that did not change never clobbers your
+  local `next` / `someday` / `waiting` moves, and a remote `todo`-type state never demotes them.
+- **Push** (read-safe by default):
+  - `push_status = false` (default): local status changes stay local.
+  - `push_status = true`: a local status change is queued in the outbox and sent as
+    `issueUpdate(stateId)`. The state comes from the issue's team workflow states (cached in
+    SQLite, refetched on a miss): a state whose `status_map` entry matches wins, else the type
+    default (`todo` → `unstarted` before `backlog` / `triage`, lowest position first). Moves
+    inside the `todo` family (`todo` / `next` / `someday`) and moves to a status the current remote
+    state already maps to send nothing. `waiting` has no default Linear state: without a
+    `status_map` entry for it the move stays local.
+  - Every successful status push records the state it left the issue in (also when nothing had
+    to be sent), so if someone moves the issue back in Linear, even to the state it had before
+    your push, the next pull (incremental or full) applies it: a done task reopens as `todo`.
+  - Comments are sent with `commentCreate` only when you queue one explicitly with
+    `muster comment <id> <text>`. The comment id is
+    derived from the outbox row, so a retried push cannot post twice.
+- **Rate limits:** HTTP 429 or a GraphQL `RATELIMITED` error pauses the account until
+  `Retry-After` (else `X-RateLimit-Requests-Reset`), like every provider (see [`sync.md`](sync.md)).
+  An `AUTHENTICATION_ERROR` marks the account's auth expired; run `muster auth linear` again.
+- **Cadence:** the shared `[daemon] sync_minutes` / `tui_sync_minutes`, 6 h full reconcile;
+  override in `[integrations.linear]`.
+- **Development:** `base_url` (a local GraphQL fixture server; `/graphql` is appended unless
+  present) only works in `dev-fixtures` builds. Release builds always talk to
+  `api.linear.app`.

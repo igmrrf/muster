@@ -3,7 +3,9 @@
 //! widgets inside the 12-column grid and refuses overlaps.
 
 use muster_core::config::WidgetConfig;
-use muster_core::config::{GITHUB_WIDGET_KINDS, LOCAL_WIDGET_KINDS, NEWS_WIDGET_KINDS};
+use muster_core::config::{
+    GITHUB_WIDGET_KINDS, LINEAR_WIDGET_KINDS, LOCAL_WIDGET_KINDS, NEWS_WIDGET_KINDS,
+};
 
 use crate::home::grid::{Cell, GRID_COLS, MAX_GRID_ROWS, can_place, find_free_slot};
 use crate::home::persist::EditedWidget;
@@ -46,6 +48,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             "github_inbox" => ("GitHub reviews, assigned work, failing CI", 6, 6),
             "github_notifications" => ("Unread GitHub notifications by repo", 6, 6),
             "repo_pulse" => ("Stars / issues / PRs with sparkline deltas", 6, 4),
+            "linear" => ("My Linear issues by state for the current cycle", 6, 8),
             _ => ("", 4, 4),
         }
     };
@@ -53,6 +56,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
         .iter()
         .chain(NEWS_WIDGET_KINDS.iter())
         .chain(GITHUB_WIDGET_KINDS.iter())
+        .chain(LINEAR_WIDGET_KINDS.iter())
         .map(|kind| {
             let (description, w, h) = describe(kind);
             CatalogEntry {
@@ -339,7 +343,10 @@ mod tests {
         let cat = catalog();
         assert_eq!(
             cat.len(),
-            LOCAL_WIDGET_KINDS.len() + NEWS_WIDGET_KINDS.len() + GITHUB_WIDGET_KINDS.len()
+            LOCAL_WIDGET_KINDS.len()
+                + NEWS_WIDGET_KINDS.len()
+                + GITHUB_WIDGET_KINDS.len()
+                + LINEAR_WIDGET_KINDS.len()
         );
         assert_eq!(cat[0].kind, "brief");
         assert!(cat.iter().all(|c| !c.description.is_empty()));

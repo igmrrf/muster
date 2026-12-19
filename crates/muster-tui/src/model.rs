@@ -1148,6 +1148,7 @@ impl Model {
         self.calendar.data = snap.calendar;
         self.apply_sync_health(snap.sync);
         self.home.runtime.github = snap.github;
+        self.home.runtime.linear = snap.linear;
         self.after_snapshot(snap.saved_views);
 
         let max_idx = self.cursor_len().saturating_sub(1);

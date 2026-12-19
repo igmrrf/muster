@@ -197,6 +197,15 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
         Commands::Comment { id, text } => {
             ok(crate::github_auth::comment(&paths, &id, &text.join(" "))?)
         }
+        Commands::Auth {
+            provider: Some(p),
+            account,
+            ..
+        } if p == "linear" => ok(crate::linear_auth::run(
+            &paths,
+            account,
+            &muster_sync::default_store(),
+        )?),
         Commands::Auth { provider, .. } => Err(not_available(
             &format!("auth {}", provider.unwrap_or_default()),
             "provider sign-in ships with each integration; inspect credentials with `muster auth status`",

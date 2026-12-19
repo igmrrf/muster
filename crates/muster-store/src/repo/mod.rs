@@ -9,6 +9,7 @@ pub mod feed_readability;
 pub mod feeds;
 pub mod focus;
 pub mod github;
+pub mod linear;
 pub mod notification_log;
 pub mod plan_blocks;
 pub mod projects;

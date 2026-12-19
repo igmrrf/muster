@@ -70,10 +70,15 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0013_ai_usage_consent",
         sql: include_str!("../migrations/0013_ai_usage_consent.sql"),
     },
+    Migration {
+        version: 14,
+        name: "0014_linear_cache",
+        sql: include_str!("../migrations/0014_linear_cache.sql"),
+    },
 ];
 
 /// Highest schema version known to this build.
-pub const LATEST_VERSION: i32 = 13;
+pub const LATEST_VERSION: i32 = 14;
 
 /// Read the current `PRAGMA user_version` from `conn`.
 pub fn current_user_version(conn: &Connection) -> Result<i32, StoreError> {

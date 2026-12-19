@@ -703,17 +703,25 @@ fn malformed_args_and_help_exit_codes() {
     let (code, v) = sb.json(&["daemon"]);
     assert_eq!(code, 0, "daemon defaults to status");
     assert_eq!(v["running"], false);
-    let unavailable: [&[&str]; 2] = [&["plan", "--ai"], &["auth", "linear"]];
-    for cmd in unavailable {
-        let (code, v) = sb.json(cmd);
-        assert_eq!(code, 1, "{cmd:?}");
-        assert!(
-            v["error"]["message"]
-                .as_str()
-                .unwrap()
-                .contains("not available")
-        );
-    }
+    let (code, v) = sb.json(&["plan", "--ai"]);
+    assert_eq!(code, 1);
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("not available")
+    );
+    // `auth linear` is real (ticket 19): with no key on stdin it is a user error asking
+    // for one, never "not available" (full flow in tests/linear_cli.rs).
+    let (code, v) = sb.json(&["auth", "linear"]);
+    assert_eq!(code, 1);
+    assert_eq!(v["error"]["kind"], "user_error");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("no API key")
+    );
     let (code, _) = sb.json(&["add", "x", "--ai"]);
     assert_eq!(code, 1);
 }
