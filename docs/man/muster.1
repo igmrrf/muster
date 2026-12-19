@@ -66,7 +66,7 @@ muster\-feed(1)
 Print cached feed headlines (no network); `feed refresh` fetches, other subcommands manage feeds.toml / OPML
 .TP
 muster\-sync(1)
-Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to `muster daemon` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate\-limited, network) or an outbox op failed
+Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to `muster daemon` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate\-limited, network), an outbox op failed or a push ended in a 409/412 conflict
 .TP
 muster\-daemon(1)
 Manage the optional background daemon (scheduler lease, NDJSON socket IPC, launchd agent); default action: status. `daemon start` exits 1 when a daemon already runs; with \-\-launchd (the LaunchAgent) it logs and exits 0

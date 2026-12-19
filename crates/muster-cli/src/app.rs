@@ -288,15 +288,27 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 },
             )?;
             drop(store);
-            if apply && !preview {
+            if apply && !preview && plan_wrote(&out) {
                 daemon::notify_changed(&paths);
             }
             ok(out)
         }
         other => {
+            let is_plan = matches!(other, Commands::Plan { .. });
             let writes = is_write(&other);
             let (mut store, _report) = bootstrap::bootstrap(&paths)?;
             let config = bootstrap::load_config(&paths)?;
+            if writes {
+                // Push flags edited in config.toml apply to this write, not only after the
+                // next sync (ticket 28 P-86). Read-only when nothing changed.
+                if let Err(e) = muster_sync::engine::mirror_account_settings(
+                    &config.config,
+                    &store,
+                    jiff::Timestamp::now(),
+                ) {
+                    tracing::warn!(error = %e, "could not refresh sync account settings");
+                }
+            }
             let urgency = &config.config.urgency;
             let out = match other {
                 Commands::Add {
@@ -377,13 +389,20 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 _ => return Err(CliError::internal("unhandled command")),
             };
             drop(store);
-            if writes {
+            // `plan --apply` with nothing to plan wrote nothing: no spurious `db_changed`
+            // for every TUI (ticket 28 P-49).
+            if writes && (!is_plan || plan_wrote(&out)) {
                 // Instant refresh for open TUIs; returns at once when no daemon runs.
                 daemon::notify_changed(&paths);
             }
             ok(out)
         }
     }
+}
+
+/// Whether a `plan` output reports blocks written to SQLite.
+fn plan_wrote(out: &Output) -> bool {
+    out.json["written"].as_u64().is_some_and(|n| n > 0)
 }
 
 /// Commands that write SQLite (followed by a best-effort `notify_changed` to the daemon).

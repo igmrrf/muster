@@ -1364,3 +1364,39 @@ async fn full_pull_rechecks_done_tasks_last_seen_open() {
         .unwrap();
     assert_eq!(task_for(&e.store, "uuid-1").status, TaskStatus::Todo);
 }
+
+/// Ticket 28 P-103 (decision: remote change wins): a start pushed to Linear (Todo → In
+/// Progress, recorded with its mapping) then moved back to Todo remotely demotes the task; a
+/// move within the todo family (Todo → Backlog) under a later local start keeps it.
+#[tokio::test]
+async fn p103_remote_back_to_todo_demotes_a_pushed_start() {
+    let (fake, server) = FakeLinear::start(KEY, vec![issue("uuid-1", "ENG-1", "Todo", 10)]).await;
+    let mut e = env(&server.uri(), true);
+    e.engine
+        .sync(&mut e.store, &opts(false), t(100))
+        .await
+        .unwrap();
+    set_status(&mut e.store, "uuid-1", TaskStatus::InProgress, 100);
+    let r = e
+        .engine
+        .sync(&mut e.store, &opts(false), t(101))
+        .await
+        .unwrap();
+    assert_eq!(r.accounts[0].pushed, 1, "{:?}", r.accounts[0]);
+    assert_eq!(fake.issue_state("uuid-1"), "In Progress");
+    assert_eq!(
+        remote_status(&e.store, "uuid-1").as_deref(),
+        Some("In Progress")
+    );
+
+    fake.edit("uuid-1", |i| {
+        i.state = "Todo".into();
+        i.updated = 200;
+    });
+    e.engine
+        .sync(&mut e.store, &opts(false), t(300))
+        .await
+        .unwrap();
+    assert_eq!(task_for(&e.store, "uuid-1").status, TaskStatus::Todo);
+    assert_eq!(fake.issue_state("uuid-1"), "Todo", "not pushed back");
+}

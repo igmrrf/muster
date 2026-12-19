@@ -21,8 +21,18 @@ use crate::repo::audit_log::{AUDIT_FIELD_CREATE, record_raw};
 use crate::repo::plan_blocks::{ENTITY_SYNC_OUTBOX, OutboxRow, insert_outbox_raw};
 use crate::repo::{BatchTx, opt_ts_from_sql, ts_from_sql, ts_to_sql};
 
+/// Prefix of a transport failure's recorded `last_error` (`ProviderError::Network`'s display):
+/// only these ops are released early by a reconnect ([`SyncRepo::release_backoff`]).
+pub const NETWORK_ERROR_PREFIX: &str = "network error:";
+
 /// Outbox operation: push a status change (coalescible).
 pub const OP_STATUS: &str = "status";
+
+/// `last_error` prefix of a status row folded into an earlier one by [`SyncRepo::coalesce`]
+/// (followed by the id of the row that carries the merged change).
+pub const COALESCED_INTO_PREFIX: &str = "coalesced into ";
+/// `last_error` of a status row completed unsent because its coalesced run was a net no-op.
+pub const SKIP_NET_NOOP: &str = "coalesced: net no-op";
 /// Outbox operation: post a comment (never coalesced).
 pub const OP_COMMENT: &str = "comment";
 /// Outbox operation: push a worklog (never coalesced).
@@ -674,18 +684,43 @@ impl SyncRepo {
     /// Record the remote status an acknowledged push left on the linked item
     /// (`external_ref.remote_status`, remote-owned), so the next pull compares against what was
     /// pushed. Only touches the task still linked to `remote_id`; returns whether it did.
+    ///
+    /// The mapped local status is not known here, so the recorded mapping is cleared; use
+    /// [`Self::record_pushed_remote_state`] when the caller knows it.
     pub fn record_pushed_remote_status(
         conn: &Connection,
         task_id: &str,
         remote_id: &str,
         remote_status: &str,
     ) -> Result<bool, StoreError> {
+        Self::record_pushed_remote_state(conn, task_id, remote_id, remote_status, None)
+    }
+
+    /// [`Self::record_pushed_remote_status`] plus the local status the provider's status map
+    /// gives that remote state (`external_ref.remote_mapped`), so a later remote move back
+    /// (In Progress → To Do) is recognised as a real change (ticket 28 P-103).
+    pub fn record_pushed_remote_state(
+        conn: &Connection,
+        task_id: &str,
+        remote_id: &str,
+        remote_status: &str,
+        mapped: Option<muster_core::TaskStatus>,
+    ) -> Result<bool, StoreError> {
         Ok(conn.execute(
             "UPDATE tasks
-                SET external_ref_json = json_set(external_ref_json, '$.remote_status', ?3)
+                SET external_ref_json = CASE WHEN ?4 IS NULL
+                    THEN json_remove(json_set(external_ref_json, '$.remote_status', ?3),
+                                     '$.remote_mapped')
+                    ELSE json_set(external_ref_json, '$.remote_status', ?3, '$.remote_mapped', ?4)
+                    END
               WHERE id = ?1 AND external_ref_json IS NOT NULL
                 AND json_extract(external_ref_json, '$.id') = ?2;",
-            params![task_id, remote_id, remote_status],
+            params![
+                task_id,
+                remote_id,
+                remote_status,
+                mapped.map(|m| m.as_str())
+            ],
         )? == 1)
     }
 
@@ -885,6 +920,74 @@ impl SyncRepo {
         )? == 1)
     }
 
+    /// Current holder of an account's drain lease and its expiry, if any (live or not).
+    pub fn drain_holder(
+        conn: &Connection,
+        provider: &str,
+        account_id: &str,
+    ) -> Result<Option<(String, Timestamp)>, StoreError> {
+        let row: Option<(String, String)> = conn
+            .query_row(
+                "SELECT owner, expires_at FROM sync_drain_locks
+                 WHERE provider = ?1 AND account_id = ?2;",
+                params![provider, account_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        row.map(|(owner, at)| Ok((owner, ts_from_sql(&at, "sync_drain_locks.expires_at")?)))
+            .transpose()
+    }
+
+    /// Every drain lease still live at `now`, as `(provider, account, owner, expires_at)`
+    /// (`muster sync --status`).
+    pub fn live_drain_locks(
+        conn: &Connection,
+        now: Timestamp,
+    ) -> Result<Vec<(String, String, String, Timestamp)>, StoreError> {
+        let mut stmt = conn.prepare(
+            "SELECT provider, account_id, owner, expires_at FROM sync_drain_locks
+             WHERE expires_at > ?1 ORDER BY provider, account_id;",
+        )?;
+        let rows = stmt.query_map(params![ts_to_sql(now)], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (p, a, o, at) = row?;
+            out.push((p, a, o, ts_from_sql(&at, "sync_drain_locks.expires_at")?));
+        }
+        Ok(out)
+    }
+
+    /// Drop the lease of `dead_owner` (a drainer whose process no longer runs) and send its
+    /// account's abandoned in-flight rows back to pending, as the 5-minute stale recovery
+    /// would. Returns whether the lease was still `dead_owner`'s.
+    pub fn reclaim_dead_drain(
+        conn: &Connection,
+        provider: &str,
+        account_id: &str,
+        dead_owner: &str,
+        now: Timestamp,
+    ) -> Result<bool, StoreError> {
+        let removed = conn.execute(
+            "DELETE FROM sync_drain_locks WHERE provider = ?1 AND account_id = ?2 AND owner = ?3;",
+            params![provider, account_id, dead_owner],
+        )? == 1;
+        if removed {
+            conn.execute(
+                "UPDATE sync_outbox SET status = 'pending', updated_at = ?3
+                 WHERE status = 'in_flight' AND provider = ?1 AND IFNULL(account_id, '') = ?2;",
+                params![provider, account_id, ts_to_sql(now)],
+            )?;
+        }
+        Ok(removed)
+    }
+
     /// Give up the drain lease taken by [`Self::claim_drain`] (no-op if `owner` lost it).
     pub fn release_drain(
         conn: &Connection,
@@ -899,10 +1002,12 @@ impl SyncRepo {
         Ok(())
     }
 
-    /// Reconnect: the account answered a request again, so pending ops waiting out a
-    /// `5xx` / network backoff become due now (their retry count is kept). Ops held by a
-    /// rate-limit window or an auth-expired account are left alone. `updated_at` is kept, so the
-    /// debounce does not restart. Returns the rows released.
+    /// Reconnect: the account answered a request again, so pending ops waiting out a network
+    /// (transport) error backoff become due now (their retry count is kept). Ops backing off
+    /// from a `5xx` keep their schedule: a successful pull says reads work, not that the write
+    /// API recovered (ticket 28 P-63). Ops held by a rate-limit window or an auth-expired
+    /// account are left alone. `updated_at` is kept, so the debounce does not restart. Returns
+    /// the rows released.
     pub fn release_backoff(
         conn: &Connection,
         provider: &str,
@@ -914,12 +1019,13 @@ impl SyncRepo {
             "UPDATE sync_outbox SET next_retry_at = NULL
              WHERE status = 'pending' AND provider = ?1 AND account_id = ?2
                AND retries > 0 AND next_retry_at IS NOT NULL AND next_retry_at > ?3
+               AND last_error LIKE ?4 || '%'
                AND NOT EXISTS (
                    SELECT 1 FROM sync_accounts a
                    WHERE a.provider = ?1 AND a.account_id = ?2
                      AND (a.auth_state = 'expired'
                           OR (a.rate_limited_until IS NOT NULL AND a.rate_limited_until > ?3)));",
-            params![provider, account_id, ts],
+            params![provider, account_id, ts, NETWORK_ERROR_PREFIX],
         )?)
     }
 
@@ -990,7 +1096,7 @@ impl SyncRepo {
             conn.execute(
                 "UPDATE sync_outbox SET status = 'completed', last_error = ?2, updated_at = ?3
                  WHERE id = ?1;",
-                params![id, format!("coalesced into {keep}"), ts_to_sql(now)],
+                params![id, format!("{COALESCED_INTO_PREFIX}{keep}"), ts_to_sql(now)],
             )?;
         }
         Ok(())
@@ -1210,14 +1316,22 @@ impl SyncRepo {
     /// Snapshot for the Sync panel, status pill and CLI.
     pub fn health(conn: &Connection) -> Result<SyncHealth, StoreError> {
         let accounts = Self::list_accounts(conn)?;
+        // A failed op paused by an open conflict is shown (and counted) once, as the conflict
+        // (ticket 28 P-54).
+        let not_conflicted =
+            "NOT (status = 'failed' AND id IN (SELECT outbox_id FROM sync_conflicts
+                 WHERE resolved_at IS NULL AND outbox_id IS NOT NULL))";
         let sql = format!(
             "SELECT {OP_COLS} FROM sync_outbox WHERE status IN ('pending', 'in_flight', 'failed')
+               AND {not_conflicted}
              ORDER BY created_at ASC, rowid ASC LIMIT {HEALTH_OPS_LIMIT};"
         );
         let ops = query_ops(conn, &sql, &[])?;
         let count = |status: &str| -> Result<usize, StoreError> {
             let n: i64 = conn.query_row(
-                "SELECT COUNT(*) FROM sync_outbox WHERE status = ?1;",
+                &format!(
+                    "SELECT COUNT(*) FROM sync_outbox WHERE status = ?1 AND {not_conflicted};"
+                ),
                 params![status],
                 |r| r.get(0),
             )?;

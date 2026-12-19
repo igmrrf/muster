@@ -58,6 +58,7 @@ pub fn create_reading_task(store: &mut Store, req: ReadingTaskRequest) -> Result
             url: Some(req.url.clone()),
             synced_at: None,
             remote_status: None,
+            remote_mapped: None,
             assigned_to_me: false,
         });
         TasksRepo::create(batch, input)

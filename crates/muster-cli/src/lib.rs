@@ -222,7 +222,7 @@ pub enum Commands {
         action: Option<FeedAction>,
     },
 
-    /// Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to `muster daemon` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network) or an outbox op failed.
+    /// Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to `muster daemon` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network), an outbox op failed or a push ended in a 409/412 conflict.
     #[command(
         after_help = "--status reads the persisted health from SQLite without touching the network: per-account last sync, rate-limit countdown, auth health, open conflicts (resolve with Keep Local / Keep Remote in Settings > Sync) and pending/failed outbox ops. Accounts are configured under [integrations.<provider>.accounts.<id>] in config.toml; tokens live in the macOS Keychain (service \"muster\", key <provider>_<id>_token), never in config or SQLite. See docs/sync.md."
     )]

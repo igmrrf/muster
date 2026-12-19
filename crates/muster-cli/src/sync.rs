@@ -3,7 +3,8 @@
 //!
 //! - `muster sync` delegates to a running daemon over IPC; otherwise it runs the sync engine
 //!   inline (pull, then an immediate outbox flush). Exit `3` when an account ends in an error
-//!   state (auth expired / missing, rate-limited, network) or an op failed.
+//!   state (auth expired / missing, rate-limited, network), an op failed or ended in a
+//!   conflict. An account whose outbox another process is draining reports `busy` (exit 0).
 //! - `muster sync --status` reads the persisted health straight from SQLite (no network):
 //!   per-account last sync, rate-limit countdown, auth health, open conflicts and outbox ops.
 //! - `muster auth status` lists configured accounts, whether a credential exists in the secret
@@ -242,6 +243,12 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
         .collect();
 
     let skips = github_skips(&store);
+    // Live outbox drain leases: another process is sending this account's ops (P-62).
+    let leases: BTreeMap<(String, String), (String, Timestamp)> =
+        SyncRepo::live_drain_locks(store.connection(), now)?
+            .into_iter()
+            .map(|(p, a, owner, until)| ((p, a), (owner, until)))
+            .collect();
     let mut accounts = Vec::new();
     let mut lines = vec!["Accounts".to_owned()];
     let cfg = configured(&config);
@@ -265,6 +272,13 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
         }
         if let Some(e) = j["last_error"].as_str() {
             line.push_str(&format!("  last error: {e}"));
+        }
+        if let Some((owner, until)) = leases.get(&(provider.clone(), id.clone())) {
+            line.push_str(&format!(
+                "  busy: outbox draining elsewhere ({owner}) for {}",
+                countdown(until.as_second() - now.as_second())
+            ));
+            j["drain_lease"] = json!({ "owner": owner, "until": until.to_string() });
         }
         lines.push(line);
         let skipped: &[GithubSkip] = if provider == "github" {

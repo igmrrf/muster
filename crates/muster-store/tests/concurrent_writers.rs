@@ -98,3 +98,31 @@ fn concurrent_first_open_of_fresh_database_migrates_once() {
         assert_eq!(personal, 1, "seeded exactly once (round {round})");
     }
 }
+
+/// Ticket 28 P-48: opening an up-to-date, seeded database only reads, so a read-only command
+/// (`muster ls`) does not queue behind another process holding the write lock.
+#[test]
+fn p48_open_of_a_migrated_database_does_not_wait_for_the_write_lock() {
+    let dir = tempdir().unwrap();
+    let db_path = dir.path().join("muster.db");
+    drop(Store::open(&db_path).unwrap());
+
+    let writer = rusqlite::Connection::open(&db_path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE;").unwrap();
+    let started = std::time::Instant::now();
+    let opened = Store::open(&db_path);
+    let waited = started.elapsed();
+    writer.execute_batch("ROLLBACK;").unwrap();
+
+    let store = opened.expect("open succeeds while another connection holds the write lock");
+    assert!(
+        waited < std::time::Duration::from_secs(1),
+        "open waited {waited:?} for the write lock"
+    );
+    assert_eq!(store.user_version().unwrap(), LATEST_VERSION);
+    assert!(
+        WorkspacesRepo::get_by_slug(store.connection(), DEFAULT_WORKSPACE_SLUG)
+            .unwrap()
+            .is_some()
+    );
+}

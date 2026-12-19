@@ -84,18 +84,47 @@ impl Sandbox {
         (out.status.code().unwrap(), v)
     }
 
-    fn start_daemon(&self) -> Child {
-        let child = self
-            .cmd(&["daemon", "start"])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
+    fn start_daemon(&self) -> Daemon {
+        let child = Daemon(
+            self.cmd(&["daemon", "start"])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
         assert!(
             wait_for(|| self.sock().exists(), Duration::from_secs(10)),
             "daemon socket did not appear"
         );
         child
+    }
+}
+
+/// A `muster daemon start` child that is always stopped when the test ends, also when an
+/// assertion fails first (ticket 28 review R2-3): `std::process::Child` does not kill on drop, so
+/// a failed test used to leave the daemon running against its deleted temp dir. Declared after
+/// its [`Sandbox`], it drops (and is killed) before the temp dir is removed.
+struct Daemon(Child);
+
+impl std::ops::Deref for Daemon {
+    type Target = Child;
+    fn deref(&self) -> &Child {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Daemon {
+    fn deref_mut(&mut self) -> &mut Child {
+        &mut self.0
+    }
+}
+
+impl Drop for Daemon {
+    fn drop(&mut self) {
+        if matches!(self.0.try_wait(), Ok(None)) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
     }
 }
 
@@ -489,4 +518,37 @@ fn invalid_config_fails_in_foreground_but_does_not_respawn_under_launchd() {
     assert!(err.contains("configuration error"), "{err}");
     assert!(err.contains("permanent startup error"), "{err}");
     assert!(!sb.sock().exists());
+}
+
+/// Ticket 28 P-49: `muster plan --apply` with nothing to plan writes nothing, so it does not
+/// fan a `db_changed{cli}` out to every TUI; a real write still does.
+#[test]
+fn p49_plan_apply_with_nothing_to_plan_does_not_notify() {
+    let sb = Sandbox::new();
+    let mut child = sb.start_daemon();
+    let mut sub = Client::connect(&sb.sock()).unwrap();
+    sub.subscribe(Duration::from_secs(2)).unwrap();
+    let (code, v) = sb.json(&["plan", "--apply"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["applied"], false, "{v}");
+    let deadline = Instant::now() + Duration::from_millis(1500);
+    while Instant::now() < deadline {
+        if let Some(ev) = sub.next_event(Duration::from_millis(200)).unwrap() {
+            assert_ne!(ev.data["source"], "cli", "spurious db_changed: {ev:?}");
+        }
+    }
+    let (code, _) = sb.json(&["add", "a real write"]);
+    assert_eq!(code, 0);
+    let got = loop {
+        let ev = sub
+            .next_event(Duration::from_secs(3))
+            .unwrap()
+            .expect("db_changed after a real write");
+        if ev.data["source"] == "cli" {
+            break ev;
+        }
+    };
+    assert_eq!(got.event, EventKind::DbChanged);
+    signal(&child, "TERM");
+    assert_eq!(wait_exit(&mut child).0, 0);
 }

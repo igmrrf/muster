@@ -241,6 +241,7 @@ fn ext(provider: &str, assigned: bool) -> ExternalRef {
         url: Some("https://example.invalid/item/7".to_owned()),
         synced_at: None,
         remote_status: None,
+        remote_mapped: None,
         assigned_to_me: assigned,
     }
 }

@@ -384,6 +384,7 @@ fn ac3_shell_shortcuts_pass_mr_task_id_and_mr_task_url_env_vars() {
         url: Some("https://github.com/acme/api/pull/482".to_owned()),
         synced_at: None,
         remote_status: None,
+        remote_mapped: None,
         assigned_to_me: true,
     });
     let update_cmds = vec![EffectCmd::Db(DbRequest::UpdateTasks {

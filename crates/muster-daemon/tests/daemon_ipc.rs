@@ -928,3 +928,50 @@ fn socket_path_too_long_is_a_clear_error() {
 fn sock_dir(paths: &MusterPaths) -> std::path::PathBuf {
     paths.socket_file().parent().unwrap().to_path_buf()
 }
+
+/// Ticket 28 P-53: a scheduled feed refresh that a TUI feed worker started (its `running` row
+/// in `scheduler_runs`) holds the daemon's feed job back until it finishes, so a source is not
+/// fetched twice when the daemon takes the lease mid-refresh.
+#[test]
+fn p53_daemon_feed_job_waits_for_an_in_flight_tui_refresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths_in(dir.path());
+    let mut store = open_store(&paths);
+    let now = ts("2027-06-01T12:00:00Z");
+    muster_feeds::sync_config(store.connection_mut(), &FeedsConfig::default(), now).unwrap();
+    let run = SchedulerRunsRepo::claim(
+        store.connection(),
+        Job::Feeds.as_str(),
+        "tui pid 4242 (feeds)",
+        4242,
+        now,
+        now,
+    )
+    .unwrap()
+    .unwrap();
+    let clock = FakeClock::new(now);
+    let feeds = FakeFeeds::default();
+    let mut d = scheduler(Role::Daemon, &clock, "daemon", feeds.clone());
+    d.tick(&mut store);
+    assert_eq!(
+        feeds.calls.load(Ordering::SeqCst),
+        0,
+        "the TUI's refresh is still in flight"
+    );
+    clock.advance_secs(20);
+    SchedulerRunsRepo::finish(
+        store.connection(),
+        run,
+        muster_store::RunOutcome::Ok,
+        None,
+        muster_daemon::Clock::now(&clock),
+    )
+    .unwrap();
+    clock.advance_secs(20);
+    d.tick(&mut store);
+    assert_eq!(
+        feeds.calls.load(Ordering::SeqCst),
+        1,
+        "re-checked soon after the TUI finished, not a full check interval later"
+    );
+}

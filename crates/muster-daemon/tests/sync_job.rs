@@ -255,6 +255,7 @@ fn ipc_sync_delegates_to_the_engine_and_pushes_the_outbox() {
                     url: None,
                     synced_at: None,
                     remote_status: Some("open".into()),
+                    remote_mapped: None,
                     assigned_to_me: true,
                 });
                 TasksRepo::create(b, input)
@@ -447,6 +448,7 @@ fn linked_done(store: &mut Store, account: &str, remote_id: &str, at: Timestamp)
                     url: None,
                     synced_at: None,
                     remote_status: Some("open".into()),
+                    remote_mapped: None,
                     assigned_to_me: true,
                 });
                 TasksRepo::create(b, input)
@@ -514,13 +516,13 @@ fn long_tick_drain_then_sync_pushes_each_op_once_with_a_concurrent_drainer() {
         .unwrap();
     linked_done(&mut store, "alpha", "a1", t0);
     linked_done(&mut store, "beta", "b1", t0);
-    // b1 waits out a transient backoff (an earlier 5xx); the scheduled sync's good pull
-    // releases it.
+    // b1 waits out a network-error backoff; the scheduled sync's good pull releases it (a 5xx
+    // backoff keeps its schedule, ticket 28 P-63).
     store
         .connection()
         .execute(
-            "UPDATE sync_outbox SET retries = 1, attempts = 1, next_retry_at = ?1 \
-             WHERE account_id = 'beta'",
+            "UPDATE sync_outbox SET retries = 1, attempts = 1, next_retry_at = ?1, \
+             last_error = 'network error: connection reset' WHERE account_id = 'beta'",
             [muster_store::repo::ts_to_sql(ts("2027-05-02T00:00:00Z"))],
         )
         .unwrap();

@@ -1361,7 +1361,7 @@ async fn pushed_done_is_recorded_so_a_remote_reopen_wins() {
 
 /// A pushed `start` is recorded, so a remote revert to the pre-push status before the next
 /// pull is applied instead of being mistaken for "unchanged". The pre-push status maps to
-/// `someday` (a remote `todo` never demotes a local `in_progress`, by the merge rules).
+/// `someday` here; a plain To Do revert is covered by `p103_*` below.
 #[tokio::test]
 async fn pushed_start_is_recorded_so_a_remote_revert_wins() {
     let (_server, fake, mut e) = push_env_with(true, false, |cfg| {
@@ -1536,4 +1536,33 @@ async fn worklogs_are_only_queued_for_jira_tasks() {
         .unwrap();
     assert_eq!(n, 0);
     assert_eq!(queued(&e, "github"), 0);
+}
+
+/// Ticket 28 P-103 (decision: remote change wins), the item's trigger: `push_status = true`,
+/// `muster start` on a To Do issue is pushed (In Progress recorded), then the issue is moved
+/// back to To Do remotely: the next pull, and a full one, demote the task to `todo`. The
+/// revert is not pushed back.
+#[tokio::test]
+async fn p103_remote_back_to_to_do_demotes_a_pushed_start() {
+    let (_server, fake, mut e) = push_env(true, false).await;
+    let task = linked(&e.store, "cloud-acme/1");
+    assert_eq!(task.status, TaskStatus::Todo);
+    set_status(&mut e, task.id, TaskStatus::InProgress, 10);
+    let report = sync(&mut e, 20).await;
+    assert_eq!(report.accounts[0].pushed, 1, "{}", report.summary());
+    assert_eq!(
+        remote_status(&e.store, "cloud-acme/1").as_deref(),
+        Some("In Progress")
+    );
+    remote_move(&fake, "To Do", "new", "2027-01-15T09:00:00.000+0000");
+    assert!(!sync(&mut e, 30).await.has_errors());
+    assert_eq!(linked(&e.store, "cloud-acme/1").status, TaskStatus::Todo);
+    assert!(!sync_full(&mut e, 40).await.has_errors());
+    assert_eq!(linked(&e.store, "cloud-acme/1").status, TaskStatus::Todo);
+    let posts = fake
+        .requests("/issue/1/transitions")
+        .into_iter()
+        .filter(|r| r.method == "POST")
+        .count();
+    assert_eq!(posts, 1, "the remote revert is not pushed back");
 }

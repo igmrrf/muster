@@ -11,7 +11,10 @@ accounts of a provider this build does not include are listed as `unavailable` a
 
 ## Accounts
 
-Every provider supports several accounts in `config.toml`:
+Every provider supports several accounts in `config.toml`. Account settings are mirrored into
+SQLite before every CLI write command and when a TUI starts, so a `push_status` /
+`push_worklogs` change applies to the next local status change, not only after the next sync
+(a TUI already open picks it up at its next sync or restart):
 
 ```toml
 [sync]
@@ -64,6 +67,16 @@ Secret store: keychain - macOS Keychain available (service "muster")
   linear/home  credential missing (key `linear_home_token`)  auth missing
 ```
 
+Tokens are read again at the start of every sync run (scheduled, `R`, `muster sync`) and by
+an outbox drain that is about to push, so a credential stored, rotated or removed while the
+daemon or a TUI runs is used by its next sync or push without a restart. After
+`muster auth <provider>` re-authorises an expired account or stores a missing credential (it
+stores the token, then marks the account `auth ok`), its held ops go out with the new token on
+the next drain tick (within about a second). The drain never reads the secret store for an
+idle account. While an account is held as `auth expired` or `auth missing` with queued ops,
+the drain reads its token at most once a minute, so a token changed in the Keychain by other
+means is picked up within 60 s and a Keychain prompt is never repeated every tick.
+
 Provider sign-in commands arrive with each integration: `muster auth github [account]` is
 described in [integrations.md](integrations.md#github).
 Jira (`muster auth atlassian`) also keeps the BYO OAuth app of `oauth_3lo` accounts under
@@ -84,9 +97,15 @@ For each enabled account the engine:
      category, schedule, time block, defer, estimate, energy, dependencies, waiting-on, local
      tags) are never touched; **shared** fields (status, priority, due date, labels → tags,
      additive) take the remote value unless a local status push is still pending;
-   - a remote status that did not change never clobbers local GTD moves, a remote "open" never
-     demotes local `next` / `in_progress` / `waiting` / `someday`, and triaged items never go
-     back to Inbox;
+   - a remote status that did not change never clobbers local GTD moves, and triaged items
+     never go back to Inbox;
+   - a remote "open" (todo) state never demotes local-only moves (`next`, `someday`), and does
+     not demote `in_progress` / `waiting` either, unless the remote itself moved back: when the
+     state recorded at the last sync mapped to `in_progress` / `waiting` (In Progress, In Review)
+     and the remote is now To Do, the **remote change wins** and the task returns to `todo`.
+     A move within the todo family (Backlog → To Do) keeps a local start. The recorded state is
+     the last pulled one, or the one a status push left (so `muster start` pushed to Jira or
+     Linear, then moved back to To Do remotely, demotes the task on the next pull);
    - a remote status change that a pending local status push holds back is **deferred**, not
      dropped: the task keeps its last-synced remote status and the account keeps its previous
      cursor, so the next pull delivers the change again and, once the push has been sent, the
@@ -106,9 +125,17 @@ Writes made by sync never queue pushes of their own.
 
 Local changes that must reach a provider go through the SQLite `sync_outbox` table, a FIFO queue
 per account. Today that is a status change on a linked task whose account has
-`push_status = true` (queued in the same undoable batch as the change, so `u` also removes the
-queued push), and the planner's Google Calendar time blocks. A stopped timer on a Jira task whose account has `push_worklogs = true` queues a
-worklog the same way (undo removes it too).
+`push_status = true`, and the planner's Google Calendar time blocks. A stopped timer on a Jira
+task whose account has `push_worklogs = true` queues a worklog the same way.
+
+A status push is queued in the same undoable batch as the change, so `u` also removes it while
+it is still queued (worklogs and time blocks too). Once the change went out (sent, folded into
+another push by coalescing, or dropped with its coalesced run as a net no-op), `u` instead
+queues a status push from what the remote now has to the status the undo restores, so the
+remote follows the undo (nothing is queued when they already match). Redo queues the change
+again. "What the remote now has" is the target of the newest status push sent or still queued
+for that task, so repeated undos and redos each start where the previous push left the remote
+(GitHub, for example, reopens an issue only for a push whose `from` is closed).
 
 - **Coalescing.** Before sending, consecutive pending status changes for the same task merge into
   one push carrying the first `from` and the last `to`. A comment, worklog or other op for that
@@ -121,16 +148,21 @@ worklog the same way (undo removes it too).
 - **One sender per account.** A drain holds a short per-account lease in SQLite and claims each
   op atomically before sending it, so two drainers on the same database (two `muster sync` runs,
   or one next to the TUI or daemon scheduler) never send an op twice or out of order; the second
-  one skips that account. A crashed drainer's lease and its in-flight op are recovered after
-  5 minutes.
+  one skips that account and reports it as `busy` (`outbox draining elsewhere (pid…) until …`;
+  `muster sync` still exits `0`, since the other process sends the ops). `muster sync --status`
+  shows a live lease as `busy: outbox draining elsewhere`. A lease whose owner process no longer
+  runs (a `muster sync` stopped with Ctrl-C or `kill -9`, a crashed daemon) is taken over at
+  once and its in-flight op goes back to the queue; otherwise a lease and its in-flight op are
+  recovered after 5 minutes.
 - **Acknowledged state.** When a push succeeds and the provider reports the remote status it
   left (a GitHub issue closed as completed, closed as not planned, or reopened), that status is
   recorded as the task's remote status. A later remote change away from it, such as someone
   reopening an issue you closed in Muster, is then seen as a change and reopens the task.
 - **Reconnect.** When a pull for the account succeeds again (a scheduled pull, `R` or
-  `muster sync`), ops waiting out a `5xx` / network backoff become due at once and go out in the
-  same run, instead of after their timer. Their retry count is kept. Ops held by a `429`
-  rate-limit window or an auth-expired account keep waiting.
+  `muster sync`), ops waiting out a **network error** backoff become due at once and go out in
+  the same run, instead of after their timer. Their retry count is kept. Ops backing off from a
+  `5xx` keep their schedule (a working read API says nothing about the write API), and ops held
+  by a `429` rate-limit window or an auth-expired account keep waiting.
 
 ### Retry rules
 
@@ -141,7 +173,7 @@ worklog the same way (undo removes it too).
 | `5xx`, `408`, network errors | Retry with jittered backoff `5s → 30s → 2m → 10m → 30m` (±20%). After 5 automatic retries the op is `failed`. |
 | `401`, `403` | `failed` at once; the account is marked **auth expired** and its other ops wait until you re-authenticate or press Retry. |
 | `400`, `404`, `422` (other `4xx`) | `failed` at once (invalid transition, deleted item, bad payload). |
-| `409`, `412` | The op pauses as a **conflict** until you pick Keep Local or Keep Remote. |
+| `409`, `412` | The op pauses as a **conflict** until you pick Keep Local or Keep Remote. It counts as one sync error (listed as the conflict, not again as a failed op) and `muster sync` exits `3`. |
 
 Failed ops stay until you retry or discard them. Completed ops are pruned after 7 days.
 

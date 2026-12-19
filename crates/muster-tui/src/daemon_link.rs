@@ -11,7 +11,7 @@
 //! - yields the lease as soon as a daemon is reachable and reclaims it when the daemon goes away;
 //! - forwards `notify_changed` after local writes and manual `R` / `r` refreshes to the daemon;
 //! - runs `R` / Settings → Sync retries as an immediate integration sync: over IPC when a daemon
-//!   runs, else on the in-process scheduler while this TUI holds the lease (ticket 16).
+//!   runs, else in-process (also in a TUI that does not hold the lease; ticket 16, 28 P-59).
 //!
 //! Without a daemon, other TUIs keep polling `PRAGMA data_version` every ~2 s (the model's
 //! existing tick), so multiple TUIs stay in sync either way.
@@ -258,6 +258,17 @@ fn run_link(
     tx: &Sender<LinkEvent>,
 ) {
     let sock = paths.socket_file();
+    // Push flags edited in config.toml since the last sync apply to this session's status
+    // changes at once (ticket 28 P-86).
+    if let Ok(store) = Store::open(paths.db_file())
+        && let Err(e) = muster_sync::engine::mirror_account_settings(
+            &config.config,
+            &store,
+            jiff::Timestamp::now(),
+        )
+    {
+        tracing::warn!(error = %e, "could not refresh sync account settings");
+    }
     let holder = format!("tui pid {}", std::process::id());
     let mut lease = SchedulerLease::new(paths.scheduler_lock_file(), holder.clone());
     let mut sub: Option<Client> = None;
@@ -287,7 +298,11 @@ fn run_link(
                 Ok(Msg::Cmd(LinkCmd::Sync { full })) => {
                     if sub.is_some() {
                         sync_via_daemon(sock.clone(), full, tx.clone());
-                    } else if lease.is_held() {
+                    } else {
+                        // No daemon: sync here, like `muster sync`, whether or not this TUI
+                        // holds the scheduler lease. A non-holder used to report success
+                        // without syncing anywhere (ticket 28 P-59); the per-account drain
+                        // lease keeps a concurrent holder from sending an op twice.
                         if in_process.is_none() {
                             in_process = open_in_process(paths, config, &holder);
                         }
@@ -301,10 +316,6 @@ fn run_link(
                         };
                         let _ = tx.send(LinkEvent::SyncDone(res));
                         let _ = tx.send(LinkEvent::DbChanged);
-                    } else {
-                        let _ = tx.send(LinkEvent::SyncDone(Ok(
-                            "another Muster window runs background sync".to_owned(),
-                        )));
                     }
                 }
                 Err(mpsc::TryRecvError::Empty) => break,
@@ -657,5 +668,73 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(free, "lease released on shutdown");
+    }
+
+    fn wait_for_event(link: &DaemonLink, mut f: impl FnMut(&LinkEvent) -> bool) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline {
+            if link.drain().iter().any(&mut f) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+
+    /// Ticket 28 P-59: `R` in a TUI that does not hold the lease (another TUI does, no daemon)
+    /// runs the sync itself, like `muster sync`, instead of reporting a sync that never ran.
+    #[test]
+    fn p59_sync_in_a_non_holder_tui_runs_instead_of_reporting_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = MusterPaths::from_roots(
+            dir.path().join("c"),
+            dir.path().join("d"),
+            dir.path().join("s"),
+        );
+        std::fs::create_dir_all(&paths.data_dir).unwrap();
+        let mut cfg = MusterConfig::default();
+        cfg.feeds.aggregators.clear();
+        cfg.feeds.oss_news.clear();
+        cfg.feeds.github_trending.enabled = false;
+        cfg.config.notifications.enabled = false;
+        let holder = DaemonLink::spawn(paths.clone(), cfg.clone());
+        assert!(wait_for_event(&holder, |e| matches!(
+            e,
+            LinkEvent::Status {
+                lease_held: true,
+                ..
+            }
+        )));
+        let other = DaemonLink::spawn(paths.clone(), cfg);
+        assert!(wait_for_event(&other, |e| matches!(
+            e,
+            LinkEvent::Status {
+                lease_held: false,
+                connected: false
+            }
+        )));
+        other.send(LinkCmd::Sync { full: false });
+        let mut done = None;
+        assert!(wait_for_event(&other, |e| {
+            if let LinkEvent::SyncDone(r) = e {
+                done = Some(r.clone());
+                true
+            } else {
+                false
+            }
+        }));
+        let done = done.unwrap();
+        assert_ne!(
+            done,
+            Ok("another Muster window runs background sync".to_owned()),
+            "the sync must run somewhere"
+        );
+        assert!(
+            done.as_ref()
+                .is_ok_and(|m| m.contains("no integrations configured")),
+            "{done:?}"
+        );
+        other.shutdown();
+        holder.shutdown();
     }
 }

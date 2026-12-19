@@ -192,13 +192,176 @@ pub(crate) fn insert_outbox_raw(conn: &Connection, row: &OutboxRow) -> Result<()
 }
 
 /// Re-insert an outbox row from its audit snapshot (redo).
+///
+/// When the row is still there (it was already sent, so undo kept it and queued a reverse
+/// push), the change is queued again as a new row (ticket 28 P-56).
 pub(crate) fn reinsert_outbox(conn: &Connection, snapshot_json: &str) -> Result<(), StoreError> {
-    let row: OutboxRow = serde_json::from_str(snapshot_json)?;
+    let mut row: OutboxRow = serde_json::from_str(snapshot_json)?;
+    let exists: bool = conn.query_row(
+        "SELECT COUNT(*) > 0 FROM sync_outbox WHERE id = ?1;",
+        params![row.id],
+        |r| r.get(0),
+    )?;
+    if exists {
+        row.id = Ulid::generate().to_string();
+        row.created_at = fresh_stamp(conn)?;
+    }
+    if row.operation == crate::repo::sync::OP_STATUS
+        && let Some(remote) = last_outgoing_status(conn, &row)?
+    {
+        // Push from what the remote has (or will have once its queue drains) after earlier
+        // undos and redos, not the `from` recorded when the change was first made (P-56, R2-2).
+        let mut payload: serde_json::Value = serde_json::from_str(&row.payload_json)?;
+        if remote == payload["to"] {
+            return Ok(()); // The remote already has the redone status.
+        }
+        payload["from"] = remote;
+        row.payload_json = payload.to_string();
+    }
     insert_outbox_raw(conn, &row)
 }
 
-/// Delete an outbox row (undo of an enqueue).
+/// The status the remote has, or will have once the queue drains, for the task of status row
+/// `row`: the `to` of the newest status row for the same task and account that was sent, is
+/// being sent or is still queued. `None` when no status row for it ever went out or is queued.
+///
+/// Compensating pushes (undo) and redone pushes use it as their `from`, so a second undo or a
+/// redo never claims a status the remote no longer has. That matters to providers that act on
+/// the `from` (GitHub reopens an issue only when `from` is closed; ticket 28 P-56, review R2-2).
+fn last_outgoing_status(
+    conn: &Connection,
+    row: &OutboxRow,
+) -> Result<Option<serde_json::Value>, StoreError> {
+    let payload: Option<String> = conn
+        .query_row(
+            "SELECT payload_json FROM sync_outbox
+             WHERE provider = ?1 AND account_id IS ?2 AND entity_type = ?3 AND entity_id = ?4
+               AND operation = ?5
+               AND (status IN ('pending', 'in_flight')
+                    OR (status = 'completed' AND last_error IS NULL))
+             ORDER BY created_at DESC, rowid DESC
+             LIMIT 1;",
+            params![
+                row.provider,
+                row.account_id,
+                row.entity_type,
+                row.entity_id,
+                crate::repo::sync::OP_STATUS
+            ],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(payload
+        .map(|p| serde_json::from_str::<serde_json::Value>(&p))
+        .transpose()?
+        .map(|p| p["to"].clone()))
+}
+
+/// A creation stamp at the wall clock, never before the newest outbox row (FIFO order).
+fn fresh_stamp(conn: &Connection) -> Result<String, StoreError> {
+    let newest: Option<String> =
+        conn.query_row("SELECT MAX(created_at) FROM sync_outbox;", [], |r| r.get(0))?;
+    let now = jiff::Timestamp::now();
+    let newest = newest
+        .and_then(|s| s.parse::<jiff::Timestamp>().ok())
+        .unwrap_or(now);
+    Ok(ts_to_sql(now.max(newest)))
+}
+
+/// Undo of an enqueue: delete the outbox row while it is still queued.
+///
+/// A status change that already reached the remote, or the push that carries it, cannot be
+/// taken back by deleting its row. That covers a row that was sent (`completed` without a note,
+/// or `in_flight`), a row folded into another push by coalescing (`coalesced into <keep>`), and a
+/// row of a coalesced run that was dropped as a net no-op. Undo then keeps the row and, when the
+/// remote's status differs from the one the undo restores, queues a status push from the
+/// former to the latter, so the remote follows the undo instead of silently diverging (ticket 28
+/// P-56). Other operations, and status rows never sent (pending, failed, or skipped by
+/// configuration), are deleted as before.
 pub(crate) fn delete_outbox_raw(conn: &Connection, id: &str) -> Result<(), StoreError> {
+    use crate::repo::sync::OP_STATUS;
+    let status_row = conn
+        .query_row(
+            "SELECT provider, entity_type, entity_id, account_id, payload_json, status, last_error
+             FROM sync_outbox WHERE id = ?1 AND operation = ?2;",
+            params![id, OP_STATUS],
+            |r| {
+                Ok((
+                    OutboxRow {
+                        id: String::new(),
+                        provider: r.get(0)?,
+                        account_id: r.get(3)?,
+                        entity_type: r.get(1)?,
+                        entity_id: r.get(2)?,
+                        operation: OP_STATUS.to_owned(),
+                        payload_json: r.get(4)?,
+                        created_at: String::new(),
+                    },
+                    r.get::<_, String>(5)?,
+                    r.get::<_, Option<String>>(6)?,
+                ))
+            },
+        )
+        .optional()?;
+    if let Some((mut row, status, last_error)) = status_row {
+        let payload: serde_json::Value = serde_json::from_str(&row.payload_json)?;
+        if let Some(after) = remote_status_after(conn, &payload, &status, last_error.as_deref())? {
+            // What the remote has now: the newest status row sent or queued for this task
+            // (earlier undos and redos included, R2-2), else what this row left it at.
+            let remote = last_outgoing_status(conn, &row)?.unwrap_or(after);
+            // The row's own `from` is the status the undo restores (a coalesced keep row keeps
+            // its first op's `from`, which is its own).
+            let restored = payload["from"].clone();
+            if remote != restored {
+                row.payload_json = serde_json::json!({
+                    "remote_id": payload["remote_id"],
+                    "from": remote,
+                    "to": restored,
+                })
+                .to_string();
+                row.id = Ulid::generate().to_string();
+                row.created_at = fresh_stamp(conn)?;
+                insert_outbox_raw(conn, &row)?;
+            }
+            return Ok(());
+        }
+    }
     conn.execute("DELETE FROM sync_outbox WHERE id = ?1;", params![id])?;
     Ok(())
+}
+
+/// The remote status once status row `payload` (`status`, `last_error`) has gone out: what was
+/// pushed, or what its queue pushes when it drains. `None` when the row never got that far
+/// (pending, failed, skipped by configuration), so deleting it undoes it fully.
+fn remote_status_after(
+    conn: &Connection,
+    payload: &serde_json::Value,
+    status: &str,
+    last_error: Option<&str>,
+) -> Result<Option<serde_json::Value>, StoreError> {
+    use crate::repo::sync::{COALESCED_INTO_PREFIX, SKIP_NET_NOOP};
+    Ok(match (status, last_error) {
+        ("in_flight", _) | ("completed", None) => Some(payload["to"].clone()),
+        // A net no-op run left the remote where the run started, which is where its last op
+        // (the one an undo takes back first) ended.
+        ("completed", Some(SKIP_NET_NOOP)) => Some(payload["to"].clone()),
+        ("completed", Some(e)) => match e.strip_prefix(COALESCED_INTO_PREFIX) {
+            // The change rides on `keep`: the remote gets `keep`'s target. A compensating push
+            // queued while `keep` is still pending coalesces with it into the net change.
+            Some(keep) => conn
+                .query_row(
+                    "SELECT payload_json FROM sync_outbox
+                     WHERE id = ?1 AND (status IN ('pending', 'in_flight')
+                         OR (status = 'completed' AND last_error IS NULL));",
+                    params![keep],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()?
+                .map(|p| serde_json::from_str::<serde_json::Value>(&p))
+                .transpose()?
+                .map(|p| p["to"].clone()),
+            None => None,
+        },
+        _ => None,
+    })
 }

@@ -127,6 +127,7 @@ fn ext_ref(provider: &str) -> ExternalRef {
         url: None,
         synced_at: None,
         remote_status: None,
+        remote_mapped: None,
         assigned_to_me: true,
     }
 }

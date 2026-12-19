@@ -264,7 +264,21 @@ impl FileStore {
         let tmp = self
             .path
             .with_extension(format!("tmp{}", std::process::id()));
-        std::fs::write(&tmp, text).map_err(|e| SecretError::Unavailable(e.to_string()))?;
+        // Owner-only (0600) from creation, whatever the umask (ticket 28 P-61).
+        let write = || -> std::io::Result<()> {
+            use std::io::Write as _;
+            use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&tmp)?;
+            f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+            f.write_all(text.as_bytes())?;
+            f.sync_all()
+        };
+        write().map_err(|e| SecretError::Unavailable(e.to_string()))?;
         std::fs::rename(&tmp, &self.path).map_err(|e| SecretError::Unavailable(e.to_string()))
     }
 }
@@ -367,5 +381,23 @@ mod tests {
         assert!(!s.health().detail.contains("v1"));
         s.delete("k").unwrap();
         assert!(s.get("k").unwrap().is_none());
+    }
+
+    /// Ticket 28 P-61: the dev file store is owner-only (0600) whatever the umask, also when it
+    /// replaces a file that was created world-readable.
+    #[test]
+    fn p61_file_store_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("secrets.json");
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let s = FileStore::new(&path);
+        s.set("k", &SecretString::new("v1")).unwrap();
+        assert_eq!(mode(&path), 0o600);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        s.set("k", &SecretString::new("v2")).unwrap();
+        assert_eq!(mode(&path), 0o600);
+        s.delete("k").unwrap();
+        assert_eq!(mode(&path), 0o600);
     }
 }

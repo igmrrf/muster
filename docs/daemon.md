@@ -27,6 +27,11 @@ Four jobs run in exactly one process at a time: the holder of the scheduler leas
 | 3. Feed refresh | each source at 2 × its TUI interval, at least `[refresh] daemon_floor_minutes` (30) | the TUI feed worker: first visit to Home / Feeds, then due sources every 5 min while those screens are open, each at its `feeds.toml` interval (15 min aggregators, 60 min RSS) |
 | 4. Housekeeping | midnight rollover, hourly urgency recompute, daily prune | same |
 
+The focus-end notification is the exception to "one process": the TUI that runs the focus
+session checks for it as soon as its countdown ends, even when it does not hold the lease (a
+second TUI, or any TUI while the daemon runs). The `notification_log` claim keeps it to one
+delivery, whichever process gets there first.
+
 Job 1 runs the sync engine (see [`docs/sync.md`](sync.md)) for every account configured under
 `[integrations.<provider>.accounts.<id>]`. With none configured it reports
 `no integrations configured` in `muster daemon status` and `muster sync`. `muster sync` and a
@@ -68,6 +73,10 @@ contains its holder, for example `daemon pid 4242` or `tui pid 5150`.
     TUI sees the socket and yields the lease on its next tick (within about a second). The daemon
     then takes the lease. No job runs in both processes.
   - When the daemon stops, an open TUI takes the lease back within about 2 seconds.
+  - A scheduled feed refresh the TUI started before handing the lease over is recorded as a
+    `running` `feeds` row in `scheduler_runs`; the daemon's feed job waits for it to finish
+    (checking again every 15 s, ignoring rows older than 10 minutes), so no source is fetched
+    twice at the handoff.
 
 `muster daemon status` shows the current holder (`held by daemon pid 4242`, or with no daemon,
 `held by tui pid 5150`).
@@ -183,6 +192,20 @@ after any non-zero exit, so these cases log to `daemon.err.log` and exit `0` ins
 | Permanent startup error: invalid config, socket path too long, no home directory | exit `1` | logs the error, exit `0` (fix it, then run `muster daemon install` again) |
 | Other startup error, e.g. the database cannot be opened | exit `1` | exit `1`: launchd retries after 30 s |
 | Clean stop (`muster daemon stop`, `SIGTERM`, `SIGINT`) | exit `0` | exit `0` |
+
+**Trade-off of the "already running" exit `0`.** If you start a daemon by hand
+(`muster daemon start`) and the LaunchAgent then loads (at login or `muster daemon install`), the
+agent exits `0` because the manual daemon holds `daemon.lock`. With `SuccessfulExit = false`,
+launchd does not restart an agent that exited `0`, so when you later stop the manual daemon
+(`muster daemon stop`) no daemon is left running until the next login. Start the agent again
+with:
+
+```sh
+launchctl kickstart gui/$(id -u)/dev.muster.daemon
+```
+
+(or run `muster daemon install` again). TUIs keep working meanwhile: one of them takes the
+scheduler lease.
 
 `--no-load` writes the files without calling `launchctl`. For testing, you can redirect both side
 effects:

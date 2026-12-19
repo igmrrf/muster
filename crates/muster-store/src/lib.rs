@@ -68,8 +68,8 @@ pub use repo::series::{
 };
 pub use repo::sync::{
     AccountSettings, AuthState, HEALTH_OPS_LIMIT, NewConflict, NewOutboxOp, OP_COMMENT, OP_STATUS,
-    OP_WORKLOG, OutboxOp, OutboxStatus, Resolution, SyncAccount, SyncConflict, SyncHealth,
-    SyncRepo,
+    OP_WORKLOG, OutboxOp, OutboxStatus, Resolution, SKIP_NET_NOOP, SyncAccount, SyncConflict,
+    SyncHealth, SyncRepo,
 };
 pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
@@ -93,11 +93,46 @@ pub struct Store {
 impl Store {
     /// Open (or create) a SQLite database at `path`, configure WAL pragmas, run all pending
     /// schema migrations, and idempotently seed the default `Personal` workspace and 8 categories.
+    ///
+    /// The migration check and the seed each take the write lock (`BEGIN IMMEDIATE`), so they
+    /// run only when a plain read shows there is work to do: opening an up-to-date, seeded
+    /// database never queues behind another process's write (ticket 28 P-48).
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
         let mut store = Self::open_unmigrated(path)?;
-        store.migrate()?;
-        store.seed_defaults(Timestamp::now())?;
+        if !store.is_ready()? {
+            store.migrate()?;
+            store.seed_defaults(Timestamp::now())?;
+        }
         Ok(store)
+    }
+
+    /// Read-only check: schema at [`LATEST_VERSION`] and every default seeded. Any doubt (a
+    /// table missing on a fresh file) answers `false`, which takes the locked path.
+    fn is_ready(&self) -> Result<bool, StoreError> {
+        if !migrations::is_current(&self.conn)? {
+            return Ok(false);
+        }
+        let names: Vec<&str> = muster_core::SEEDED_CATEGORIES
+            .iter()
+            .map(|c| c.name)
+            .collect();
+        let placeholders = vec!["?"; names.len()].join(", ");
+        let sql = format!(
+            "SELECT (SELECT COUNT(*) FROM workspaces WHERE slug = ?1 COLLATE NOCASE),
+                    (SELECT COUNT(DISTINCT name) FROM categories WHERE name IN ({placeholders}));"
+        );
+        let mut params: Vec<&dyn rusqlite::ToSql> = vec![&seed::DEFAULT_WORKSPACE_SLUG];
+        params.extend(names.iter().map(|n| n as &dyn rusqlite::ToSql));
+        let ready = self.conn.query_row(&sql, params.as_slice(), |r| {
+            Ok(r.get::<_, i64>(0)? > 0
+                && usize::try_from(r.get::<_, i64>(1)?).unwrap_or(0) == names.len())
+        });
+        match ready {
+            Ok(ready) => Ok(ready),
+            // A database without the tables yet: let the locked path create them.
+            Err(rusqlite::Error::SqliteFailure(_, _)) => Ok(false),
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// Open an in-memory SQLite database, run all pending migrations, and seed defaults.
