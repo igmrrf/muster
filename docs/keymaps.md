@@ -252,7 +252,7 @@ Widgets, options, and the 80×24 behaviour per preset: see [`docs/home-widgets.m
 
 | Key | Action |
 |-----|--------|
-| `h` / `l` or `[` / `]` | Switch tab: Appearance, Workspaces, Home layout, Sync |
+| `h` / `l` or `[` / `]` | Switch tab: Appearance, Workspaces, Home layout, Sync, AI |
 | `j` / `k` | Move the selection |
 | `enter` / `space` | Appearance: cycle preset / theme / icons / animations (live, saved to `config.toml`) or scramble |
 | `a` / `r` / `#` | Workspaces: add / rename / delete (`y` confirms) |
@@ -265,11 +265,30 @@ Widgets, options, and the 80×24 behaviour per preset: see [`docs/home-widgets.m
 | `d` | Sync: discard the selected op (never sent) |
 | `enter` / `esc` | Sync: inspect the selected row (payload, attempts, next retry, last error) / close |
 | `1` / `2` | Sync: resolve the selected conflict with Keep Local (re-push, overriding the remote) / Keep Remote (drop the local change) |
+| `t` | AI: send a test request through the consent / preview / budget path (streams a one-line reply) |
+| `+` / `-` | AI: raise / lower `ai.monthly_token_budget` by 1M weighted tokens (saved to `config.toml`) |
+| `p` | AI: toggle `ai.always_preview` (saved to `config.toml`) |
+| `r` | AI: re-read credentials, routing and this month's usage |
 
 The status bar stays silent while sync is healthy and shows one compact pill otherwise:
 `↻ Syncing`, `⚠ N sync errors`, `⏸ Rate-limited (4m)` or `🔑 <provider> auth expired` (ASCII
 icons: `~`, `!`, `||`, `*`). Exactly one toast fires per healthy → error transition. See
 [`docs/sync.md`](sync.md).
+
+### AI dialog (modal, fixed keys)
+
+Opened by an AI action (in this release: `t` in Settings → AI). Its title is the scope pill,
+`AI · <Provider> · <Scope> · N workspaces excluded`. See [`docs/ai.md`](ai.md).
+
+| Key | Action |
+|-----|--------|
+| `y` / `enter` | Consent: allow and send (asked on first use, for a new external provider, or when a workspace newly allows AI) |
+| `ctrl-p` | Before sending (consent or budget prompt): show the exact redacted request |
+| `j` / `k`, `space` / `PageDown`, `PageUp`, `g` | Preview: scroll |
+| `enter` | Preview: back to the prompt, or send (with `ai.always_preview = true`) |
+| `o` | Budget reached (100 %): Allow once |
+| `s` | Budget reached: open Settings → AI to raise the budget (nothing is sent) |
+| `esc` | Cancel before sending; cancel a streaming reply at once; close when done |
 
 ### Feeds (`[feeds]`)
 

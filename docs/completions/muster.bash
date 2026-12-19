@@ -314,7 +314,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__auth)
-            opts="-h --client-json --no-color --json --help"
+            opts="-h --client-json --no-verify --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

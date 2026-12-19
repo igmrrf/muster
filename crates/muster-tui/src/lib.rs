@@ -6,6 +6,8 @@
 //! `$EDITOR` round-trip, shell shortcuts, unlimited AuditLog undo/redo, and off-thread SQLite
 //! worker (SPEC §4, §6.1, §6.2, §12, §13.2).
 
+pub mod ai_ui;
+pub mod ai_worker;
 pub mod calendar_state;
 pub mod calendar_ui;
 pub mod daemon_link;

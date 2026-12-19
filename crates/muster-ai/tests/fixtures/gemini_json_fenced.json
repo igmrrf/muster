@@ -1,0 +1,1 @@
+{"candidates":[{"content":{"parts":[{"text":"```json\n{\"title\":\"Ship release\",\"priority\":3}\n```"}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":12}}

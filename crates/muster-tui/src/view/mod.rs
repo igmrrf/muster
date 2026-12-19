@@ -1,6 +1,7 @@
 //! Responsive Ratatui view layer supporting `rail`, `bento`, and `cockpit` presets,
 //! all screens (`1`–`7` + `,`), and global overlays (SPEC §4.1–§4.3, §12.1).
 
+pub mod ai_panel;
 pub mod bento;
 pub mod board;
 pub mod calendar;
@@ -94,6 +95,8 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
 
     // Active global overlay (Modal layer)
     overlays::render_overlay(frame, model, area);
+    // AI dialog (consent / preview / streaming; ticket 22) sits above every overlay.
+    ai_panel::render_ai_dialog(frame, model, area);
 
     // Floating toast pill (when not obscured by full modal)
     let toast_visible = matches!(

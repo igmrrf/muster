@@ -1,11 +1,12 @@
 ---
 source: crates/muster-tui/tests/t16_sync_snapshots.rs
+assertion_line: 254
 expression: out
 ---
  Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout   Sync    h/l or [ ] switch tab                           
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
  3 Inbox (2)          │                                                                                                 
  4 Tasks              │ Accounts (2)                                                                                    
  5 Calendar           │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m                                     

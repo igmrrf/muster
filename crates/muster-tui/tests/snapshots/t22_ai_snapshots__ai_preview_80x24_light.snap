@@ -1,0 +1,29 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 237
+expression: out
+---
+ M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────╮──
+ 1│⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)               │  
+ 2│Exact request (redacted; keys shown as [REDACTED]):                       │  
+ 3│POST https://api.anthropic.com/v1/messages                                │  
+ 4│content-type: application/json                                            │  
+ 5│anthropic-version: 2023-06-01                                             │  
+ 6│x-api-key: [REDACTED]                                                     │  
+ 7│                                                                          │  
+ ,│{                                                                         │  
+  │  "max_tokens": 200,                                                      │  
+  │  "messages": [                                                           │  
+  │    {                                                                     │  
+  │      "content": "Context (JSON, redacted by                              │  
+  │Muster):\n{\"workspaces\":[\"Personal\"],\"tasks\":[{\"id\":\"#1\",\"title│  
+  │\":\"Renew                                                                │  
+  │passport\",\"workspace\":\"Personal\",\"status\":\"inbox\",\"priority\":0}│  
+  │,{\"id\":\"#2\",\"title\":\"Plan weekend                                  │  
+  │hike\",\"workspace\":\"Personal\",\"status\":\"inbox\",\"priority\":0,\"no│  
+  │tes\":\"Map at [path]\"}],\"events\":[],\"busy\":[]}\n\nRequest:          │  
+  │Connection test: confirm you can read the context by stating how many     │  
+  │j/k scroll  enter back  esc back / cancel                                 │  
+  ╰──────────────────────────────────────────────────────────────────────────╯──
+     │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit

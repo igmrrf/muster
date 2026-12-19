@@ -1,0 +1,1 @@
+{"id":"chatcmpl-fixture2","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"```\n{\"title\":\"Ship release\",\"priority\":3}\n```","refusal":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":40,"completion_tokens":12}}

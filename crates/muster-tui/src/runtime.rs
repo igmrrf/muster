@@ -52,6 +52,11 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     ));
     feeds.send(FeedRequest::LoadCache);
 
+    // AI requests (ticket 22): real process env and the configured secret store.
+    let ai_worker = crate::ai_worker::AiWorker::spawn();
+    model.ai.env = std::sync::Arc::new(muster_ai::ProcessEnv);
+    model.ai.secrets = muster_sync::default_store();
+
     let db = DbWorker::spawn_path(paths.db_file())?;
     db.send(DbRequest::LoadSnapshot);
     // Daemon socket subscription + scheduler lease participation (ticket 15).
@@ -84,6 +89,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
         widgets: &widgets,
         feeds: &feeds,
         link: &link,
+        ai: &ai_worker,
     };
     let loop_result = run_event_loop(
         &mut terminal,
@@ -141,6 +147,11 @@ fn run_event_loop(
                 link.send(LinkCmd::NotifyChanged);
             }
             let cmds = model.update(Message::Feed(resp), now);
+            handle_effects(terminal, model, motion, fx, cmds)?;
+        }
+        // AI request progress (ticket 22).
+        for ev in fx.ai.drain() {
+            let cmds = model.update(Message::Ai(ev), now);
             handle_effects(terminal, model, motion, fx, cmds)?;
         }
         // Settings can toggle `ui.animations` live.
@@ -227,6 +238,7 @@ struct Fx<'a> {
     widgets: &'a WidgetWorker,
     feeds: &'a FeedWorker,
     link: &'a DaemonLink,
+    ai: &'a crate::ai_worker::AiWorker,
 }
 
 fn handle_effects(
@@ -246,6 +258,7 @@ fn handle_effects(
                 motion.trigger_news_fade(model.preset, model.theme.tokens.bg, &areas);
             }
             EffectCmd::Daemon(cmd) => fx.link.send(cmd),
+            EffectCmd::Ai(job) => fx.ai.send(job),
             EffectCmd::TriggerMotion(ev) => {
                 motion.trigger(
                     model.preset,

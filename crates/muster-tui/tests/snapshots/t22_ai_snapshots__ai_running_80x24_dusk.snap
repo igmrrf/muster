@@ -1,0 +1,29 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 248
+expression: out
+---
+ M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────╮──
+ 1│⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)               │  
+ 2│Anthropic · claude-opus-5-5 …                                             │  
+ 3│                                                                          │  
+ 4│The context has 2 tasks, 0 events and 0 busy intervals.                   │  
+ 5│                                                                          │  
+ 6│                                                                          │  
+ 7│                                                                          │  
+ ,│                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │                                                                          │  
+  │esc cancel                                                                │  
+  ╰──────────────────────────────────────────────────────────────────────────╯──
+     │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit

@@ -1,0 +1,6 @@
+data: {"candidates":[{"content":{"parts":[{"text":"thinking...","thought":true}],"role":"model"},"index":0}]}
+
+data: {"candidates":[{"content":{"parts":[{"text":"Good "}],"role":"model"},"index":0}]}
+
+data: {"candidates":[{"content":{"parts":[{"text":"morning."}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":500,"cachedContentTokenCount":100,"candidatesTokenCount":9,"thoughtsTokenCount":4}}
+

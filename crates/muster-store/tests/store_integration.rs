@@ -945,3 +945,73 @@ fn repositories_crud_workspaces_projects_categories_tags_time_entries_saved_view
         })
         .unwrap();
 }
+
+#[test]
+fn migration_0013_keeps_ai_usage_rows_and_makes_cost_nullable() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("pre13.db");
+    let mut store = Store::open_unmigrated(&path).unwrap();
+    store.migrate_to(10).unwrap();
+    store
+        .connection()
+        .execute(
+            "INSERT INTO ai_usage (id, provider, model, feature, input_tokens, output_tokens,
+                 cost_usd, created_at)
+             VALUES ('01AAAAAAAAAAAAAAAAAAAAAAAA', 'anthropic', 'claude-opus-5-5', 'brief',
+                 120, 30, 0.25, '2026-12-01T09:00:00.000000000Z');",
+            [],
+        )
+        .unwrap();
+    // Before 0013 the column is NOT NULL.
+    assert!(
+        store
+            .connection()
+            .execute("UPDATE ai_usage SET cost_usd = NULL;", [])
+            .is_err()
+    );
+    store.migrate().unwrap();
+    assert_eq!(store.user_version().unwrap(), LATEST_VERSION);
+    let row: (String, i64, i64, Option<f64>, i64, i64) = store
+        .connection()
+        .query_row(
+            "SELECT model, input_tokens, output_tokens, cost_usd, cache_read_tokens,
+                    counts_toward_budget
+             FROM ai_usage;",
+            [],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        row,
+        ("claude-opus-5-5".to_owned(), 120, 30, Some(0.25), 0, 1)
+    );
+    store
+        .connection()
+        .execute("UPDATE ai_usage SET cost_usd = NULL;", [])
+        .unwrap();
+    assert!(
+        store
+            .connection()
+            .execute("UPDATE ai_usage SET cost_usd = -0.5;", [])
+            .is_err()
+    );
+    let indexes: i64 = store
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index'
+             AND name IN ('idx_ai_usage_created_at', 'idx_ai_usage_provider_created');",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(indexes, 2);
+}

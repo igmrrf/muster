@@ -9,13 +9,23 @@ rust-version.workspace = true
 description = "Multi-provider AI wire adapters, privacy guard, and budget enforcement for Muster"
 
 [dependencies]
+jiff.workspace = true
 muster-core.workspace = true
+muster-store.workspace = true
+muster-sync.workspace = true
 reqwest.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+muster-sync = { workspace = true, features = ["dev-fixtures"] }
+proptest.workspace = true
+tempfile.workspace = true
+wiremock.workspace = true
 
 [lints]
 workspace = true

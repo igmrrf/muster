@@ -1,0 +1,65 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 240
+expression: out
+---
+ Muster  [rail]           │ Settings                                                                                                                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Settings                                                                                                                                                                    
+ 2 Today                  │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                                                                                  
+ 3 Inbox (3)              │                                                                                                                                                                             
+ 4 Tasks                  │Provider auto → loading…                                                                                                                                                     
+ 5 Calendar               │AI on  always preview off  auto order anthropic › openai › gemini › xai › deepseek › openrouter                                                                              
+ 6 Feeds                  │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                                                                                                  
+ 7 Review                 │Budget   ████████████████████████░░░░░░ 4.1M / 5M weighted (82%)                                                                                                             
+ , Settings               │                                                                                                                                                                             
+                          │Provider    Kind           Credential                This month in/out/cache       Est.                                                                                      
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│Routing (feature → provider / model / effort)                                                                                                                                
+ ◉ All                    │                                                                                                                                                                             
+ ● Personal               │                       ╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────────────────────────────╮                                                  
+ ● Acme Corp              │                       │⚠ AI budget 82% used this month (4.1M / 5M weighted tokens)                                       │                                                  
+                          │                       │Exact request (redacted; keys shown as [REDACTED]):                                               │                                                  
+                          │                       │POST https://api.anthropic.com/v1/messages                                                        │                                                  
+                          │                       │content-type: application/json                                                                    │                                                  
+                          │                       │anthropic-version: 2023-06-01                                                                     │                                                  
+                          │                       │x-api-key: [REDACTED]                                                                             │                                                  
+                          │                       │                                                                                                  │                                                  
+                          │                       │{                                                                                                 │                                                  
+                          │                       │  "max_tokens": 200,                                                                              │                                                  
+                          │                       │  "messages": [                                                                                   │                                                  
+                          │                       │    {                                                                                             │                                                  
+                          │                       │      "content": "Context (JSON, redacted by                                                      │                                                  
+                          │                       │Muster):\n{\"workspaces\":[\"Personal\"],\"tasks\":[{\"id\":\"#1\",\"title\":\"Renew              │                                                  
+                          │                       │passport\",\"workspace\":\"Personal\",\"status\":\"inbox\",\"priority\":0},{\"id\":\"#2\",\"title\│                                                  
+                          │                       │":\"Plan weekend                                                                                  │                                                  
+                          │                       │hike\",\"workspace\":\"Personal\",\"status\":\"inbox\",\"priority\":0,\"notes\":\"Map at          │                                                  
+                          │                       │[path]\"}],\"events\":[],\"busy\":[]}\n\nRequest: Connection test: confirm you can read the       │                                                  
+                          │                       │context by stating how many tasks, events and busy intervals it contains.",                       │                                                  
+                          │                       │      "role": "user"                                                                              │                                                  
+                          │                       │    }                                                                                             │                                                  
+                          │                       │  ],                                                                                              │                                                  
+                          │                       │  "model": "claude-opus-5-5",                                                                     │                                                  
+                          │                       │  "output_config": {                                                                              │                                                  
+                          │                       │    "effort": "low"                                                                               │                                                  
+                          │                       │  },                                                                                              │                                                  
+                          │                       │  "stream": true,                                                                                 │                                                  
+                          │                       │  "system": [                                                                                     │                                                  
+                          │                       │    {                                                                                             │                                                  
+                          │                       │      "cache_control": {                                                                          │                                                  
+                          │                       │j/k scroll  enter back  esc back / cancel                                                         │                                                  
+                          │                       ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯                                                  
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │ t test request  + / - budget 1M  p always preview  r refresh                                                                                                                
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │3 open · 3 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit

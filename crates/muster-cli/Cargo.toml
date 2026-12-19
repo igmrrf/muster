@@ -21,6 +21,7 @@ anyhow.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
 jiff.workspace = true
+muster-ai.workspace = true
 muster-core.workspace = true
 muster-daemon.workspace = true
 muster-feeds.workspace = true

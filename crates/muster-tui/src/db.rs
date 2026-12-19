@@ -219,6 +219,8 @@ pub enum DbRequest {
     },
     /// Settings → Sync panel action: retry / retry all / discard / resolve (ticket 16).
     Sync(crate::sync_ui::SyncPanelOp),
+    /// AI usage / consent load and writes (ticket 22).
+    Ai(crate::ai_ui::AiDbOp),
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -261,6 +263,8 @@ pub enum DbResponse {
         seq: u64,
         hits: Vec<SearchHit>,
     },
+    /// AI usage / consent rows after an [`DbRequest::Ai`] op (ticket 22).
+    Ai(crate::ai_ui::AiDbResult),
     /// A Settings → Sync action was persisted (`flush` = ask for an immediate sync).
     SyncPanel {
         snapshot: StoreSnapshot,
@@ -512,6 +516,7 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             crate::time_db::handle_time_request(store, req)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
+        DbRequest::Ai(op) => Some(crate::ai_ui::handle_ai_op(store, op)),
         DbRequest::Sync(op) => Some(
             crate::sync_ui::handle_sync_op(store, op)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),

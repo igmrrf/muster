@@ -1,0 +1,45 @@
+---
+source: crates/muster-tui/tests/t22_ai_snapshots.rs
+assertion_line: 245
+expression: out
+---
+ Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Settings                                                                                        
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                      
+ 3 Inbox (3)          │                                                                                                 
+ 4 Tasks              │Provider auto → loading…                                                                         
+ 5 Calendar           │AI on  always preview off                                                                        
+ 6 Feeds              │⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month                                 
+ 7 Review             │Budget   ████████████████ 5.6M / 5M weighted (112%)                                              
+ , Settings           │Provider   Credential               Month in/out/cache · est.                                    
+                      │Routing                                                                                          
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
+ ● Acme Corp          │                                                                                                 
+          ╭ AI · Anthropic · Personal · 1 workspace excluded ────────────────────────────────────────────────╮          
+          │⚠ AI budget reached (112%): 5.6M / 5M weighted tokens this month                                  │          
+          │Monthly AI budget reached: nothing was sent.                                                      │          
+          │Automatic AI calls are paused until next month. Send this request anyway, or raise                │          
+          │ai.monthly_token_budget in Settings → AI.                                                         │          
+          │                                                                                                  │          
+          │o Allow once  s Raise budget in Settings  ctrl-p preview  esc cancel                              │          
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯          
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ t test request  + / - budget 1M  p always preview  r refresh                                    
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │3 open · 3 inbox                                                       ctrl-k cmd  ? help  q quit

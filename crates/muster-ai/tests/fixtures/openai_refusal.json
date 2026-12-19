@@ -1,0 +1,1 @@
+{"id":"chatcmpl-fixture3","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":null,"refusal":"I can't help with that."},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}

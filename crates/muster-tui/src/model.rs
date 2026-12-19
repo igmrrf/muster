@@ -338,6 +338,8 @@ pub enum EffectCmd {
     Feed(crate::feeds::worker::FeedRequest),
     /// Daemon link command (notify_changed / delegated refresh; ticket 15).
     Daemon(crate::daemon_link::LinkCmd),
+    /// Send a prepared AI request (ticket 22).
+    Ai(crate::ai_worker::AiJob),
 }
 
 /// Toast text for a failed DB request. A refused edit of a read-only event (ICS subscription,
@@ -368,6 +370,8 @@ pub enum Message {
     Feed(crate::feeds::worker::FeedResponse),
     /// Daemon socket / scheduler lease event (ticket 15).
     Daemon(crate::daemon_link::LinkEvent),
+    /// AI request progress (ticket 22).
+    Ai(crate::ai_worker::AiEvent),
 }
 
 /// Complete Elm application state for Muster TUI.
@@ -426,6 +430,8 @@ pub struct Model {
     pub sync_status: String,
     /// Sync pill, toast tracker and Settings → Sync panel state (ticket 16).
     pub sync: crate::sync_ui::SyncUiState,
+    /// AI dialog, consent / usage data and Settings → AI panel state (ticket 22).
+    pub ai: crate::ai_ui::AiUiState,
     /// Focus mode, time tracking, and reminder polling state (ticket 10).
     pub time: crate::focus::TimeUiState,
 
@@ -510,6 +516,7 @@ impl Model {
             data_version: 0,
             sync_status: "local".to_owned(),
             sync: crate::sync_ui::SyncUiState::default(),
+            ai: crate::ai_ui::AiUiState::default(),
             time: crate::focus::TimeUiState::default(),
             toasts: Vec::new(),
             next_toast_id: 1,
@@ -922,6 +929,7 @@ impl Model {
             }
             Message::Feed(resp) => self.apply_feed_response(resp, now),
             Message::Daemon(ev) => self.handle_daemon_event(ev, now),
+            Message::Ai(ev) => self.ai_event(ev),
             Message::Db(resp) => {
                 let mut cmds = self.handle_db(resp, now);
                 cmds.extend(self.take_time_effects());
@@ -1005,6 +1013,7 @@ impl Model {
 
         cmds.extend(self.time_tick(now));
         self.sync_tick();
+        cmds.extend(self.ai_tick());
         cmds.extend(self.home_tick(now));
         cmds.extend(self.feeds_tick(now));
         cmds
@@ -1012,6 +1021,7 @@ impl Model {
 
     fn handle_db(&mut self, resp: DbResponse, now: Instant) -> Vec<EffectCmd> {
         match resp {
+            DbResponse::Ai(res) => self.ai_db_result(res, now),
             DbResponse::SyncPanel {
                 snapshot,
                 message,
@@ -1148,6 +1158,11 @@ impl Model {
     }
 
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        // An open AI dialog (consent / preview / streaming) is modal above everything (ticket 22).
+        if let Some(cmds) = self.ai_pre_key(key, now) {
+            return cmds;
+        }
+
         // Layer 1 (Modal/Overlay): active overlay intercepts all keys before pane/screen/global.
         if !matches!(self.overlay, Overlay::None) {
             self.pending_prefix = None;

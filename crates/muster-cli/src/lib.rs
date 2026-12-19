@@ -7,6 +7,7 @@
 //! is ever constructed on these paths. `feed refresh` is the only network command: its short-lived
 //! runtime lives inside `muster_feeds::refresh_blocking`.
 
+pub mod ai;
 pub mod app;
 pub mod bootstrap;
 pub mod daemon;
@@ -225,18 +226,21 @@ pub enum Commands {
         action: Option<DaemonAction>,
     },
 
-    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. `muster auth github [account]` signs a GitHub account in (reuses `gh auth token` for the default account, else reads a personal access token from stdin without echo). Sign-in for other providers ships with each integration.
+    /// Inspect integration credentials or sign in to a provider. `muster auth status` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. `muster auth google [account] [--client-json PATH]` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. `muster auth github [account]` signs a GitHub account in (reuses `gh auth token` for the default account, else reads a personal access token from stdin without echo). `muster auth ai [provider] [--no-verify]` lists AI credential sources and routing, or verifies and stores an AI provider key in the Keychain (ai_<provider>_api_key). Sign-in for other providers ships with each integration.
     #[command(
-        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md.\n\nGitHub: with no account, the only configured [integrations.github.accounts.<id>] is used, else `default`. The default account first tries `gh auth token --hostname <host>` (host from the account's base_url, default github.com); otherwise, or when GitHub rejects that token, a personal access token is read from stdin (hidden on a terminal; pipe it in for scripts). The token is verified with GET /user and stored in the macOS Keychain (service \"muster\", key github_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md."
+        after_help = "Google Calendar: `muster auth google [account] --client-json <client_secret_*.json>` signs in with your own Desktop OAuth client (Personal mode; Muster ships no client id) using PKCE and a loopback redirect on 127.0.0.1:{random port}, then stores the refresh token in the Keychain (key google_<account>_token). Later sign-ins reuse the stored client. See docs/calendar-sync.md.\n\nGitHub: with no account, the only configured [integrations.github.accounts.<id>] is used, else `default`. The default account first tries `gh auth token --hostname <host>` (host from the account's base_url, default github.com); otherwise, or when GitHub rejects that token, a personal access token is read from stdin (hidden on a terminal; pipe it in for scripts). The token is verified with GET /user and stored in the macOS Keychain (service \"muster\", key github_<account>_token); it is never printed or written to config.toml or SQLite. See docs/integrations.md.\n\nAI providers: `muster auth ai` lists every AI provider's credential source (env / Keychain / none) and the resolved provider and model per feature. `muster auth ai <provider>` (anthropic, openai, gemini, xai, deepseek, openrouter, or a custom [ai.providers.<id>]) reads an API key from stdin (hidden on a terminal), verifies it against the provider's model list (no tokens spent; skip with --no-verify) and stores it in the macOS Keychain as ai_<provider>_api_key. Env vars (ANTHROPIC_API_KEY, ...) take precedence over stored keys. Exit codes: 1 unknown provider, empty or rejected key; 3 verification failed on the network. See docs/ai.md."
     )]
     Auth {
-        /// `status` (default) or a provider name.
+        /// `status` (default), a provider name, or `ai`.
         provider: Option<String>,
-        /// Account id for a provider sign-in.
+        /// Account id for a provider sign-in (for `ai`: the AI provider id).
         account: Option<String>,
         /// Google: path to the downloaded Desktop OAuth client JSON.
         #[arg(long, value_name = "PATH")]
         client_json: Option<std::path::PathBuf>,
+        /// `auth ai <provider>`: store the key without verifying it against the provider.
+        #[arg(long)]
+        no_verify: bool,
     },
 
     /// Post a comment to the remote item (GitHub issue / PR, ...) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next `muster sync` (or the daemon).
@@ -400,6 +404,7 @@ mod tests {
         let needle_async = concat!("async", " fn");
         for (name, src) in [
             ("lib.rs", include_str!("lib.rs")),
+            ("ai.rs", include_str!("ai.rs")),
             ("app.rs", include_str!("app.rs")),
             ("bootstrap.rs", include_str!("bootstrap.rs")),
             ("daemon.rs", include_str!("daemon.rs")),

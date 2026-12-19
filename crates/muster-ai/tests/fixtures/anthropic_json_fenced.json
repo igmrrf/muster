@@ -1,0 +1,1 @@
+{"id":"msg_fixture2","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"```json\n{\"title\":\"Ship release\",\"priority\":3}\n```"}],"stop_reason":"end_turn","usage":{"input_tokens":40,"output_tokens":12,"cache_read_input_tokens":0}}
