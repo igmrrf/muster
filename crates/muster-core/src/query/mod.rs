@@ -355,6 +355,16 @@ impl IsFlag {
     }
 }
 
+/// Provider ids an `ext:<name>` value matches, lowercased. Jira issues are stored under the
+/// `atlassian` provider id, so `ext:jira` and `ext:atlassian` match each other (ticket 28 P-102).
+#[must_use]
+pub fn ext_provider_ids(name: &str) -> Vec<String> {
+    match name.to_ascii_lowercase().as_str() {
+        "jira" | "atlassian" => vec!["atlassian".to_owned(), "jira".to_owned()],
+        other => vec![other.to_owned()],
+    }
+}
+
 /// `ext:` match.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ExtMatch {

@@ -481,6 +481,25 @@ impl CalendarSyncRepo {
         Ok(())
     }
 
+    /// Ids of events the user cannot move, resize or delete (the rule of `guard_event_edit`):
+    /// ICS subscriptions, read-only calendars, and invites the user does not organise. The TUI
+    /// hides the move / resize hints for them (ticket 28 P-67).
+    pub fn read_only_event_ids(conn: &Connection) -> Result<HashSet<EventId>, StoreError> {
+        let mut stmt = conn.prepare(&format!(
+            "SELECT e.id FROM events e LEFT JOIN calendars c ON c.id = e.calendar_id
+             WHERE c.provider = '{PROVIDER_ICS}' OR IFNULL(c.read_only, 0) = 1
+                OR e.organizer_self = 0;"
+        ))?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        let mut out = std::collections::HashSet::new();
+        for id in rows {
+            if let Ok(id) = EventId::parse(&id?) {
+                out.insert(id);
+            }
+        }
+        Ok(out)
+    }
+
     /// Sync metadata of an event (its calendar, account, read-only and organizer flags).
     pub fn event_meta(conn: &Connection, id: EventId) -> Result<Option<EventSyncMeta>, StoreError> {
         Ok(conn

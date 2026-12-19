@@ -1864,3 +1864,24 @@ fn snapshot_settings() {
         );
     }
 }
+
+/// Ticket 28 P-79: all-day items (holidays, trips) are not meetings: the Daily Brief counts
+/// timed events only, and never picks an all-day item as the next meeting.
+#[test]
+fn p79_brief_does_not_count_all_day_events_as_meetings() {
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    let ws = m.workspaces[0].clone();
+    let mut snap_events = m.calendar.data.events.clone();
+    for title in ["Public holiday", "Team offsite"] {
+        let mut e = event(&ws, title, at(DAY, 0, 0), at(date(2025, 12, 16), 0, 0));
+        e.all_day = true;
+        snap_events.push(e);
+    }
+    m.calendar.data.events = snap_events;
+    let b = data::brief(&m);
+    assert_eq!(b.meetings, 2, "Standup and Design review only");
+    assert_eq!(
+        b.next_meeting,
+        Some(("09:30".to_owned(), "Standup".to_owned()))
+    );
+}

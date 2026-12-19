@@ -58,9 +58,26 @@ pub trait Handler: Send + Sync {
 
 type SharedWriter = Arc<Mutex<UnixStream>>;
 
+/// Events queued per subscriber before it counts as stuck and is dropped.
+const SUBSCRIBER_QUEUE: usize = 256;
+
+/// A subscribed client. Events go through a bounded queue drained by its own writer thread, so
+/// a client that stops reading never stalls a broadcast, or the `notify_changed` reply that
+/// triggered it, under the hub mutex (ticket 28 P-51).
 struct Subscriber {
     id: u64,
-    writer: SharedWriter,
+    queue: std::sync::mpsc::SyncSender<String>,
+    /// Second handle on the socket, used to shut a dropped subscriber down without waiting for
+    /// the writer lock (its writer thread may be blocked in a write).
+    control: Option<UnixStream>,
+}
+
+impl Subscriber {
+    fn close(&self) {
+        if let Some(c) = &self.control {
+            let _ = c.shutdown(std::net::Shutdown::Both);
+        }
+    }
 }
 
 /// Registry of subscribed clients.
@@ -80,12 +97,23 @@ impl std::fmt::Debug for Hub {
 impl Hub {
     /// Push `event` to every subscriber; subscribers whose socket fails are dropped.
     /// Returns how many subscribers received it.
+    ///
+    /// Never blocks on a socket: each event is queued for the subscriber's writer thread. A
+    /// subscriber whose queue is full (it stopped reading) or whose writer failed is dropped
+    /// and its socket shut down. Returns how many subscribers the event was queued for.
     pub fn broadcast(&self, event: EventKind, data: Value) -> usize {
         let line = encode_line(&ServerMessage::Event(Event { event, data }));
         let Ok(mut subs) = self.subscribers.lock() else {
             return 0;
         };
-        subs.retain(|s| write_line(&s.writer, &line).is_ok());
+        subs.retain(|s| match s.queue.try_send(line.clone()) {
+            Ok(()) => true,
+            Err(_) => {
+                tracing::debug!(client = s.id, "dropping a subscriber that stopped reading");
+                s.close();
+                false
+            }
+        });
         subs.len()
     }
 
@@ -96,10 +124,27 @@ impl Hub {
     }
 
     fn add(&self, id: u64, writer: SharedWriter) {
-        if let Ok(mut subs) = self.subscribers.lock()
-            && !subs.iter().any(|s| s.id == id)
-        {
-            subs.push(Subscriber { id, writer });
+        let Ok(mut subs) = self.subscribers.lock() else {
+            return;
+        };
+        if subs.iter().any(|s| s.id == id) {
+            return;
+        }
+        let control = writer.lock().ok().and_then(|w| w.try_clone().ok());
+        let (queue, rx) = std::sync::mpsc::sync_channel::<String>(SUBSCRIBER_QUEUE);
+        let spawned = std::thread::Builder::new()
+            .name(format!("muster-ipc-events-{id}"))
+            .spawn(move || {
+                // Ends when the hub drops the sender or a write fails (the receiver then goes
+                // away, so the next broadcast drops this subscriber).
+                while let Ok(line) = rx.recv() {
+                    if write_line(&writer, &line).is_err() {
+                        break;
+                    }
+                }
+            });
+        if spawned.is_ok() {
+            subs.push(Subscriber { id, queue, control });
         }
     }
 
@@ -112,9 +157,7 @@ impl Hub {
     fn clear(&self) {
         if let Ok(mut subs) = self.subscribers.lock() {
             for s in subs.drain(..) {
-                if let Ok(w) = s.writer.lock() {
-                    let _ = w.shutdown(std::net::Shutdown::Both);
-                }
+                s.close();
             }
         }
     }
@@ -470,4 +513,56 @@ fn serve_client(
         write_line(&writer, &encode_line(&ServerMessage::Response(resp)))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ticket 28 P-51: a subscriber that stops reading never stalls a broadcast (or the
+    /// `notify_changed` reply that triggers it); it is dropped once its queue overflows.
+    #[test]
+    fn p51_a_subscriber_that_never_reads_does_not_stall_broadcasts() {
+        let hub = Hub::default();
+        let (server_side, _client_side) = UnixStream::pair().unwrap();
+        server_side.set_write_timeout(Some(WRITE_TIMEOUT)).unwrap();
+        hub.add(1, Arc::new(Mutex::new(server_side)));
+        let data = json!({ "pad": "x".repeat(1024) });
+        let mut worst = Duration::ZERO;
+        for _ in 0..400 {
+            let started = std::time::Instant::now();
+            hub.broadcast(EventKind::DbChanged, data.clone());
+            worst = worst.max(started.elapsed());
+        }
+        assert!(
+            worst < Duration::from_millis(100),
+            "worst broadcast took {worst:?}"
+        );
+        assert_eq!(
+            hub.subscriber_count(),
+            0,
+            "the stuck subscriber was dropped"
+        );
+    }
+
+    /// A reading subscriber still gets every event, in order.
+    #[test]
+    fn p51_a_reading_subscriber_gets_events_in_order() {
+        let hub = Hub::default();
+        let (server_side, client_side) = UnixStream::pair().unwrap();
+        server_side.set_write_timeout(Some(WRITE_TIMEOUT)).unwrap();
+        hub.add(7, Arc::new(Mutex::new(server_side)));
+        for n in 0..50 {
+            assert_eq!(hub.broadcast(EventKind::DbChanged, json!({ "n": n })), 1);
+        }
+        client_side
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut lines = BufReader::new(client_side).lines();
+        for n in 0..50 {
+            let line = lines.next().unwrap().unwrap();
+            let v: Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(v["data"]["n"], n, "{line}");
+        }
+    }
 }

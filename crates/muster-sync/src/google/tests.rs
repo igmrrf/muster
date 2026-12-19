@@ -78,6 +78,22 @@ struct FakeState {
     refresh_valid: bool,
     access_counter: u64,
     page_size: usize,
+    /// Full listings honour `timeMin` / `timeMax` (by `start.dateTime`), as Google does.
+    window_filter: bool,
+    /// How a PATCH of a cancelled event is answered.
+    patch_cancelled: PatchCancelled,
+}
+
+/// The fake's answer to a PATCH of a cancelled (deleted) event.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum PatchCancelled {
+    /// `410 Gone`.
+    #[default]
+    Gone,
+    /// `200`: the patch is applied, `status` included.
+    Apply,
+    /// `200`: the patch is applied but the event stays cancelled.
+    StayCancelled,
 }
 
 impl FakeState {
@@ -204,11 +220,17 @@ impl Fake {
             assert!(query.contains_key("timeMin") && query.contains_key("timeMax"));
             let version = st.version;
             let page_size = if st.page_size == 0 { 100 } else { st.page_size };
+            let window_filter = st.window_filter;
             let cal = st.cal(&cal_id).unwrap();
+            let in_window = |e: &Value| {
+                let start = e["start"]["dateTime"].as_str().unwrap_or_default();
+                !window_filter
+                    || (start >= query["timeMin"].as_str() && start <= query["timeMax"].as_str())
+            };
             let all: Vec<Value> = cal
                 .events
                 .values()
-                .filter(|e| e["status"] != "cancelled")
+                .filter(|e| e["status"] != "cancelled" && in_window(e))
                 .cloned()
                 .collect();
             let offset: usize = query
@@ -252,13 +274,23 @@ impl Fake {
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
         let ev_id = segs[3].clone();
+        if method == "GET" {
+            // Google answers a GET of a deleted event with the event, status `cancelled`.
+            return match st.cal(&cal_id).unwrap().events.get(&ev_id) {
+                Some(cur) => json_resp(200, cur),
+                None => json_resp(404, &json!({"error": {"message": "Not Found"}})),
+            };
+        }
+        let patch_cancelled = st.patch_cancelled;
         let etag = st.new_etag();
         let v = st.bump();
         let cal = st.cal(&cal_id).unwrap();
         let Some(cur) = cal.events.get(&ev_id).cloned() else {
             return json_resp(404, &json!({"error": {"message": "Not Found"}}));
         };
-        if cur["status"] == "cancelled" {
+        if cur["status"] == "cancelled"
+            && (method != "PATCH" || patch_cancelled == PatchCancelled::Gone)
+        {
             return json_resp(
                 410,
                 &json!({"error": {"message": "Resource has been deleted"}}),
@@ -274,6 +306,9 @@ impl Fake {
             let patch: Value = req.body_json().unwrap();
             for (k, val) in patch.as_object().unwrap() {
                 next[k] = val.clone();
+            }
+            if cur["status"] == "cancelled" && patch_cancelled == PatchCancelled::StayCancelled {
+                next["status"] = json!("cancelled");
             }
         } else {
             next["status"] = json!("cancelled");
@@ -1484,4 +1519,320 @@ async fn google_cadence_two_minutes_in_tui_ten_in_daemon() {
     assert_eq!(g.requests("GET", "/users/me/calendarList").await.len(), 1);
     sync(&mut env, 120).await;
     assert_eq!(g.requests("GET", "/users/me/calendarList").await.len(), 2);
+}
+
+// ------------------------------------------------------------ ticket 28 P-66 / P-69
+
+/// Shared setup: a pushed block, then a remote delete (tombstone) and a local move that is
+/// still pending when the pull runs.
+async fn deleted_remotely_while_a_move_is_pending() -> (Google, Env, TaskId, String) {
+    let g = Google::start().await;
+    let mut env = env_with(vec![("work", account(&g.server, "acme", &[]))]);
+    sync(&mut env, 0).await;
+    let id = new_block(&mut env.store, "acme", "Deep work", 3600, 60, 10);
+    drain(&mut env, 20).await;
+    let l = link(&env.store, id).unwrap();
+    let muster = g.muster_cal();
+    g.modify(&muster, &l.event_id, |e| e["status"] = json!("cancelled"));
+    retime(&mut env.store, id, 30, 7200, 10_800);
+    sync(&mut env, 31).await;
+    (g, env, id, l.event_id)
+}
+
+/// P-66: a remote delete of a linked block while a local move is pending is a two-sided
+/// conflict (SPEC §8.2), not a silent unschedule. Keep Local re-creates the event at the local
+/// time.
+#[tokio::test]
+async fn p66_remote_delete_with_a_pending_move_conflicts_and_keep_local_recreates() {
+    let (g, mut env, id, old_event) = deleted_remotely_while_a_move_is_pending().await;
+    let conflicts = SyncRepo::open_conflicts(env.store.connection()).unwrap();
+    assert_eq!(conflicts.len(), 1, "a conflict, not a silent unschedule");
+    assert_eq!(conflicts[0].entity_id, id.to_string());
+    assert!(conflicts[0].summary.contains("deleted"), "{conflicts:?}");
+    let kept = task(&env.store, id);
+    assert_eq!(
+        (kept.start_at, kept.end_at),
+        (Some(t(7200)), Some(t(10_800))),
+        "the local move is kept while the conflict is open"
+    );
+    assert!(link(&env.store, id).is_some());
+    assert_eq!(drain(&mut env, 60).await.pushed(), 0, "paused");
+
+    SyncRepo::resolve_conflict(
+        env.store.connection(),
+        &conflicts[0].id,
+        Resolution::KeepLocal,
+        t(70),
+    )
+    .unwrap();
+    env.engine.drain(&mut env.store, true, t(71)).await.unwrap();
+    let l = link(&env.store, id).expect("re-created block is linked");
+    assert_ne!(
+        l.event_id, old_event,
+        "a new event replaces the deleted one"
+    );
+    let ev = g.event(&g.muster_cal(), &l.event_id);
+    assert_eq!(ev["status"], "confirmed");
+    assert_eq!(ev["start"]["dateTime"], t(7200).to_string());
+    assert_eq!(task(&env.store, id).start_at, Some(t(7200)));
+}
+
+/// P-66 + P-69: Keep Remote on a remote delete re-reads the calendar; the full listing no
+/// longer has the event, so the task is unscheduled (not deleted) and the link dropped.
+#[tokio::test]
+async fn p66_remote_delete_with_a_pending_move_keep_remote_unschedules() {
+    let (_g, mut env, id, _old) = deleted_remotely_while_a_move_is_pending().await;
+    let conflicts = SyncRepo::open_conflicts(env.store.connection()).unwrap();
+    assert_eq!(conflicts.len(), 1);
+    SyncRepo::resolve_conflict(
+        env.store.connection(),
+        &conflicts[0].id,
+        Resolution::KeepRemote,
+        t(70),
+    )
+    .unwrap();
+    sync(&mut env, 400).await;
+    let after = task(&env.store, id);
+    assert_eq!((after.start_at, after.end_at), (None, None));
+    assert!(!after.is_deleted() && after.status.is_open());
+    assert!(link(&env.store, id).is_none());
+    assert!(pending(&env.store).is_empty());
+}
+
+/// P-69: a linked block that vanished with no tombstone (here: deleted while the sync token
+/// was invalid, so the `410 Gone` resync lists the calendar without it) unschedules its task.
+/// A vanished block with a pending local move becomes a conflict instead (P-66), and a linked
+/// block outside the listed window is left alone.
+#[tokio::test]
+async fn p69_a_linked_block_missing_from_a_full_listing_unschedules_its_task() {
+    let g = Google::start().await;
+    let mut env = env_with(vec![("work", account(&g.server, "acme", &[]))]);
+    sync(&mut env, 0).await;
+    let gone = new_block(&mut env.store, "acme", "Gone block", 3600, 60, 10);
+    let moved = new_block(&mut env.store, "acme", "Moved block", 7200, 60, 10);
+    // Beyond the 180-day window of the full listing.
+    let far = new_block(&mut env.store, "acme", "Far block", 200 * 86_400, 60, 10);
+    drain(&mut env, 20).await;
+    let muster = g.muster_cal();
+    for id in [gone, moved, far] {
+        let l = link(&env.store, id).unwrap();
+        g.st().cal(&muster).unwrap().events.remove(&l.event_id);
+    }
+    retime(&mut env.store, moved, 30, 9000, 12_600);
+    g.st().gone = Some(muster.clone());
+    let r = sync(&mut env, 31).await;
+    assert_eq!(r.accounts[0].state, "ok", "{r:?}");
+    let after = task(&env.store, gone);
+    assert_eq!((after.start_at, after.end_at), (None, None), "unscheduled");
+    assert!(
+        !after.is_deleted() && after.status.is_open(),
+        "never deleted"
+    );
+    assert!(link(&env.store, gone).is_none());
+    let conflicts = SyncRepo::open_conflicts(env.store.connection()).unwrap();
+    assert_eq!(conflicts.len(), 1, "{conflicts:?}");
+    assert_eq!(conflicts[0].entity_id, moved.to_string());
+    assert_eq!(task(&env.store, moved).start_at, Some(t(9000)));
+    assert!(
+        link(&env.store, far).is_some(),
+        "outside the window: unknown, kept"
+    );
+    assert_eq!(task(&env.store, far).start_at, Some(t(200 * 86_400)));
+}
+
+/// t28e R1-2 (P-69): a linked block that moved remotely out of the listed window is missing
+/// from the full listing but not deleted. The provider asks for the event and applies the
+/// move; only a block that is really gone (404 here) is unscheduled.
+#[tokio::test]
+async fn r1_2_a_block_moved_out_of_the_window_is_moved_not_unscheduled() {
+    let g = Google::start().await;
+    g.st().window_filter = true;
+    let mut env = env_with(vec![("work", account(&g.server, "acme", &[]))]);
+    sync(&mut env, 0).await;
+    let moved = new_block(&mut env.store, "acme", "Moved far", 3600, 60, 10);
+    let gone = new_block(&mut env.store, "acme", "Gone block", 7200, 60, 10);
+    drain(&mut env, 20).await;
+    let muster = g.muster_cal();
+    let moved_link = link(&env.store, moved).unwrap();
+    let far = 210 * 86_400;
+    g.modify(&muster, &moved_link.event_id, |e| {
+        e["start"]["dateTime"] = json!(t(far).to_string());
+        e["end"]["dateTime"] = json!(t(far + 3600).to_string());
+    });
+    let gone_link = link(&env.store, gone).unwrap();
+    g.st()
+        .cal(&muster)
+        .unwrap()
+        .events
+        .remove(&gone_link.event_id);
+    g.st().gone = Some(muster.clone());
+    let r = sync(&mut env, 31).await;
+    assert_eq!(r.accounts[0].state, "ok", "{r:?}");
+    let after = task(&env.store, moved);
+    assert_eq!(
+        (after.start_at, after.end_at),
+        (Some(t(far)), Some(t(far + 3600))),
+        "applied as a move"
+    );
+    let l = link(&env.store, moved).expect("still linked");
+    assert_eq!(l.event_id, moved_link.event_id);
+    assert_eq!(g.event(&muster, &l.event_id)["status"], "confirmed");
+    assert_eq!(
+        task(&env.store, gone).start_at,
+        None,
+        "really gone: unscheduled"
+    );
+    assert!(link(&env.store, gone).is_none());
+    assert!(
+        SyncRepo::open_conflicts(env.store.connection())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+/// t28e R1-5 (P-66): Keep Local's forced PATCH sends `status: confirmed`, so a Google that
+/// accepts a PATCH of the deleted event restores it (same event, at the local time).
+#[tokio::test]
+async fn r1_5_keep_local_restores_an_event_google_lets_us_patch() {
+    let (g, mut env, id, old_event) = deleted_remotely_while_a_move_is_pending().await;
+    g.st().patch_cancelled = PatchCancelled::Apply;
+    let conflicts = SyncRepo::open_conflicts(env.store.connection()).unwrap();
+    assert_eq!(conflicts.len(), 1);
+    SyncRepo::resolve_conflict(
+        env.store.connection(),
+        &conflicts[0].id,
+        Resolution::KeepLocal,
+        t(70),
+    )
+    .unwrap();
+    env.engine.drain(&mut env.store, true, t(71)).await.unwrap();
+    let l = link(&env.store, id).expect("linked");
+    assert_eq!(l.event_id, old_event, "the deleted event is restored");
+    let ev = g.event(&g.muster_cal(), &old_event);
+    assert_eq!(ev["status"], "confirmed");
+    assert_eq!(ev["start"]["dateTime"], t(7200).to_string());
+}
+
+/// t28e R1-5 (P-66): a `200` whose event is still `cancelled` counts as gone, so Keep Local
+/// creates the event again instead of keeping a link to a deleted event.
+#[tokio::test]
+async fn r1_5_keep_local_recreates_when_the_patched_event_stays_cancelled() {
+    let (g, mut env, id, old_event) = deleted_remotely_while_a_move_is_pending().await;
+    g.st().patch_cancelled = PatchCancelled::StayCancelled;
+    let conflicts = SyncRepo::open_conflicts(env.store.connection()).unwrap();
+    SyncRepo::resolve_conflict(
+        env.store.connection(),
+        &conflicts[0].id,
+        Resolution::KeepLocal,
+        t(70),
+    )
+    .unwrap();
+    env.engine.drain(&mut env.store, true, t(71)).await.unwrap();
+    let l = link(&env.store, id).expect("re-created block is linked");
+    assert_ne!(l.event_id, old_event);
+    let muster = g.muster_cal();
+    assert_eq!(g.event(&muster, &old_event)["status"], "cancelled");
+    let ev = g.event(&muster, &l.event_id);
+    assert_eq!(ev["status"], "confirmed");
+    assert_eq!(ev["start"]["dateTime"], t(7200).to_string());
+}
+
+/// P-74: undo (and redo) of a block move that was already pushed queues the push again at once,
+/// so the event follows without waiting for the next pull's drift scan.
+#[tokio::test]
+async fn p74_undo_and_redo_of_a_pushed_move_repush_without_a_pull() {
+    let g = Google::start().await;
+    let mut env = env_with(vec![("work", account(&g.server, "acme", &[]))]);
+    sync(&mut env, 0).await;
+    let id = new_block(&mut env.store, "acme", "Deep work", 3600, 60, 10);
+    drain(&mut env, 20).await;
+    let l = link(&env.store, id).unwrap();
+    let muster = g.muster_cal();
+    let (_, moved) = env
+        .store
+        .batch(AuditActor::User, t(30), |b| {
+            let mut task = TasksRepo::get(b.tx(), id)?.unwrap();
+            task.start_at = Some(t(7200));
+            task.end_at = Some(t(10_800));
+            TasksRepo::update(b, &task)
+        })
+        .unwrap();
+    drain(&mut env, 40).await;
+    assert_eq!(
+        g.event(&muster, &l.event_id)["start"]["dateTime"],
+        t(7200).to_string()
+    );
+    env.store.undo(&moved, &AuditActor::User, t(50)).unwrap();
+    assert_eq!(task(&env.store, id).start_at, Some(t(3600)));
+    assert_eq!(pending(&env.store).len(), 1, "the undo queues the push");
+    assert_eq!(drain(&mut env, 60).await.pushed(), 1);
+    assert_eq!(
+        g.event(&muster, &l.event_id)["start"]["dateTime"],
+        t(3600).to_string(),
+        "remote follows the undo before any pull"
+    );
+    env.store.redo(&moved, &AuditActor::User, t(70)).unwrap();
+    assert_eq!(drain(&mut env, 80).await.pushed(), 1);
+    assert_eq!(
+        g.event(&muster, &l.event_id)["start"]["dateTime"],
+        t(7200).to_string(),
+        "and the redo"
+    );
+}
+
+/// P-70: a calendar both accounts can see (same Google calendar id) is mirrored per account,
+/// but display read paths show each of its events once. A hidden copy never hides a visible
+/// one.
+#[tokio::test]
+async fn p70_a_calendar_shared_by_two_accounts_shows_each_event_once() {
+    let g = Google::start().await;
+    g.put(
+        "me@example.com",
+        json!({"id": "s1", "summary": "Shared review", "start": {"dateTime": "2027-01-15T13:00:00Z"}, "end": {"dateTime": "2027-01-15T14:00:00Z"}}),
+    );
+    let mut hidden = toml::Table::new();
+    let mut flags = toml::Table::new();
+    flags.insert("visible".into(), false.into());
+    hidden.insert("primary".into(), flags.into());
+    let mut env = env_with(vec![
+        (
+            "alpha",
+            account(&g.server, "acme", &[("calendars", hidden.into())]),
+        ),
+        ("beta", account(&g.server, "home", &[])),
+    ]);
+    let r = sync(&mut env, 0).await;
+    assert!(r.accounts.iter().all(|a| a.state == "ok"), "{r:?}");
+    let conn = env.store.connection();
+    let mirrored: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM events WHERE provider_id = 's1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(mirrored, 2, "one mirror row per account");
+    let all: Vec<_> = TimeBlocksRepo::list_events(conn)
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.provider_id == "s1")
+        .collect();
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert!(all[0].visible, "the visible copy wins over the hidden one");
+    // The TUI snapshot's bounded window (P-10) dedupes the same way.
+    let windowed: Vec<_> = TimeBlocksRepo::list_events_between(conn, t(-86_400), t(86_400 * 400))
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.provider_id == "s1")
+        .collect();
+    assert_eq!(windowed.len(), 1, "{windowed:?}");
+    assert!(windowed[0].visible, "{windowed:?}");
+    let shown: Vec<_> = EventsRepo::list_range(conn, t(-86_400), t(86_400 * 400))
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.provider_id == "s1")
+        .collect();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    let found = EventsRepo::search_fts(conn, "Shared").unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
 }

@@ -123,7 +123,7 @@ pub fn agenda(model: &Model, days: u16) -> AgendaData {
         for a in all_day.iter().filter(|a| !a.dimmed) {
             out.items.push(AgendaItem {
                 date,
-                time: "all day".to_owned(),
+                time: ALL_DAY.to_owned(),
                 title: a.title.clone(),
                 is_event: true,
                 now: false,
@@ -151,6 +151,9 @@ pub fn agenda(model: &Model, days: u16) -> AgendaData {
     out
 }
 
+/// [`AgendaItem::time`] of an all-day item.
+const ALL_DAY: &str = "all day";
+
 /// Deterministic Daily Brief (template mode, SPEC §7.2 / §10.1 fallback).
 #[must_use]
 pub fn brief(model: &Model) -> BriefData {
@@ -166,12 +169,17 @@ pub fn brief(model: &Model) -> BriefData {
         _ => "Good evening",
     };
     let agenda = agenda(model, 1);
-    let events: Vec<&AgendaItem> = agenda.items.iter().filter(|i| i.is_event).collect();
+    // Meetings are timed events: all-day items (holidays, trips) are not counted (P-79).
+    let events: Vec<&AgendaItem> = agenda
+        .items
+        .iter()
+        .filter(|i| i.is_event && i.time != ALL_DAY)
+        .collect();
     let next_meeting = agenda
         .items
         .iter()
         .find(|i| {
-            i.is_event && i.time != "all day" && !i.now && {
+            i.is_event && i.time != ALL_DAY && !i.now && {
                 agenda.next.as_ref().is_some_and(|(t, _)| *t == i.title)
             }
         })

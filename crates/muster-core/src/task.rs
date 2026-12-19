@@ -113,6 +113,11 @@ pub struct ExternalRef {
     pub synced_at: Option<Timestamp>,
     /// Raw status name reported by the remote provider.
     pub remote_status: Option<String>,
+    /// Local status the provider's status map gave `remote_status` when it was recorded, so a
+    /// later pull can tell a real remote move (e.g. In Progress → To Do) from an unchanged or
+    /// same-family state (SPEC §9 shared status). `None` for refs recorded before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_mapped: Option<TaskStatus>,
     /// Whether this external item is assigned to the user (drives `+1.5` urgency boost).
     #[serde(default)]
     pub assigned_to_me: bool,

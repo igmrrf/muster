@@ -353,13 +353,16 @@ impl Model {
         }
 
         let notify_cfg = &self.config.config.notifications;
-        // Only the scheduler-lease holder polls reminders; with a daemon, it notifies (ticket 15).
-        if notify_cfg.enabled && self.daemon.lease_held {
-            // Poll immediately once a focus countdown reaches zero, else every 30 s.
-            let mut poll = self
-                .time
-                .last_notify_poll
-                .is_none_or(|t| now.saturating_duration_since(t) >= NOTIFY_POLL_INTERVAL);
+        // Only the scheduler-lease holder polls reminders every 30 s; with a daemon, it notifies
+        // (ticket 15). The TUI running a focus session polls once at its end whatever the lease,
+        // so the focus-end notification is not up to 30 s late in a second TUI or next to the
+        // daemon; `notification_log` claims keep it to one delivery (ticket 28 P-50).
+        if notify_cfg.enabled {
+            let mut poll = self.daemon.lease_held
+                && self
+                    .time
+                    .last_notify_poll
+                    .is_none_or(|t| now.saturating_duration_since(t) >= NOTIFY_POLL_INTERVAL);
             if let Some(s) = &self.time.focus_session
                 && !s.is_paused()
                 && s.remaining_secs(self.now_timestamp()) <= 0
@@ -998,5 +1001,54 @@ mod tests {
         assert_eq!(text, "2026-12-16 09:05-10:00 pairing");
         let (s, e, n) = parse_time_entry_input(&text, today, now).unwrap();
         assert_eq!((s, Some(e), n), (entry.start, entry.end, entry.note));
+    }
+
+    /// Ticket 28 P-50: the TUI that runs a focus session asks for the focus-end notification as
+    /// soon as the countdown reaches zero, even without the scheduler lease (a second TUI, or
+    /// any TUI while the daemon runs); `notification_log` claims keep it to one delivery.
+    /// Periodic reminder polling stays with the lease holder.
+    #[test]
+    fn p50_focus_end_polls_once_without_the_lease() {
+        let mut m = Model::new(
+            muster_core::MusterConfig::default(),
+            None,
+            crate::theme::ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        m.config.config.notifications.enabled = true;
+        m.daemon.lease_held = false;
+        let is_collect = |c: &EffectCmd| {
+            matches!(
+                c,
+                EffectCmd::Db(DbRequest::Time(TimeRequest::CollectNotifications(_)))
+            )
+        };
+        assert!(
+            !m.time_tick(Instant::now()).iter().any(is_collect),
+            "no periodic poll without the lease"
+        );
+        let start = Timestamp::now()
+            .checked_sub(SignedDuration::from_mins(30))
+            .unwrap();
+        m.time.focus_session = Some(FocusSession {
+            id: "s1".to_owned(),
+            task_id: TaskId::new(),
+            kind: FocusKind::Work,
+            planned_secs: 25 * 60,
+            cycle_index: 0,
+            started_at: start,
+            segment_start: Some(start),
+            accumulated_secs: 0,
+            ended_at: None,
+            completed: false,
+        });
+        assert!(
+            m.time_tick(Instant::now()).iter().any(is_collect),
+            "focus end polls at once"
+        );
+        assert!(
+            !m.time_tick(Instant::now()).iter().any(is_collect),
+            "once per session end"
+        );
     }
 }

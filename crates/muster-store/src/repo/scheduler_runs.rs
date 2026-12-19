@@ -122,6 +122,37 @@ impl SchedulerRunsRepo {
         Ok((changed == 1).then(|| conn.last_insert_rowid()))
     }
 
+    /// Start an unconditional `running` row for work done outside the scheduler (a TUI feed
+    /// worker's scheduled refresh), finished later with [`Self::finish`] (ticket 28 P-53).
+    pub fn start(
+        conn: &Connection,
+        job: &str,
+        holder: &str,
+        pid: u32,
+        now: Timestamp,
+    ) -> Result<i64, StoreError> {
+        conn.execute(
+            "INSERT INTO scheduler_runs (job, holder, pid, started_at) VALUES (?1, ?2, ?3, ?4);",
+            params![job, holder, i64::from(pid), ts_to_sql(now)],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    /// Whether a run of `job` started at or after `since` is still running (not finished).
+    pub fn running_since(
+        conn: &Connection,
+        job: &str,
+        since: Timestamp,
+    ) -> Result<bool, StoreError> {
+        let n: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM scheduler_runs
+             WHERE job = ?1 AND finished_at IS NULL AND started_at >= ?2;",
+            params![job, ts_to_sql(since)],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
+    }
+
     /// Record an unconditional run (used for event-driven work such as fired reminders).
     pub fn record(
         conn: &Connection,

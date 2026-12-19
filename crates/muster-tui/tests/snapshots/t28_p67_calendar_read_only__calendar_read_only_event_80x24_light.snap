@@ -1,0 +1,42 @@
+---
+source: crates/muster-tui/tests/t28_p67_calendar_read_only.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ M   │ Calendar                              ◉ All · ⟳ local · Tue 15 Dec 08:05 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Calendar · Week                                                          
+ 2 ☀ │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add     
+ 3 ◇ │      │14      │15      │16      │17      │18      │19      │20           
+ 4 ☑ │allday│        │        │        │        │        │        │             
+ 5 ▦ │07:30 │        │        │        │        │        │        │             
+ 6 ▤ │08:00 │        │── now ─│        │        │        │        │             
+ 7 ◈ │08:30 │        │        │        │        │        │        │             
+ , ⚙ │09:00 │        │▇▇ Stand│        │        │        │        │             
+     │09:30 │        │        │        │        │        │        │             
+     │10:00▸│        │▇▇ Town │        │        │        │        │             
+     │10:30 │        │▇▇      │        │        │        │        │             
+     │11:00 │        │        │        │        │        │        │             
+     │11:30 │        │        │        │        │        │        │             
+     │12:00 │        │        │        │        │        │        │             
+     │12:30 │        │        │        │        │        │        │             
+     │13:00 │        │        │        │        │        │        │             
+     │13:30 │        │        │        │        │        │        │             
+     │14:00 │        │        │        │        │        │        │             
+     │14:30 │        │        │        │        │        │        │             
+     │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · read-only · u undo              
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1174 fg #181c24 bg #eceff4 -
+  253 fg #646e80 bg #eceff4 -
+  172 fg #c4cad6 bg #f8f9fb -
+  122 fg #181c24 bg #f8f9fb -
+   65 fg #2563eb bg #eceff4 bold
+   63 fg #646e80 bg #f8f9fb -
+   27 fg #f8f9fb bg #2563eb bold
+   17 fg #2563eb bg #f8f9fb bold
+   12 fg #646e80 bg #eceff4 bold
+    8 fg #cc2936 bg #eceff4 -
+    5 fg #c4cad6 bg #eceff4 -
+    2 fg #2563eb bg #eceff4 -
+-- style runs (row, columns, style) hash 576ba82bb742196a --

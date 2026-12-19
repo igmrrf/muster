@@ -17,6 +17,19 @@ use crate::repo::{
 
 pub const ENTITY_EVENT: &str = "event";
 
+/// SQL condition on events alias `e`: false for a mirror row shadowed by another account's
+/// copy of the same event (same provider, same remote calendar id, same remote event id), so a
+/// calendar shared by two signed-in accounts shows each event once (ticket 28 P-70). A visible
+/// copy wins over a hidden one; otherwise the copy with the smaller local calendar id.
+pub(crate) const NOT_SHADOWED_MIRROR_SQL: &str = "NOT EXISTS (
+    SELECT 1 FROM events d
+    JOIN calendars dc ON dc.id = d.calendar_id
+    JOIN calendars ec ON ec.id = e.calendar_id
+    WHERE d.provider_id = e.provider_id AND d.id <> e.id
+      AND dc.provider = ec.provider AND dc.external_id = ec.external_id
+      AND dc.id <> ec.id
+      AND (d.visible > e.visible OR (d.visible = e.visible AND d.calendar_id < e.calendar_id)))";
+
 pub(crate) const EVENT_SELECT_COLS: &str = "
     e.id, e.workspace_id, e.calendar_id, e.provider_id, e.etag, e.title,
     e.start_at, e.end_at, e.all_day, e.location, e.meet_url, e.attendees_json,
@@ -256,6 +269,7 @@ impl EventsRepo {
             "SELECT {EVENT_SELECT_COLS}
              FROM events e
              WHERE e.end_at >= ?1 AND e.start_at <= ?2 AND e.visible = 1
+               AND {NOT_SHADOWED_MIRROR_SQL}
              ORDER BY e.start_at ASC;"
         );
         let mut stmt = conn.prepare(&sql)?;
@@ -276,7 +290,7 @@ impl EventsRepo {
             "SELECT {EVENT_SELECT_COLS}
              FROM events_fts
              JOIN events e ON e.rowid = events_fts.rowid
-             WHERE events_fts MATCH ?1
+             WHERE events_fts MATCH ?1 AND {NOT_SHADOWED_MIRROR_SQL}
              ORDER BY bm25(events_fts) ASC, e.start_at ASC;"
         );
         let mut stmt = conn.prepare(&sql)?;

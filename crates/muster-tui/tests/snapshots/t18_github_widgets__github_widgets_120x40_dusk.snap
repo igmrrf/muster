@@ -30,7 +30,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │ Repo Pulse ─────────────────────────────────────────────────────────────────────────────────────
                       │ acme/api               ★ 119 (-1)  issues 13 (+1)  PRs 2 (+0)  █▁                               
-                      │ acme/web               ★ 44 (+4)  issues 5 (-1)  PRs 4 (+1)  ▁▂█                                
+                      │ acme/web               ★  44 (+4)  issues  5 (-1)  PRs 4 (+1)  ▁▂█                              
                       │ deltas over the last 3 days                                                                     
                       │                                                                                                 
                       │                                                                                                 
@@ -43,8 +43,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3236 fg #dce0e8 bg #1a1d26 -
-  553 fg #dce0e8 bg #111318 -
+ 3234 fg #dce0e8 bg #1a1d26 -
+  554 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   182 fg #808898 bg #1a1d26 -
   155 fg #363c4a bg #1a1d26 -
@@ -54,9 +54,9 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    57 fg #dce0e8 bg #111318 bold
    45 fg #808898 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
+   11 fg #ecb866 bg #1a1d26 -
    10 fg #dce0e8 bg #1a1d26 bold
-   10 fg #ecb866 bg #1a1d26 -
     6 fg #111318 bg #7aa2f7 bold
     1 fg #8ac492 bg #1a1d26 -
     1 fg #eb6f80 bg #1a1d26 -
--- style runs (row, columns, style) hash b80d955d2472cd95 --
+-- style runs (row, columns, style) hash 878edec29f1de2ad --

@@ -848,7 +848,19 @@ impl JiraProvider {
                 seconds,
                 started_at,
             } => self
-                .push_worklog(&base, &auth, &secrets, issue, *seconds, *started_at, now)
+                .push_worklog(
+                    &base,
+                    &auth,
+                    &secrets,
+                    issue,
+                    WorklogPush {
+                        seconds: *seconds,
+                        started_at: *started_at,
+                        entry: change.payload["time_entry_id"].as_str(),
+                        recheck: change.payload[RECHECK_WORKLOG].as_bool() == Some(true),
+                    },
+                    now,
+                )
                 .await
                 .map(|ack| PushOutcome {
                     ack,
@@ -978,27 +990,43 @@ impl JiraProvider {
         Ok(target)
     }
 
-    #[allow(clippy::too_many_arguments)]
     async fn push_worklog(
         &self,
         base: &str,
         auth: &AuthHeader,
         secrets: &[String],
         issue: &str,
-        seconds: u64,
-        started_at: Option<Timestamp>,
+        w: WorklogPush<'_>,
         now: Timestamp,
     ) -> Result<RemoteAck, ProviderError> {
-        let secs = worklog_seconds(i64::try_from(seconds).unwrap_or(i64::MAX))
+        let secs = worklog_seconds(i64::try_from(w.seconds).unwrap_or(i64::MAX))
             .ok_or_else(|| ProviderError::Unsupported("worklog shorter than one minute".into()))?;
-        let started = started_at.unwrap_or_else(|| {
+        let started = w.started_at.unwrap_or_else(|| {
             now.checked_sub(SignedDuration::from_secs(i64::try_from(secs).unwrap_or(0)))
                 .unwrap_or(now)
         });
+        // The comment names the time entry, so a retry after a crash between Jira's `201` and
+        // storing the worklog id can find the worklog instead of posting it twice (P-101).
+        let marker = w.entry.map(worklog_marker);
+        if w.recheck
+            && let Some(marker) = marker.as_deref()
+            && let Some(id) = self
+                .find_worklog(base, auth, secrets, issue, started, marker)
+                .await?
+        {
+            return Ok(RemoteAck {
+                remote_id: Some(id),
+                etag: None,
+            });
+        }
+        let comment = match &marker {
+            Some(m) => format!("Logged with Muster ({m})"),
+            None => "Logged with Muster".to_owned(),
+        };
         let body = json!({
             "timeSpentSeconds": secs,
             "started": worklog_started(started),
-            "comment": adf::markdown_to_adf("Logged with Muster"),
+            "comment": adf::markdown_to_adf(&comment),
         });
         let result = send(
             &self.http,
@@ -1029,6 +1057,42 @@ impl JiraProvider {
             ))),
             Err(e) => Err(e),
         }
+    }
+
+    /// The id of a worklog on `issue` started from a minute before `started` whose comment
+    /// carries `marker`, if Jira has one (P-101).
+    async fn find_worklog(
+        &self,
+        base: &str,
+        auth: &AuthHeader,
+        secrets: &[String],
+        issue: &str,
+        started: Timestamp,
+        marker: &str,
+    ) -> Result<Option<String>, ProviderError> {
+        let after = started
+            .checked_sub(SignedDuration::from_mins(1))
+            .unwrap_or(started)
+            .as_millisecond();
+        let v = send(
+            &self.http,
+            Method::GET,
+            &format!("{base}/rest/api/3/issue/{issue}/worklog"),
+            &[
+                ("startedAfter", after.to_string()),
+                ("maxResults", "5000".to_owned()),
+            ],
+            None,
+            Some(auth),
+            secrets,
+        )
+        .await?;
+        Ok(v["worklogs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|w| w["comment"].to_string().contains(marker))
+            .and_then(|w| w["id"].as_str().map(str::to_owned)))
     }
 
     /// Resolve the sites from the SQLite registry before the first push of a run, so a push
@@ -1066,12 +1130,38 @@ impl JiraProvider {
         } else {
             None
         };
-        let ack = self.push_change(change).await?.ack;
+        // A row sent before (more than this attempt) may have reached Jira although its id was
+        // never stored: look for it before posting again (P-101).
+        let retried = SyncRepo::get_op(store.connection(), &change.outbox_id)?
+            .is_some_and(|op| op.attempts > 1);
+        let mut change = change.clone();
+        if entry.is_some() && retried {
+            change.payload[RECHECK_WORKLOG] = json!(true);
+        }
+        let ack = self.push_change(&change).await?.ack;
         if let (Some(id), Some(remote)) = (entry, ack.remote_id.as_deref()) {
             WorklogsRepo::set_remote_worklog_id(store.connection(), id, remote)?;
         }
         Ok(ack)
     }
+}
+
+/// Payload flag set on a worklog op that was sent before (see `push_worklog_store`).
+const RECHECK_WORKLOG: &str = "recheck_worklog";
+
+/// One worklog push (see `push_worklog`).
+struct WorklogPush<'a> {
+    seconds: u64,
+    started_at: Option<Timestamp>,
+    /// The time entry id, named in the worklog comment.
+    entry: Option<&'a str>,
+    /// Look for an earlier, unrecorded copy before posting.
+    recheck: bool,
+}
+
+/// The time-entry marker a worklog comment carries (P-101).
+fn worklog_marker(entry: &str) -> String {
+    format!("muster entry {entry}")
 }
 
 /// `started` in Jira's `yyyy-MM-dd'T'HH:mm:ss.SSSZ` form (UTC, `+0000`).

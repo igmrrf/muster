@@ -192,10 +192,11 @@ impl Predicate {
             Self::External(m) => match m {
                 ExtMatch::Any => task.external_ref.is_some(),
                 ExtMatch::None => task.external_ref.is_none(),
-                ExtMatch::Provider(p) => task
-                    .external_ref
-                    .as_ref()
-                    .is_some_and(|r| r.provider.eq_ignore_ascii_case(p)),
+                ExtMatch::Provider(p) => task.external_ref.as_ref().is_some_and(|r| {
+                    super::ext_provider_ids(p)
+                        .iter()
+                        .any(|id| r.provider.eq_ignore_ascii_case(id))
+                }),
             },
             Self::Is(flag) => match flag {
                 IsFlag::Assigned => task.external_ref.as_ref().is_some_and(|r| r.assigned_to_me),

@@ -336,6 +336,7 @@ mod tests {
             url: None,
             synced_at: None,
             remote_status: None,
+            remote_mapped: None,
             assigned_to_me: true, // +1.5
         });
 
@@ -448,6 +449,7 @@ mod tests {
                     url: None,
                     synced_at: None,
                     remote_status: None,
+                    remote_mapped: None,
                     assigned_to_me: true,
                 });
             }

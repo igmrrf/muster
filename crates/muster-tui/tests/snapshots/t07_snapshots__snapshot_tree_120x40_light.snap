@@ -6,7 +6,7 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Tasks (11) [Tree]                                                                               
  2 Today              │▾ +Payments API  (2)                                                                             
- 3 Inbox (2)          │  ▾ ◐ Ship webhook retry backoff  #1 in 2h                                                       
+ 3 Inbox (2)          │  ▾ ◐ Ship webhook retry backoff  #1 today                                                       
  4 Tasks              │    ▸ ○ Add unit tests for jitter  #4 [+1]                                                       
  5 Calendar           │    ⊘ Deploy database migration  #2 -1d                                                          
  6 Feeds              │▾ +Home Admin  (2)                                                                               

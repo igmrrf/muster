@@ -9,7 +9,7 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
  3 ◇ │  2                  3                  1                 3/2 WIP!        
  4 ☑ │────────────────── ────────────────── ───────────────── ──────────────────
  5 ▦ │ ◇ Call the bank…   ⊘ Deploy databa…   ◎ Draft Q1 roa…   ◐ Ship webhook … 
- 6 ▤ │   #9                 #2 !4 -1d          #8 !2             #1 !3 in 2h    
+ 6 ▤ │   #9                 #2 !4 -1d          #8 !2             #1 !3 today    
  7 ◈ │ ◇ Idea: weekly …   ○ Add unit test…                     ◐ Review PR 482  
  , ⚙ │   #10                #4                                   #6             
      │                    ○ Write jitter …                     ◐ Pair on onboa… 

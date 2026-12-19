@@ -60,7 +60,7 @@ impl LockFile {
                 .truncate(false)
                 .open(path)
                 .map_err(io_err)?;
-            match file.try_lock() {
+            match try_lock_past_probes(&file) {
                 Ok(()) => {}
                 Err(TryLockError::WouldBlock) => {
                     return Err(LeaseError::Held {
@@ -114,6 +114,27 @@ impl LockFile {
         let _ = self.file.set_len(0);
         let _ = fs::remove_file(&self.path);
         drop(self);
+    }
+}
+
+/// Attempts and pause for [`try_lock_past_probes`].
+const PROBE_RETRIES: u32 = 5;
+const PROBE_RETRY_PAUSE: std::time::Duration = std::time::Duration::from_millis(10);
+
+/// Exclusive non-blocking lock that retries briefly on `WouldBlock`: [`probe`] (`muster daemon
+/// status` / `stop`) takes a shared lock for an instant, and a start racing it must not report
+/// a spurious "already running" (ticket 28 P-52). A real holder keeps the lock, so the last
+/// attempt still answers `WouldBlock`, about 50 ms later.
+fn try_lock_past_probes(file: &File) -> Result<(), TryLockError> {
+    let mut attempt = 1;
+    loop {
+        match file.try_lock() {
+            Err(TryLockError::WouldBlock) if attempt < PROBE_RETRIES => {
+                attempt += 1;
+                std::thread::sleep(PROBE_RETRY_PAUSE);
+            }
+            other => return other,
+        }
     }
 }
 
@@ -297,5 +318,24 @@ mod tests {
         drop(daemon);
         assert!(eventually(|| tui.try_acquire().unwrap()));
         assert!(tui.is_held());
+    }
+
+    /// Ticket 28 P-52: `probe` (`muster daemon status` / `stop`) briefly holds a shared lock; an
+    /// exclusive acquire racing it retries instead of reporting a spurious "already running".
+    #[test]
+    fn p52_a_probe_holding_the_shared_lock_does_not_fail_an_acquire() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("daemon.lock");
+        fs::write(&path, "").unwrap();
+        let probe_file = File::open(&path).unwrap();
+        probe_file.lock_shared().unwrap();
+        let releaser = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            let _ = probe_file.unlock();
+        });
+        let got = LockFile::try_acquire(&path, "daemon pid 1");
+        releaser.join().unwrap();
+        let lock = got.expect("acquire retries past a probe's shared lock");
+        lock.release();
     }
 }

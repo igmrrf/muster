@@ -19,7 +19,9 @@ use muster_feeds::{
     MuteSet, RefreshMode, SourceStatus, apply_fetches, cached_article, export_config,
     fetch_article, fetch_image, fetch_thread, reader_policy, store_article, sync_config,
 };
-use muster_store::{FeedItemRecord, FeedMuteRecord, FeedSource, FeedsRepo, Store};
+use muster_store::{
+    FeedItemRecord, FeedMuteRecord, FeedSource, FeedsRepo, RunOutcome, SchedulerRunsRepo, Store,
+};
 
 use crate::feeds::images::{IMAGE_LOAD_TIMEOUT, decode_image};
 
@@ -480,7 +482,7 @@ async fn refresh(
     let http = ctx.refresh_http.clone()?;
     let feeds = ctx.feeds.clone();
     let now = ctx.now();
-    let (to_fetch, before) = blocking(ctx, {
+    let to_fetch = blocking(ctx, {
         let feeds = feeds.clone();
         move |s| {
             if FeedsRepo::list_sources(s.connection())?.is_empty() {
@@ -505,13 +507,65 @@ async fn refresh(
                 .into_iter()
                 .map(|i| i.id)
                 .collect();
-            Ok((out, before))
+            // A scheduled refresh is marked in flight in `scheduler_runs`, so a daemon that
+            // takes the scheduler lease meanwhile waits for it instead of fetching the same
+            // sources again (ticket 28 P-53).
+            let run = if mode == RefreshMode::Due && !out.is_empty() {
+                let pid = std::process::id();
+                Some(SchedulerRunsRepo::start(
+                    conn,
+                    "feeds",
+                    &format!("tui pid {pid} (feeds)"),
+                    pid,
+                    now,
+                )?)
+            } else {
+                None
+            };
+            Ok((out, before, run))
         }
     })
     .await?;
+    let (to_fetch, before, run) = (to_fetch.0, to_fetch.1, to_fetch.2);
     if to_fetch.is_empty() {
         return Ok(RefreshSummary::default());
     }
+    let result = fetch_and_apply(ctx, feeds, http, now, to_fetch, before).await;
+    if let Some(run) = run {
+        let (outcome, detail) = match &result {
+            Ok(s) => (
+                if s.attempted > 0 && s.failed == s.attempted {
+                    RunOutcome::Error
+                } else {
+                    RunOutcome::Ok
+                },
+                format!("{} polled, {} failed (tui)", s.attempted, s.failed),
+            ),
+            Err(e) => (RunOutcome::Error, e.clone()),
+        };
+        let finished = ctx.now();
+        let _ = blocking(ctx, move |s| {
+            Ok(SchedulerRunsRepo::finish(
+                s.connection(),
+                run,
+                outcome,
+                Some(&detail),
+                finished,
+            )?)
+        })
+        .await;
+    }
+    result
+}
+
+async fn fetch_and_apply(
+    ctx: &Arc<Ctx>,
+    feeds: FeedsConfig,
+    http: HttpClient,
+    now: Timestamp,
+    to_fetch: Vec<FeedSource>,
+    before: std::collections::HashSet<String>,
+) -> Result<RefreshSummary, String> {
     let engine = FeedEngine::with_http(&feeds, http);
     let fetches = engine.fetch_sources(to_fetch).await;
     let max_items = feeds.refresh.max_items_per_poll.max(1);

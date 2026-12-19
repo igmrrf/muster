@@ -985,7 +985,8 @@ fn external_provider_badge(provider: &str) -> &'static str {
     match provider.to_ascii_lowercase().as_str() {
         "github" => "GH",
         "linear" => "LN",
-        "jira" => "JR",
+        // Jira issues are stored under the `atlassian` provider id (ticket 28 P-104).
+        "jira" | "atlassian" => "JR",
         _ => "EXT",
     }
 }
@@ -1014,5 +1015,18 @@ pub(crate) fn priority_style(model: &Model, priority: Priority) -> ratatui::styl
         Priority::High => model.theme.warn_style(),
         Priority::Medium => model.theme.info_style(),
         Priority::Low | Priority::None => model.theme.muted_style(),
+    }
+}
+
+#[cfg(test)]
+mod badge_tests {
+    /// Ticket 28 P-104: Jira tasks carry the provider id `atlassian` and get the `JR` badge.
+    #[test]
+    fn p104_atlassian_tasks_get_the_jira_badge() {
+        assert_eq!(super::external_provider_badge("atlassian"), "JR");
+        assert_eq!(super::external_provider_badge("jira"), "JR");
+        assert_eq!(super::external_provider_badge("linear"), "LN");
+        assert_eq!(super::external_provider_badge("github"), "GH");
+        assert_eq!(super::external_provider_badge("ics"), "EXT");
     }
 }

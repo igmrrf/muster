@@ -120,6 +120,7 @@ fn linked_task_for(
                     url: None,
                     synced_at: None,
                     remote_status: Some("open".into()),
+                    remote_mapped: None,
                     assigned_to_me: true,
                 });
                 TasksRepo::create(b, input)
@@ -942,6 +943,9 @@ async fn reconnect_flushes_ops_held_by_transient_backoff() {
     let op = &ops(&e.store)[0];
     assert_eq!(op.next_retry_at, Some(t(15)));
     assert_eq!(op.retries, 1);
+    // Ticket 28 P-63: only a network failure is a reconnect hold (a push-only 5xx keeps its
+    // backoff, see `p63_push_only_5xx_keeps_its_backoff_after_a_good_pull`).
+    mark_network_error(&e.store, &op.id);
     // A scheduled (non-flush, non-manual) run before the retry time and inside the debounce
     // window of the retried row: the pull succeeds, so the held op goes out now.
     let r = e
@@ -998,11 +1002,29 @@ async fn reconnect_keeps_rate_limit_and_auth_holds() {
         rusqlite::params![op_id],
     )
     .unwrap();
+    // Ticket 28 P-63: the 503 hold is kept; a network failure is released.
+    assert_eq!(
+        SyncRepo::release_backoff(conn, "fixture", "a", t(11)).unwrap(),
+        0
+    );
+    mark_network_error(&e.store, &op_id);
+    let conn = e.store.connection();
     assert_eq!(
         SyncRepo::release_backoff(conn, "fixture", "a", t(11)).unwrap(),
         1
     );
     assert_eq!(ops(&e.store)[0].next_retry_at, None);
+}
+
+/// Record a transport failure as the op's last error (a reconnect hold, ticket 28 P-63).
+fn mark_network_error(store: &Store, op_id: &str) {
+    store
+        .connection()
+        .execute(
+            "UPDATE sync_outbox SET last_error = 'network error: connection refused' WHERE id = ?1",
+            rusqlite::params![op_id],
+        )
+        .unwrap();
 }
 
 /// How [`LateAnswer`] answers account `b`.
@@ -1144,12 +1166,12 @@ async fn drain_then_sync_with_one_stale_now_still_takes_a_live_lease() {
     let mut l = LateEnv::new(BAnswer::SlowOk, false).await;
     let mut engine = l.engine();
     l.queue_a1_b1(&engine);
-    // b1 waits out a transient backoff (an earlier 5xx); the sync's good pull releases it.
+    // b1 waits out a network-error backoff; the sync's good pull releases it.
     l.e.store
         .connection()
         .execute(
-            "UPDATE sync_outbox SET retries = 1, attempts = 1, next_retry_at = ?1 \
-             WHERE account_id = 'b'",
+            "UPDATE sync_outbox SET retries = 1, attempts = 1, next_retry_at = ?1, \
+             last_error = 'network error: connection reset' WHERE account_id = 'b'",
             [muster_store::repo::ts_to_sql(t(10_000))],
         )
         .unwrap();
@@ -1392,4 +1414,1052 @@ async fn deferred_close_with_a_different_reason_records_the_push_and_reopens() {
     e.engine.sync(&mut e.store, &flush(), t(30)).await.unwrap();
     assert_eq!(status_of(&e.store, cancelled), TaskStatus::Todo);
     assert_eq!(status_of(&e.store, done), TaskStatus::Todo);
+}
+
+// ------------------------------------------------------------ ticket 28 (batch d)
+
+/// P-55: a push that ends in a 409/412 conflict makes the run report errors (exit 3).
+#[tokio::test]
+async fn p55_conflict_counts_as_a_sync_error() {
+    let script = Script::new(vec![ResponseTemplate::new(412)]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 0);
+    set_status(&mut e.store, id, TaskStatus::Done, 1);
+    let r = e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    assert_eq!(r.accounts[0].conflicts, 1, "{r:?}");
+    assert!(r.has_errors(), "a new conflict is an error: {r:?}");
+}
+
+/// A pid that belonged to a process that has already exited.
+fn dead_pid() -> u32 {
+    let mut child = std::process::Command::new("/usr/bin/true").spawn().unwrap();
+    let pid = child.id();
+    child.wait().unwrap();
+    pid
+}
+
+/// P-62: a live owner's drain lease is reported as `busy` (not `ok`); a lease left by a process
+/// that no longer runs is reclaimed at once, with its abandoned in-flight op.
+#[tokio::test]
+async fn p62_live_lease_reports_busy_and_a_dead_owner_is_reclaimed() {
+    let script = Script::new(vec![ok()]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 0);
+    set_status(&mut e.store, id, TaskStatus::Done, 1);
+    let live = format!("pid{}-999", std::process::id());
+    assert!(
+        SyncRepo::claim_drain(e.store.connection(), "fixture", "a", &live, t(310), t(10)).unwrap()
+    );
+    let r = e.engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    let a = r
+        .accounts
+        .iter()
+        .find(|a| a.account_id == "a")
+        .unwrap_or_else(|| panic!("skipped account reported: {r:?}"));
+    assert_eq!(a.state, "busy", "{r:?}");
+    assert!(
+        a.error
+            .as_deref()
+            .unwrap_or("")
+            .contains("draining elsewhere"),
+        "{r:?}"
+    );
+    assert!(script.seen().is_empty());
+    SyncRepo::release_drain(e.store.connection(), "fixture", "a", &live).unwrap();
+
+    // A drainer that died mid-push (SIGKILL, Ctrl-C): lease and in-flight row stay behind.
+    let dead = format!("pid{}-0", dead_pid());
+    assert!(
+        SyncRepo::claim_drain(e.store.connection(), "fixture", "a", &dead, t(330), t(30)).unwrap()
+    );
+    let op_id = ops(&e.store)[0].id.clone();
+    assert!(SyncRepo::mark_in_flight(e.store.connection(), &op_id, t(30)).unwrap());
+    let r = e.engine.drain(&mut e.store, true, t(40)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "dead owner's lease reclaimed at once: {r:?}");
+    assert_eq!(pushed_ids(&script), vec!["r1"]);
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Completed);
+}
+
+/// P-63: a successful pull releases only ops held by a network error; an op backing off from a
+/// push-only `5xx` (write API down, reads fine) keeps its backoff schedule.
+#[tokio::test]
+async fn p63_push_only_5xx_keeps_its_backoff_after_a_good_pull() {
+    let script = Script::new(vec![ResponseTemplate::new(503), ok()]);
+    let server = push_server(&script).await;
+    Mock::given(method("GET"))
+        .and(path("/a/pull"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"items": [], "cursor": "c1"})),
+        )
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 0);
+    set_status(&mut e.store, id, TaskStatus::Done, 1);
+    e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    assert_eq!(ops(&e.store)[0].next_retry_at, Some(t(15)));
+    let r = e
+        .engine
+        .sync(&mut e.store, &SyncOptions::default(), t(11))
+        .await
+        .unwrap();
+    assert_eq!(r.pushed(), 0, "{r:?}");
+    let op = &ops(&e.store)[0];
+    assert_eq!(op.next_retry_at, Some(t(15)), "5xx backoff kept");
+    assert_eq!(op.retries, 1);
+    assert_eq!(script.seen().len(), 1);
+}
+
+/// P-64: after a backward wall-clock step, a long-lived engine re-bases on the caller's `now`
+/// instead of stamping leases and Retry-After windows ahead by the step size.
+#[tokio::test]
+async fn p64_backward_wall_clock_step_rebases_the_engine_clock() {
+    let mut l = LateEnv::new(BAnswer::RateLimited, false).await;
+    let mut engine = l.engine();
+    engine.register_accounts(&l.e.store, t(0)).unwrap();
+    // A run at t(5000) with nothing queued; then the wall clock steps back to t(20).
+    engine.drain(&mut l.e.store, true, t(5000)).await.unwrap();
+    l.queue_a1_b1(&engine);
+    engine.drain(&mut l.e.store, true, t(20)).await.unwrap();
+    // a1 answered at t(420) (400 s push); b1's 429 Retry-After 60 counts from then.
+    assert_eq!(l.b_rate_limited_until(), Some(t(480)));
+    assert_eq!(l.b_op().next_retry_at, Some(t(480)));
+}
+
+/// P-58: credentials are re-read on every sync run, so a token stored (or rotated) while the
+/// daemon / TUI scheduler runs is used without a restart.
+#[tokio::test]
+async fn p58_a_token_stored_while_running_is_used_by_the_next_sync() {
+    let server = pull_server(json!([])).await;
+    let mut e = env(&server.uri(), true, false);
+    let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::new());
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(ManualClock::default()));
+    let r = engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert_eq!(r.accounts[0].state, "auth_missing", "{r:?}");
+    secrets
+        .set(&token_key("fixture", "a"), &SecretString::new(TOKEN))
+        .unwrap();
+    let r = engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(r.accounts[0].state, "ok", "{r:?}");
+    assert_eq!(r.accounts[0].pulled, Some(0));
+    let acct = SyncRepo::get_account(e.store.connection(), "fixture", "a")
+        .unwrap()
+        .unwrap();
+    assert_eq!(acct.auth_state, AuthState::Ok);
+    // Removing it again is noticed too.
+    secrets.delete(&token_key("fixture", "a")).unwrap();
+    let r = engine.sync(&mut e.store, &flush(), t(30)).await.unwrap();
+    assert_eq!(r.accounts[0].state, "auth_missing", "{r:?}");
+}
+
+/// P-58 (review R1-1): the drain tick re-reads credentials too. An account expired with a held
+/// op is re-authorised while the daemon runs (new token in the secret store, `auth_state = ok`,
+/// as `muster auth <provider>` does); the next drain sends the held op with the new token and
+/// the account stays authorised, instead of failing it with the stale one.
+#[tokio::test]
+async fn p58_a_token_rotated_while_running_is_used_by_the_next_drain() {
+    use wiremock::matchers::header;
+    const NEW: &str = "tok-fixture-ROTATED-5678";
+    let server = MockServer::start().await;
+    let stale = format!("Bearer {TOKEN}");
+    let fresh = format!("Bearer {NEW}");
+    Mock::given(method("GET"))
+        .and(path("/a/pull"))
+        .and(header("authorization", stale.as_str()))
+        .respond_with(ResponseTemplate::new(401))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .and(header("authorization", stale.as_str()))
+        .respond_with(ResponseTemplate::new(401))
+        .expect(0)
+        .named("push with the stale token")
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .and(header("authorization", fresh.as_str()))
+        .respond_with(ok())
+        .expect(1)
+        .named("push with the rotated token")
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, false);
+    let secrets: Arc<dyn SecretStore> =
+        Arc::new(MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]));
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(ManualClock::default()));
+    let r = engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert_eq!(r.accounts[0].state, "auth_expired", "{r:?}");
+    let id = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, id, TaskStatus::Done, 12);
+    // Held while expired: a scheduled drain does not send it.
+    let r = engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    assert_eq!(r.pushed(), 0, "{r:?}");
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Pending);
+    // Re-auth while the engine keeps running.
+    secrets
+        .set(&token_key("fixture", "a"), &SecretString::new(NEW))
+        .unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(25),
+    )
+    .unwrap();
+    let r = engine.drain(&mut e.store, true, t(30)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "held op sent with the rotated token: {r:?}");
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Completed);
+    let acct = SyncRepo::get_account(e.store.connection(), "fixture", "a")
+        .unwrap()
+        .unwrap();
+    assert_eq!(acct.auth_state, AuthState::Ok);
+    server.verify().await;
+}
+
+/// A [`SecretStore`] that counts `get` calls (P-58, review R2-1).
+struct CountingStore {
+    inner: MemoryStore,
+    gets: std::sync::atomic::AtomicUsize,
+}
+
+impl CountingStore {
+    fn reads(&self) -> usize {
+        self.gets.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl SecretStore for CountingStore {
+    fn kind(&self) -> &'static str {
+        "memory"
+    }
+    fn get(&self, key: &str) -> Result<Option<SecretString>, crate::secrets::SecretError> {
+        self.gets.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.inner.get(key)
+    }
+    fn set(&self, key: &str, value: &SecretString) -> Result<(), crate::secrets::SecretError> {
+        self.inner.set(key, value)
+    }
+    fn delete(&self, key: &str) -> Result<(), crate::secrets::SecretError> {
+        self.inner.delete(key)
+    }
+    fn health(&self) -> crate::secrets::StoreHealth {
+        self.inner.health()
+    }
+}
+
+/// P-58 (review R2-1): while an account is gated (`expired` here, `missing` below) and holds a
+/// queued op, the 1 s drain ticks read the secret store at most once per
+/// [`crate::engine::CREDENTIAL_RECHECK`] (60 s), not on every tick. A re-auth (`muster auth`
+/// stores the token, then sets `ok`) is still picked up by the very next tick, and the held op
+/// goes out with the new bearer.
+#[tokio::test]
+async fn p58_a_held_expired_account_reads_the_secret_store_at_most_once_a_minute() {
+    use wiremock::matchers::header;
+    const NEW: &str = "tok-fixture-ROTATED-5678";
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/a/pull"))
+        .respond_with(ResponseTemplate::new(401))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .and(header("authorization", format!("Bearer {NEW}").as_str()))
+        .respond_with(ok())
+        .expect(1)
+        .named("push with the re-authorised token")
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, false);
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    let r = engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert_eq!(r.accounts[0].state, "auth_expired", "{r:?}");
+    let id = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, id, TaskStatus::Done, 12);
+    let before = counting.reads();
+    // 300 scheduler ticks, one second apart, with the op held.
+    for tick in 0..300_i64 {
+        clock.advance(1);
+        let r = engine
+            .drain(&mut e.store, true, t(20 + tick))
+            .await
+            .unwrap();
+        assert_eq!(r.pushed(), 0, "{r:?}");
+    }
+    let held_reads = counting.reads() - before;
+    assert!(
+        held_reads <= 5,
+        "at most one read per 60 s over 300 s, got {held_reads}"
+    );
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Pending);
+    // Re-auth: the very next tick reads once and sends the held op with the new token.
+    secrets
+        .set(&token_key("fixture", "a"), &SecretString::new(NEW))
+        .unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(330),
+    )
+    .unwrap();
+    let before = counting.reads();
+    clock.advance(1);
+    let r = engine.drain(&mut e.store, true, t(331)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "{r:?}");
+    assert_eq!(counting.reads() - before, 1, "one read for the re-auth");
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Completed);
+    // Idle again: no reads.
+    let before = counting.reads();
+    for tick in 0..120_i64 {
+        clock.advance(1);
+        engine
+            .drain(&mut e.store, true, t(332 + tick))
+            .await
+            .unwrap();
+    }
+    assert_eq!(counting.reads(), before, "an idle account is never read");
+    server.verify().await;
+}
+
+/// P-58 (review R2-1): the same bound for an account whose credential is missing; `muster auth`
+/// (token stored, then `ok`) is used by the next tick even though the drain's gate keeps
+/// resetting the row to `missing` while it waits.
+#[tokio::test]
+async fn p58_a_held_missing_account_reads_the_secret_store_at_most_once_a_minute() {
+    use wiremock::matchers::header;
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .and(header("authorization", format!("Bearer {TOKEN}").as_str()))
+        .respond_with(ok())
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, false);
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::new(),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    engine.register_accounts(&e.store, t(10)).unwrap();
+    let id = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, id, TaskStatus::Done, 12);
+    let before = counting.reads();
+    for tick in 0..300_i64 {
+        clock.advance(1);
+        let r = engine
+            .drain(&mut e.store, true, t(20 + tick))
+            .await
+            .unwrap();
+        assert_eq!(r.pushed(), 0, "{r:?}");
+    }
+    let held_reads = counting.reads() - before;
+    assert!(
+        held_reads <= 6,
+        "at most one read per 60 s over 300 s, got {held_reads}"
+    );
+    secrets
+        .set(&token_key("fixture", "a"), &SecretString::new(TOKEN))
+        .unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(330),
+    )
+    .unwrap();
+    clock.advance(1);
+    let r = engine.drain(&mut e.store, true, t(331)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "{r:?}");
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Completed);
+    server.verify().await;
+}
+
+/// P-58 (t28d review R3-1): the outbox is FIFO per account, so a head op waiting out a retry
+/// backoff blocks the ops queued behind it. A later op that is already due must not make the
+/// 1 s scheduler tick drain (`has_due_ops`) or read the secret store: every read is followed by
+/// a push attempt. Ticks run like the daemon's: drain only when `has_due_ops` says so.
+#[tokio::test]
+async fn p58_a_head_op_in_backoff_blocks_ticks_and_secret_reads_behind_it() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(2)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(ok())
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    engine.register_accounts(&e.store, t(10)).unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(10),
+    )
+    .unwrap();
+    let head = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, head, TaskStatus::Done, 12);
+    let before = counting.reads();
+    let r = engine.drain(&mut e.store, false, t(20)).await.unwrap();
+    assert_eq!(r.pushed(), 0, "{r:?}");
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    assert_eq!(ops(&e.store)[0].next_retry_at, Some(t(25)), "5 s backoff");
+    // A second linked task changes behind the waiting head; it is due from t(23).
+    let behind = linked_task(&mut e.store, "r2", 21);
+    set_status(&mut e.store, behind, TaskStatus::Done, 21);
+    let mut drains_that_pushed = 1;
+    for now in 22..=70_i64 {
+        clock.advance(1);
+        let sent = server.received_requests().await.unwrap().len();
+        if engine.has_due_ops(&e.store, t(now)).unwrap() {
+            engine.drain(&mut e.store, false, t(now)).await.unwrap();
+        }
+        if server.received_requests().await.unwrap().len() > sent {
+            drains_that_pushed += 1;
+        }
+    }
+    // t(20) 503 (retry t(25)), t(25) 503 (retry t(55)), t(55) both ops sent.
+    assert_eq!(drains_that_pushed, 3);
+    assert_eq!(server.received_requests().await.unwrap().len(), 4);
+    assert!(
+        ops(&e.store)
+            .iter()
+            .all(|o| o.status == OutboxStatus::Completed)
+    );
+    assert_eq!(
+        counting.reads() - before,
+        drains_that_pushed,
+        "one secret-store read per drain that pushes, none while the head waits"
+    );
+}
+
+/// P-58 (t28d review R3-1): a direct `drain` call (`R`, tests) during the head's backoff reads
+/// nothing either: "will push" follows the same FIFO head rule as the drain itself.
+#[tokio::test]
+async fn p58_a_direct_drain_during_the_heads_backoff_reads_no_secret() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    engine.register_accounts(&e.store, t(10)).unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(10),
+    )
+    .unwrap();
+    let head = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, head, TaskStatus::Done, 12);
+    engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    let behind = linked_task(&mut e.store, "r2", 21);
+    set_status(&mut e.store, behind, TaskStatus::Done, 21);
+    let before = counting.reads();
+    for now in 22..25_i64 {
+        clock.advance(1);
+        engine.drain(&mut e.store, true, t(now)).await.unwrap();
+    }
+    assert_eq!(counting.reads(), before, "the head waits until t(25)");
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+/// P-58 (t28d review R3-2): an account without a client (its provider is not in this build, or
+/// its config is invalid) cannot become usable through the secret store: every provider builds
+/// its client without a token, so only a config change (engine rebuild) helps. The scheduler
+/// tick skips it and no drain reads its token.
+#[tokio::test]
+async fn p58_an_account_without_a_client_is_never_read_by_drains() {
+    let server = MockServer::start().await;
+    let mut e = env(&server.uri(), true, true);
+    // Queue an op while the account is usable, then rebuild the engine from a broken config.
+    let id = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, id, TaskStatus::Done, 12);
+    let mut broken = config(&server.uri(), true);
+    for i in broken.integrations.values_mut() {
+        for a in i.accounts.values_mut() {
+            a.base_url = None;
+        }
+    }
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&broken, &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    assert!(!engine.accounts()[0].available());
+    let before = counting.reads();
+    for tick in 0..300_i64 {
+        clock.advance(1);
+        assert!(!engine.has_due_ops(&e.store, t(20 + tick)).unwrap());
+        engine
+            .drain(&mut e.store, true, t(20 + tick))
+            .await
+            .unwrap();
+    }
+    assert_eq!(counting.reads(), before, "no read can make it available");
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Pending);
+}
+
+/// P-60: the full reconcile becomes due on its own after `full_reconcile_hours` (6 h): earlier
+/// scheduled pulls stay incremental, and the due one runs the reconcile removals.
+#[tokio::test]
+async fn p60_full_reconcile_becomes_due_after_full_reconcile_hours() {
+    let server = pull_server(json!([{"id": "kept", "title": "Item kept", "status": "open"}])).await;
+    let mut e = env(&server.uri(), true, true);
+    let r = e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert!(r.accounts[0].full, "first sync is a full reconcile");
+    let gone = linked_task(&mut e.store, "gone", 11);
+    let r = e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert!(!r.accounts[0].full);
+    let r = e
+        .engine
+        .sync(&mut e.store, &flush(), t(10 + 6 * 3600 - 1))
+        .await
+        .unwrap();
+    assert!(!r.accounts[0].full, "not due one second early");
+    assert_eq!(status_of(&e.store, gone), TaskStatus::Todo);
+    let r = e
+        .engine
+        .sync(&mut e.store, &flush(), t(10 + 6 * 3600))
+        .await
+        .unwrap();
+    assert!(r.accounts[0].full, "due after full_reconcile_hours: {r:?}");
+    assert_eq!(r.accounts[0].applied.removed, 1);
+    assert_eq!(status_of(&e.store, gone), TaskStatus::Cancelled);
+}
+
+/// P-56: undo after the status push was sent queues a compensating push instead of silently
+/// diverging from the remote; redo then re-queues the change.
+#[tokio::test]
+async fn p56_undo_after_the_push_was_sent_queues_a_compensating_push() {
+    let script = Script::new(vec![ok()]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    let (_, token) = e
+        .store
+        .batch(AuditActor::User, t(2), |b| {
+            TasksRepo::transition_status(b, id, TaskStatus::Done)
+        })
+        .unwrap();
+    assert_eq!(
+        e.engine
+            .drain(&mut e.store, true, t(10))
+            .await
+            .unwrap()
+            .pushed(),
+        1
+    );
+    e.store.undo(&token, &AuditActor::User, t(11)).unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Todo);
+    let pending =
+        SyncRepo::pending_for_account(e.store.connection(), "fixture", Some("a")).unwrap();
+    assert_eq!(pending.len(), 1, "compensating push queued: {pending:?}");
+    let p = pending[0].payload();
+    assert_eq!(
+        (p["from"].as_str(), p["to"].as_str()),
+        (Some("done"), Some("todo"))
+    );
+    assert_eq!(p["remote_id"], "r1");
+    assert_eq!(
+        e.engine
+            .drain(&mut e.store, true, t(20))
+            .await
+            .unwrap()
+            .pushed(),
+        1
+    );
+    assert_eq!(script.seen().last().unwrap()["kind"]["to"], "todo");
+
+    // Redo re-queues the change (the sent row is kept, so it cannot be re-inserted as is).
+    e.store.redo(&token, &AuditActor::User, t(21)).unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Done);
+    let pending =
+        SyncRepo::pending_for_account(e.store.connection(), "fixture", Some("a")).unwrap();
+    assert_eq!(pending.len(), 1, "{pending:?}");
+    assert_eq!(pending[0].payload()["to"], "done");
+}
+
+/// A user status change as its own undoable batch.
+fn status_batch(
+    store: &mut Store,
+    id: muster_core::TaskId,
+    to: TaskStatus,
+    at: i64,
+) -> muster_store::UndoToken {
+    store
+        .batch(AuditActor::User, t(at), |b| {
+            TasksRepo::transition_status(b, id, to)
+        })
+        .unwrap()
+        .1
+}
+
+/// P-56 (review R1-2): undo of a status change that went out folded into a coalesced push
+/// (start, then done inside the debounce: one `todo → done` push) queues a push from what the
+/// remote now has (`done`) to the status the undo restores (`in_progress`).
+#[tokio::test]
+async fn p56_undo_of_a_coalesced_change_queues_a_compensating_push() {
+    let script = Script::new(vec![ok()]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    status_batch(&mut e.store, id, TaskStatus::InProgress, 2);
+    let done = status_batch(&mut e.store, id, TaskStatus::Done, 3);
+    let r = e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    assert_eq!((r.pushed(), r.accounts[0].coalesced), (1, 1), "{r:?}");
+    assert_eq!(script.seen().len(), 1);
+    assert_eq!(script.seen()[0]["kind"]["to"], "done");
+
+    e.store.undo(&done, &AuditActor::User, t(11)).unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::InProgress);
+    let pending =
+        SyncRepo::pending_for_account(e.store.connection(), "fixture", Some("a")).unwrap();
+    assert_eq!(pending.len(), 1, "compensating push queued: {pending:?}");
+    let p = pending[0].payload();
+    assert_eq!(
+        (p["from"].as_str(), p["to"].as_str()),
+        (Some("done"), Some("in_progress"))
+    );
+    let r = e.engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "{r:?}");
+    assert_eq!(script.seen().last().unwrap()["kind"]["to"], "in_progress");
+}
+
+/// P-56 (review R1-2): undo of the last change of a run dropped as a net no-op (done, then back
+/// to todo inside the debounce: nothing pushed, the remote stays `todo`) queues `todo → done`.
+#[tokio::test]
+async fn p56_undo_inside_a_net_no_op_run_queues_a_compensating_push() {
+    let script = Script::new(vec![ok()]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    status_batch(&mut e.store, id, TaskStatus::Done, 2);
+    let back = status_batch(&mut e.store, id, TaskStatus::Todo, 3);
+    let r = e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    assert_eq!(r.pushed(), 0, "{r:?}");
+    assert!(script.seen().is_empty());
+
+    e.store.undo(&back, &AuditActor::User, t(11)).unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Done);
+    let pending =
+        SyncRepo::pending_for_account(e.store.connection(), "fixture", Some("a")).unwrap();
+    assert_eq!(pending.len(), 1, "compensating push queued: {pending:?}");
+    let p = pending[0].payload();
+    assert_eq!(
+        (p["from"].as_str(), p["to"].as_str()),
+        (Some("todo"), Some("done"))
+    );
+    assert_eq!(
+        e.engine
+            .drain(&mut e.store, true, t(20))
+            .await
+            .unwrap()
+            .pushed(),
+        1
+    );
+    assert_eq!(script.seen().last().unwrap()["kind"]["to"], "done");
+}
+
+/// P-56: undo of a change folded into a push that is still queued leaves a net push of what
+/// remains (the compensating row coalesces with the queued one), never the undone status.
+#[tokio::test]
+async fn p56_undo_of_a_change_merged_into_a_queued_push_sends_the_net_change() {
+    let script = Script::new(vec![ok()]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    status_batch(&mut e.store, id, TaskStatus::InProgress, 2);
+    let done = status_batch(&mut e.store, id, TaskStatus::Done, 3);
+    // Not flushed and inside the debounce: the run coalesces but nothing is sent yet.
+    let r = e.engine.drain(&mut e.store, false, t(4)).await.unwrap();
+    assert_eq!((r.pushed(), r.accounts[0].coalesced), (0, 1), "{r:?}");
+    e.store.undo(&done, &AuditActor::User, t(5)).unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::InProgress);
+    let r = e.engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "{r:?}");
+    let sent = script.seen();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0]["kind"]["to"], "in_progress");
+}
+
+/// A remote with GitHub issue semantics (`github/mod.rs` `push_with_state`): `done` or
+/// `cancelled` closes the issue; any other `to` reopens it only when the pushed `from` is closed.
+#[derive(Clone, Default)]
+struct IssueRemote {
+    closed: Arc<std::sync::atomic::AtomicBool>,
+    pushes: Arc<std::sync::Mutex<Vec<(String, String)>>>,
+}
+
+impl IssueRemote {
+    fn is_closed(&self) -> bool {
+        self.closed.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl Respond for IssueRemote {
+    fn respond(&self, req: &Request) -> ResponseTemplate {
+        let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+        let side = |k: &str| body["kind"][k].as_str().unwrap_or_default().to_owned();
+        let (from, to) = (side("from"), side("to"));
+        let shut = |s: &str| matches!(s, "done" | "cancelled");
+        if shut(&to) {
+            self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        } else if shut(&from) {
+            self.closed
+                .store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+        self.pushes.lock().unwrap().push((from, to));
+        ok()
+    }
+}
+
+/// P-56 (review R2-2): every compensating (undo) and redone push starts from the status last
+/// sent or queued for the task, not from the status recorded with the original change. Run
+/// `in_progress -> done -> todo` coalesced into one push, then undo twice and redo twice; after
+/// each drain the issue is closed exactly when the task is done. With the old `from`, the second
+/// undo pushed `todo -> in_progress` while the issue was closed, so it stayed closed.
+#[tokio::test]
+async fn p56_undo_twice_and_redo_keep_a_github_like_remote_in_step() {
+    let remote = IssueRemote::default();
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(remote.clone())
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    status_batch(&mut e.store, id, TaskStatus::InProgress, 2);
+    e.engine.drain(&mut e.store, true, t(5)).await.unwrap();
+    assert!(!remote.is_closed());
+    let done = status_batch(&mut e.store, id, TaskStatus::Done, 6);
+    let back = status_batch(&mut e.store, id, TaskStatus::Todo, 7);
+    let r = e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    assert_eq!((r.pushed(), r.accounts[0].coalesced), (1, 1), "{r:?}");
+    assert!(!remote.is_closed());
+
+    e.store.undo(&back, &AuditActor::User, t(11)).unwrap();
+    e.engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Done);
+    assert!(remote.is_closed(), "undo of `todo` closes the issue again");
+    e.store.undo(&done, &AuditActor::User, t(21)).unwrap();
+    e.engine.drain(&mut e.store, true, t(30)).await.unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::InProgress);
+    assert!(!remote.is_closed(), "undo of `done` reopens the issue");
+    e.store.redo(&done, &AuditActor::User, t(31)).unwrap();
+    e.engine.drain(&mut e.store, true, t(40)).await.unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Done);
+    assert!(remote.is_closed(), "redo of `done` closes it");
+    e.store.redo(&back, &AuditActor::User, t(41)).unwrap();
+    e.engine.drain(&mut e.store, true, t(50)).await.unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Todo);
+    assert!(!remote.is_closed(), "redo of `todo` reopens it");
+    let pushes = remote.pushes.lock().unwrap().clone();
+    let pairs: Vec<(&str, &str)> = pushes
+        .iter()
+        .map(|(f, t)| (f.as_str(), t.as_str()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            ("todo", "in_progress"),
+            ("in_progress", "todo"),
+            ("todo", "done"),
+            ("done", "in_progress"),
+            ("in_progress", "done"),
+            ("done", "todo"),
+        ],
+        "each push starts where the previous one left the remote"
+    );
+}
+
+fn linked_id(store: &Store, remote: &str) -> muster_core::TaskId {
+    SyncRepo::find_linked_task(store.connection(), "fixture", "a", remote)
+        .unwrap()
+        .unwrap()
+}
+
+/// P-103 (review R1-5): the first pull after the upgrade backfills `remote_mapped` on refs that
+/// predate it without an audited update or an "updated" count; the backfilled mapping still lets
+/// a later remote move back demote a local start.
+#[tokio::test]
+async fn p103_remote_mapped_backfill_is_not_an_update() {
+    let server = MockServer::start().await;
+    mount_pull_and_ack(
+        &server,
+        json!([{"id": "r1", "title": "Item r1", "status": "in_progress"}]),
+    )
+    .await;
+    let mut e = env(&server.uri(), true, true);
+    // A legacy linked task: no `remote_mapped`, remote state recorded as in progress.
+    let id = linked_task(&mut e.store, "r1", 1);
+    e.store
+        .connection()
+        .execute(
+            "UPDATE tasks SET status = 'in_progress',
+                 external_ref_json = json_set(external_ref_json, '$.remote_status', 'in_progress')
+             WHERE id = ?1;",
+            [id.to_string()],
+        )
+        .unwrap();
+    let audited = |store: &Store| -> i64 {
+        store
+            .connection()
+            .query_row(
+                "SELECT COUNT(*) FROM audit_log WHERE entity_id = ?1;",
+                [id.to_string()],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+    let before = audited(&e.store);
+    let r = e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert_eq!(r.accounts[0].applied.updated, 0, "{r:?}");
+    assert_eq!(audited(&e.store), before, "backfill is not audited");
+    let ext = TasksRepo::get(e.store.connection(), id)
+        .unwrap()
+        .unwrap()
+        .external_ref
+        .unwrap();
+    assert_eq!(
+        ext.remote_mapped,
+        Some(TaskStatus::InProgress),
+        "backfilled"
+    );
+    // The next pull is a no-op too.
+    let r = e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(r.accounts[0].applied.updated, 0, "{r:?}");
+    // A real remote move back still demotes the local start.
+    mount_pull_and_ack(
+        &server,
+        json!([{"id": "r1", "title": "Item r1", "status": "open"}]),
+    )
+    .await;
+    let r = e.engine.sync(&mut e.store, &flush(), t(30)).await.unwrap();
+    assert_eq!(r.accounts[0].applied.updated, 1, "{r:?}");
+    assert_eq!(status_of(&e.store, id), TaskStatus::Todo);
+}
+
+/// P-103 (decision: remote change wins): a remote In Progress → To Do move demotes the local
+/// `in_progress`; an unchanged remote To Do still keeps a later local start.
+#[tokio::test]
+async fn p103_remote_move_back_to_todo_demotes_a_local_in_progress() {
+    let server = MockServer::start().await;
+    mount_pull_and_ack(
+        &server,
+        json!([{"id": "r1", "title": "Item r1", "status": "in_progress", "scope": "acme/web"}]),
+    )
+    .await;
+    let mut e = env(&server.uri(), true, true);
+    e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    let id = linked_id(&e.store, "r1");
+    assert_eq!(status_of(&e.store, id), TaskStatus::InProgress);
+    mount_pull_and_ack(
+        &server,
+        json!([{"id": "r1", "title": "Item r1", "status": "open", "scope": "acme/web"}]),
+    )
+    .await;
+    e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(
+        status_of(&e.store, id),
+        TaskStatus::Todo,
+        "remote change wins"
+    );
+    // Started locally again while the remote stays To Do: unchanged remote state never demotes.
+    set_status(&mut e.store, id, TaskStatus::InProgress, 21);
+    e.engine.sync(&mut e.store, &flush(), t(30)).await.unwrap();
+    e.engine.sync(&mut e.store, &flush(), t(40)).await.unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::InProgress);
+}
+
+/// Push acknowledgement that reports `in_progress` for a start (Jira / Linear record the state
+/// a transition left, e.g. `In Progress`).
+struct AckStarted;
+
+impl Respond for AckStarted {
+    fn respond(&self, req: &Request) -> ResponseTemplate {
+        let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+        let status = match body["kind"]["to"].as_str() {
+            Some("in_progress") => json!("in_progress"),
+            _ => Value::Null,
+        };
+        ResponseTemplate::new(200)
+            .set_body_json(json!({"remote_id": body["remote_id"], "remote_status": status}))
+    }
+}
+
+/// P-103 trigger: `push_status = true`, `muster start` pushed (the ack records In Progress), then
+/// the issue is moved back to To Do remotely: the next pull demotes the task.
+#[tokio::test]
+async fn p103_pushed_start_then_remote_back_to_todo_demotes() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/a/pull"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"items": [{"id": "r1", "title": "Item r1", "status": "open"}], "cursor": "c"}),
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(AckStarted)
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 1);
+    set_status(&mut e.store, id, TaskStatus::InProgress, 2);
+    let r = e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    assert_eq!(r.pushed(), 1, "{r:?}");
+    assert_eq!(remote_status(&e.store, id).as_deref(), Some("in_progress"));
+    mount_pull_and_ack(
+        &server,
+        json!([{"id": "r1", "title": "Item r1", "status": "open"}]),
+    )
+    .await;
+    e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(status_of(&e.store, id), TaskStatus::Todo);
+}
+
+/// P-103 keeps the protection for local-only `next` / `someday` moves and for remote changes
+/// within the todo family (Backlog ↔ To Do) under a local start that was never pushed.
+#[tokio::test]
+async fn p103_local_only_moves_and_same_family_changes_stay_protected() {
+    let server = MockServer::start().await;
+    mount_pull_and_ack(
+        &server,
+        json!([
+            {"id": "r1", "title": "Item r1", "status": "in_progress", "scope": "acme/web"},
+            {"id": "r2", "title": "Item r2", "status": "open", "scope": "acme/web"},
+            {"id": "r3", "title": "Item r3", "status": "waiting", "scope": "acme/web"}
+        ]),
+    )
+    .await;
+    let mut e = env(&server.uri(), false, true);
+    e.engine.sync(&mut e.store, &flush(), t(10)).await.unwrap();
+    let (r1, r2, r3) = (
+        linked_id(&e.store, "r1"),
+        linked_id(&e.store, "r2"),
+        linked_id(&e.store, "r3"),
+    );
+    set_status(&mut e.store, r1, TaskStatus::Next, 11);
+    set_status(&mut e.store, r2, TaskStatus::InProgress, 11);
+    set_status(&mut e.store, r3, TaskStatus::Someday, 11);
+    mount_pull_and_ack(
+        &server,
+        json!([
+            {"id": "r1", "title": "Item r1", "status": "open", "scope": "acme/web"},
+            {"id": "r2", "title": "Item r2", "status": "backlog", "scope": "acme/web"},
+            {"id": "r3", "title": "Item r3", "status": "open", "scope": "acme/web"}
+        ]),
+    )
+    .await;
+    e.engine.sync(&mut e.store, &flush(), t(20)).await.unwrap();
+    assert_eq!(status_of(&e.store, r1), TaskStatus::Next);
+    assert_eq!(status_of(&e.store, r2), TaskStatus::InProgress);
+    assert_eq!(status_of(&e.store, r3), TaskStatus::Someday);
+}
+
+/// P-54: a 409/412 conflict is one problem: the conflicted op is listed and counted once (as
+/// the conflict), not again as a failed op, so the pill reads `1 sync error`.
+#[tokio::test]
+async fn p54_conflict_is_counted_once_in_health_and_pill() {
+    let script = Script::new(vec![ResponseTemplate::new(412)]);
+    let server = push_server(&script).await;
+    let mut e = env(&server.uri(), true, true);
+    let id = linked_task(&mut e.store, "r1", 0);
+    set_status(&mut e.store, id, TaskStatus::Done, 1);
+    e.engine.drain(&mut e.store, true, t(10)).await.unwrap();
+    let health = SyncRepo::health(e.store.connection()).unwrap();
+    assert_eq!(health.conflicts.len(), 1);
+    assert_eq!(health.failed, 0, "{health:?}");
+    assert!(health.ops.is_empty(), "{:?}", health.ops);
+    assert_eq!(
+        crate::status::pill_state(&health, t(11), false),
+        crate::status::PillState::Errors(1)
+    );
+    // Keep Local re-queues it: the op is open again and listed.
+    let c = health.conflicts[0].id.clone();
+    SyncRepo::resolve_conflict(e.store.connection(), &c, Resolution::KeepLocal, t(12)).unwrap();
+    let health = SyncRepo::health(e.store.connection()).unwrap();
+    assert_eq!((health.pending, health.ops.len()), (1, 1));
+}
+
+/// P-65: the production drain clock counts time the machine slept (the wall-clock delta) when
+/// the monotonic clock did not advance, and ignores a backward wall-clock step.
+#[test]
+fn p65_system_drain_clock_counts_sleep_and_ignores_backward_steps() {
+    use crate::engine::SystemDrainClock;
+    use std::time::{Duration, SystemTime};
+    let clock = SystemDrainClock::started_before(Duration::from_secs(2));
+    // Slept 400 s: the wall clock moved 402 s while the monotonic clock moved ~2 s.
+    let woke = SystemTime::now() + Duration::from_secs(400);
+    assert!(clock.elapsed_at(woke) >= Duration::from_secs(401));
+    // Wall clock stepped back an hour: the monotonic time is used.
+    let back = SystemTime::now() - Duration::from_secs(3600);
+    let e = clock.elapsed_at(back);
+    assert!(
+        e >= Duration::from_secs(2) && e < Duration::from_secs(60),
+        "{e:?}"
+    );
 }

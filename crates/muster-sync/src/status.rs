@@ -89,8 +89,10 @@ pub fn pill_state(health: &SyncHealth, now: Timestamp, running: bool) -> PillSta
         .filter_map(|a| a.rate_limited_at(now))
         .min()
     {
+        // Round up: a window with less than a second left reads `(1s)`, never `(0s)` (P-57).
+        let ms = until.as_millisecond() - now.as_millisecond();
         return PillState::RateLimited {
-            secs: until.as_second() - now.as_second(),
+            secs: ((ms + 999) / 1000).max(1),
         };
     }
     if running || health.in_flight > 0 {
@@ -228,6 +230,26 @@ mod tests {
         assert_eq!(tr.observe(&PillState::Errors(3)), None);
         assert_eq!(tr.observe(&PillState::Hidden), None);
         assert!(tr.observe(&PillState::Errors(1)).is_some());
+    }
+
+    /// Ticket 28 P-57: a window with less than a second left reads `(1s)`, never `(0s)`, and
+    /// a closed window is not rate-limited.
+    #[test]
+    fn p57_sub_second_rate_limit_rounds_up_and_a_closed_window_hides() {
+        let mut h = SyncHealth::default();
+        let mut a = account(AuthState::Ok);
+        let ms = |s: i64, m: i64| {
+            t(s).checked_add(jiff::SignedDuration::from_millis(m))
+                .unwrap()
+        };
+        a.rate_limited_until = Some(ms(15, 500));
+        a.last_error = Some("HTTP 429".into());
+        h.accounts = vec![a];
+        let pill = pill_state(&h, ms(15, 200), false);
+        assert_eq!(pill, PillState::RateLimited { secs: 1 });
+        assert_eq!(pill.label().unwrap(), "Rate-limited (1s)");
+        assert_eq!(pill_state(&h, ms(15, 500), false), PillState::Hidden);
+        assert_eq!(pill_state(&h, ms(17, 0), false), PillState::Hidden);
     }
 
     #[test]

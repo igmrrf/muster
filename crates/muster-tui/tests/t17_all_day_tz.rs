@@ -90,6 +90,7 @@ fn fixture(zone: &str, theme: &str) -> Model {
         calendar: CalendarData {
             events: vec![holiday, local],
             time_entries: Vec::new(),
+            ..CalendarData::default()
         },
         data_version: 1,
         ..StoreSnapshot::default()

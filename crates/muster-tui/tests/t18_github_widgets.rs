@@ -250,6 +250,7 @@ fn widgets_load_from_the_sqlite_cache() {
                 pulse("acme/web", date(2000, 1, 1), 1, 1, 1),
             ],
             side: Vec::new(),
+            gone: Vec::new(),
         };
         GithubRepo::persist(store.connection(), &update, Timestamp::now()).unwrap();
     }
@@ -307,4 +308,32 @@ fn snapshot_github_widget_states() {
         "github_widgets_ascii_120x40_light",
         muster_tui::snapshot::styled(render(&m, 120, 40))
     );
+}
+
+/// Ticket 28 P-82: Repo Pulse metric columns line up across repos whose counts have different
+/// widths (`★ 119 (-1)  issues 13` against `★ 44 (+4)  issues 5`).
+#[test]
+fn p82_repo_pulse_metric_columns_are_aligned() {
+    for (w, h) in [(120, 40), (200, 60)] {
+        let m = model("dusk", true, cache());
+        let out = render(&m, w, h);
+        let rows: Vec<&str> = out
+            .lines()
+            .filter(|l| l.contains("acme/web ") || l.contains("acme/api "))
+            .filter(|l| l.contains("issues"))
+            .collect();
+        assert_eq!(rows.len(), 2, "{out}");
+        for col in ["issues", "PRs"] {
+            let at: Vec<usize> = rows
+                .iter()
+                .map(|r| r.chars().count() - r[r.find(col).unwrap()..].chars().count())
+                .collect();
+            assert_eq!(
+                at[0],
+                at[1],
+                "`{col}` column at {w}x{h}:\n{}",
+                rows.join("\n")
+            );
+        }
+    }
 }

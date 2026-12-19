@@ -201,3 +201,65 @@ pub fn apply_migrations(
         tx.commit()?;
     }
 }
+
+/// Read-only: whether `conn` needs no migration (used by `Store::open` to skip the
+/// write-locked migration pass, ticket 28 P-48). Must stay in step with [`apply_migrations`]'s
+/// notion of "pending": `user_version` is at [`LATEST_VERSION`] **and** every registered
+/// migration is recorded in [`APPLIED_MIGRATIONS_TABLE`] (a lower slot merged late is pending
+/// even at the latest version, P-08). A database without the bookkeeping table answers `false`,
+/// so the locked path backfills it once.
+pub fn is_current(conn: &Connection) -> Result<bool, StoreError> {
+    if current_user_version(conn)? != LATEST_VERSION {
+        return Ok(false);
+    }
+    let exists: bool = conn.query_row(
+        "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = ?1;",
+        [APPLIED_MIGRATIONS_TABLE],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Ok(false);
+    }
+    let mut stmt = conn.prepare(&format!("SELECT version FROM {APPLIED_MIGRATIONS_TABLE};"))?;
+    let rows = stmt.query_map([], |row| row.get::<_, i32>(0))?;
+    let mut applied = std::collections::BTreeSet::new();
+    for row in rows {
+        applied.insert(row?);
+    }
+    Ok(MIGRATIONS.iter().all(|m| applied.contains(&m.version)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// P-48 x P-08: the read-only fast path sees a registered slot that is not recorded as
+    /// applied (merged after a higher one) as pending, like the runner does.
+    #[test]
+    fn is_current_follows_the_applied_migrations_bookkeeping() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+        assert!(is_current(&conn).unwrap());
+
+        let lower = MIGRATIONS[MIGRATIONS.len() - 2].version;
+        conn.execute(
+            &format!("DELETE FROM {APPLIED_MIGRATIONS_TABLE} WHERE version = ?1;"),
+            [lower],
+        )
+        .unwrap();
+        assert_eq!(current_user_version(&conn).unwrap(), LATEST_VERSION);
+        assert!(
+            !is_current(&conn).unwrap(),
+            "unrecorded slot {lower} counted as applied"
+        );
+
+        conn.execute_batch(&format!("DROP TABLE {APPLIED_MIGRATIONS_TABLE};"))
+            .unwrap();
+        assert!(
+            !is_current(&conn).unwrap(),
+            "legacy database skipped the backfill"
+        );
+        migrate(&mut conn).unwrap();
+        assert!(is_current(&conn).unwrap());
+    }
+}

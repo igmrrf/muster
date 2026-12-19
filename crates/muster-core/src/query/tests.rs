@@ -127,6 +127,7 @@ fn ext_ref(provider: &str) -> ExternalRef {
         url: None,
         synced_at: None,
         remote_status: None,
+        remote_mapped: None,
         assigned_to_me: true,
     }
 }
@@ -1145,4 +1146,32 @@ fn task_is_overdue_at_matches_spec_rule() {
     task.status = TaskStatus::Todo;
     task.due_at = None;
     assert!(!task.is_overdue_at(now, today, &tz), "no due date");
+}
+
+/// Ticket 28 P-102: `ext:jira` matches tasks linked through the `atlassian` provider id (how
+/// Jira issues are stored), and `ext:atlassian` matches the reverse.
+#[test]
+fn p102_ext_jira_is_an_alias_of_atlassian() {
+    let fx = Fixture::new();
+    let mut jira = fx.task(1, "Jira story");
+    jira.external_ref = Some(ext_ref("atlassian"));
+    let mut legacy = fx.task(2, "Old jira row");
+    legacy.external_ref = Some(ext_ref("jira"));
+    let mut gh = fx.task(3, "GitHub issue");
+    gh.external_ref = Some(ext_ref("github"));
+    let tasks = vec![jira, legacy, gh];
+    let ctx = fx.ctx(&tasks);
+    let hits = |input: &str| -> Vec<u64> {
+        let query = q(input);
+        tasks
+            .iter()
+            .filter(|t| query.matches(t, &ctx))
+            .map(|t| t.display_id.get())
+            .collect()
+    };
+    assert_eq!(hits("ext:jira"), vec![1, 2]);
+    assert_eq!(hits("ext:Jira"), vec![1, 2]);
+    assert_eq!(hits("ext:atlassian"), vec![1, 2]);
+    assert_eq!(hits("ext:github"), vec![3]);
+    assert_eq!(hits("ext:linear"), Vec::<u64>::new());
 }

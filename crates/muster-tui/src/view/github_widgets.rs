@@ -359,30 +359,49 @@ fn pulse_lines(model: &Model, width: u16, height: u16) -> Vec<Line<'static>> {
     let star = if ascii(model) { "*" } else { "★" };
     let mut lines = Vec::new();
     let two_line = width < 60;
-    for (repo, samples) in &by {
-        let (Some(first), Some(last)) = (samples.first(), samples.last()) else {
-            continue;
-        };
+    // Every metric and its delta padded to the widest value across the repos, so the `issues`
+    // and `PRs` columns line up row to row (ticket 28 P-82).
+    let cells: Vec<[String; 6]> = by
+        .values()
+        .filter_map(|samples| Some((samples.first()?, samples.last()?)))
+        .map(|(first, last)| {
+            [
+                last.stars.to_string(),
+                format!("({})", delta(last.stars, first.stars)),
+                last.open_issues.to_string(),
+                format!("({})", delta(last.open_issues, first.open_issues)),
+                last.open_prs.to_string(),
+                format!("({})", delta(last.open_prs, first.open_prs)),
+            ]
+        })
+        .collect();
+    let widths: [usize; 6] =
+        std::array::from_fn(|i| cells.iter().map(|c| c[i].len()).max().unwrap_or(0));
+    for ((repo, samples), cell) in by.iter().filter(|(_, s)| !s.is_empty()).zip(&cells) {
         let stars: Vec<u64> = samples.iter().map(|s| s.stars).collect();
+        let [w_stars, w_dstars, w_issues, w_dissues, w_prs, w_dprs] = widths;
         let stats = vec![
-            Span::styled(format!("{star} {}", last.stars), model.theme.warn_style()),
             Span::styled(
-                format!(" ({})", delta(last.stars, first.stars)),
+                format!("{star} {:>w_stars$}", cell[0]),
+                model.theme.warn_style(),
+            ),
+            Span::styled(
+                format!(" {:<w_dstars$}", cell[1]),
                 model.theme.muted_style(),
             ),
             Span::styled(
-                format!("  issues {}", last.open_issues),
+                format!("  issues {:>w_issues$}", cell[2]),
                 model.theme.base_style(),
             ),
             Span::styled(
-                format!(" ({})", delta(last.open_issues, first.open_issues)),
+                format!(" {:<w_dissues$}", cell[3]),
                 model.theme.muted_style(),
             ),
-            Span::styled(format!("  PRs {}", last.open_prs), model.theme.base_style()),
             Span::styled(
-                format!(" ({})", delta(last.open_prs, first.open_prs)),
-                model.theme.muted_style(),
+                format!("  PRs {:>w_prs$}", cell[4]),
+                model.theme.base_style(),
             ),
+            Span::styled(format!(" {:<w_dprs$}", cell[5]), model.theme.muted_style()),
         ];
         let spark = Span::styled(
             format!("  {}", sparkline(&stars, ascii(model))),

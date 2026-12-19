@@ -17,6 +17,11 @@
 //! twice inside its window even across a lease handoff between processes.
 
 use std::collections::BTreeMap;
+
+/// How long a TUI feed refresh's `running` row holds the scheduler's feed job back.
+const FEED_RUN_GUARD: Duration = Duration::from_secs(10 * 60);
+/// How soon the feed job looks again while a TUI refresh is in flight.
+const FEED_RUN_RECHECK: Duration = Duration::from_secs(15);
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -784,6 +789,17 @@ impl Scheduler {
         events: &mut Vec<SchedulerEvent>,
     ) -> Result<(), JobError> {
         if self.next_feeds.is_some_and(|t| now < t) {
+            return Ok(());
+        }
+        // A scheduled refresh a TUI feed worker started (it held the lease until this process
+        // took it) is still fetching: wait for it instead of fetching the same sources again,
+        // and look again shortly (ticket 28 P-53). A row older than the guard is a crashed run.
+        if SchedulerRunsRepo::running_since(
+            store.connection(),
+            Job::Feeds.as_str(),
+            sub(now, FEED_RUN_GUARD),
+        )? {
+            self.next_feeds = Some(add(now, FEED_RUN_RECHECK));
             return Ok(());
         }
         let check = Duration::from_secs(

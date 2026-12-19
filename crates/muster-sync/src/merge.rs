@@ -9,8 +9,9 @@
 //!   the caller to resolve).
 //!
 //! Status rules: a remote status that did not change since the last pull never clobbers local
-//! GTD moves; a remote `todo` never demotes local `next` / `in_progress` / `waiting` /
-//! `someday`; open remote states never move a task back into Inbox, and an untriaged Inbox item
+//! GTD moves; a remote `todo` never demotes local `next` / `someday`, nor `in_progress` /
+//! `waiting` unless the remote itself moved back from a state mapped to `in_progress` /
+//! `waiting` (remote change wins, ticket 28 P-103); open remote states never move a task back into Inbox, and an untriaged Inbox item
 //! only leaves Inbox when it is closed remotely.
 //!
 //! A remote status change that a pending local push holds back is **deferred**, not dropped:
@@ -69,11 +70,13 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
         .external_ref
         .as_ref()
         .and_then(|e| e.remote_status.clone());
+    let previous_mapped = local.external_ref.as_ref().and_then(|e| e.remote_mapped);
     if let Some(ext) = task.external_ref.as_mut() {
         if ext.remote_status.as_deref() != Some(remote.remote_status.as_str()) {
             ext.remote_status = Some(remote.remote_status.clone());
             changed.push("remote_status");
         }
+        ext.remote_mapped = Some(remote.mapped_status);
         if ext.url != remote.url {
             ext.url.clone_from(&remote.url);
             changed.push("url");
@@ -99,7 +102,11 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
     let mut closed_remotely = false;
     let mut deferred_status = false;
     if (remote_changed || (reassigned_back && local.status == TaskStatus::Cancelled))
-        && let Some(target) = status_target(local.status, remote.mapped_status)
+        && let Some(target) = status_target_after(
+            local.status,
+            remote.mapped_status,
+            previous_mapped.filter(|_| remote_changed),
+        )
         && target != task.status
         && task.status.can_transition_to(target)
     {
@@ -109,6 +116,7 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
             deferred_status = true;
             if let Some(ext) = task.external_ref.as_mut() {
                 ext.remote_status.clone_from(&previous_remote_status);
+                ext.remote_mapped = previous_mapped;
             }
             changed.retain(|f| *f != "remote_status");
         } else {
@@ -139,6 +147,28 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
         closed_remotely,
         deferred_status,
     }
+}
+
+/// [`status_target`] for a remote state that changed from one that mapped to `previous`
+/// (`None` = unknown, or the remote state did not change).
+///
+/// Remote change wins (ticket 28 P-103): when the remote moved from a state that mapped to
+/// `in_progress` / `waiting` back to a `todo` state (In Progress → To Do), a local
+/// `in_progress` / `waiting` is demoted to `todo`. Local-only `next` / `someday` moves, unchanged
+/// remote states and moves within the todo family (Backlog → To Do) stay protected.
+#[must_use]
+pub fn status_target_after(
+    local: TaskStatus,
+    mapped: TaskStatus,
+    previous: Option<TaskStatus>,
+) -> Option<TaskStatus> {
+    if mapped == TaskStatus::Todo
+        && matches!(local, TaskStatus::InProgress | TaskStatus::Waiting)
+        && matches!(previous, Some(TaskStatus::InProgress | TaskStatus::Waiting))
+    {
+        return Some(TaskStatus::Todo);
+    }
+    status_target(local, mapped)
 }
 
 /// Local status a changed remote state maps to, or `None` to keep the local status.
@@ -189,6 +219,7 @@ mod tests {
             url: None,
             synced_at: None,
             remote_status: Some(remote_status.into()),
+            remote_mapped: None,
             assigned_to_me: true,
         });
         t
@@ -347,6 +378,46 @@ mod tests {
                 .remote_status
                 .as_deref(),
             Some("closed:completed")
+        );
+    }
+
+    /// Ticket 28 P-103: remote change wins for a real In Progress → To Do move.
+    #[test]
+    fn p103_remote_move_back_to_todo_demotes_in_progress_and_waiting() {
+        for s in [TaskStatus::InProgress, TaskStatus::Waiting] {
+            let mut l = local(s, "In Progress");
+            l.external_ref.as_mut().unwrap().remote_mapped = Some(TaskStatus::InProgress);
+            let m = merge(&l, &remote("To Do", TaskStatus::Todo), ctx(false));
+            assert_eq!(m.task.status, TaskStatus::Todo, "{s}");
+            assert_eq!(
+                m.task.external_ref.as_ref().unwrap().remote_mapped,
+                Some(TaskStatus::Todo)
+            );
+        }
+        // Local-only next / someday stay protected.
+        for s in [TaskStatus::Next, TaskStatus::Someday] {
+            let mut l = local(s, "In Progress");
+            l.external_ref.as_mut().unwrap().remote_mapped = Some(TaskStatus::InProgress);
+            let m = merge(&l, &remote("To Do", TaskStatus::Todo), ctx(false));
+            assert_eq!(m.task.status, s);
+        }
+        // Same-family (Backlog → To Do) and unknown previous mapping keep the protection.
+        let mut l = local(TaskStatus::InProgress, "Backlog");
+        l.external_ref.as_mut().unwrap().remote_mapped = Some(TaskStatus::Todo);
+        let m = merge(&l, &remote("To Do", TaskStatus::Todo), ctx(false));
+        assert_eq!(m.task.status, TaskStatus::InProgress);
+        let l = local(TaskStatus::InProgress, "In Progress");
+        let m = merge(&l, &remote("To Do", TaskStatus::Todo), ctx(false));
+        assert_eq!(m.task.status, TaskStatus::InProgress);
+        // A pending local push still defers it, keeping the old mapping.
+        let mut l = local(TaskStatus::InProgress, "In Progress");
+        l.external_ref.as_mut().unwrap().remote_mapped = Some(TaskStatus::InProgress);
+        let m = merge(&l, &remote("To Do", TaskStatus::Todo), ctx(true));
+        assert_eq!(m.task.status, TaskStatus::InProgress);
+        assert!(m.deferred_status);
+        assert_eq!(
+            m.task.external_ref.as_ref().unwrap().remote_mapped,
+            Some(TaskStatus::InProgress)
         );
     }
 

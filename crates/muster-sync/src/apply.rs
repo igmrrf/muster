@@ -126,14 +126,37 @@ fn apply_item(
                 &format!("Cancelled remotely on {}", scope.provider),
             );
         }
-        // `synced_at` alone is not a change worth an audited write on every pull.
+        // `synced_at` alone is not a change worth an audited write on every pull, and neither
+        // is `remote_mapped` alone (the one-off backfill of refs that predate it, ticket 28
+        // P-103 / review R1-5): that one is recorded as unaudited bookkeeping, not counted.
         let mut unchanged = local.clone();
+        let mut mapped_only = None;
         if let (Some(a), Some(b)) = (
             unchanged.external_ref.as_mut(),
             merged.task.external_ref.as_ref(),
         ) {
             a.synced_at = b.synced_at;
             a.account_id.clone_from(&b.account_id);
+            if a.remote_mapped != b.remote_mapped {
+                a.remote_mapped = b.remote_mapped;
+                mapped_only = b.remote_mapped.zip(b.remote_status.clone());
+            }
+        }
+        if merged.task == unchanged
+            && let Some((mapped, remote_status)) = mapped_only
+            && local
+                .external_ref
+                .as_ref()
+                .is_some_and(|e| e.account_id.is_some())
+        {
+            SyncRepo::record_pushed_remote_state(
+                batch.tx(),
+                &local.id.to_string(),
+                &item.remote_id,
+                &remote_status,
+                Some(mapped),
+            )?;
+            return Ok(());
         }
         if merged.task != unchanged
             || local
@@ -198,6 +221,7 @@ fn apply_item(
         url: item.url.clone(),
         synced_at: Some(now),
         remote_status: Some(item.remote_status.clone()),
+        remote_mapped: Some(item.mapped_status),
         assigned_to_me: item.assigned_to_me,
     });
     TasksRepo::create(batch, input)?;

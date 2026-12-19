@@ -1,0 +1,61 @@
+---
+source: crates/muster-tui/tests/t28_p67_calendar_read_only.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 08:05 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Calendar · Week                                                                                 
+ 2 Today              │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                            
+ 3 Inbox              │      │Mon 14      │Tue 15      │Wed 16      │Thu 17      │Fri 18      │Sat 19      │Sun 20      
+ 4 Tasks              │allday│            │            │            │            │            │            │            
+ 5 Calendar           │07:00 │            │            │            │            │            │            │            
+ 6 Feeds              │07:30 │            │            │            │            │            │            │            
+ 7 Review             │08:00 │            │── now ─────│            │            │            │            │            
+ , Settings           │08:30 │            │            │            │            │            │            │            
+                      │09:00 │            │▇▇ Standup  │            │            │            │            │            
+ WORKSPACES           │09:30 │            │            │            │            │            │            │            
+──────────────────────│10:00▸│            │▇▇ Town hall│            │            │            │            │            
+ ◉ All                │10:30 │            │▇▇          │            │            │            │            │            
+ ● Acme Corp          │11:00 │            │            │            │            │            │            │            
+                      │11:30 │            │            │            │            │            │            │            
+                      │12:00 │            │            │            │            │            │            │            
+                      │12:30 │            │            │            │            │            │            │            
+                      │13:00 │            │            │            │            │            │            │            
+                      │13:30 │            │            │            │            │            │            │            
+                      │14:00 │            │            │            │            │            │            │            
+                      │14:30 │            │            │            │            │            │            │            
+                      │15:00 │            │            │            │            │            │            │            
+                      │15:30 │            │            │            │            │            │            │            
+                      │16:00 │            │            │            │            │            │            │            
+                      │16:30 │            │            │            │            │            │            │            
+                      │17:00 │            │            │            │            │            │            │            
+                      │17:30 │            │            │            │            │            │            │            
+                      │18:00 │            │            │            │            │            │            │            
+                      │18:30 │            │            │            │            │            │            │            
+                      │19:00 │            │            │            │            │            │            │            
+                      │19:30 │            │            │            │            │            │            │            
+                      │20:00 │            │            │            │            │            │            │            
+                      │20:30 │            │            │            │            │            │            │            
+                      │21:00 │            │            │            │            │            │            │            
+                      │21:30 │            │            │            │            │            │            │            
+                      │22:00 │            │            │           ╭──────────────────────────────────────────────────╮ 
+                      │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · re│Read-only: this event cannot be moved or resized  │ 
+                      │────────────────────────────────────────────╰──────────────────────────────────────────────────╯─
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3512 fg #181c24 bg #eceff4 -
+  371 fg #646e80 bg #eceff4 -
+  270 fg #181c24 bg #f8f9fb -
+  182 fg #c4cad6 bg #f8f9fb -
+  156 fg #b46e0c bg #eceff4 -
+   66 fg #2563eb bg #eceff4 bold
+   63 fg #646e80 bg #f8f9fb -
+   47 fg #646e80 bg #eceff4 bold
+   44 fg #c4cad6 bg #eceff4 -
+   35 fg #f8f9fb bg #2563eb bold
+   17 fg #2563eb bg #f8f9fb bold
+   14 fg #181c24 bg #eceff4 bold
+   12 fg #cc2936 bg #eceff4 -
+    7 fg #181c24 bg #f8f9fb bold
+    4 fg #2563eb bg #eceff4 -
+-- style runs (row, columns, style) hash dfcf58fedbbe078a --

@@ -384,3 +384,121 @@ fn pasted_token_in_config_is_rejected() {
     assert!(raw.contains("never stored in config.toml"));
     assert!(!raw.contains("oops-123"));
 }
+
+// ------------------------------------------------------------ ticket 28 (batch d)
+
+/// Config with only the `alpha` fixture account (`push_status` as given, auto-accepted items).
+fn alpha_only(sb: &Sandbox, server: &FixtureServer, push_status: bool) {
+    fs::write(
+        sb.root.join("config/muster/config.toml"),
+        format!(
+            r#"[notifications]
+enabled = false
+
+[integrations.fixture.accounts.alpha]
+base_url = "{base}"
+push_status = {push_status}
+
+[[integrations.fixture.accounts.alpha.rules]]
+match = "acme/*"
+workspace = "personal"
+auto_accept = true
+"#,
+            base = server.base()
+        ),
+    )
+    .unwrap();
+}
+
+const ONE_ITEM: &str = r#"{"items": [{"id": "r1", "key": "acme/web#1", "title": "Fix login", "status": "open", "scope": "acme/web"}], "cursor": "c1"}"#;
+
+/// P-55: `muster sync` exits 3 when an op ends in a 409/412 conflict.
+#[test]
+fn p55_conflict_exits_3() {
+    let server = FixtureServer::start();
+    server.on("GET /alpha/pull", vec![(200, ONE_ITEM, vec![])]);
+    server.on(
+        "POST /alpha/push",
+        vec![(412, "precondition failed", vec![])],
+    );
+    let sb = Sandbox::new(&server);
+    alpha_only(&sb, &server, true);
+    let (code, v, _) = sb.json(&["sync"]);
+    assert_eq!(code, 0, "{v}");
+    let (code, v, _) = sb.json(&["done", "1"]);
+    assert_eq!(code, 0, "{v}");
+    let (code, v, _) = sb.json(&["sync"]);
+    assert_eq!(
+        account(&v, "/report/accounts", "alpha")["conflicts"],
+        1,
+        "{v}"
+    );
+    assert_eq!(code, 3, "a conflict is a sync error: {v}");
+    assert_eq!(v["ok"], false);
+}
+
+/// P-62: a drain lease left behind by a `muster sync` that died mid-push (Ctrl-C / SIGKILL) no
+/// longer blocks the next run for 5 minutes.
+#[test]
+fn p62_lease_of_a_dead_drainer_is_reclaimed() {
+    let server = FixtureServer::start();
+    server.on("GET /alpha/pull", vec![(200, ONE_ITEM, vec![])]);
+    server.on(
+        "POST /alpha/push",
+        vec![(200, r#"{"remote_id": "r1"}"#, vec![])],
+    );
+    let sb = Sandbox::new(&server);
+    alpha_only(&sb, &server, true);
+    assert_eq!(sb.json(&["sync"]).0, 0);
+    assert_eq!(sb.json(&["done", "1"]).0, 0);
+    let mut child = Command::new("/usr/bin/true").spawn().unwrap();
+    let dead = child.id();
+    child.wait().unwrap();
+    {
+        let conn = rusqlite::Connection::open(sb.db()).unwrap();
+        conn.execute(
+            "INSERT INTO sync_drain_locks (provider, account_id, owner, expires_at)
+             VALUES ('fixture', 'alpha', ?1, '2999-01-01T00:00:00Z')",
+            [format!("pid{dead}-0")],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE sync_outbox SET status = 'in_flight', attempts = 1,
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+            [],
+        )
+        .unwrap();
+    }
+    let (code, v, _) = sb.json(&["sync", "fixture/alpha"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(account(&v, "/report/accounts", "alpha")["pushed"], 1, "{v}");
+    assert_eq!(server.hits("POST /alpha/push"), 1);
+}
+
+/// P-86: switching `push_status` from false to true takes effect for the next local status
+/// change, before any sync refreshes the account row.
+#[test]
+fn p86_push_status_flip_applies_before_the_next_sync() {
+    let server = FixtureServer::start();
+    server.on("GET /alpha/pull", vec![(200, ONE_ITEM, vec![])]);
+    server.on(
+        "POST /alpha/push",
+        vec![(200, r#"{"remote_id": "r1"}"#, vec![])],
+    );
+    let sb = Sandbox::new(&server);
+    alpha_only(&sb, &server, false);
+    assert_eq!(sb.json(&["sync"]).0, 0);
+    alpha_only(&sb, &server, true);
+    let (code, v, _) = sb.json(&["done", "1"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        sb.sql_i64(
+            "SELECT COUNT(*) FROM sync_outbox WHERE status = 'pending' AND account_id = 'alpha'"
+        ),
+        1,
+        "the flip is honoured at once"
+    );
+    let (code, v, _) = sb.json(&["sync", "fixture/alpha"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(account(&v, "/report/accounts", "alpha")["pushed"], 1, "{v}");
+}

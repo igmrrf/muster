@@ -1354,6 +1354,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let calendar = CalendarData {
         events: load_snapshot_events(store)?,
         time_entries: TimeBlocksRepo::list_time_entries_since(conn, since)?,
+        read_only_events: muster_store::CalendarSyncRepo::read_only_event_ids(conn)?,
     };
     let data_version = store.data_version()?;
     let saved_views = SavedViewsRepo::list(conn)?;

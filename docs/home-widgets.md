@@ -38,6 +38,9 @@ context = "acme"        # optional: switching to this page sets the @acme contex
   starts, and the editor never overwrites the broken file. `muster doctor` reports the error.
 - If a widget has an unknown `type`, its tile shows "unknown widget". Other tiles are not
   affected.
+- A key that no page or widget field reads (a typo such as `x` for `col`) is ignored, so that
+  widget falls back to its defaults. Muster shows a warning toast at startup (naming the key when there is one), and
+  `muster doctor` lists every such key. The key stays in the file.
 
 ## Responsive layout
 

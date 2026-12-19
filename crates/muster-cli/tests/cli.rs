@@ -778,3 +778,57 @@ fn launch_dry_run_uses_config_or_builtin_defaults() {
         "launch must not bootstrap (the TUI decides on the wizard)"
     );
 }
+
+/// Ticket 28 P-71, P-76, P-84, P-85: `muster doctor` warns about config that parses but is
+/// not in force: Google endpoint overrides a release build ignores, two Google accounts
+/// binding one workspace, routing to a workspace the database lacks, and unknown `home.toml`
+/// widget keys. Read-only as ever.
+#[test]
+fn doctor_warns_about_config_that_is_not_in_force() {
+    let sb = Sandbox::new();
+    sb.run(&["add", "Seed task"]);
+    fs::write(
+        sb.config_dir().join("config.toml"),
+        "[integrations.google.accounts.alpha]\n\
+         base_url = \"http://127.0.0.1:9\"\n\
+         [integrations.google.accounts.beta]\n\
+         [integrations.github.accounts.work]\n\
+         default_workspace = \"acme\"\n",
+    )
+    .unwrap();
+    fs::write(
+        sb.config_dir().join("home.toml"),
+        "[[page]]\nname = \"Home\"\n[[page.widget]]\ntype = \"brief\"\nx = 7\nw = 4\nh = 3\n",
+    )
+    .unwrap();
+    let before = tree_fingerprint(&sb.root);
+    let (code, v) = sb.json(&["doctor"]);
+    assert_eq!(code, 0, "{v}");
+    let checks = v["checks"].as_array().unwrap();
+    let warn = |name: &str, needle: &str| {
+        checks.iter().any(|c| {
+            c["status"] == "warn"
+                && c["name"] == name
+                && c["detail"].as_str().unwrap_or_default().contains(needle)
+        })
+    };
+    assert!(
+        warn("github/work", "workspace `acme`, which does not exist"),
+        "{v}"
+    );
+    assert!(
+        warn(
+            "google/alpha",
+            "also binds workspace `personal` (google/beta)"
+        ),
+        "{v}"
+    );
+    assert!(warn("google/beta", "(google/alpha)"), "{v}");
+    assert_eq!(
+        warn("google/alpha", "`base_url` is a development override"),
+        !muster_sync::config_check::DEV_OVERRIDES_HONOURED,
+        "{v}"
+    );
+    assert!(warn("home.toml keys", "page[0].widget[0].x"), "{v}");
+    assert_eq!(before, tree_fingerprint(&sb.root), "doctor modified files");
+}

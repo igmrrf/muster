@@ -726,11 +726,12 @@ impl LinearProvider {
         if family(current_mapped) == family(target) {
             tracing::info!(account = %self.account_id, issue = issue_id, %target,
                 state = %current.name, "Linear state already matches; nothing to push");
-            SyncRepo::record_pushed_remote_status(
+            SyncRepo::record_pushed_remote_state(
                 store.connection(),
                 task_id,
                 issue_id,
                 &current.name,
+                Some(current_mapped),
             )?;
             return Ok(ack);
         }
@@ -741,11 +742,12 @@ impl LinearProvider {
         let Some(state) = pick_state(&self.settings, &team_key, &states, target).cloned() else {
             tracing::info!(account = %self.account_id, issue = issue_id, %target, team = %team_key,
                 "no Linear workflow state maps to this status; the move stays local (add a status_map entry)");
-            SyncRepo::record_pushed_remote_status(
+            SyncRepo::record_pushed_remote_state(
                 store.connection(),
                 task_id,
                 issue_id,
                 &current.name,
+                Some(current_mapped),
             )?;
             return Ok(ack);
         };
@@ -774,11 +776,15 @@ impl LinearProvider {
             ts(&res["issue"]["updatedAt"]),
             now,
         )?;
-        SyncRepo::record_pushed_remote_status(
+        let new_mapped = self
+            .settings
+            .map_state(&team_key, &new_state.name, &new_state.state_type);
+        SyncRepo::record_pushed_remote_state(
             store.connection(),
             task_id,
             issue_id,
             &new_state.name,
+            Some(new_mapped),
         )?;
         Ok(ack)
     }

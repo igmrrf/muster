@@ -5,7 +5,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Tasks (4)                                                                
- 2 ☀ │▍ ◐ Ship webhook retry backoff  in 2h ~45m [GH]                           
+ 2 ☀ │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                           
  3 ╭ Quick-Add ─────────────────────────────────────────────────────────────╮   
  4 │+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│   
  5 │────────────────────────────────────────────────────────────────────────│   

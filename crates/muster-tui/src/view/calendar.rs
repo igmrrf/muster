@@ -90,11 +90,19 @@ fn period_line(model: &Model) -> Line<'static> {
         CalendarView::Year => cursor.strftime("%Y").to_string(),
     };
     let sep = model.glyphs.sep_dot();
+    let editable = model
+        .selected_block_summary()
+        .is_none_or(|(b, _)| !b.read_only);
+    let edit_hints = if editable {
+        format!(" {sep} m move {sep} +/- resize")
+    } else {
+        String::new()
+    };
     Line::from(vec![
         Span::styled(format!(" {label} "), theme.accent_style()),
         Span::styled(
             format!(
-                " v {} {sep} [ ] period {sep} T today {sep} a add {sep} m move {sep} +/- resize",
+                " v {} {sep} [ ] period {sep} T today {sep} a add{edit_hints}",
                 model.calendar.view.next().label()
             ),
             theme.muted_style(),
@@ -120,8 +128,14 @@ fn calendar_footer(model: &Model) -> Line<'static> {
                 if b.meet_url.is_some() {
                     spans.push(Span::styled(format!("{sep}o join"), theme.muted_style()));
                 }
+                // Read-only events (ICS, read-only calendars, others' invites) cannot be moved
+                // or resized: no hint for keys that would only be refused (ticket 28 P-67).
                 spans.push(Span::styled(
-                    format!("{sep}m move{sep}+/- resize{sep}u undo"),
+                    if b.read_only {
+                        format!("{sep}read-only{sep}u undo")
+                    } else {
+                        format!("{sep}m move{sep}+/- resize{sep}u undo")
+                    },
                     theme.muted_style(),
                 ));
                 Line::from(spans)

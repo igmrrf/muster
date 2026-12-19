@@ -241,6 +241,7 @@ fn ext(provider: &str, assigned: bool) -> ExternalRef {
         url: Some("https://example.invalid/item/7".to_owned()),
         synced_at: None,
         remote_status: None,
+        remote_mapped: None,
         assigned_to_me: assigned,
     }
 }
@@ -300,6 +301,25 @@ fn rich_fixture() -> Fx {
         t.estimate_min = Some(45);
     });
     fx
+}
+
+/// Ticket 28 P-102: Jira issues are stored under the `atlassian` provider id, so `ext:jira`
+/// and `ext:atlassian` must match them (and each other), in SQL and in memory alike.
+#[test]
+fn p102_ext_jira_matches_atlassian_linked_tasks() {
+    let mut fx = rich_fixture();
+    let _t9 = fx.add("Jira-linked story", |t| {
+        t.external_ref = Some(ext("atlassian", true));
+    });
+    for (query, expected) in [
+        ("ext:jira", vec![5, 9]),
+        ("ext:JIRA", vec![5, 9]),
+        ("ext:atlassian", vec![5, 9]),
+        ("ext:github", vec![1]),
+        ("-ext:jira", vec![1, 2, 3, 4, 6, 8]),
+    ] {
+        assert_eq!(fx.ids(query), expected, "{query}");
+    }
 }
 
 // ---------------------------------------------------------------------------
