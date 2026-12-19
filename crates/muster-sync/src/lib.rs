@@ -16,6 +16,7 @@ pub mod apply;
 pub mod atlassian;
 pub mod cadence;
 pub mod coalesce;
+pub mod config_check;
 pub mod engine;
 #[cfg(any(test, feature = "dev-fixtures"))]
 pub mod fixture;

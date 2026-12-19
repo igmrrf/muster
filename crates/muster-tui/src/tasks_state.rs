@@ -232,9 +232,20 @@ pub fn format_relative_due(task: &Task, now: Timestamp) -> Option<(String, bool)
     let diff_secs = due.as_second() - now.as_second();
     let overdue = is_overdue_local(task, now);
 
-    let label = if diff_secs < 0 && !task.due_has_time && !overdue {
-        // Date-only due today (stored at local midnight): not overdue until tomorrow (§6.1).
-        "today".to_owned()
+    let label = if !task.due_has_time {
+        // A date-only due is a civil date: count local calendar days, not elapsed seconds, so
+        // a due two days out reads `in 2d` in the morning too (ticket 28 P-100).
+        let days = (ts_to_local_zoned(due).date() - ts_to_local_zoned(now).date()).get_days();
+        match days {
+            d if d < 0 => format!("-{}d", -d),
+            0 => "today".to_owned(),
+            1 => "tom".to_owned(),
+            d if d <= 7 => format!("in {d}d"),
+            _ => {
+                let d = ts_to_local_zoned(due).date();
+                format!("{}-{:02}-{:02}", d.year(), d.month(), d.day())
+            }
+        }
     } else if diff_secs < 0 {
         let abs = -diff_secs;
         if abs < 3600 {
@@ -290,5 +301,39 @@ pub fn format_estimate(mins: u32) -> String {
         format!("~{}h", mins / 60)
     } else {
         format!("~{}h{}m", mins / 60, mins % 60)
+    }
+}
+
+#[cfg(test)]
+mod relative_due_tests {
+    use jiff::civil::date;
+    use muster_core::{DisplayId, Task, WorkspaceId};
+
+    use super::{date_time_to_timestamp, format_relative_due};
+
+    fn date_only_due(y: i16, m: i8, d: i8, now: jiff::Timestamp) -> Task {
+        let mut t = Task::new(DisplayId::new(1).unwrap(), "Due", WorkspaceId::new(), now).unwrap();
+        t.due_at = date_time_to_timestamp(date(y, m, d), 0, 0);
+        t.due_has_time = false;
+        t
+    }
+
+    /// Ticket 28 P-100: a date-only due is labelled by civil days in the local zone, not by
+    /// elapsed seconds: on Sat 19 Dec at 06:01, a due of Mon 21 Dec is 2 days out, not `tom`.
+    #[test]
+    fn p100_date_only_due_two_days_out_in_the_morning_is_not_tomorrow() {
+        let now = date_time_to_timestamp(date(2026, 12, 19), 6, 1).unwrap();
+        let label = |d| format_relative_due(&date_only_due(2026, 12, d, now), now).unwrap();
+        assert_eq!(label(19), ("today".to_owned(), false));
+        assert_eq!(label(20), ("tom".to_owned(), false));
+        assert_eq!(label(21), ("in 2d".to_owned(), false));
+        assert_eq!(label(26), ("in 7d".to_owned(), false));
+        assert_eq!(label(18), ("-1d".to_owned(), true));
+        // Late evening: tomorrow is still `tom`, not `in 1h`.
+        let late = date_time_to_timestamp(date(2026, 12, 19), 23, 0).unwrap();
+        assert_eq!(
+            format_relative_due(&date_only_due(2026, 12, 20, late), late).unwrap(),
+            ("tom".to_owned(), false)
+        );
     }
 }

@@ -32,8 +32,12 @@ pub struct TimeBlocksRepo;
 
 impl TimeBlocksRepo {
     /// All events ordered by `start_at ASC` (local stores are small; views filter in memory).
+    /// A calendar shared by two accounts contributes each event once (ticket 28 P-70).
     pub fn list_events(conn: &Connection) -> Result<Vec<Event>, StoreError> {
-        let sql = format!("SELECT {EVENT_SELECT_COLS} FROM events e ORDER BY e.start_at ASC;");
+        let sql = format!(
+            "SELECT {EVENT_SELECT_COLS} FROM events e WHERE {} ORDER BY e.start_at ASC;",
+            crate::repo::events::NOT_SHADOWED_MIRROR_SQL
+        );
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map([], |row| Ok(map_event_row(row)))?;
         let mut out = Vec::new();
@@ -44,7 +48,8 @@ impl TimeBlocksRepo {
     }
 
     /// Events overlapping the half-open window `[from, to)`, ordered by `start_at ASC`
-    /// (the TUI snapshot loads a bounded window instead of every event row, P-10).
+    /// (the TUI snapshot loads a bounded window instead of every event row, P-10). A calendar
+    /// shared by two accounts contributes each event once, as in [`Self::list_events`] (P-70).
     pub fn list_events_between(
         conn: &Connection,
         from: Timestamp,
@@ -52,8 +57,9 @@ impl TimeBlocksRepo {
     ) -> Result<Vec<Event>, StoreError> {
         let sql = format!(
             "SELECT {EVENT_SELECT_COLS} FROM events e
-             WHERE e.end_at > ?1 AND e.start_at < ?2
-             ORDER BY e.start_at ASC;"
+             WHERE e.end_at > ?1 AND e.start_at < ?2 AND {}
+             ORDER BY e.start_at ASC;",
+            crate::repo::events::NOT_SHADOWED_MIRROR_SQL
         );
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map(params![ts_to_sql(from), ts_to_sql(to)], |row| {

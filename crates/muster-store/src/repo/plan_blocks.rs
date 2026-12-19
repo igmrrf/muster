@@ -280,6 +280,9 @@ fn fresh_stamp(conn: &Connection) -> Result<String, StoreError> {
 /// configuration), are deleted as before.
 pub(crate) fn delete_outbox_raw(conn: &Connection, id: &str) -> Result<(), StoreError> {
     use crate::repo::sync::OP_STATUS;
+    if requeue_sent_calendar_push(conn, id)? {
+        return Ok(());
+    }
     let status_row = conn
         .query_row(
             "SELECT provider, entity_type, entity_id, account_id, payload_json, status, last_error
@@ -328,6 +331,63 @@ pub(crate) fn delete_outbox_raw(conn: &Connection, id: &str) -> Result<(), Store
     }
     conn.execute("DELETE FROM sync_outbox WHERE id = ?1;", params![id])?;
     Ok(())
+}
+
+/// Undo of a calendar push that was already sent (`in_flight`, or `completed` without a note):
+/// keep the row and queue the push again, so the remote event follows the undo at once
+/// instead of at the next pull's drift scan (ticket 28 P-74, with P-56). A time-block or plain
+/// event push reads the current task or event when it runs, so the new row pushes the restored
+/// state. A sent cross-account block delete queues a time-block push for the same account,
+/// which re-creates the block if the restored task is scheduled there. Returns `false` for
+/// other rows, which the caller handles as before.
+fn requeue_sent_calendar_push(conn: &Connection, id: &str) -> Result<bool, StoreError> {
+    use crate::repo::calendar_sync::{OP_DELETE_TIME_BLOCK, OP_UPSERT_EVENT};
+    let row = conn
+        .query_row(
+            "SELECT provider, entity_type, entity_id, account_id, operation, payload_json
+             FROM sync_outbox
+             WHERE id = ?1 AND operation IN (?2, ?3, ?4)
+               AND (status = 'in_flight' OR (status = 'completed' AND last_error IS NULL));",
+            params![
+                id,
+                OUTBOX_OP_TIME_BLOCK,
+                OP_UPSERT_EVENT,
+                OP_DELETE_TIME_BLOCK
+            ],
+            |r| {
+                Ok(OutboxRow {
+                    id: String::new(),
+                    provider: r.get(0)?,
+                    entity_type: r.get(1)?,
+                    entity_id: r.get(2)?,
+                    account_id: r.get(3)?,
+                    operation: r.get(4)?,
+                    payload_json: r.get(5)?,
+                    created_at: String::new(),
+                })
+            },
+        )
+        .optional()?;
+    let Some(mut row) = row else {
+        return Ok(false);
+    };
+    if row.operation == OP_DELETE_TIME_BLOCK {
+        row.operation = OUTBOX_OP_TIME_BLOCK.to_owned();
+        row.payload_json = serde_json::json!({ "task_id": row.entity_id }).to_string();
+    }
+    let queued: bool = conn.query_row(
+        "SELECT COUNT(*) > 0 FROM sync_outbox
+         WHERE provider = ?1 AND account_id IS ?2 AND entity_id = ?3 AND operation = ?4
+           AND status = 'pending';",
+        params![row.provider, row.account_id, row.entity_id, row.operation],
+        |r| r.get(0),
+    )?;
+    if !queued {
+        row.id = Ulid::generate().to_string();
+        row.created_at = fresh_stamp(conn)?;
+        insert_outbox_raw(conn, &row)?;
+    }
+    Ok(true)
 }
 
 /// The remote status once status row `payload` (`status`, `last_error`) has gone out: what was

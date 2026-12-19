@@ -63,7 +63,19 @@ fn report_lines(report: &SyncReport) -> Vec<String> {
         .iter()
         .map(|a| {
             let mut line = format!("{}/{}: {}", a.provider, a.account_id, a.state);
-            if let Some(n) = a.pulled {
+            // Calendar providers mirror events, which the task counts do not cover
+            // (ticket 28 P-73): report the events listed instead of `+0 new, 0 updated`.
+            let mirrors_events = matches!(
+                a.provider.as_str(),
+                muster_sync::google::PROVIDER | muster_sync::ics::PROVIDER
+            );
+            if let Some(n) = a.pulled.filter(|_| mirrors_events) {
+                line.push_str(&format!(
+                    "; pulled {n} event{}{}",
+                    if n == 1 { "" } else { "s" },
+                    if a.full { " (full reconcile)" } else { "" },
+                ));
+            } else if let Some(n) = a.pulled {
                 line.push_str(&format!(
                     "; pulled {n}{} (+{} new, {} updated, {} closed)",
                     if a.full { " (full reconcile)" } else { "" },
@@ -140,6 +152,19 @@ pub fn run_inline(
         report.accounts.len()
     )];
     lines.extend(report_lines(&report).into_iter().map(|l| format!("  {l}")));
+    // Config that parses but is not in force (ticket 28 P-71, P-76, P-84).
+    let workspaces: std::collections::BTreeSet<String> =
+        muster_store::WorkspacesRepo::list(store.connection())?
+            .into_iter()
+            .map(|w| w.slug)
+            .collect();
+    let warnings =
+        muster_sync::config_check::integration_warnings(&config.config, Some(&workspaces));
+    lines.extend(
+        warnings
+            .iter()
+            .map(|w| format!("  warning: {}: {}", w.account, w.message)),
+    );
     let skips = github_skips(&store);
     // Only accounts whose pull completed this run: an aborted pull (e.g. `401`) recorded no
     // skips, so older rows would be stale. The age tells a carried-over skip from a fresh one.
@@ -163,14 +188,26 @@ pub fn run_inline(
     }
     let out = Output::new(
         lines.join("\n"),
-        json!({ "via": "inline", "ok": ok, "integrations": engine.integrations(), "report": report }),
+        json!({
+            "via": "inline",
+            "ok": ok,
+            "integrations": engine.integrations(),
+            "report": report,
+            "warnings": warnings
+                .iter()
+                .map(|w| json!({ "account": w.account, "message": w.message }))
+                .collect::<Vec<_>>(),
+        }),
     );
     Ok((out, if ok { 0 } else { 3 }))
 }
 
 /// Human + JSON rendering of a daemon `sync` reply.
 #[must_use]
-pub fn delegated_output(data: &Value) -> (Output, u8) {
+pub fn delegated_output(
+    data: &Value,
+    warnings: &[muster_sync::config_check::ConfigWarning],
+) -> (Output, u8) {
     let ok = data["ok"].as_bool().unwrap_or(true);
     let mut lines = vec![format!(
         "sync (via daemon): {}",
@@ -189,11 +226,21 @@ pub fn delegated_output(data: &Value) -> (Output, u8) {
             )
         }));
     }
+    // The same config warnings as the inline path (t28e R1-7).
+    lines.extend(
+        warnings
+            .iter()
+            .map(|w| format!("  warning: {}: {}", w.account, w.message)),
+    );
     if !ok {
         lines.push("  see `muster sync --status` for details".to_owned());
     }
     let mut json = data.clone();
     json["via"] = json!("daemon");
+    json["warnings"] = warnings
+        .iter()
+        .map(|w| json!({ "account": w.account, "message": w.message }))
+        .collect();
     (Output::new(lines.join("\n"), json), if ok { 0 } else { 3 })
 }
 
@@ -497,4 +544,76 @@ pub fn auth_status(
             "accounts": accounts,
         }),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use muster_sync::{AccountReport, SyncReport};
+
+    use super::{delegated_output, report_lines};
+
+    fn account(provider: &str, pulled: usize) -> AccountReport {
+        AccountReport {
+            provider: provider.to_owned(),
+            account_id: "work".to_owned(),
+            state: "ok".to_owned(),
+            pulled: Some(pulled),
+            ..AccountReport::default()
+        }
+    }
+
+    /// Ticket 28 P-73: calendar accounts report the events they listed, not task counts that
+    /// are always `+0 new, 0 updated`; task providers keep the task counts.
+    #[test]
+    fn p73_calendar_accounts_report_events_not_task_counts() {
+        let report = SyncReport {
+            accounts: vec![
+                account("google", 12),
+                account("ics", 1),
+                account("github", 3),
+            ],
+        };
+        let lines = report_lines(&report);
+        assert!(
+            lines[0].starts_with("google/work: ok; pulled 12 events; outbox"),
+            "{lines:?}"
+        );
+        assert!(
+            lines[1].starts_with("ics/work: ok; pulled 1 event; outbox"),
+            "{lines:?}"
+        );
+        assert!(
+            lines[2].contains("pulled 3 (+0 new, 0 updated, 0 closed)"),
+            "{lines:?}"
+        );
+        assert!(lines.iter().take(2).all(|l| !l.contains("new,")));
+    }
+
+    /// t28e R1-7: `muster sync` delegated to the daemon prints (and `--json` carries) the same
+    /// config warnings as the inline run.
+    #[test]
+    fn r1_7_delegated_sync_prints_the_config_warnings() {
+        let data = serde_json::json!({
+            "ok": true,
+            "message": "synced 1 account(s)",
+            "report": { "accounts": [] },
+        });
+        let warnings = [muster_sync::config_check::ConfigWarning {
+            account: "google/alpha".to_owned(),
+            message: "routes to workspace `acme`, which does not exist".to_owned(),
+        }];
+        let (out, code) = delegated_output(&data, &warnings);
+        assert_eq!(code, 0);
+        assert!(
+            out.human
+                .contains("  warning: google/alpha: routes to workspace `acme`"),
+            "{}",
+            out.human
+        );
+        assert_eq!(out.json["via"], "daemon");
+        assert_eq!(out.json["warnings"][0]["account"], "google/alpha");
+        let (out, _) = delegated_output(&data, &[]);
+        assert!(!out.human.contains("warning"));
+        assert_eq!(out.json["warnings"], serde_json::json!([]));
+    }
 }

@@ -519,6 +519,38 @@ impl HomeConfig {
         Ok(cfg)
     }
 
+    /// Keys of `[[page]]` and `[[page.widget]]` tables in `home.toml` text that no field
+    /// reads, as `page[0].widget[2].x`. Parsing ignores them silently, so a typo such as `x`
+    /// for `col` would otherwise leave the widget at column 0 with no message (ticket 28
+    /// P-85). The keys stay in the file: the layout editor round-trips them untouched. Text
+    /// that is not valid TOML gives an empty list (the parse error is reported instead).
+    #[must_use]
+    pub fn unknown_keys(content: &str) -> Vec<String> {
+        let Ok(doc) = content.parse::<toml::Table>() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let tables = |v: Option<&toml::Value>| -> Vec<toml::Table> {
+            v.and_then(toml::Value::as_array)
+                .map(|a| a.iter().filter_map(|t| t.as_table().cloned()).collect())
+                .unwrap_or_default()
+        };
+        for (pi, page) in tables(doc.get("page")).iter().enumerate() {
+            for key in page
+                .keys()
+                .filter(|k| !HOME_PAGE_KEYS.contains(&k.as_str()))
+            {
+                out.push(format!("page[{pi}].{key}"));
+            }
+            for (wi, widget) in tables(page.get("widget")).iter().enumerate() {
+                for key in widget.keys().filter(|k| !WIDGET_KEYS.contains(&k.as_str())) {
+                    out.push(format!("page[{pi}].widget[{wi}].{key}"));
+                }
+            }
+        }
+        out
+    }
+
     /// Validate widget coordinates on the 12-column grid.
     pub fn validate(&self, path: &str) -> Result<(), ConfigError> {
         for (pi, page) in self.page.iter().enumerate() {
@@ -564,6 +596,34 @@ pub struct HomePageConfig {
     /// Widgets placed on this page (`[[page.widget]]`).
     pub widget: Vec<WidgetConfig>,
 }
+
+/// Keys a `[[page]]` table may hold ([`HomePageConfig`]).
+const HOME_PAGE_KEYS: [&str; 3] = ["name", "context", "widget"];
+
+/// Keys a `[[page.widget]]` table may hold ([`WidgetConfig`] fields by their TOML names).
+const WIDGET_KEYS: [&str; 21] = [
+    "type",
+    "title",
+    "col",
+    "row",
+    "w",
+    "h",
+    "refresh",
+    "view",
+    "language",
+    "since",
+    "sources",
+    "path",
+    "command",
+    "timeout",
+    "dates",
+    "timezones",
+    "latitude",
+    "longitude",
+    "location",
+    "units",
+    "days",
+];
 
 /// A single Home widget entry (`[[page.widget]]`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1268,6 +1328,76 @@ settings = ""
             Config::parse_toml("[daemon]\nreminder_poll_secs = 0\n", "config.toml").unwrap_err();
         assert!(
             matches!(err, ConfigError::Validation { field, .. } if field == "daemon.reminder_poll_secs")
+        );
+    }
+
+    /// Ticket 28 P-85: unknown `[[page.widget]]` (and `[[page]]`) keys are listed, known
+    /// keys are not, and every field `WidgetConfig` serialises is a known key.
+    #[test]
+    fn p85_home_toml_unknown_widget_keys_are_reported() {
+        let text = r#"
+[[page]]
+name = "Home"
+colour = "blue"
+
+[[page.widget]]
+type = "brief"
+x = 7
+y = 0
+w = 4
+h = 3
+
+[[page.widget]]
+type = "agenda"
+col = 4
+row = 0
+w = 4
+h = 3
+"#;
+        assert!(
+            HomeConfig::parse_toml(text, "home.toml").is_ok(),
+            "still valid"
+        );
+        assert_eq!(
+            HomeConfig::unknown_keys(text),
+            [
+                "page[0].colour",
+                "page[0].widget[0].x",
+                "page[0].widget[0].y"
+            ]
+        );
+        assert!(HomeConfig::unknown_keys("not = [valid").is_empty());
+        let full = WidgetConfig {
+            title: Some("t".into()),
+            refresh: Some(1),
+            view: Some("v".into()),
+            language: vec!["rust".into()],
+            since: Some("daily".into()),
+            sources: vec!["hn:top".into()],
+            path: Some("p".into()),
+            command: Some("c".into()),
+            timeout: Some(1),
+            dates: [("a".to_owned(), "2027-01-01".to_owned())].into(),
+            timezones: vec!["UTC".into()],
+            latitude: Some(Coordinate(1.0)),
+            longitude: Some(Coordinate(1.0)),
+            location: Some("l".into()),
+            units: Some("celsius".into()),
+            days: Some(2),
+            ..WidgetConfig::new("weather", 0, 0, 1, 1)
+        };
+        let home = HomeConfig {
+            page: vec![HomePageConfig {
+                name: "P".into(),
+                context: Some("acme".into()),
+                widget: vec![full],
+            }],
+        };
+        let text = toml::to_string(&home).unwrap();
+        assert_eq!(
+            HomeConfig::unknown_keys(&text),
+            Vec::<String>::new(),
+            "{text}"
         );
     }
 }

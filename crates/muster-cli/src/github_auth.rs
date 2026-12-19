@@ -1,4 +1,4 @@
-//! `muster auth github [account]` and `muster comment <id> <text>` (SPEC §9.1, §14; ticket 18).
+//! `muster auth github [account]` (SPEC §9.1, §14; ticket 18).
 //!
 //! Sign-in reuses `gh auth token` for the default account when the GitHub CLI is signed in,
 //! otherwise reads a personal access token from stdin (hidden on a terminal). The token is
@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use muster_core::MusterPaths;
-use muster_store::{AuthState, NewOutboxOp, OP_COMMENT, SyncRepo};
+use muster_store::{AuthState, SyncRepo};
 use muster_sync::github::token::{DEFAULT_ACCOUNT, GhCli, SignInError, TokenSource, sign_in};
 use muster_sync::secrets::SecretStore;
 use serde_json::json;
@@ -144,40 +144,5 @@ pub fn auth(
             "configured": acct_cfg.is_some(),
             "api_base": done.api_base,
         }),
-    ))
-}
-
-/// `muster comment <id> <text>`: queue an explicit comment on the task's linked remote item.
-pub fn comment(paths: &MusterPaths, id: &str, text: &str) -> Result<Output, CliError> {
-    let body = text.trim();
-    if body.is_empty() {
-        return Err(CliError::user("comment text is empty"));
-    }
-    let (store, _) = bootstrap::bootstrap(paths)?;
-    let task = crate::tasks::resolve_task(&store, id)?;
-    let Some(ext) = task.external_ref.as_ref() else {
-        return Err(CliError::user(format!(
-            "task #{} is not linked to a remote item",
-            task.display_id.get()
-        ))
-        .with_hint("comments go to the GitHub / Linear / Jira item a synced task mirrors"));
-    };
-    let op = NewOutboxOp {
-        provider: ext.provider.clone(),
-        account_id: ext.account_id.clone(),
-        entity_type: "task".to_owned(),
-        entity_id: task.id.to_string(),
-        operation: OP_COMMENT.to_owned(),
-        payload: json!({ "remote_id": ext.id, "body": body }),
-    };
-    let op_id = SyncRepo::enqueue(store.connection(), &op, Timestamp::now())?;
-    crate::daemon::notify_changed(paths);
-    Ok(Output::new(
-        format!(
-            "Queued comment on #{} for {}; it is sent on the next sync (`muster sync` sends it now).",
-            task.display_id.get(),
-            ext.provider
-        ),
-        json!({ "queued": true, "outbox_id": op_id, "task": task.display_id.get(), "provider": ext.provider }),
     ))
 }

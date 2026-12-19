@@ -335,12 +335,17 @@ sites = ["acme", "beta"]         # optional filter of the discovered sites
   `muster worklog <id>` queues a task's earlier entries. Sent with `notifyUsers=false` and
   `adjustEstimate=auto`; the created worklog id is stored in `time_entries.remote_worklog_id`,
   so an entry is never sent twice (re-syncs and duplicate ops are acknowledged without a
-  request). `400` / `403` (time tracking disabled, no "Work on issues" permission) fail the op
+  request). The worklog comment reads `Logged with Muster (muster entry <id>)`. If Muster stops
+  after Jira created the worklog but before the id was stored, the retried op first lists the
+  issue's worklogs from the entry's start, finds the one carrying that entry, and stores its
+  id instead of posting a second worklog. `400` / `403` (time tracking disabled, no "Work on issues" permission) fail the op
   at once, never retried, without expiring the account's auth. `u` after a timer stop also
   removes its queued worklog.
 - **Errors:** `401` → auth expired; `403` on a push → the op fails (permission), not the
   account; `429` honours `Retry-After` / `X-RateLimit-Reset` (ISO 8601) and `RateLimit-Reason`;
   `5xx` / network errors back off per [`sync.md`](sync.md). Error bodies are scrubbed of tokens.
+- **Tasks and queries:** Jira tasks carry the `[JR]` badge in task lists. They are stored under
+  the provider id `atlassian`; `ext:jira` and `ext:atlassian` both find them.
 - **Home widget:** `jira` shows the open issues from `widget_jql` and sprint progress from a
   cache each sync refreshes (see [`home-widgets.md`](home-widgets.md)).
 - **Development:** `base_url` (API gateway), `site_base_url` (replaces `https://<site>` for

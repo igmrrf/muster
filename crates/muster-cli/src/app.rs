@@ -212,7 +212,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             &muster_sync::default_store(),
         )?),
         Commands::Comment { id, text } => {
-            ok(crate::github_auth::comment(&paths, &id, &text.join(" "))?)
+            ok(crate::comment::comment(&paths, &id, &text.join(" "))?)
         }
         Commands::Auth {
             provider: Some(p),

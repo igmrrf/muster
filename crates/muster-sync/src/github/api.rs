@@ -254,6 +254,18 @@ impl Api {
     /// GraphQL query; returns `data` (GraphQL `errors` with no `data` are an invalid response;
     /// partial data, e.g. `nodes` with a deleted id, is returned as-is).
     pub async fn graphql(&self, query: &str, variables: Value) -> Result<Value, ProviderError> {
+        self.graphql_with_errors(query, variables)
+            .await
+            .map(|(data, _)| data)
+    }
+
+    /// [`Self::graphql`] that also returns the `errors` of a partial result (each with its
+    /// `type` and `path`), so callers can tell `NOT_FOUND` from `FORBIDDEN` per node.
+    pub async fn graphql_with_errors(
+        &self,
+        query: &str,
+        variables: Value,
+    ) -> Result<(Value, Vec<Value>), ProviderError> {
         let resp = self
             .http
             .post(&self.graphql)
@@ -270,7 +282,10 @@ impl Api {
             .await
             .map_err(|e| ProviderError::InvalidResponse(e.to_string()))?;
         match v.get("data") {
-            Some(d) if !d.is_null() => Ok(d.clone()),
+            Some(d) if !d.is_null() => Ok((
+                d.clone(),
+                v["errors"].as_array().cloned().unwrap_or_default(),
+            )),
             _ => Err(ProviderError::InvalidResponse(scrub(
                 &v["errors"].to_string(),
                 self.token.as_ref(),

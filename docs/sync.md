@@ -76,6 +76,12 @@ the next drain tick (within about a second). The drain never reads the secret st
 idle account. While an account is held as `auth expired` or `auth missing` with queued ops,
 the drain reads its token at most once a minute, so a token changed in the Keychain by other
 means is picked up within 60 s and a Keychain prompt is never repeated every tick.
+"About to push" follows the outbox order: each account sends its ops first in, first out, so
+an op waiting out a retry backoff holds the ops queued behind it. While it waits, the drain
+neither runs for that account nor reads its token, even if a later op is already due. An
+account listed as `unavailable` (its provider is not in this build, or its config is invalid)
+is never read by the drain: a token cannot fix it, only a config change and a restart of the
+daemon or TUI.
 
 Provider sign-in commands arrive with each integration: `muster auth github [account]` is
 described in [integrations.md](integrations.md#github).
@@ -92,6 +98,11 @@ For each enabled account the engine:
    - new items are routed by the account's ordered rules (first match wins; a rule without a
      workspace falls back to `default_workspace`, then `personal`) and land in **Inbox** unless
      the rule has `auto_accept = true`, in which case they enter at their mapped status;
+     a rule or `default_workspace` naming a workspace that Muster does not have (for example
+     one that exists only as a `[workspaces.<slug>]` table in `config.toml`) also falls back to
+     `personal`, and `muster sync` and `muster doctor` warn about it: create the workspace in
+     Settings or with `muster init`, and keep an AI-excluded company's items out of an
+     AI-enabled `personal` by creating its workspace before the first sync;
    - existing items merge field by field: **remote-owned** fields (title, remote description,
      link, remote status) are overwritten; **Muster-owned** fields (workspace, project,
      category, schedule, time block, defer, estimate, energy, dependencies, waiting-on, local

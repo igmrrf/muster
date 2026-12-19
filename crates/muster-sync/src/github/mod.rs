@@ -127,6 +127,10 @@ struct State {
     /// Open PRs (`node_id`, `owner/name`, number) whose CI is refreshed even on a `304`.
     #[serde(default)]
     prs: Vec<(String, String, u64)>,
+    /// Node ids each query returned on its last `200`. A query answering `304` still reports
+    /// them, so its reasons and membership are not lost on a mixed pull (ticket 28 P-80).
+    #[serde(default)]
+    ids: BTreeMap<String, Vec<String>>,
 }
 
 impl State {
@@ -264,7 +268,9 @@ impl GitHubProvider {
     ) -> Result<Option<(Vec<model::SearchItem>, Option<String>)>, ProviderError> {
         let mut items = Vec::new();
         let mut first_etag = None;
+        let mut pages = 0;
         for page in 1..=MAX_PAGES {
+            pages = page;
             let path = format!(
                 "/search/issues?q={}&per_page=100&page={page}",
                 encode_query(query)
@@ -291,23 +297,47 @@ impl GitHubProvider {
                 }
             }
         }
-        Ok(Some((items, first_etag)))
+        // Page 1's `ETag` says nothing about later pages: keep it only for a one-page result,
+        // so a longer query is fetched in full every time (ticket 28 P-80).
+        Ok(Some((items, first_etag.filter(|_| pages == 1))))
     }
 
     /// Look up node ids that no query returned (closed, reassigned, deleted).
     async fn resolve(&self, ids: &[String]) -> Result<Vec<Item>, ProviderError> {
+        Ok(self.resolve_noting_missing(ids).await?.0)
+    }
+
+    /// [`Self::resolve`] plus the ids GitHub reports as `NOT_FOUND` (an error whose `path` is
+    /// `["nodes", <index>]`). A null node for any other reason (`FORBIDDEN` before SAML SSO is
+    /// authorised, a node `from_node` cannot read) is not reported (t28e R1-3).
+    async fn resolve_noting_missing(
+        &self,
+        ids: &[String],
+    ) -> Result<(Vec<Item>, Vec<String>), ProviderError> {
         let mut out = Vec::new();
+        let mut not_found = Vec::new();
         for chunk in ids.chunks(100) {
-            let data = self
+            let (data, errors) = self
                 .api
-                .graphql(NODES_QUERY, json!({ "ids": chunk }))
+                .graphql_with_errors(NODES_QUERY, json!({ "ids": chunk }))
                 .await?;
             let viewer = data["viewer"]["login"].as_str().unwrap_or_default();
             if let Some(nodes) = data["nodes"].as_array() {
                 out.extend(nodes.iter().filter_map(|n| Item::from_node(n, viewer)));
             }
+            for e in &errors {
+                if e["type"].as_str() != Some("NOT_FOUND") || e["path"][0] != "nodes" {
+                    continue;
+                }
+                if let Some(i) = e["path"][1].as_u64().and_then(|i| usize::try_from(i).ok())
+                    && let Some(id) = chunk.get(i)
+                    && data["nodes"][i].is_null()
+                {
+                    not_found.push(id.clone());
+                }
+            }
         }
-        Ok(out)
+        Ok((out, not_found))
     }
 
     /// CI roll-up of a PR's head commit (`Ok(None)` when it has no checks).
@@ -510,13 +540,18 @@ impl Provider for GitHubProvider {
         let mut found: HashMap<String, Item> = HashMap::new();
         let mut order: Vec<String> = Vec::new();
         let mut changed = full;
+        // Queries that answered `304`: their last item ids still hold.
+        let mut unchanged: Vec<&str> = Vec::new();
         for (name, query) in self.queries() {
-            let etag = if full {
+            // An ETag with no cached ids (a cursor from before P-80) cannot answer a `304`
+            // with this query's items: ask once without it (t28e R1-6).
+            let etag = if full || !state.ids.contains_key(name) {
                 None
             } else {
                 state.etags.get(name).cloned()
             };
             let Some((items, etag)) = self.search(query, etag.as_deref()).await? else {
+                unchanged.push(name);
                 continue;
             };
             changed = true;
@@ -524,6 +559,10 @@ impl Provider for GitHubProvider {
                 Some(e) => state.etags.insert(name.to_owned(), e),
                 None => state.etags.remove(name),
             };
+            state.ids.insert(
+                name.to_owned(),
+                items.iter().map(|s| s.node_id.clone()).collect(),
+            );
             for s in items {
                 let it = Item::from_search(s, reasons_for(name));
                 match found.get_mut(&it.node_id) {
@@ -535,20 +574,38 @@ impl Provider for GitHubProvider {
                 }
             }
         }
+        // An item a changed query returned keeps the reasons of the unchanged (`304`) queries
+        // that still list it, so `authored` / `review_requested` survive a mixed pull (P-80).
+        let mut known_unchanged: HashSet<String> = HashSet::new();
+        for name in &unchanged {
+            for id in state.ids.get(*name).into_iter().flatten() {
+                if let Some(it) = found.get_mut(id) {
+                    it.reasons.union(reasons_for(name));
+                }
+                known_unchanged.insert(id.clone());
+            }
+        }
         let mut items: Vec<Item> = order.iter().filter_map(|id| found.remove(id)).collect();
         if !self.settings.include_mentions_as_tasks {
             state.etags.remove(MENTIONS_QUERY.0);
+            state.ids.remove(MENTIONS_QUERY.0);
         }
 
         // 2. Linked items no query returned: closed, reassigned or deleted.
+        let mut gone: Vec<String> = Vec::new();
         if changed {
             let present: HashSet<&str> = items.iter().map(|i| i.node_id.as_str()).collect();
             let missing: Vec<String> = self
                 .linked
                 .lock()
                 .map(|l| {
+                    // Ids an unchanged query still returns are known: no lookup (P-80).
                     l.iter()
-                        .filter(|id| !id.is_empty() && !present.contains(id.as_str()))
+                        .filter(|id| {
+                            !id.is_empty()
+                                && !present.contains(id.as_str())
+                                && !known_unchanged.contains(*id)
+                        })
                         .cloned()
                         .collect()
                 })
@@ -576,8 +633,14 @@ impl Provider for GitHubProvider {
                 items.extend(self.resolve(&missing).await?);
             }
             if !recheck.is_empty() {
-                match self.resolve(&recheck).await {
-                    Ok(found) => items.extend(found),
+                match self.resolve_noting_missing(&recheck).await {
+                    Ok((found, not_found)) => {
+                        // An id GitHub reports as NOT_FOUND is gone for good: mark it terminal
+                        // so later full pulls stop looking it up (ticket 28 P-81). Other nulls
+                        // (FORBIDDEN, unreadable) are looked up again next time (t28e R1-3).
+                        gone = not_found;
+                        items.extend(found);
+                    }
                     Err(e) if fatal(&e) => return Err(e),
                     Err(e) => {
                         tracing::warn!(error = %e, "github: closed-item recheck skipped");
@@ -682,6 +745,7 @@ impl Provider for GitHubProvider {
             notifications,
             pulse,
             side,
+            gone,
         };
         if let Ok(mut x) = self.extras.lock() {
             *x = Some(update);

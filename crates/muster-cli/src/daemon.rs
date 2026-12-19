@@ -351,7 +351,10 @@ pub fn delegate_sync(
     let sock = paths.socket_file();
     let data = ipc::request_once(&sock, Request::Sync { provider, full }, SYNC_TIMEOUT)
         .map_err(ipc_error)?;
-    Ok(crate::sync::delegated_output(&data))
+    Ok(crate::sync::delegated_output(
+        &data,
+        &crate::doctor::config_warnings(paths),
+    ))
 }
 
 /// `muster feed refresh` delegated to the daemon.

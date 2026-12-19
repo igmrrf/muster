@@ -620,6 +620,35 @@ impl GoogleProvider {
                         CalendarSyncRepo::delete_remote_event(conn, &cal.id, &pid)?;
                     }
                 }
+                // ...and for this calendar's linked time blocks inside the listed window: one
+                // that vanished with no tombstone (after `410 Gone`, or a missed delete) is a
+                // remote delete too (ticket 28 P-69).
+                let (from, to) = (
+                    shift(now, -days(WINDOW_PAST_DAYS)),
+                    shift(now, days(WINDOW_FUTURE_DAYS)),
+                );
+                let gone: Vec<TaskBlockLink> =
+                    CalendarSyncRepo::links_for_account(conn, PROVIDER, &self.account_id)?
+                        .into_iter()
+                        .filter(|l| l.calendar_id == cal.id && !seen_ids.contains(&l.event_id))
+                        .filter(|l| l.end >= from && l.start <= to)
+                        .collect();
+                // Missing from the listing is not proof of a delete: the event may have moved
+                // out of the window. Ask for it: 404/410 or `cancelled` is a delete; otherwise
+                // it is applied as a move (t28e R1-2).
+                for l in gone {
+                    let one = format!("{path}/{}", enc(&l.event_id));
+                    match self.call(token, Method::GET, &one, &[], None, None).await {
+                        Ok(item) => self.apply_event(store, cal, &item, now)?,
+                        Err(ProviderError::Http {
+                            status: 404 | 410, ..
+                        }) => {
+                            let tombstone = json!({"id": l.event_id, "status": "cancelled"});
+                            self.remote_tombstone(store, &l, &tombstone, now)?;
+                        }
+                        Err(e) => return Err(e.into()),
+                    }
+                }
             }
             CalendarSyncRepo::set_sync_token(store.connection(), &cal.id, next_sync.as_deref())?;
             return Ok(count);
@@ -776,15 +805,7 @@ impl GoogleProvider {
             return Ok(());
         };
         if cancelled {
-            // Deleted remotely: unschedule the task (never delete or cancel it).
-            self.unschedule(store, link.task_id, now)?;
-            CalendarSyncRepo::delete_link_for(
-                store.connection(),
-                link.task_id,
-                &self.account_id,
-                &link.event_id,
-            )?;
-            return Ok(());
+            return self.remote_tombstone(store, &link, item, now);
         }
         if etag == link.etag {
             return Ok(());
@@ -834,6 +855,38 @@ impl GoogleProvider {
         )
     }
 
+    /// The linked block's event is gone remotely (a `cancelled` tombstone, or absent from an
+    /// authoritative full listing, P-69). With no local push queued, unschedule the task (never
+    /// delete or cancel it) and drop the link. With a local push pending, it is a two-sided
+    /// change (SPEC §8.2): pause the push as a conflict instead of dropping the local move
+    /// (ticket 28 P-66). Keep Local re-creates the event; Keep Remote re-reads the calendar,
+    /// whose full listing then unschedules the task.
+    fn remote_tombstone(
+        &self,
+        store: &mut Store,
+        link: &TaskBlockLink,
+        item: &Value,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        let task_key = link.task_id.to_string();
+        if let Some(op) = CalendarSyncRepo::open_op_for(
+            store.connection(),
+            PROVIDER,
+            &task_key,
+            OUTBOX_OP_TIME_BLOCK,
+        )? {
+            return self.pull_conflict(store, &op, "task", &task_key, item, now);
+        }
+        self.unschedule(store, link.task_id, now)?;
+        CalendarSyncRepo::delete_link_for(
+            store.connection(),
+            link.task_id,
+            &self.account_id,
+            &link.event_id,
+        )?;
+        Ok(())
+    }
+
     fn pull_conflict(
         &self,
         store: &Store,
@@ -851,10 +904,12 @@ impl GoogleProvider {
             // In flight: its If-Match will fail with 412 and become the conflict.
             return Ok(());
         }
+        let deleted = item["status"].as_str() == Some("cancelled");
+        let change = if deleted { "deleted" } else { "changed" };
         SyncRepo::mark_failed(
             conn,
             op_id,
-            "conflict: changed in Google Calendar while a local change was pending",
+            &format!("conflict: {change} in Google Calendar while a local change was pending"),
             false,
             now,
         )?;
@@ -868,12 +923,13 @@ impl GoogleProvider {
                 entity_type: entity_type.to_owned(),
                 entity_id: entity_id.to_owned(),
                 summary: format!(
-                    "{entity_type} changed in Google Calendar while a local change was pending"
+                    "{entity_type} {change} in Google Calendar while a local change was pending"
                 ),
                 local_json: op.payload_json,
                 remote_json: json!({
                     "event_id": item["id"],
                     "etag": item["etag"],
+                    "deleted": deleted,
                     "start": start.map(|t| t.to_string()),
                     "end": end.map(|t| t.to_string()),
                 })
@@ -1067,16 +1123,31 @@ impl GoogleProvider {
                 enc(&l.external_calendar_id),
                 enc(&l.event_id)
             );
-            let body = json!({
+            let mut body = json!({
                 "summary": summary,
                 "start": { "dateTime": start.to_string() },
                 "end": { "dateTime": end.to_string() },
             });
+            if change.force {
+                // Keep Local after a remote delete (P-66): if Google accepts a PATCH of the
+                // cancelled event, this restores it instead of editing a deleted event.
+                body["status"] = json!("confirmed");
+            }
             let etag = l.etag.as_deref().filter(|_| !change.force);
-            return match self
+            let done = match self
                 .call(&token, Method::PATCH, &path, &[], Some(&body), etag)
                 .await
             {
+                Ok(v) if change.force && v["status"].as_str() == Some("cancelled") => {
+                    // Accepted but still cancelled: treat it as gone and create it again.
+                    CalendarSyncRepo::delete_link_for(
+                        store.connection(),
+                        task_id,
+                        &self.account_id,
+                        &l.event_id,
+                    )?;
+                    None
+                }
                 Ok(v) => {
                     let etag = v["etag"].as_str().map(str::to_owned);
                     CalendarSyncRepo::upsert_link(
@@ -1085,15 +1156,28 @@ impl GoogleProvider {
                             etag: etag.clone(),
                             start,
                             end,
-                            summary,
+                            summary: summary.clone(),
                             ..l.clone()
                         },
                         now,
                     )?;
-                    Ok(RemoteAck {
+                    Some(Ok(RemoteAck {
                         remote_id: Some(l.event_id),
                         etag,
-                    })
+                    }))
+                }
+                Err(ProviderError::Http {
+                    status: 404 | 410, ..
+                }) if change.force => {
+                    // Keep Local on a block deleted remotely (P-66): drop the dead link and
+                    // create the event again below.
+                    CalendarSyncRepo::delete_link_for(
+                        store.connection(),
+                        task_id,
+                        &self.account_id,
+                        &l.event_id,
+                    )?;
+                    None
                 }
                 Err(ProviderError::Http {
                     status: 404 | 410, ..
@@ -1106,10 +1190,13 @@ impl GoogleProvider {
                         &self.account_id,
                         &l.event_id,
                     )?;
-                    Ok(RemoteAck::default())
+                    Some(Ok(RemoteAck::default()))
                 }
-                Err(e) => Err(e.into()),
+                Err(e) => Some(Err(e.into())),
             };
+            if let Some(done) = done {
+                return done;
+            }
         }
         let Some(task) = task else {
             return Ok(RemoteAck::default());

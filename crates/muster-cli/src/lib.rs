@@ -12,6 +12,7 @@ pub mod ai_interactive;
 pub mod app;
 pub mod atlassian;
 pub mod bootstrap;
+pub mod comment;
 pub mod daemon;
 pub mod doctor;
 pub mod error;
@@ -276,7 +277,7 @@ pub enum Commands {
         client_id: Option<String>,
     },
 
-    /// Post a comment to the remote item (GitHub issue / PR, ...) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next `muster sync` (or the daemon).
+    /// Post a comment to the remote item (GitHub issue / PR, Linear or Jira issue) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next `muster sync` (or the daemon). Refused when the task's provider cannot post comments.
     Comment {
         /// Task id (`12`, `#12`) or ULID.
         id: String,

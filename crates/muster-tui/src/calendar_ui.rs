@@ -562,6 +562,10 @@ impl Model {
             );
             return Vec::new();
         };
+        if block.read_only {
+            self.refuse_read_only(now);
+            return Vec::new();
+        }
         self.calendar.moving = Some(MoveState {
             target: block.block_ref,
             original: block.interval,
@@ -575,11 +579,25 @@ impl Model {
         Vec::new()
     }
 
+    /// `m` / `+` / `-` on an event the user cannot edit (ICS, read-only calendar, someone
+    /// else's invite): refused at once with the store's Read-only wording (t28e R1-4, P-67).
+    fn refuse_read_only(&mut self, now: Instant) {
+        self.push_toast(
+            ToastLevel::Warn,
+            "Read-only: this event cannot be moved or resized",
+            now,
+        );
+    }
+
     fn resize_selected(&mut self, delta: i64, now: Instant) -> Vec<EffectCmd> {
         let Some(block) = self.selected_block() else {
             self.push_toast(ToastLevel::Info, "No block at cursor", now);
             return Vec::new();
         };
+        if block.read_only {
+            self.refuse_read_only(now);
+            return Vec::new();
+        }
         match resize_block(block.interval, delta) {
             Ok(next) => {
                 let summary = format!(

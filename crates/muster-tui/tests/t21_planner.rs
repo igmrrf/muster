@@ -124,6 +124,7 @@ fn day_fixture(theme: &str, icons: IconSet) -> Model {
         calendar: CalendarData {
             events,
             time_entries: Vec::new(),
+            ..CalendarData::default()
         },
         data_version: 1,
         ..StoreSnapshot::default()
@@ -170,6 +171,7 @@ fn overflow_fixture(theme: &str) -> Model {
         calendar: CalendarData {
             events,
             time_entries: Vec::new(),
+            ..CalendarData::default()
         },
         data_version: 1,
         ..StoreSnapshot::default()

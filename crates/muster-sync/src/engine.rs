@@ -38,6 +38,17 @@ const COMPLETED_RETENTION: Duration = Duration::from_secs(7 * 24 * 3600);
 /// next drain tick without waiting for this.
 pub const CREDENTIAL_RECHECK: Duration = Duration::from_secs(60);
 
+/// What a drain would do first for one account ([`SyncEngine::next_drain_step`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DrainStep {
+    /// Nothing until the FIFO head's retry time or debounce passes.
+    Wait,
+    /// Local bookkeeping only (coalesce, complete ops that will not be sent); no token needed.
+    Housekeeping,
+    /// Send the FIFO head (after any ops completed without sending).
+    Push,
+}
+
 /// A drain-lease owner id unique to this engine instance (process id + per-process counter).
 fn new_drain_owner() -> String {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -260,6 +271,18 @@ fn build_client(
             Err(format!("provider `{other}` is not available in this build"))
         }
     }
+}
+
+/// What the provider client of account `account_id` can push (status, comments, worklogs),
+/// built from its config without a token or network, so callers can refuse an op at queue
+/// time instead of failing at push time (ticket 28 P-83). `Err` names why no client could be
+/// built (provider not in this build, invalid config).
+pub fn account_capabilities(
+    provider: &str,
+    account_id: &str,
+    cfg: &AccountConfig,
+) -> Result<crate::provider::Capabilities, String> {
+    build_client(provider, account_id, cfg, None).map(|c| c.capabilities())
 }
 
 /// What a sync run should do.
@@ -758,9 +781,12 @@ impl SyncEngine {
     /// - an idle account (no queued op) is never read;
     /// - an account whose `auth_state` just became `ok` (re-auth: `muster auth` stores the token
     ///   before it sets `ok`, so reading the state first is race-free) is read once;
-    /// - an account that can send is read once per drain that will push a due op;
-    /// - an account gated as `missing` or `expired` (or with no client) is read at most once
-    ///   per [`CREDENTIAL_RECHECK`]; a rate-limited one is not read.
+    /// - an account that can send is read once per drain that will push an op: the account's
+    ///   FIFO head after coalescing is due (see [`Self::next_drain_step`]), so a head waiting
+    ///   out a retry backoff blocks reads for the ops behind it (review R3-1);
+    /// - an account gated as `missing` or `expired` is read at most once per
+    ///   [`CREDENTIAL_RECHECK`]; a rate-limited one is not read;
+    /// - an account with no client is never read: no token can make it usable (review R3-2).
     fn drain_refresh_credential(
         &mut self,
         store: &Store,
@@ -787,17 +813,19 @@ impl SyncEngine {
         self.credential_seen.insert(idx, (last_read, state));
         let reauthorised = state == Some(AuthState::Ok) && seen != Some(AuthState::Ok);
         let recheck_due = self.clock.elapsed().saturating_sub(last_read) >= CREDENTIAL_RECHECK;
-        let read = if reauthorised {
+        let read = if !a.available() {
+            // No client: its provider is not in this build or its config is invalid. Every
+            // provider builds its client without a token, so no secret can fix it; only a
+            // config change (engine rebuild) does (t28d review R3-2).
+            false
+        } else if reauthorised {
             true
-        } else if !a.available() || !a.has_credential || state == Some(AuthState::Expired) {
+        } else if !a.has_credential || state == Some(AuthState::Expired) {
             recheck_due
         } else if row.as_ref().and_then(|r| r.rate_limited_at(now)).is_some() {
             false
         } else {
-            ops.iter().any(|o| {
-                o.next_retry_at.is_none_or(|t| t <= now)
-                    && (flush || add(o.updated_at, self.debounce) <= now)
-            })
+            self.next_drain_step(idx, &ops, flush, now) == DrainStep::Push
         };
         if read {
             self.refresh_credential(idx);
@@ -805,21 +833,87 @@ impl SyncEngine {
         Ok(())
     }
 
-    /// Whether any account has a pending op ready to send at `now` (cheap check for ticks).
+    /// Whether a scheduled (debounced) drain at `now` has work: some account's FIFO head is due
+    /// (cheap check for ticks). Uses the drain's own FIFO rule ([`Self::next_drain_step`]), so a
+    /// head op waiting out a retry backoff keeps the tick idle even when a later op is due
+    /// (t28d review R3-1). Accounts without a client are skipped: a drain cannot send for them
+    /// and no secret-store read can change that (review R3-2).
     pub fn has_due_ops(&self, store: &Store, now: Timestamp) -> Result<bool, StoreError> {
-        for a in self.accounts.iter().filter(|a| a.available()) {
+        for (idx, a) in self.accounts.iter().enumerate() {
+            if !a.available() {
+                continue;
+            }
             let ops = SyncRepo::pending_for_account(
                 store.connection(),
                 &a.provider,
                 Some(&a.account_id),
             )?;
-            if ops.iter().any(|o| {
-                o.next_retry_at.is_none_or(|t| t <= now) && add(o.updated_at, self.debounce) <= now
-            }) {
+            if self.next_drain_step(idx, &ops, false, now) != DrainStep::Wait {
                 return Ok(true);
             }
         }
         Ok(false)
+    }
+
+    /// What a drain of account `idx` would do first with its pending `queue` (FIFO) at `now`:
+    /// the same walk as [`Self::drain_locked`] without the network. The queue is coalesced
+    /// first (merged and no-op ops drop out, a surviving op takes the newest timestamp); then
+    /// ops are taken in order until one waits on a retry backoff or the debounce. An op the
+    /// drain completes without sending (push disabled, capability missing) does not stop the
+    /// walk. Shared by [`Self::has_due_ops`] and the credential re-read, so neither runs ahead
+    /// of what the drain will actually send (t28d review R3-1).
+    fn next_drain_step(
+        &self,
+        idx: usize,
+        queue: &[OutboxOp],
+        flush: bool,
+        now: Timestamp,
+    ) -> DrainStep {
+        let plan = coalesce::plan(queue);
+        let mut dropped: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut restamped: std::collections::HashMap<&str, Timestamp> =
+            std::collections::HashMap::new();
+        for m in &plan.merges {
+            dropped.extend(m.merged.iter().map(String::as_str));
+            restamped.insert(m.keep.as_str(), m.updated_at);
+        }
+        for run in &plan.noops {
+            dropped.extend(run.iter().map(String::as_str));
+        }
+        let handle = &self.accounts[idx];
+        let caps = handle
+            .client
+            .as_ref()
+            .map(|c| c.capabilities())
+            .unwrap_or_default();
+        let mut step = if dropped.is_empty() {
+            DrainStep::Wait
+        } else {
+            DrainStep::Housekeeping
+        };
+        for op in queue.iter().filter(|o| !dropped.contains(o.id.as_str())) {
+            if op.next_retry_at.is_some_and(|t| t > now) {
+                break;
+            }
+            let updated = restamped
+                .get(op.id.as_str())
+                .copied()
+                .unwrap_or(op.updated_at);
+            if !flush && add(updated, self.debounce) > now {
+                break;
+            }
+            let skipped = match op.operation.as_str() {
+                OP_STATUS => !handle.config.push_status || !caps.status,
+                OP_COMMENT => !caps.comments,
+                OP_WORKLOG => !caps.worklogs,
+                _ => false,
+            };
+            if !skipped {
+                return DrainStep::Push;
+            }
+            step = DrainStep::Housekeeping;
+        }
+        step
     }
 
     /// [`Self::sync`] on a private current-thread runtime.

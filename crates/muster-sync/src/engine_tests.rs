@@ -1802,6 +1802,164 @@ async fn p58_a_held_missing_account_reads_the_secret_store_at_most_once_a_minute
     server.verify().await;
 }
 
+/// P-58 (t28d review R3-1): the outbox is FIFO per account, so a head op waiting out a retry
+/// backoff blocks the ops queued behind it. A later op that is already due must not make the
+/// 1 s scheduler tick drain (`has_due_ops`) or read the secret store: every read is followed by
+/// a push attempt. Ticks run like the daemon's: drain only when `has_due_ops` says so.
+#[tokio::test]
+async fn p58_a_head_op_in_backoff_blocks_ticks_and_secret_reads_behind_it() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(2)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(ok())
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    engine.register_accounts(&e.store, t(10)).unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(10),
+    )
+    .unwrap();
+    let head = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, head, TaskStatus::Done, 12);
+    let before = counting.reads();
+    let r = engine.drain(&mut e.store, false, t(20)).await.unwrap();
+    assert_eq!(r.pushed(), 0, "{r:?}");
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    assert_eq!(ops(&e.store)[0].next_retry_at, Some(t(25)), "5 s backoff");
+    // A second linked task changes behind the waiting head; it is due from t(23).
+    let behind = linked_task(&mut e.store, "r2", 21);
+    set_status(&mut e.store, behind, TaskStatus::Done, 21);
+    let mut drains_that_pushed = 1;
+    for now in 22..=70_i64 {
+        clock.advance(1);
+        let sent = server.received_requests().await.unwrap().len();
+        if engine.has_due_ops(&e.store, t(now)).unwrap() {
+            engine.drain(&mut e.store, false, t(now)).await.unwrap();
+        }
+        if server.received_requests().await.unwrap().len() > sent {
+            drains_that_pushed += 1;
+        }
+    }
+    // t(20) 503 (retry t(25)), t(25) 503 (retry t(55)), t(55) both ops sent.
+    assert_eq!(drains_that_pushed, 3);
+    assert_eq!(server.received_requests().await.unwrap().len(), 4);
+    assert!(
+        ops(&e.store)
+            .iter()
+            .all(|o| o.status == OutboxStatus::Completed)
+    );
+    assert_eq!(
+        counting.reads() - before,
+        drains_that_pushed,
+        "one secret-store read per drain that pushes, none while the head waits"
+    );
+}
+
+/// P-58 (t28d review R3-1): a direct `drain` call (`R`, tests) during the head's backoff reads
+/// nothing either: "will push" follows the same FIFO head rule as the drain itself.
+#[tokio::test]
+async fn p58_a_direct_drain_during_the_heads_backoff_reads_no_secret() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/a/push"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&server)
+        .await;
+    let mut e = env(&server.uri(), true, true);
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&config(&server.uri(), true), &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    engine.register_accounts(&e.store, t(10)).unwrap();
+    SyncRepo::set_auth_state(
+        e.store.connection(),
+        "fixture",
+        "a",
+        AuthState::Ok,
+        None,
+        t(10),
+    )
+    .unwrap();
+    let head = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, head, TaskStatus::Done, 12);
+    engine.drain(&mut e.store, true, t(20)).await.unwrap();
+    let behind = linked_task(&mut e.store, "r2", 21);
+    set_status(&mut e.store, behind, TaskStatus::Done, 21);
+    let before = counting.reads();
+    for now in 22..25_i64 {
+        clock.advance(1);
+        engine.drain(&mut e.store, true, t(now)).await.unwrap();
+    }
+    assert_eq!(counting.reads(), before, "the head waits until t(25)");
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+/// P-58 (t28d review R3-2): an account without a client (its provider is not in this build, or
+/// its config is invalid) cannot become usable through the secret store: every provider builds
+/// its client without a token, so only a config change (engine rebuild) helps. The scheduler
+/// tick skips it and no drain reads its token.
+#[tokio::test]
+async fn p58_an_account_without_a_client_is_never_read_by_drains() {
+    let server = MockServer::start().await;
+    let mut e = env(&server.uri(), true, true);
+    // Queue an op while the account is usable, then rebuild the engine from a broken config.
+    let id = linked_task(&mut e.store, "r1", 11);
+    set_status(&mut e.store, id, TaskStatus::Done, 12);
+    let mut broken = config(&server.uri(), true);
+    for i in broken.integrations.values_mut() {
+        for a in i.accounts.values_mut() {
+            a.base_url = None;
+        }
+    }
+    let counting = Arc::new(CountingStore {
+        inner: MemoryStore::with(&[(&token_key("fixture", "a"), TOKEN)]),
+        gets: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let secrets: Arc<dyn SecretStore> = counting.clone();
+    let clock = ManualClock::default();
+    let mut engine = SyncEngine::from_config(&broken, &secrets)
+        .with_jitter(Box::new(FixedJitter(0.5)))
+        .with_clock(Box::new(clock.clone()));
+    assert!(!engine.accounts()[0].available());
+    let before = counting.reads();
+    for tick in 0..300_i64 {
+        clock.advance(1);
+        assert!(!engine.has_due_ops(&e.store, t(20 + tick)).unwrap());
+        engine
+            .drain(&mut e.store, true, t(20 + tick))
+            .await
+            .unwrap();
+    }
+    assert_eq!(counting.reads(), before, "no read can make it available");
+    assert_eq!(ops(&e.store)[0].status, OutboxStatus::Pending);
+}
+
 /// P-60: the full reconcile becomes due on its own after `full_reconcile_hours` (6 h): earlier
 /// scheduled pulls stay incremental, and the due one runs the reconcile removals.
 #[tokio::test]

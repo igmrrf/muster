@@ -121,6 +121,20 @@ pub fn load_home_file(path: &Path) -> (HomeConfig, HomeFileStatus) {
     }
 }
 
+/// Warning for keys of a loaded `home.toml` that nothing reads (ticket 28 P-85): a typo such
+/// as `x` for `col` is otherwise ignored silently.
+fn unknown_home_keys_message(path: &Path, status: &HomeFileStatus) -> Option<String> {
+    if !matches!(status, HomeFileStatus::Loaded) {
+        return None;
+    }
+    let unknown = HomeConfig::unknown_keys(&std::fs::read_to_string(path).ok()?);
+    let first = unknown.first()?;
+    Some(match unknown.len() {
+        1 => format!("home.toml: unknown key `{first}` ignored"),
+        n => format!("home.toml: {n} unknown keys ignored (`muster doctor` lists them)"),
+    })
+}
+
 /// Request key for an async widget, or `None` for purely local widgets.
 #[must_use]
 pub fn widget_request_key(w: &WidgetConfig) -> Option<String> {
@@ -202,6 +216,9 @@ impl Model {
                 format!("home.toml invalid, showing default layout: {err}"),
                 now,
             );
+        }
+        if let Some(msg) = unknown_home_keys_message(&home_file, &status) {
+            self.push_toast(ToastLevel::Warn, msg, now);
         }
         self.config.home = home;
         self.home.file_status = status;
@@ -735,5 +752,28 @@ mod tests {
             widget_request_key(&WidgetConfig::new("system", 0, 0, 1, 1)).as_deref(),
             Some("system")
         );
+    }
+
+    /// Ticket 28 P-85: a loaded `home.toml` with an unknown widget key raises a warning toast
+    /// naming it; a clean file raises none.
+    #[test]
+    fn p85_unknown_widget_key_in_home_toml_warns_on_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("home.toml");
+        std::fs::write(
+            &path,
+            "[[page]]\nname = \"Home\"\n[[page.widget]]\ntype = \"brief\"\nx = 7\nw = 4\nh = 3\n",
+        )
+        .unwrap();
+        let (_, status) = load_home_file(&path);
+        let msg = unknown_home_keys_message(&path, &status).expect("warned");
+        assert!(msg.contains("`page[0].widget[0].x`"), "{msg}");
+        std::fs::write(
+            &path,
+            "[[page]]\nname = \"Home\"\n[[page.widget]]\ntype = \"brief\"\ncol = 7\nw = 4\nh = 3\n",
+        )
+        .unwrap();
+        let (_, status) = load_home_file(&path);
+        assert_eq!(unknown_home_keys_message(&path, &status), None);
     }
 }

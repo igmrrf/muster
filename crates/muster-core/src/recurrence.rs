@@ -174,6 +174,16 @@ pub struct RRuleRecurrence {
     exdates: Vec<Date>,
 }
 
+/// Result of [`RRuleRecurrence::occurrences_between`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WindowOccurrences {
+    /// Occurrence dates inside the window, ascending.
+    pub dates: Vec<Date>,
+    /// The rule produced no date for the `rrule` crate's whole loop limit (a valid rule that
+    /// never matches), so the scan stopped there: a bounded but comparatively expensive scan.
+    pub runaway: bool,
+}
+
 impl RRuleRecurrence {
     /// Validate `rrule` (with or without an `RRULE:` prefix) and build an evaluator anchored at
     /// `anchor` (`DTSTART`).
@@ -244,6 +254,160 @@ impl RRuleRecurrence {
         Ok(out)
     }
 
+    /// Occurrences on or after `start` and on or before `end` (both inclusive), at most `max`,
+    /// skipping `EXDATE`s.
+    ///
+    /// Unlike [`Self::occurrences_from`], the scan starts near `start`, not at the anchor: a
+    /// rule without `COUNT` is re-anchored at the latest date on or before `start` that keeps
+    /// the rule's periods aligned (a whole number of `INTERVAL` periods from the anchor; whole
+    /// years for monthly and yearly rules, so the default day and month stay valid). The
+    /// expansion is the same, and a series anchored decades before `start` costs only the
+    /// window. A rule that produces no date for the `rrule` crate's whole loop limit (a valid
+    /// rule that never matches, such as `BYMONTH=2;BYMONTHDAY=30`) stops there and is reported
+    /// as [`WindowOccurrences::runaway`].
+    pub fn occurrences_between(
+        &self,
+        start: Date,
+        end: Date,
+        max: usize,
+    ) -> Result<WindowOccurrences, DomainError> {
+        let mut out = WindowOccurrences::default();
+        if max == 0 || end < start {
+            return Ok(out);
+        }
+        let until = self.rule.split(';').find_map(|p| p.strip_prefix("UNTIL="));
+        let has_count = self.rule.split(';').any(|p| p.starts_with("COUNT="));
+        // A series that ended before the window needs no scan.
+        if let Some(day) = until
+            .and_then(|u| u.get(..8))
+            .and_then(|u| Date::strptime("%Y%m%d", u).ok())
+            && day < start
+        {
+            return Ok(out);
+        }
+        let set = self
+            .reanchored(self.expansion_anchor(start))
+            .build_set()?
+            .limit();
+        let mut produced = false;
+        for (scanned, dt) in (&set).into_iter().enumerate() {
+            produced = true;
+            // Past year 9999 (unparseable) is past the window too.
+            let Ok(date) = rrule_occurrence_to_date(&dt) else {
+                break;
+            };
+            if date > end || scanned >= MAX_SCAN {
+                break;
+            }
+            if date < start || self.exdates.binary_search(&date).is_ok() {
+                continue;
+            }
+            out.dates.push(date);
+            if out.dates.len() >= max {
+                break;
+            }
+        }
+        // A scan that produced nothing ran into the `rrule` loop limit (or year 9999), unless
+        // an `UNTIL` inside the window ended a sparse rule first: the rule without `UNTIL`
+        // then produces a date.
+        out.runaway = !produced
+            && (has_count || until.is_none() || {
+                let open = Self {
+                    rule: self
+                        .rule
+                        .split(';')
+                        .filter(|p| !p.starts_with("UNTIL="))
+                        .collect::<Vec<_>>()
+                        .join(";"),
+                    ..self.reanchored(self.expansion_anchor(start))
+                }
+                .build_set()?
+                .limit();
+                (&open).into_iter().next().is_none()
+            });
+        Ok(out)
+    }
+
+    /// Latest anchor on or before `start` that yields the same occurrences from there on.
+    ///
+    /// Rules with `COUNT` keep their anchor (the count runs from it). Daily and weekly rules
+    /// move by whole `INTERVAL` periods (weeks keep their weekday and `WKST` alignment; a weekly
+    /// anchor stays at least one whole period before `start`, so its partial first week does
+    /// not reach the window); monthly
+    /// and yearly rules move by whole years that are a multiple of `INTERVAL` periods, so the
+    /// month and day the rule defaults to are unchanged (a 29 February anchor only lands on
+    /// leap years).
+    fn expansion_anchor(&self, start: Date) -> Date {
+        if self.anchor >= start {
+            return self.anchor;
+        }
+        let mut freq = "";
+        let mut interval: i64 = 1;
+        for part in self.rule.split(';') {
+            match part.split_once('=') {
+                Some(("COUNT", _)) => return self.anchor,
+                Some(("FREQ", v)) => freq = v,
+                Some(("INTERVAL", v)) => match v.parse::<i64>() {
+                    Ok(n) if n > 0 => interval = n,
+                    _ => return self.anchor,
+                },
+                _ => {}
+            }
+        }
+        match freq {
+            "DAILY" | "WEEKLY" => {
+                let step = if freq == "WEEKLY" {
+                    interval * 7
+                } else {
+                    interval
+                };
+                let Ok(span) = self.anchor.until(start) else {
+                    return self.anchor;
+                };
+                let days = i64::from(span.get_days());
+                // One whole period less for weekly rules: the `rrule` crate's first week starts
+                // at `DTSTART` (a partial week), where `BYSETPOS` would pick another day, so
+                // that partial week must fall before `start` (t28e R2-2).
+                let back = if freq == "WEEKLY" { step } else { 0 };
+                let shift = days - days % step - back;
+                if shift <= 0 {
+                    return self.anchor;
+                }
+                self.anchor
+                    .checked_add(Span::new().days(shift))
+                    .unwrap_or(self.anchor)
+            }
+            "MONTHLY" | "YEARLY" => {
+                let step_years = if freq == "MONTHLY" {
+                    // lcm(interval, 12) months, in years.
+                    let (mut a, mut b) = (interval, 12_i64);
+                    while b != 0 {
+                        (a, b) = (b, a % b);
+                    }
+                    interval / a
+                } else {
+                    interval
+                };
+                let years = i64::from(start.year()) - i64::from(self.anchor.year());
+                let mut k = years / step_years;
+                // A few steps back at most: the same year past `start`, or 29 February on a
+                // non-leap year (at most seven years in a row, around 2100).
+                while k > 0 {
+                    let year = i64::from(self.anchor.year()) + k * step_years;
+                    if let Ok(year) = i16::try_from(year)
+                        && let Ok(d) = Date::new(year, self.anchor.month(), self.anchor.day())
+                        && d <= start
+                    {
+                        return d;
+                    }
+                    k -= 1;
+                }
+                self.anchor
+            }
+            _ => self.anchor,
+        }
+    }
+
     /// Return up to `count` occurrences strictly after `after`, skipping `EXDATE`s.
     pub fn occurrences_after(&self, after: Date, count: usize) -> Result<Vec<Date>, DomainError> {
         match after.tomorrow() {
@@ -310,7 +474,7 @@ impl RRuleRecurrence {
             self.anchor.year(),
             self.anchor.month(),
             self.anchor.day(),
-            self.rule
+            evaluation_rule(&self.rule)
         );
         text.parse::<rrule::RRuleSet>()
             .map_err(|err| DomainError::InvalidRecurrence {
@@ -335,6 +499,83 @@ impl Recurrence for RRuleRecurrence {
     fn exdates(&self) -> &[Date] {
         &self.exdates
     }
+}
+
+/// The form of a canonical rule that the `rrule` crate evaluates as RFC 5545 means it
+/// (t28e R2-1). The crate gets `BYDAY` with ordinals wrong in two cases:
+///
+/// - Outside `MONTHLY` and `YEARLY` (and in `YEARLY` with `BYWEEKNO`), RFC 5545 forbids
+///   ordinals, and the crate ignores the ordinal days (`WEEKLY;BYDAY=1MO` matches every day).
+///   The ordinals are dropped: `1MO,TU` becomes `MO,TU`.
+/// - In `MONTHLY` and `YEARLY`, a mix of ordinal and plain days (`1MO,TU`: the first Monday
+///   and every Tuesday) matches nothing, because the crate requires both. Each plain day is
+///   written as all of its ordinals in the period (`1TU..5TU` in a month, `1TU..53TU` in a
+///   year), which the crate evaluates as one rule, so `BYSETPOS` and `COUNT` keep their
+///   meaning.
+///
+/// Every other rule is returned unchanged.
+fn evaluation_rule(rule: &str) -> String {
+    let parts: Vec<&str> = rule.split(';').collect();
+    let value = |key: &str| {
+        parts
+            .iter()
+            .find_map(|p| p.strip_prefix(key).and_then(|r| r.strip_prefix('=')))
+    };
+    let Some(byday) = value("BYDAY") else {
+        return rule.to_owned();
+    };
+    let days: Vec<&str> = byday.split(',').filter(|d| !d.is_empty()).collect();
+    fn weekday(d: &str) -> &str {
+        d.trim_start_matches(|c: char| c == '+' || c == '-' || c.is_ascii_digit())
+    }
+    let ordinal = |d: &str| weekday(d).len() != d.len();
+    if !days.iter().any(|d| ordinal(d)) {
+        return rule.to_owned();
+    }
+    let freq = value("FREQ").unwrap_or("");
+    let yearly_by_month = freq == "YEARLY" && value("BYMONTH").is_some();
+    let rewritten: Vec<String> = match freq {
+        "MONTHLY" | "YEARLY" if value("BYWEEKNO").is_none() => {
+            if days.iter().all(|d| ordinal(d)) {
+                return rule.to_owned();
+            }
+            let last = if freq == "MONTHLY" || yearly_by_month {
+                5
+            } else {
+                53
+            };
+            days.iter()
+                .flat_map(|d| {
+                    if ordinal(d) {
+                        vec![(*d).to_owned()]
+                    } else {
+                        (1..=last).map(|n| format!("{n}{d}")).collect()
+                    }
+                })
+                .collect()
+        }
+        _ => {
+            let mut plain: Vec<String> = Vec::new();
+            for d in &days {
+                let day = weekday(d).to_owned();
+                if !plain.contains(&day) {
+                    plain.push(day);
+                }
+            }
+            plain
+        }
+    };
+    parts
+        .iter()
+        .map(|p| {
+            if p.starts_with("BYDAY=") {
+                format!("BYDAY={}", rewritten.join(","))
+            } else {
+                (*p).to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 /// Convert an `rrule` occurrence (a `chrono` date-time) to a civil `jiff` [`Date`].
@@ -658,6 +899,205 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// Ticket 28 P-77 (t28e R1-1): expanding a window from a re-anchored start gives exactly
+    /// the dates a scan from the original anchor gives, for every frequency and interval.
+    #[test]
+    fn p77_window_expansion_matches_a_scan_from_the_anchor() {
+        let rules = [
+            "FREQ=DAILY",
+            "FREQ=DAILY;INTERVAL=3",
+            "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;WKST=SU",
+            "FREQ=WEEKLY;INTERVAL=3",
+            "FREQ=MONTHLY",
+            "FREQ=MONTHLY;INTERVAL=5",
+            "FREQ=MONTHLY;BYDAY=-1FR",
+            "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=31",
+            "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+            "FREQ=YEARLY",
+            "FREQ=YEARLY;INTERVAL=3;BYMONTH=3;BYDAY=2SU",
+            "FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO",
+            "FREQ=DAILY;COUNT=9000",
+            "FREQ=WEEKLY;UNTIL=20270115T235959Z",
+            // t28e R2-2: `BYSETPOS` in a weekly rule, from a mid-week anchor.
+            "FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=2",
+            "FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=1",
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR;BYSETPOS=-1;WKST=SU",
+            // t28e R2-1: mixed ordinal and plain `BYDAY`.
+            "FREQ=MONTHLY;BYDAY=1MO,TU",
+            "FREQ=YEARLY;BYMONTH=1;BYDAY=1MO,FR",
+            "FREQ=WEEKLY;BYDAY=1MO,TU",
+        ];
+        let anchors = [
+            Date::constant(1999, 3, 31),
+            Date::constant(2014, 3, 12),
+            Date::constant(2014, 3, 14),
+            Date::constant(2000, 2, 29),
+            Date::constant(2011, 1, 31),
+            Date::constant(2024, 2, 29),
+            Date::constant(2026, 11, 3),
+        ];
+        let (start, end) = (Date::constant(2026, 11, 19), Date::constant(2027, 6, 18));
+        for rule in rules {
+            for anchor in anchors {
+                let r = rec(rule, anchor);
+                let mut want: Vec<Date> = r
+                    .occurrences_from(start, 401)
+                    .unwrap()
+                    .into_iter()
+                    .filter(|d| *d <= end)
+                    .collect();
+                want.truncate(400);
+                let got = r.occurrences_between(start, end, 400).unwrap();
+                assert!(!got.runaway, "{rule} @ {anchor}");
+                assert_eq!(got.dates, want, "{rule} @ {anchor}");
+            }
+        }
+    }
+
+    /// P-77: a daily series anchored past the old scan limit still expands, and the scan from
+    /// the anchor (kept for `COUNT` rules) is never needed for open-ended ones.
+    #[test]
+    fn p77_series_anchored_centuries_ago_expand_in_the_window() {
+        let r = rec("FREQ=DAILY", Date::constant(1850, 1, 1));
+        let (start, end) = (Date::constant(2026, 12, 1), Date::constant(2026, 12, 10));
+        assert!(r.occurrences_from(start, 10).unwrap().is_empty(), "base");
+        let got = r.occurrences_between(start, end, 100).unwrap();
+        assert_eq!(got.dates.len(), 10);
+        assert_eq!(got.dates[0], start);
+    }
+
+    /// P-77: a valid rule that never matches stops at the `rrule` loop limit and says so; a
+    /// rule that simply has no date in the window does not.
+    #[test]
+    fn p77_a_never_matching_rule_is_reported_as_runaway() {
+        let (start, end) = (Date::constant(2026, 12, 1), Date::constant(2027, 6, 1));
+        let never = rec(
+            "FREQ=MONTHLY;BYMONTHDAY=31;BYMONTH=2,4,6,9,11",
+            Date::constant(2026, 12, 31),
+        );
+        let got = never.occurrences_between(start, end, 100).unwrap();
+        assert!(got.runaway && got.dates.is_empty());
+        let outside = rec("FREQ=YEARLY;BYMONTH=9", Date::constant(2020, 9, 1));
+        let got = outside.occurrences_between(start, end, 100).unwrap();
+        assert!(!got.runaway && got.dates.is_empty());
+        let sparse = rec(
+            "FREQ=YEARLY;BYMONTH=9;UNTIL=20270301",
+            Date::constant(2020, 9, 1),
+        );
+        let got = sparse.occurrences_between(start, end, 100).unwrap();
+        assert!(!got.runaway && got.dates.is_empty());
+        let never_until = rec(
+            "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30;UNTIL=20991231",
+            Date::constant(2020, 1, 1),
+        );
+        let got = never_until.occurrences_between(start, end, 100).unwrap();
+        assert!(got.runaway && got.dates.is_empty());
+        let ended = rec("FREQ=DAILY;COUNT=3", Date::constant(2001, 1, 1));
+        let got = ended.occurrences_between(start, end, 100).unwrap();
+        assert!(!got.runaway && got.dates.is_empty());
+        let capped = rec("FREQ=DAILY", Date::constant(2026, 1, 1));
+        let got = capped.occurrences_between(start, end, 5).unwrap();
+        assert!(!got.runaway);
+        assert_eq!(got.dates.len(), 5);
+    }
+
+    /// t28e R2-2: a weekly `BYSETPOS` rule picks the same day of each week in the window as
+    /// a scan from its anchor; the re-anchored partial first week stays before the window.
+    #[test]
+    fn r2_2_weekly_bysetpos_has_no_wrong_day_at_the_window_start() {
+        // The 2nd of Mon/Wed/Fri is the Wednesday, from Wed 12 March 2014.
+        let r = rec(
+            "FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=2",
+            Date::constant(2014, 3, 12),
+        );
+        let (start, end) = (Date::constant(2026, 11, 19), Date::constant(2026, 12, 10));
+        let got = r.occurrences_between(start, end, 100).unwrap();
+        assert_eq!(
+            got.dates,
+            [
+                Date::constant(2026, 11, 25),
+                Date::constant(2026, 12, 2),
+                Date::constant(2026, 12, 9),
+            ]
+        );
+        assert!(!got.runaway);
+    }
+
+    /// t28e R2-1: `BYDAY` that mixes ordinal and plain days is evaluated as RFC 5545 means
+    /// it, so it is never a runaway scan; ordinals outside monthly and yearly rules are
+    /// dropped.
+    #[test]
+    fn r2_1_mixed_ordinal_and_plain_byday_expands() {
+        let (start, end) = (Date::constant(2026, 12, 1), Date::constant(2027, 1, 31));
+        let dates = |rule: &str, anchor: Date| {
+            let got = rec(rule, anchor)
+                .occurrences_between(start, end, 100)
+                .unwrap();
+            assert!(!got.runaway, "{rule}");
+            got.dates
+        };
+        let d = |m: i8, day: i8| Date::constant(if m == 12 { 2026 } else { 2027 }, m, day);
+        // First Monday and every Tuesday of each month.
+        assert_eq!(
+            dates("FREQ=MONTHLY;BYDAY=1MO,TU", Date::constant(2015, 6, 1)),
+            [
+                d(12, 1),
+                d(12, 7),
+                d(12, 8),
+                d(12, 15),
+                d(12, 22),
+                d(12, 29),
+                d(1, 4),
+                d(1, 5),
+                d(1, 12),
+                d(1, 19),
+                d(1, 26),
+            ]
+        );
+        // The first Monday and every Friday of January.
+        assert_eq!(
+            dates(
+                "FREQ=YEARLY;BYMONTH=1;BYDAY=1MO,FR",
+                Date::constant(2010, 1, 1)
+            ),
+            [d(1, 1), d(1, 4), d(1, 8), d(1, 15), d(1, 22), d(1, 29)]
+        );
+        // `BYSETPOS` and `COUNT` apply to the union: the last of them each month.
+        assert_eq!(
+            dates(
+                "FREQ=MONTHLY;BYDAY=1MO,FR;BYSETPOS=-1;COUNT=200",
+                Date::constant(2015, 1, 1)
+            ),
+            [d(12, 25), d(1, 29)]
+        );
+        // Weekly: the ordinal is dropped (RFC 5545 allows ordinals only in monthly and
+        // yearly rules).
+        let weekly = dates("FREQ=WEEKLY;BYDAY=1MO,TU", Date::constant(2026, 11, 30));
+        assert_eq!(&weekly[..4], [d(12, 1), d(12, 7), d(12, 8), d(12, 14)]);
+        assert_eq!(
+            dates("FREQ=WEEKLY;BYDAY=1MO", Date::constant(2026, 11, 30))[..2],
+            [d(12, 7), d(12, 14)]
+        );
+        assert_eq!(
+            evaluation_rule("FREQ=MONTHLY;BYDAY=-1FR"),
+            "FREQ=MONTHLY;BYDAY=-1FR"
+        );
+        assert_eq!(
+            evaluation_rule("FREQ=WEEKLY;BYDAY=MO,WE"),
+            "FREQ=WEEKLY;BYDAY=MO,WE"
+        );
+        assert_eq!(
+            evaluation_rule("FREQ=WEEKLY;BYDAY=1MO,-1MO,TU;WKST=SU"),
+            "FREQ=WEEKLY;BYDAY=MO,TU;WKST=SU"
+        );
+        assert_eq!(
+            evaluation_rule("FREQ=MONTHLY;BYDAY=1MO,TU;COUNT=5"),
+            "FREQ=MONTHLY;BYDAY=1MO,1TU,2TU,3TU,4TU,5TU;COUNT=5"
+        );
+        assert!(evaluation_rule("FREQ=YEARLY;BYDAY=1MO,TU").ends_with(",52TU,53TU"));
     }
 
     #[test]

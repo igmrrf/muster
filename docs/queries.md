@@ -38,7 +38,7 @@ text:"webhook"  est:<30m  energy:low
 | `created`, `updated` (`modified`), `completed` | Date, `none`, `any` | all |
 | `est` (`estimate`) | Duration `15m`, `1h`, `1h30m`, `90` (minutes), `none`, `any` | all |
 | `energy` | `low`, `medium`, `high` | `:` |
-| `ext` (`external`, `provider`) | Provider name (`github`, `linear`, `jira`), `any`, `none` | `:` |
+| `ext` (`external`, `provider`) | Provider name (`github`, `linear`, `jira`), `any`, `none`. Jira issues are stored under the provider id `atlassian`; `ext:jira` and `ext:atlassian` are the same filter | `:` |
 | `is` | `assigned` (external item assigned to me), `blocked` (open dependency), `overdue` (open and past due: a timed due once its time has passed, a date-only due from 00:00 local time the day after its due date, so a task due today without a time is in Today, not Overdue), `external`, `recurring`, `subtask`, `deferred` (snoozed) | `:` |
 | `text` (`title`) | Words or a quoted phrase | `:` |
 

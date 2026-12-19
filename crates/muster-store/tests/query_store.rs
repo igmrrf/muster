@@ -303,6 +303,25 @@ fn rich_fixture() -> Fx {
     fx
 }
 
+/// Ticket 28 P-102: Jira issues are stored under the `atlassian` provider id, so `ext:jira`
+/// and `ext:atlassian` must match them (and each other), in SQL and in memory alike.
+#[test]
+fn p102_ext_jira_matches_atlassian_linked_tasks() {
+    let mut fx = rich_fixture();
+    let _t9 = fx.add("Jira-linked story", |t| {
+        t.external_ref = Some(ext("atlassian", true));
+    });
+    for (query, expected) in [
+        ("ext:jira", vec![5, 9]),
+        ("ext:JIRA", vec![5, 9]),
+        ("ext:atlassian", vec![5, 9]),
+        ("ext:github", vec![1]),
+        ("-ext:jira", vec![1, 2, 3, 4, 6, 8]),
+    ] {
+        assert_eq!(fx.ids(query), expected, "{query}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // AC2: migrations & seeded smart lists
 // ---------------------------------------------------------------------------

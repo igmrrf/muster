@@ -231,10 +231,17 @@ impl Compiler<'_> {
             Predicate::External(m) => match m {
                 ExtMatch::Any => "t.external_ref_json IS NOT NULL".to_owned(),
                 ExtMatch::None => "t.external_ref_json IS NULL".to_owned(),
-                ExtMatch::Provider(p) => format!(
-                    "json_extract(t.external_ref_json, '$.provider') = {} COLLATE NOCASE",
-                    self.bind(p.clone())
-                ),
+                ExtMatch::Provider(p) => {
+                    // `jira` and `atlassian` match each other (ticket 28 P-102).
+                    let ids: Vec<String> = muster_core::query::ext_provider_ids(p)
+                        .into_iter()
+                        .map(|id| self.bind(id))
+                        .collect();
+                    format!(
+                        "json_extract(t.external_ref_json, '$.provider') COLLATE NOCASE IN ({})",
+                        ids.join(", ")
+                    )
+                }
             },
             Predicate::Is(flag) => match flag {
                 IsFlag::Assigned => {
@@ -441,12 +448,13 @@ pub fn global_search(
         hits.push(row?);
     }
 
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT e.id, e.title, e.start_at, COALESCE(e.location, ''), e.meet_url
          FROM events_fts JOIN events e ON e.rowid = events_fts.rowid
-         WHERE events_fts MATCH ?1
+         WHERE events_fts MATCH ?1 AND {}
          ORDER BY bm25(events_fts) ASC, e.start_at ASC LIMIT ?2;",
-    )?;
+        crate::repo::events::NOT_SHADOWED_MIRROR_SQL
+    ))?;
     let rows = stmt.query_map(rusqlite::params![fts, limit], |row| {
         let start: String = row.get(2)?;
         let location: String = row.get(3)?;

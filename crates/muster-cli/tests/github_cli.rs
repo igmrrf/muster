@@ -347,3 +347,58 @@ fn inline_sync_omits_stale_skips_when_the_pull_aborts() {
     assert!(!text.contains("skipped"), "no stale skip rows: {text}");
     assert!(!text.contains("ghp-fixture-revoked-0000"));
 }
+
+/// Ticket 28 P-83: a comment is refused when it is queued if the task's provider cannot post
+/// comments (here a task mirrored from a Google Calendar account), or its account is not
+/// configured, instead of failing later at push time. Nothing is queued.
+#[test]
+fn comment_is_refused_for_providers_without_comments() {
+    let server = UserServer::start(&[]);
+    let sb = Sandbox::new(&server, &["work"]);
+    let cfg_path = sb.root.join("config/muster/config.toml");
+    let mut cfg = fs::read_to_string(&cfg_path).unwrap();
+    cfg.push_str("\n[integrations.google.accounts.work]\ndefault_workspace = \"personal\"\n");
+    fs::write(&cfg_path, cfg).unwrap();
+    assert!(
+        sb.run(&["add", "Calendar mirror"], false, "")
+            .status
+            .success()
+    );
+    assert!(sb.run(&["add", "Old account"], false, "").status.success());
+    let db = sb.root.join("data/muster/muster.db");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute(
+        "UPDATE tasks SET external_ref_json = ?1 WHERE short_id = 1",
+        [r#"{"provider":"google","account_id":"work","id":"ev-1","url":null,"synced_at":null,"remote_status":null,"assigned_to_me":true}"#],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE tasks SET external_ref_json = ?1 WHERE short_id = 2",
+        [r#"{"provider":"github","account_id":"gone","id":"PR_9","url":null,"synced_at":null,"remote_status":"open","assigned_to_me":true}"#],
+    )
+    .unwrap();
+    drop(conn);
+    let (code, v, raw) = sb.json(&["comment", "1", "hello"], false, "");
+    assert_eq!(code, 1, "{raw}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("cannot post comments"),
+        "{v}"
+    );
+    let (code, v, raw) = sb.json(&["comment", "2", "hello"], false, "");
+    assert_eq!(code, 1, "{raw}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("github/gone, which is not configured"),
+        "{v}"
+    );
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    let queued: i64 = conn
+        .query_row("SELECT COUNT(*) FROM sync_outbox", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(queued, 0, "nothing queued");
+}

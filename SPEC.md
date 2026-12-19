@@ -960,6 +960,8 @@ mr summary [--daily|--weekly|--standup] [--ai|--no-ai] [--provider <id>] [--mode
 mr cal [--week]            # print agenda
 mr feed [source]           # print feed headlines
 mr sync [provider] [--full] [--status]  # force sync / full reconcile / inspect sync & outbox health
+mr comment <id> <text...>  # queue a comment on the GitHub / Linear / Jira item a synced task mirrors (sent by the next sync; refused for providers that cannot comment)
+mr worklog <id>            # queue Jira worklogs for a synced task's finished time entries (needs push_worklogs = true)
 mr import|export <format> <path>
 mr mcp                     # MCP server over stdio
 mr daemon [install|start|stop|status]

@@ -193,6 +193,7 @@ fn fixture_with(preset: UiPreset, theme: &str, icons: IconSet) -> (Model, Ids) {
                 standup, one_on_one, design, deploy, freeze, offsite, workshop, bad_link,
             ],
             time_entries: entries,
+            ..CalendarData::default()
         },
         data_version: 1,
         ..StoreSnapshot::default()

@@ -5,14 +5,14 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Tasks (4)                                                                                               Detail [j/k field, enter edit, a subtask, i urgency, E $EDITOR]     
- 2 Today                  │▍ ◐ Ship webhook retry backoff  in 2h ~45m [GH]                                                         #1 Ship webhook retry backoff                                        
+ 2 Today                  │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                                                         #1 Ship webhook retry backoff                                        
  3 Inbox                  │    @acme · #1 · +Payments API · #backend · #review · in_progress                                                                                                            
  4 Tasks                  │▌ ⊘ Deploy database migration  -1d                                                                      Status:    ◐ in_progress                                             
  5 Calendar               │    @acme · #2 · +Payments API · blocked                                                                Priority:  high                                                      
  6 Feeds                  │▎ ● Renew domain certificates                                                                           Workspace: @acme                                                     
  7 Review                 │    @personal · #3 · +Home Admin · done                                                                 Project:   +Payments API                                             
  , Settings               │  ○ Add unit tests for jitter                                                                           Category:  ^Technical                                                
-                          │    @acme · #4 · +Payments API · todo                                                                   Due:       Tue 15 Dec 2026 (in 2h)                                   
+                          │    @acme · #4 · +Payments API · todo                                                                   Due:       Tue 15 Dec 2026 (today)                                   
  WORKSPACES               │                                                                                                        Scheduled: -                                                         
 ──────────────────────────│                                                                                                        Estimate:  ~45m                                                      
  ◉ All                    │                                                                                                        Tags:      #backend #review                                          

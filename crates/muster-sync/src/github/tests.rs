@@ -1606,3 +1606,324 @@ fn sign_in_reads_pat_for_named_accounts_and_rejects_bad_tokens() {
     .unwrap_err();
     assert_eq!(err, SignInError::NoToken);
 }
+
+/// Ticket 28 P-80 (a, b): an incremental pull where one query changed (200) and the others did
+/// not (304) keeps the reasons the 304 queries last reported. PR 7 stays `authored` (its CI
+/// badge and the failing-CI count survive), and PR 8, still in the unchanged review query, is
+/// not looked up over GraphQL. Only I_1, which no query returns any more, is resolved.
+#[tokio::test]
+async fn p80_mixed_304_and_200_pull_keeps_reasons_and_skips_known_lookups() {
+    let server = MockServer::start().await;
+    mount_work(
+        &server,
+        &[issue("I_1", "acme/web", 1), pr("PR_7", "acme/web", 7)],
+        1,
+    )
+    .await;
+    let mut e = env(&server, &Opts::default());
+    e.engine
+        .sync(&mut e.store, &opts(true), e.now)
+        .await
+        .unwrap();
+    let flags = |e: &Env, node: &str| {
+        let items = GithubRepo::items(e.store.connection()).unwrap();
+        let i = items.iter().find(|i| i.node_id == node).unwrap().clone();
+        (i.assigned, i.authored, i.review_requested)
+    };
+    assert_eq!(flags(&e, "PR_7"), (true, true, false));
+    assert_eq!(flags(&e, "PR_8"), (false, false, true));
+
+    // I_1 is reassigned away: only the assigned query changes. Authored and review stay 304.
+    server.reset().await;
+    mount_search(
+        &server,
+        "is:open assignee:@me",
+        &[pr("PR_7", "acme/web", 7)],
+        "\"v2\"",
+    )
+    .await;
+    mount_search(
+        &server,
+        "is:open is:pr author:@me",
+        &[pr("PR_7", "acme/web", 7)],
+        "\"a1\"",
+    )
+    .await;
+    mount_search(
+        &server,
+        "is:open is:pr review-requested:@me",
+        &[pr("PR_8", "example/lib", 8)],
+        "\"r1\"",
+    )
+    .await;
+    mount_side(&server).await;
+    mount_closed_issue_lookup(&server).await;
+    let r = e
+        .engine
+        .sync(&mut e.store, &opts(false), at(e.now, 60))
+        .await
+        .unwrap();
+    assert_eq!(r.accounts[0].state, "ok", "{:?}", r.accounts[0]);
+    let reqs = requests(&server).await;
+    let searches: Vec<u16> = reqs
+        .iter()
+        .filter(|r| r.url.path() == "/search/issues")
+        .filter(|r| !r.url.query().unwrap_or_default().contains("repo%3A"))
+        .map(|r| u16::from(r.headers.get("if-none-match").is_some()))
+        .collect();
+    assert_eq!(searches, [1, 1, 1], "all three asked conditionally");
+    let lookups: Vec<String> = reqs
+        .iter()
+        .filter(|r| r.url.path() == "/graphql")
+        .map(|r| String::from_utf8_lossy(&r.body).into_owned())
+        .collect();
+    assert_eq!(lookups.len(), 1, "{lookups:?}");
+    assert!(lookups[0].contains("I_1"), "{lookups:?}");
+    assert!(
+        !lookups[0].contains("PR_8"),
+        "PR 8 is known from the unchanged review query: {lookups:?}"
+    );
+    assert_eq!(flags(&e, "PR_7"), (true, true, false), "still authored");
+    assert_eq!(flags(&e, "PR_8"), (false, false, true), "still requested");
+    assert_eq!(
+        GithubRepo::badges(e.store.connection()).unwrap()["PR_7"],
+        "PR ✗ acme/web#7"
+    );
+}
+
+/// Ticket 28 P-80 (c): a query whose first page is full (more results on later pages) stores
+/// no `ETag`, so the next pull fetches every page again instead of answering `304` for
+/// page 1 while later pages changed.
+#[tokio::test]
+async fn p80_a_multi_page_query_is_never_answered_from_a_page_one_etag() {
+    let server = MockServer::start().await;
+    let many: Vec<Value> = (1..=100)
+        .map(|n| issue(&format!("I_{n}"), "acme/web", n))
+        .collect();
+    mount_work(&server, &[], 1).await;
+    // The assigned query: page 1 is full (100 of 101), page 2 has the last item.
+    Mock::given(method("GET"))
+        .and(path("/search/issues"))
+        .and(query_param("q", "is:open assignee:@me"))
+        .and(query_param("page", "1"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("etag", "\"big\"")
+                .set_body_json(json!({"total_count": 101, "items": many})),
+        )
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/search/issues"))
+        .and(query_param("q", "is:open assignee:@me"))
+        .and(query_param("page", "2"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(
+                json!({"total_count": 101, "items": [issue("I_101", "acme/web", 101)]}),
+            ),
+        )
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    let mut e = env(&server, &Opts::default());
+    e.engine
+        .sync(&mut e.store, &opts(true), e.now)
+        .await
+        .unwrap();
+    e.engine
+        .sync(&mut e.store, &opts(false), at(e.now, 60))
+        .await
+        .unwrap();
+    let assigned_page1: Vec<bool> = requests(&server)
+        .await
+        .iter()
+        .filter(|r| {
+            r.url.path() == "/search/issues"
+                && r.url.query().unwrap_or_default().contains("assignee")
+                && r.url.query_pairs().any(|(k, v)| k == "page" && v == "1")
+        })
+        .map(|r| r.headers.get("if-none-match").is_some())
+        .collect();
+    assert_eq!(
+        assigned_page1,
+        [false, false],
+        "no page-1 ETag for a multi-page result"
+    );
+}
+
+/// Ticket 28 P-81: a done linked task whose issue GitHub can no longer resolve (`nodes`
+/// returns null: deleted, transferred, not visible) is marked `deleted` on the first full pull
+/// and never looked up again.
+#[tokio::test]
+async fn p81_closed_items_github_cannot_resolve_are_looked_up_once() {
+    let server = MockServer::start().await;
+    mount_work(&server, &[issue("I_1", "acme/web", 1)], 1).await;
+    let mut e = env(&server, &Opts::default());
+    e.engine
+        .sync(&mut e.store, &opts(true), e.now)
+        .await
+        .unwrap();
+    set_status(&mut e.store, "I_1", TaskStatus::Done, at(e.now, 10));
+    assert_eq!(remote_status_of(&e.store, "I_1").as_deref(), Some("open"));
+    // Gone from the search and unresolvable.
+    mount_work(&server, &[], 2).await;
+    Mock::given(method("POST"))
+        .and(path("/graphql"))
+        .and(body_string_contains("nodes(ids"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": {"viewer": {"login": "me"}, "nodes": [null]},
+            "errors": [{"type": "NOT_FOUND", "path": ["nodes", 0],
+                        "message": "Could not resolve to a node"}]
+        })))
+        .mount(&server)
+        .await;
+    let lookups = |reqs: &[Request]| {
+        reqs.iter()
+            .filter(|r| String::from_utf8_lossy(&r.body).contains("nodes(ids"))
+            .count()
+    };
+    for (i, s) in [60, 120, 180].into_iter().enumerate() {
+        let r = e
+            .engine
+            .sync(&mut e.store, &opts(true), at(e.now, s))
+            .await
+            .unwrap();
+        assert_eq!(r.accounts[0].state, "ok", "{:?}", r.accounts[0]);
+        assert_eq!(lookups(&requests(&server).await), 1, "full pull {i}");
+    }
+    let t = one(&e.store, "I_1");
+    assert_eq!(t.status, TaskStatus::Done, "the task itself is untouched");
+    assert_eq!(
+        t.external_ref.unwrap().remote_status.as_deref(),
+        Some("deleted")
+    );
+}
+
+/// t28e R1-3 (P-81): only a `NOT_FOUND` error for that node marks a closed item gone. A null
+/// node GitHub withholds (`FORBIDDEN`, e.g. SAML SSO not yet authorised for the token) is
+/// looked up again on the next full pull, so a later reopen is still seen.
+#[tokio::test]
+async fn r1_3_a_forbidden_node_is_not_marked_gone() {
+    let server = MockServer::start().await;
+    mount_work(&server, &[issue("I_1", "acme/web", 1)], 1).await;
+    let mut e = env(&server, &Opts::default());
+    e.engine
+        .sync(&mut e.store, &opts(true), e.now)
+        .await
+        .unwrap();
+    set_status(&mut e.store, "I_1", TaskStatus::Done, at(e.now, 10));
+    mount_work(&server, &[], 2).await;
+    Mock::given(method("POST"))
+        .and(path("/graphql"))
+        .and(body_string_contains("nodes(ids"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": {"viewer": {"login": "me"}, "nodes": [null]},
+            "errors": [{"type": "FORBIDDEN", "path": ["nodes", 0],
+                        "message": "Resource protected by organization SAML enforcement"}]
+        })))
+        .mount(&server)
+        .await;
+    let lookups = |reqs: &[Request]| {
+        reqs.iter()
+            .filter(|r| String::from_utf8_lossy(&r.body).contains("nodes(ids"))
+            .count()
+    };
+    for (i, s) in [60, 120].into_iter().enumerate() {
+        let r = e
+            .engine
+            .sync(&mut e.store, &opts(true), at(e.now, s))
+            .await
+            .unwrap();
+        assert_eq!(r.accounts[0].state, "ok", "{:?}", r.accounts[0]);
+        assert_eq!(lookups(&requests(&server).await), i + 1, "full pull {i}");
+    }
+    assert_eq!(remote_status_of(&e.store, "I_1").as_deref(), Some("open"));
+}
+
+/// t28e R1-6 (P-80): a cursor written before P-80 has ETags but no ids. The first incremental
+/// pull asks every query without `If-None-Match` (a `304` could not say which items it
+/// covers), so a mixed change keeps every reason; the next pull is conditional again.
+#[tokio::test]
+async fn r1_6_a_cursor_without_ids_is_asked_unconditionally_once() {
+    let server = MockServer::start().await;
+    mount_work(
+        &server,
+        &[issue("I_1", "acme/web", 1), pr("PR_7", "acme/web", 7)],
+        1,
+    )
+    .await;
+    let mut e = env(&server, &Opts::default());
+    e.engine
+        .sync(&mut e.store, &opts(true), e.now)
+        .await
+        .unwrap();
+    let stripped = e
+        .store
+        .connection()
+        .execute(
+            "UPDATE sync_cursors SET cursor = json_remove(cursor, '$.ids') \
+             WHERE cursor LIKE '%\"ids\"%'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(stripped, 1, "the GitHub cursor, as an older build wrote it");
+    let flags = |e: &Env, node: &str| {
+        let items = GithubRepo::items(e.store.connection()).unwrap();
+        let i = items.iter().find(|i| i.node_id == node).unwrap().clone();
+        (i.assigned, i.authored, i.review_requested)
+    };
+    // I_1 is reassigned away; the authored and review queries are unchanged.
+    server.reset().await;
+    mount_search(
+        &server,
+        "is:open assignee:@me",
+        &[pr("PR_7", "acme/web", 7)],
+        "\"v2\"",
+    )
+    .await;
+    mount_search(
+        &server,
+        "is:open is:pr author:@me",
+        &[pr("PR_7", "acme/web", 7)],
+        "\"a1\"",
+    )
+    .await;
+    mount_search(
+        &server,
+        "is:open is:pr review-requested:@me",
+        &[pr("PR_8", "example/lib", 8)],
+        "\"r1\"",
+    )
+    .await;
+    mount_side(&server).await;
+    mount_closed_issue_lookup(&server).await;
+    let conditional = |reqs: &[Request]| -> Vec<u16> {
+        reqs.iter()
+            .filter(|r| r.url.path() == "/search/issues")
+            .filter(|r| !r.url.query().unwrap_or_default().contains("repo%3A"))
+            .map(|r| u16::from(r.headers.get("if-none-match").is_some()))
+            .collect()
+    };
+    for (i, (s, want)) in [(60, [0, 0, 0]), (120, [1, 1, 1])].into_iter().enumerate() {
+        let before = requests(&server).await.len();
+        let r = e
+            .engine
+            .sync(&mut e.store, &opts(false), at(e.now, s))
+            .await
+            .unwrap();
+        assert_eq!(r.accounts[0].state, "ok", "{:?}", r.accounts[0]);
+        let reqs = requests(&server).await;
+        assert_eq!(conditional(&reqs[before..]), want, "pull {i}");
+        assert_eq!(
+            flags(&e, "PR_7"),
+            (true, true, false),
+            "pull {i}: still authored"
+        );
+        assert_eq!(
+            flags(&e, "PR_8"),
+            (false, false, true),
+            "pull {i}: still requested"
+        );
+    }
+}

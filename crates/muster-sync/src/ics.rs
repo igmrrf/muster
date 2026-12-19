@@ -30,6 +30,17 @@ use crate::provider::{
 pub const PROVIDER: &str = "ics";
 /// Most instances expanded per recurring event.
 const MAX_INSTANCES: usize = 1000;
+/// Runaway recurrence scans one feed may make (ticket 28 P-77). A valid RRULE that never
+/// matches (`BYMONTH=2;BYMONTHDAY=30`) makes the `rrule` crate scan up to its own loop limit,
+/// about 21 ms per event in release. Expansion starts near the window, so ordinary series
+/// (however old) cost only the window and never count here, and neither do rules the crate
+/// gets wrong as written (mixed ordinal and plain `BYDAY`), which `muster_core` rewrites to a
+/// form the crate evaluates. After this many runaway scans, the feed's later rules that could
+/// also run away (any `BY*` part other than plain weekdays) are not expanded: each shows only
+/// its `DTSTART` instance, and only when that instance is inside the window, so such a series
+/// that began before the window shows nothing. One warning is logged. Simple rules (`FREQ`,
+/// `INTERVAL`, `COUNT`, `UNTIL`, `WKST`, plain `BYDAY`) match every period and always expand.
+const MAX_RUNAWAY_SCANS: usize = 10;
 /// Longest accepted event span (`DTEND - DTSTART` or `DURATION`); longer events are skipped.
 const MAX_EVENT_SPAN: SignedDuration = SignedDuration::from_hours(24 * 3660);
 
@@ -331,6 +342,47 @@ fn event_span(
 /// `local`. Unsupported recurrences (sub-day rules) keep only their first instance.
 #[must_use]
 pub fn parse_ics(text: &str, from: Timestamp, to: Timestamp, local: &TimeZone) -> Vec<IcsEvent> {
+    parse_ics_counted(text, from, to, local, MAX_RUNAWAY_SCANS).0
+}
+
+/// Recurrence-expansion counters of one [`parse_ics`] call (tests, logging).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct ExpansionStats {
+    /// Recurring events expanded over the window.
+    expanded: usize,
+    /// Expansions that ran into the `rrule` loop limit (rules that never match).
+    runaway: usize,
+    /// Recurring events not expanded once the runaway limit was reached (only a `DTSTART`
+    /// inside the window is shown).
+    unexpanded: usize,
+}
+
+/// Whether every period of `rule` (already accepted by the adapter) has an occurrence, so its
+/// expansion can never run into the `rrule` loop limit.
+fn simple_rule(rule: &str) -> bool {
+    rule.split(';')
+        .filter(|p| !p.trim().is_empty())
+        .all(|part| {
+            let (key, value) = part.split_once('=').unwrap_or((part, ""));
+            match key.trim().to_ascii_uppercase().as_str() {
+                "FREQ" | "INTERVAL" | "COUNT" | "UNTIL" | "WKST" => true,
+                "BYDAY" => value
+                    .split(',')
+                    .all(|d| d.trim().bytes().all(|b| b.is_ascii_alphabetic())),
+                _ => false,
+            }
+        })
+}
+
+/// [`parse_ics`] plus its expansion counters, with an explicit runaway limit (tests).
+fn parse_ics_counted(
+    text: &str,
+    from: Timestamp,
+    to: Timestamp,
+    local: &TimeZone,
+    max_runaway: usize,
+) -> (Vec<IcsEvent>, ExpansionStats) {
+    let mut stats = ExpansionStats::default();
     let mut events: Vec<Vec<Prop>> = Vec::new();
     let mut current: Option<Vec<Prop>> = None;
     let mut nested = 0_u32;
@@ -467,6 +519,16 @@ pub fn parse_ics(text: &str, from: Timestamp, to: Timestamp, local: &TimeZone) -
                 None
             }
         };
+        let rec = match rec {
+            Some(_)
+                if stats.runaway >= max_runaway
+                    && !f.get("RRULE").is_some_and(|r| simple_rule(&r.value)) =>
+            {
+                stats.unexpanded += 1;
+                None
+            }
+            rec => rec,
+        };
         let Some(rec) = rec else {
             let e = make(base_id, start.ts);
             if in_window(&e) {
@@ -482,10 +544,26 @@ pub fn parse_ics(text: &str, from: Timestamp, to: Timestamp, local: &TimeZone) -
             .yesterday()
             .unwrap_or(start.date)
             .max(start.date);
-        let Ok(dates) = rec.occurrences_from(first_day, MAX_INSTANCES) else {
+        // One day past `to` in the series zone covers any instance starting at or before it.
+        let last_day = to
+            .to_zoned_datetime(start.tz.clone())
+            .date()
+            .tomorrow()
+            .unwrap_or(Date::MAX);
+        let Ok(window) = rec.occurrences_between(first_day, last_day, MAX_INSTANCES) else {
             continue;
         };
-        for d in dates {
+        stats.expanded += 1;
+        if window.runaway {
+            // Never matches: keep the first instance, as for an unsupported rule.
+            stats.runaway += 1;
+            let e = make(base_id, start.ts);
+            if in_window(&e) {
+                out.push(e);
+            }
+            continue;
+        }
+        for d in window.dates {
             let s = if start.all_day {
                 local_timestamp(d, Time::midnight(), &TimeZone::UTC)
             } else {
@@ -505,6 +583,13 @@ pub fn parse_ics(text: &str, from: Timestamp, to: Timestamp, local: &TimeZone) -
                 out.push(e);
             }
         }
+    }
+    if stats.unexpanded > 0 {
+        tracing::warn!(
+            runaway = stats.runaway,
+            events = stats.unexpanded,
+            "ICS: too many recurrence rules never match; later complex rules are not expanded (only a DTSTART inside the window is shown)"
+        );
     }
     for ((uid, d), ev) in &overrides {
         let f = Fields(ev);
@@ -529,7 +614,7 @@ pub fn parse_ics(text: &str, from: Timestamp, to: Timestamp, local: &TimeZone) -
         }
     }
     out.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.id.cmp(&b.id)));
-    out
+    (out, stats)
 }
 
 /// One ICS subscription.
@@ -888,6 +973,207 @@ BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261219T090000Z\r\nDURATION:PT30M\r\nEND:VEVE
         assert_eq!(ids(&feed), ["ok"]);
     }
 
+    /// Ticket 28 P-77 (t28e R1-1): a busy feed of ordinary series, many of them anchored
+    /// years or centuries before the window, expands every series in full. Nothing counts as a
+    /// runaway scan, so no series is cut, whatever the machine load.
+    #[test]
+    fn p77_a_busy_feed_of_ordinary_series_expands_every_series() {
+        let mut body = String::new();
+        for i in 0..600 {
+            body.push_str(&format!(
+                "BEGIN:VEVENT\r\nUID:weekly-{i}\r\nDTSTART:20250106T090000Z\r\nDURATION:PT30M\r\n\
+                 RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR\r\nEND:VEVENT\r\n"
+            ));
+        }
+        for i in 0..20 {
+            body.push_str(&format!(
+                "BEGIN:VEVENT\r\nUID:daily-{i}\r\nDTSTART:18500101T080000Z\r\nDURATION:PT15M\r\n\
+                 RRULE:FREQ=DAILY\r\nEND:VEVENT\r\n\
+                 BEGIN:VEVENT\r\nUID:lastfri-{i}\r\nDTSTART:20150130T160000Z\r\nDURATION:PT1H\r\n\
+                 RRULE:FREQ=MONTHLY;BYDAY=-1FR\r\nEND:VEVENT\r\n"
+            ));
+        }
+        let feed = wrap(&body);
+        let (from, to) = window();
+        let (ev, stats) = parse_ics_counted(&feed, from, to, &TimeZone::UTC, MAX_RUNAWAY_SCANS);
+        assert_eq!(
+            stats,
+            ExpansionStats {
+                expanded: 640,
+                runaway: 0,
+                unexpanded: 0
+            }
+        );
+        let count = |prefix: &str| ev.iter().filter(|e| e.id.starts_with(prefix)).count();
+        // 2026-11-01 .. 2027-06-01: 30 weeks of Mon/Wed/Fri plus Mon 31 May = 91.
+        for i in 0..600 {
+            assert_eq!(count(&format!("weekly-{i}@")), 91, "weekly-{i}");
+        }
+        for i in 0..20 {
+            assert_eq!(count(&format!("daily-{i}@")), 212, "daily-{i}");
+            assert_eq!(count(&format!("lastfri-{i}@")), 7, "lastfri-{i}");
+        }
+    }
+
+    /// Ticket 28 P-77: rules that never match (31 February/April/June/September/November) are
+    /// bounded by a count of runaway scans, not by time. Each costs one bounded `rrule` scan;
+    /// after the limit, later complex rules keep their first instance while simple rules (which
+    /// match every period) still expand. Ordinary series before and after are unaffected.
+    #[test]
+    fn p77_never_matching_rrules_are_bounded_by_a_runaway_count() {
+        let mut body = String::from(
+            "BEGIN:VEVENT\r\nUID:daily\r\nDTSTART:20261201T090000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\n",
+        );
+        for i in 0..40 {
+            body.push_str(&format!(
+                "BEGIN:VEVENT\r\nUID:never-{i}\r\nDTSTART:20261231T090000Z\r\n\
+                 RRULE:FREQ=MONTHLY;BYMONTHDAY=31;BYMONTH=2,4,6,9,11\r\nEND:VEVENT\r\n"
+            ));
+        }
+        body.push_str(
+            "BEGIN:VEVENT\r\nUID:weekly\r\nDTSTART:20200106T090000Z\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nUID:lastfri\r\nDTSTART:20261127T160000Z\r\nRRULE:FREQ=MONTHLY;BYDAY=-1FR\r\nEND:VEVENT\r\n",
+        );
+        let feed = wrap(&body);
+        let (from, to) = window();
+        let (ev, stats) = parse_ics_counted(&feed, from, to, &TimeZone::UTC, 2);
+        assert_eq!(
+            stats,
+            ExpansionStats {
+                expanded: 4,
+                runaway: 2,
+                unexpanded: 39
+            }
+        );
+        let count = |prefix: &str| ev.iter().filter(|e| e.id.starts_with(prefix)).count();
+        assert_eq!(count("daily@"), 3);
+        assert_eq!(count("weekly@"), 31, "a simple rule always expands");
+        let lastfri: Vec<&str> = ev
+            .iter()
+            .filter(|e| e.id.starts_with("lastfri"))
+            .map(|e| e.id.as_str())
+            .collect();
+        assert_eq!(lastfri, ["lastfri"], "first instance only past the limit");
+        // A never-matching rule keeps its first instance (DTSTART), expanded or not.
+        assert_eq!(count("never-"), 40);
+        assert!(MAX_RUNAWAY_SCANS >= 2 && simple_rule("FREQ=WEEKLY;BYDAY=MO,WE;WKST=SU"));
+        assert!(!simple_rule("FREQ=MONTHLY;BYDAY=-1FR") && !simple_rule("FREQ=YEARLY;BYMONTH=2"));
+    }
+
+    /// t28e R2-1: RFC 5545 rules the `rrule` crate cannot evaluate as written (mixed ordinal
+    /// and plain `BYDAY`, such as `1MO,TU`) are expanded, so they never count toward the
+    /// runaway limit. With 15 of them first, every later complex series (including `COUNT`,
+    /// `UNTIL` and `BYSETPOS` ones that began years ago) expands exactly as it does alone.
+    #[test]
+    fn r2_1_mixed_byday_rules_do_not_cut_later_complex_series() {
+        const LEGIT: [(&str, &str, &str); 12] = [
+            ("lastfri", "20150130T160000Z", "FREQ=MONTHLY;BYDAY=-1FR"),
+            (
+                "monthday15",
+                "20120115T100000Z",
+                "FREQ=MONTHLY;BYMONTHDAY=15",
+            ),
+            (
+                "lastworkday",
+                "20160129T170000Z",
+                "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+            ),
+            ("secondtue", "20180109T090000Z", "FREQ=MONTHLY;BYDAY=2TU"),
+            (
+                "quarterly",
+                "20140115T110000Z",
+                "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=15",
+            ),
+            (
+                "firstmon",
+                "20100104T090000Z",
+                "FREQ=YEARLY;BYMONTH=1,4;BYDAY=1MO",
+            ),
+            (
+                "febmar",
+                "20190201T080000Z",
+                "FREQ=WEEKLY;BYMONTH=2,3;BYDAY=MO,WE",
+            ),
+            (
+                "countlastfri",
+                "20200131T160000Z",
+                "FREQ=MONTHLY;BYDAY=-1FR;COUNT=120",
+            ),
+            (
+                "until15",
+                "20160115T100000Z",
+                "FREQ=MONTHLY;BYMONTHDAY=15;UNTIL=20271231T235959Z",
+            ),
+            ("lastday", "20110131T170000Z", "FREQ=MONTHLY;BYMONTHDAY=-1"),
+            (
+                "setposweekly",
+                "20140312T090000Z",
+                "FREQ=WEEKLY;BYDAY=MO,SU;BYSETPOS=1",
+            ),
+            (
+                "mixedcount",
+                "20150105T090000Z",
+                "FREQ=MONTHLY;BYDAY=1MO,FR;BYSETPOS=-1;COUNT=500",
+            ),
+        ];
+        let event = |uid: &str, start: &str, rule: &str| {
+            format!(
+                "BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTART:{start}\r\nDURATION:PT30M\r\n\
+                 RRULE:{rule}\r\nEND:VEVENT\r\n"
+            )
+        };
+        let mixed = [
+            "FREQ=MONTHLY;BYDAY=1MO,TU",
+            "FREQ=YEARLY;BYMONTH=1;BYDAY=1MO,FR",
+            "FREQ=WEEKLY;BYDAY=1MO,TU",
+        ];
+        let mut body = String::new();
+        for i in 0..15 {
+            body.push_str(&event(
+                &format!("mixed-{i}"),
+                "20150105T090000Z",
+                mixed[i % 3],
+            ));
+        }
+        for (uid, start, rule) in LEGIT {
+            body.push_str(&event(uid, start, rule));
+        }
+        let (from, to) = window();
+        let (ev, stats) =
+            parse_ics_counted(&wrap(&body), from, to, &TimeZone::UTC, MAX_RUNAWAY_SCANS);
+        assert_eq!(
+            stats,
+            ExpansionStats {
+                expanded: 27,
+                runaway: 0,
+                unexpanded: 0
+            }
+        );
+        let ids = |ev: &[IcsEvent], prefix: &str| -> Vec<String> {
+            ev.iter()
+                .filter(|e| e.id.starts_with(prefix))
+                .map(|e| e.id.clone())
+                .collect()
+        };
+        for (uid, start, rule) in LEGIT {
+            let (alone, _) = parse_ics_counted(
+                &wrap(&event(uid, start, rule)),
+                from,
+                to,
+                &TimeZone::UTC,
+                MAX_RUNAWAY_SCANS,
+            );
+            let want = ids(&alone, &format!("{uid}@"));
+            assert!(want.len() >= 2, "{uid} expands");
+            assert_eq!(ids(&ev, &format!("{uid}@")), want, "{uid}");
+        }
+        // 2026-11-01 .. 2027-06-01: the first Monday and every Tuesday of each month.
+        assert_eq!(ids(&ev, "mixed-0@").len(), 7 + 30);
+        // R2-2: the first of Monday and Sunday in each week is the Monday. The re-anchored
+        // partial first week (Wednesday to Sunday 1 November) is not in the window.
+        assert_eq!(ids(&ev, "setposweekly@")[0], "setposweekly@20261102");
+    }
+
     #[test]
     fn unterminated_nested_component_does_not_swallow_later_events() {
         // R1-6: BEGIN:VALARM with no END:VALARM.
@@ -974,8 +1260,66 @@ DTSTART;TZID=America/New_York:20261223T210000\r\nDURATION:PT1H\r\nSUMMARY:moved\
         (names, values).prop_map(|(n, v)| format!("{n}{v}"))
     }
 
+    /// A whole, well-formed VEVENT whose `DURATION` is hostile (ticket 28 P-78): a valid
+    /// `DTSTART` (UTC, floating, date-only or zoned) and an optional valid RRULE, so the value
+    /// reaches `parse_duration`, `event_span` and recurrence expansion instead of being
+    /// dropped by the line parser first.
+    fn hostile_duration_event() -> impl proptest::strategy::Strategy<Value = String> {
+        use proptest::prelude::*;
+        let start = prop::sample::select(vec![
+            "DTSTART:20261219T090000Z",
+            "DTSTART:20261219T090000",
+            "DTSTART;VALUE=DATE:20261219",
+            "DTSTART;TZID=America/New_York:20261219T090000",
+        ]);
+        // Day part (`W`, `D`) and time part (`H`, `M`, `S`) with numbers up to `i64::MAX`, so
+        // the unit multiplication and the running sum can overflow.
+        let number = prop_oneof![0_u64..=100, 0_u64..=i64::MAX.unsigned_abs()];
+        let day =
+            prop::collection::vec((number.clone(), prop::sample::select(vec!['W', 'D'])), 0..3);
+        let time = prop::collection::vec((number, prop::sample::select(vec!['H', 'M', 'S'])), 0..4);
+        let sign = prop::sample::select(vec!["", "-", "+"]);
+        let rrule = prop::sample::select(vec![
+            "",
+            "RRULE:FREQ=DAILY;COUNT=3\r\n",
+            "RRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\n",
+        ]);
+        (start, sign, day, time, rrule).prop_map(|(start, sign, day, time, rrule)| {
+            let mut dur = format!("{sign}P");
+            for (n, u) in day {
+                dur.push_str(&format!("{n}{u}"));
+            }
+            if !time.is_empty() {
+                dur.push('T');
+                for (n, u) in time {
+                    dur.push_str(&format!("{n}{u}"));
+                }
+            }
+            format!(
+                "BEGIN:VEVENT\r\nUID:hostile\r\n{start}\r\nDURATION:{dur}\r\n{rrule}SUMMARY:x\r\nEND:VEVENT\r\n"
+            )
+        })
+    }
+
     proptest::proptest! {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(512))]
+
+        /// Ticket 28 P-78: hostile `DURATION` values inside otherwise valid events never panic
+        /// (checked arithmetic in `parse_duration` / `event_span`), and every kept instance
+        /// ends at or after its start.
+        #[test]
+        fn hostile_durations_in_valid_events_never_panic(
+            events in proptest::collection::vec(hostile_duration_event(), 1..6),
+        ) {
+            let feed = wrap(&events.concat());
+            let (from, to) = window();
+            for zone in ["UTC", "America/New_York"] {
+                let tz = TimeZone::get(zone).unwrap();
+                for e in parse_ics(&feed, from, to, &tz) {
+                    proptest::prop_assert!(e.end >= e.start);
+                }
+            }
+        }
 
         /// R1-2: the parser never panics, on structured hostile feeds or arbitrary text.
         #[test]

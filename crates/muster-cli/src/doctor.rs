@@ -204,6 +204,19 @@ pub fn collect_with_secrets(
             .map(|_| ())
             .map_err(|e| e.to_string())
     }));
+    // Keys nothing reads (a typo like `x` for `col` is otherwise silent; ticket 28 P-85).
+    if let Ok(text) = fs::read_to_string(paths.home_file()) {
+        let unknown = HomeConfig::unknown_keys(&text);
+        if !unknown.is_empty() {
+            out.push(check(
+                "config",
+                "home.toml keys",
+                Status::Warn,
+                format!("unknown key(s), ignored: {}", unknown.join(", ")),
+            ));
+        }
+    }
+    out.extend(integration_checks(paths));
     let keys_path = paths.keys_file();
     if keys_path.exists() {
         out.push(toml_check("keys.toml", &keys_path, |t, p| {
@@ -368,6 +381,39 @@ pub fn collect_with_secrets(
     out.extend(daemon_checks(paths));
     out.push(log_check(&paths.logs_dir()));
     out
+}
+
+/// Integration accounts whose config parses but does not do what it says: release-ignored
+/// Google endpoint overrides (P-71), two Google accounts binding one workspace (P-76), routing
+/// to a workspace missing from the database (P-84). Read-only; no secrets, no network.
+fn integration_checks(paths: &MusterPaths) -> Vec<Check> {
+    config_warnings(paths)
+        .into_iter()
+        .map(|w| check("sync", w.account, Status::Warn, w.message))
+        .collect()
+}
+
+/// The config warnings of [`integration_checks`], also printed by `muster sync` when it is
+/// delegated to the daemon (t28e R1-7). Reads `config.toml` and the DB read-only.
+pub(crate) fn config_warnings(
+    paths: &MusterPaths,
+) -> Vec<muster_sync::config_check::ConfigWarning> {
+    let Ok(text) = fs::read_to_string(paths.config_file()) else {
+        return Vec::new();
+    };
+    let Ok(config) = Config::parse_toml(&text, paths.config_file().display().to_string()) else {
+        return Vec::new();
+    };
+    let workspaces = open_read_only(&paths.db_file()).and_then(|conn| {
+        let mut stmt = conn.prepare("SELECT slug FROM workspaces").ok()?;
+        let slugs = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .ok()?
+            .flatten()
+            .collect::<std::collections::BTreeSet<String>>();
+        Some(slugs)
+    });
+    muster_sync::config_check::integration_warnings(&config, workspaces.as_ref())
 }
 
 /// Daemon, socket, scheduler lease and LaunchAgent (read-only: IPC `status`, lock probe).

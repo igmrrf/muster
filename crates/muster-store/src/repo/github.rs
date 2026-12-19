@@ -178,6 +178,10 @@ pub struct GithubCacheUpdate {
     /// `Some(reason)` = skipped (recorded in `github_side_skips`), `None` = read (clears an
     /// earlier skip). The work items synced either way.
     pub side: Vec<(String, Option<String>)>,
+    /// Node ids of closed linked tasks that GitHub no longer resolves (deleted, transferred,
+    /// no longer visible): their `remote_status` becomes `deleted`, a terminal state, so full
+    /// pulls stop looking them up (ticket 28 P-81).
+    pub gone: Vec<String>,
 }
 
 /// Optional side data the last pull of an account could not read (shown by
@@ -202,6 +206,7 @@ impl GithubCacheUpdate {
             && self.notifications.is_none()
             && self.pulse.is_empty()
             && self.side.is_empty()
+            && self.gone.is_empty()
     }
 }
 
@@ -247,6 +252,19 @@ impl GithubRepo {
         }
         let tx = conn.unchecked_transaction()?;
         let synced = ts_to_sql(now);
+        for node in &update.gone {
+            tx.execute(
+                "UPDATE tasks
+                    SET external_ref_json = json_remove(
+                        json_set(external_ref_json, '$.remote_status', 'deleted'),
+                        '$.remote_mapped')
+                  WHERE external_ref_json IS NOT NULL
+                    AND json_extract(external_ref_json, '$.provider') = 'github'
+                    AND IFNULL(json_extract(external_ref_json, '$.account_id'), '') = ?1
+                    AND json_extract(external_ref_json, '$.id') = ?2;",
+                params![update.account_id, node],
+            )?;
+        }
         if update.prune_items {
             tx.execute(
                 "DELETE FROM github_items WHERE account_id = ?1;",

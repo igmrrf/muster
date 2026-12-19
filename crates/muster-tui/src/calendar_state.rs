@@ -45,6 +45,9 @@ pub const EVENT_VIEW_MARGIN_DAYS: i64 = 120;
 pub struct CalendarData {
     pub events: Vec<Event>,
     pub time_entries: Vec<TimeEntry>,
+    /// Events that cannot be moved or resized: ICS, read-only calendars, other people's
+    /// invites (ticket 28 P-67).
+    pub read_only_events: std::collections::HashSet<EventId>,
 }
 
 /// Calendar screen views cycled with `v` (Day lives on the Today screen, §8.1).
@@ -110,6 +113,8 @@ pub struct TimelineBlock {
     pub lane: LaneSlot,
     /// Block is currently being moved / resized (ghost).
     pub ghost: bool,
+    /// Event the user cannot move or resize (ticket 28 P-67).
+    pub read_only: bool,
 }
 
 impl TimelineBlock {
@@ -499,6 +504,7 @@ impl Model {
                     columns: 1,
                 },
                 ghost: ghost == Some(block_ref),
+                read_only: self.calendar.data.read_only_events.contains(&ev.id),
             });
         }
         for task in &self.tasks {
@@ -530,6 +536,7 @@ impl Model {
                     columns: 1,
                 },
                 ghost: ghost == Some(block_ref),
+                read_only: false,
             });
         }
         blocks.sort_by(|a, b| {

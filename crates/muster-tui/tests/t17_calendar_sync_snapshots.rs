@@ -189,6 +189,7 @@ fn fixture(theme: &str) -> Model {
                 event(&ws, "Team review (hidden)", at(10, 0), at(11, 0), false),
             ],
             time_entries: Vec::new(),
+            ..CalendarData::default()
         },
         sync: health,
         data_version: 1,

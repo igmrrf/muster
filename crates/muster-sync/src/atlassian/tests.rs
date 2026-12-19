@@ -71,6 +71,8 @@ struct State {
     transitions: Vec<Value>,
     page_size: usize,
     worklog_status: u16,
+    /// Worklogs created per issue path (`issue/1`), as Jira lists them.
+    worklogs: BTreeMap<String, Vec<Value>>,
     next_id: u64,
     requests: Vec<Rec>,
     /// 3LO: the refresh token the server currently accepts.
@@ -243,7 +245,23 @@ impl Fake {
                     );
                 }
                 s.next_id += 1;
-                json_resp(201, &json!({"id": format!("wl-{}", s.next_id)}))
+                let wl = json!({
+                    "id": format!("wl-{}", s.next_id),
+                    "started": body["started"],
+                    "timeSpentSeconds": body["timeSpentSeconds"],
+                    "comment": body["comment"],
+                });
+                let issue = r.trim_end_matches("/worklog").to_owned();
+                s.worklogs.entry(issue).or_default().push(wl.clone());
+                json_resp(201, &wl)
+            }
+            ("GET", r) if r.ends_with("/worklog") => {
+                let issue = r.trim_end_matches("/worklog");
+                let list = s.worklogs.get(issue).cloned().unwrap_or_default();
+                json_resp(
+                    200,
+                    &json!({"startAt": 0, "maxResults": 5000, "total": list.len(), "worklogs": list}),
+                )
             }
             _ => json_resp(
                 404,
@@ -1565,4 +1583,50 @@ async fn p103_remote_back_to_to_do_demotes_a_pushed_start() {
         .filter(|r| r.method == "POST")
         .count();
     assert_eq!(posts, 1, "the remote revert is not pushed back");
+}
+
+/// Ticket 28 P-101: the process dies after Jira answered `201` to a worklog but before the
+/// worklog id was stored. The retried op finds the worklog it created (its comment carries the
+/// time entry marker) instead of posting it a second time, and stores that id.
+#[tokio::test]
+async fn p101_a_retried_worklog_after_a_crash_is_not_posted_twice() {
+    let (_server, fake, mut e) = push_env(false, true).await;
+    let task = linked(&e.store, "cloud-acme/1");
+    let entry = track(&mut e, task.id, 200, 61);
+    let report = sync(&mut e, 400).await;
+    assert_eq!(report.accounts[0].pushed, 1, "{}", report.summary());
+    let posted = WorklogsRepo::remote_worklog_id(e.store.connection(), entry)
+        .unwrap()
+        .unwrap();
+    // The crash: the POST went through, the id never reached SQLite, and the op was left
+    // `in_flight` (the stale-row reset puts it back to `pending`, attempts kept).
+    e.store
+        .connection()
+        .execute(
+            "UPDATE time_entries SET remote_worklog_id = NULL WHERE id = ?1",
+            [entry.to_string()],
+        )
+        .unwrap();
+    e.store
+        .connection()
+        .execute(
+            "UPDATE sync_outbox SET status = 'pending' WHERE operation = 'worklog'",
+            [],
+        )
+        .unwrap();
+    let report = sync(&mut e, 500).await;
+    assert_eq!(report.accounts[0].pushed, 1, "{}", report.summary());
+    let posts: Vec<Rec> = fake
+        .requests("/issue/1/worklog")
+        .into_iter()
+        .filter(|r| r.method == "POST")
+        .collect();
+    assert_eq!(posts.len(), 1, "posted once");
+    assert_eq!(
+        WorklogsRepo::remote_worklog_id(e.store.connection(), entry)
+            .unwrap()
+            .as_deref(),
+        Some(posted.as_str()),
+        "the existing worklog's id is stored"
+    );
 }

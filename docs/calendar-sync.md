@@ -68,6 +68,15 @@ A hidden calendar can still block the planner. That way personal appointments pr
 double-booking without cluttering a work view. Calendar and the planner read all enabled
 calendars across Contexts and dim other workspaces' events.
 
+The flags are set in `config.toml` only (example below). Settings → Sync and
+`muster sync --status` show them read-only. `muster sync` uses a changed flag at once; a running
+TUI or `muster daemon` uses it after a restart.
+
+A calendar that two signed-in accounts can both see (a shared team calendar, or one account's
+primary calendar shared with the other) is mirrored once per account, but Today, Calendar,
+`muster today`, `muster cal` and search show each of its events once. A visible copy wins over
+a hidden one.
+
 ```toml
 [integrations.google.accounts.work]
 default_workspace = "acme"
@@ -91,7 +100,12 @@ blocks_planner = false         # `primary` and `muster` work as aliases
 
 **Workspace binding.** An account binds to its `default_workspace`. Child workspaces inherit
 their parent's account and target calendar unless `workspace_calendars` names them. Time blocks
-in a workspace with no linked account stay local-only in SQLite. Settings → Sync lists every
+in a workspace with no linked account stay local-only in SQLite. A workspace binds to one
+account only: when two Google accounts name the same workspace (as `default_workspace`, or
+both without one, which means `personal`, or in `workspace_calendars`), the account that synced
+first keeps it, and `muster doctor` and `muster sync` warn about it. A workspace named in
+`config.toml` must exist in Muster (create it in Settings or with `muster init`); an unknown
+slug falls back to `personal`, with the same warning. Settings → Sync lists every
 mirrored calendar with its flags. `muster sync --status` does too, and `--json` adds them under
 `calendars`.
 
@@ -112,9 +126,14 @@ full_reconcile_hours = 24
 ```
 
 Other people's invites are read-only. Edits and deletes of events you do not organise (and of any
-event on a read-only calendar) are refused with a message. Moving or deleting your own events
+event on a read-only calendar) are refused with a message. When such an event (or an ICS event) is selected,
+the Calendar footer shows `read-only` in place of the `m move` and `+/- resize` hints, and `m`,
+`+` and `-` show `Read-only: this event cannot be moved or resized` without entering Move mode.
+Moving or deleting your own events
 pushes a `PATCH` / `DELETE` with `If-Match`. New events created with `a` in a bound workspace go
-to its writable target calendar.
+to its writable target calendar. There is no per-event calendar picker in v1: to send a
+workspace's new events and time blocks to another calendar of the same account, set
+`target_calendar`, or name the workspace in `workspace_calendars`.
 
 ## 5. Time blocks (0..1 per task)
 
@@ -149,15 +168,23 @@ renaming the event in Google does not rename the task.
 | Remote change | Muster |
 |---------------|--------|
 | Event moved or resized | Task block moves with it |
-| Event deleted | Task unscheduled (it is never deleted or cancelled) |
+| Event deleted | Task unscheduled (it is never deleted or cancelled). This includes an event that a full listing (after `410 Gone`, or the daily reconcile) no longer returns, inside the listed window. With a local change still waiting to push, it is a conflict instead (below) |
 | Event renamed | Ignored |
 
 **Conflicts.** A `412 Precondition Failed` on push pauses that item in the outbox, and so does a
 pull that sees a newer `etag` while a local push is still pending. Settings → Sync then shows a
 conflict row:
 
-- `1` **Keep Local** pushes again without `If-Match`, which overrides Google.
-- `2` **Keep Remote** drops the local push. The calendar is re-read and Google's time is applied.
+- `1` **Keep Local** pushes again without `If-Match`, which overrides Google. If the event was
+  deleted in Google, it is created again at the local time.
+- `2` **Keep Remote** drops the local push. The calendar is re-read and Google's time is applied;
+  for an event deleted in Google, the task is unscheduled.
+
+Keep Remote applies Google's time only. The task keeps its own title, and Google keeps the old
+one until the next local change to the block.
+
+**Undo and redo.** Undoing (or redoing) a block change that was already pushed queues the push
+again at once, so the event follows on the next outbox tick, without waiting for a pull.
 
 ## 6. ICS subscriptions (read-only)
 
@@ -183,13 +210,31 @@ midnight and shown on their own civil day in every time zone: in the Calendar, T
 agenda, the proposal view, `muster cal` and `muster today`, with the same rule the planner uses.
 
 Recurrences go through Muster's date-level RRULE adapter. A sub-day rule (`FREQ=HOURLY`, `BYHOUR`)
-keeps only its first instance. A UTC-form `EXDATE` or `RECURRENCE-ID` names the occurrence on its
+shows only its `DTSTART` instance, when that falls inside the window. Expansion starts near the sync window, so a series that began
+years ago costs no more than a new one, and every series of a busy feed is expanded in full.
+`BYDAY` that mixes ordinal and plain days (`FREQ=MONTHLY;BYDAY=1MO,TU`: the first Monday and
+every Tuesday) expands as RFC 5545 defines it, with `BYSETPOS` and `COUNT` applied to the whole
+set. In a daily or weekly rule, where RFC 5545 does not allow ordinals, the ordinal is dropped
+(`FREQ=WEEKLY;BYDAY=1MO,TU` means every Monday and Tuesday). A valid rule that never matches
+(such as the 31st of February, April, June, September and November) shows only its `DTSTART`
+instance, and only when that falls inside the sync window. It also costs the `rrule` library a
+long scan (about 20 ms). After 10 such scans in one feed, the feed's later rules that could
+also never match (any `BY*` part other than plain weekdays, such as `BYMONTHDAY`, `BYSETPOS` or
+`BYDAY=-1FR`) are not expanded either: each shows only its `DTSTART` instance when that falls
+inside the window, so such a series that began before the window does not appear at all. A
+warning is logged. Simple rules (`FREQ`, `INTERVAL`, `COUNT`, `UNTIL`, `WKST`, plain
+`BYDAY=MO,WE`) always expand. Only rules that produce no date at all count toward the limit;
+a rule with no date in the window, or one ended by `COUNT` or `UNTIL`, does not. The limit
+counts scans, not time, so the result does not depend on machine load. A UTC-form `EXDATE` or `RECURRENCE-ID` names the occurrence on its
 civil day in the series' `DTSTART` zone. An event with a malformed or out-of-range `DTSTART`,
 `DTEND` or `DURATION` (a span over 3,660 days, a year outside 1000–9000) is skipped and logged;
 the rest of the feed still syncs. An unterminated nested component (`BEGIN:VALARM` without
 `END:VALARM`) ends at `END:VEVENT`. ICS events are read-only, and no credential is needed. A private
 ICS link contains a secret: Muster never prints the URL in errors or `--json` output, but it does
-sit in `config.toml`, so keep that file private.
+sit in `config.toml` in plain text. v1 has no Keychain option for it, so keep that file private:
+`chmod 600 ~/.config/muster/config.toml`, and leave it out of dotfile repositories and backups
+you share. Anyone who has the link can read the calendar; if it leaks, reset the private address
+in the calendar provider and update `url`.
 
 `.ics` file import / export and CalDAV are not part of v1.
 
@@ -198,7 +243,8 @@ sit in `config.toml`, so keep that file private.
 With the `dev-fixtures` feature (never in release builds):
 
 - the account keys `base_url`, `auth_url` and `token_url` point the provider at a local fixture
-  server. Release builds ignore them and always talk to Google;
+  server. Release builds ignore them and always talk to Google; `muster doctor` and
+  `muster sync` warn when a release build finds them in a Google account;
 - `MUSTER_BROWSER_OPENER=fetch` replaces the browser with a fake that follows the consent redirect
   to the loopback listener. `print` (the default in these builds) only prints the URL, and
   `system` uses macOS `open`.
