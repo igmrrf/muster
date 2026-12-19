@@ -11,7 +11,7 @@ use super::{
     DayLoad, PlanInput, PlanSpan, PlanWorkspace, Proposal, ProposedBlock, UnplacedReason,
     UnplacedTask,
 };
-use crate::entities::{Event, EventStatus, EventTransparency};
+use crate::entities::Event;
 use crate::id::{TaskId, WorkspaceId};
 use crate::status::TaskStatus;
 use crate::task::{Energy, Task};
@@ -134,10 +134,7 @@ pub(super) fn event_busy(input: &PlanInput<'_>, date: Date) -> Vec<EventBusy> {
     let buffer = i64::from(input.config.event_buffer_min);
     let mut out = Vec::new();
     for ev in input.events {
-        if ev.status == EventStatus::Cancelled
-            || !ev.blocks_planner
-            || ev.transparency == EventTransparency::Transparent
-        {
+        if !ev.blocks_time() {
             continue;
         }
         if ev.all_day {

@@ -569,6 +569,59 @@ fn query_text_matching_follows_fts_token_semantics() {
         text_tokens("Héllo, wörld_42!"),
         vec!["héllo", "wörld", "42"]
     );
+    // P-06: only the in-memory matcher folds; the FTS builders' tokens stay unfolded.
+    assert_eq!(
+        folded_text_tokens("Héllo, wörld_42!"),
+        vec!["hello", "world", "42"]
+    );
+}
+
+/// Ticket 28 P-06: the in-memory `text:` match (the TUI `/` filter) folds diacritics both ways,
+/// including a mark typed as a separate combining code point, and keeps non-Latin scripts.
+#[test]
+fn p06_text_match_folds_diacritics_both_ways() {
+    assert!(text_matches("cafe", "café menu"));
+    assert!(text_matches("café", "Cafe menu"));
+    assert!(text_matches("CAFÉ me", "cafe\u{301} menu"));
+    assert!(text_matches("creme brulee", "Crème brûlée"));
+    assert!(text_matches("naive", "naïve plan"));
+    assert!(!text_matches("cafe", "coffee"));
+    assert_eq!(text_tokens("cafe\u{301} menu"), vec!["café", "menu"]);
+    assert_eq!(folded_text_tokens("cafe\u{301} menu"), vec!["cafe", "menu"]);
+    assert!(text_matches("istanbul", "İstanbul trip"));
+}
+
+/// Ticket 28 P-06 (review-2 R2-1): only Latin letters with one diacritic fold, like FTS5
+/// `unicode61` with `remove_diacritics=1`; every other script keeps its distinct letters.
+#[test]
+fn p06_fold_is_latin_only_like_unicode61() {
+    assert_eq!(
+        folded_text_tokens("日本語 Ελληνικά"),
+        vec!["日本語", "ελληνικά"]
+    );
+    for (needle, hay) in [
+        ("йогурт", "Купить йогурт"),
+        ("ελληνικά", "Μάθημα Ελληνικά"),
+        ("がっこう", "がっこう に いく"),
+        ("회의록", "회의록 정리"),
+        ("हिन्दी", "हिन्दी पाठ"),
+        ("tiếng việt", "Học tiếng Việt"),
+        ("ΜΆΘΗΜΑ", "μάθημα"),
+        ("λογοσ", "Λόγος λογος"),
+    ] {
+        assert!(text_matches(needle, hay), "{needle} in {hay}");
+    }
+    for (needle, hay) in [
+        ("иогурт", "Купить йогурт"),
+        ("ελληνικα", "Μάθημα Ελληνικά"),
+        ("かっこう", "がっこう に いく"),
+        ("tieng", "Học tiếng Việt"),
+    ] {
+        assert!(!text_matches(needle, hay), "{needle} must not match {hay}");
+    }
+    // One mark on an ASCII letter folds; two marks (Vietnamese ệ) do not, as in FTS5.
+    assert_eq!(folded_text_tokens("Ơn ŞĂ"), vec!["on", "sa"]);
+    assert_eq!(folded_text_tokens("Việt"), vec!["việt"]);
 }
 
 #[test]

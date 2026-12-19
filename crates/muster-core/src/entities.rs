@@ -326,6 +326,17 @@ const fn event_visible_default() -> bool {
     true
 }
 
+impl Event {
+    /// Whether this event makes its time busy (§6.6): `blocks_planner`, not cancelled and not
+    /// transparent. The planner and the AI privacy guard share this rule.
+    #[must_use]
+    pub fn blocks_time(&self) -> bool {
+        self.blocks_planner
+            && self.status != EventStatus::Cancelled
+            && self.transparency != EventTransparency::Transparent
+    }
+}
+
 // ---------------------------------------------------------------------------
 // FeedSource & FeedItem
 // ---------------------------------------------------------------------------

@@ -7,7 +7,8 @@
 //! - date comparisons use the task's calendar date in [`EvalContext::tz`];
 //! - a comparison against an unset field is `false` (so `-due:<today` includes undated tasks);
 //! - `text:` uses FTS5-like token semantics: the words must appear consecutively in the title or
-//!   description, the last word matching as a prefix.
+//!   description, the last word matching as a prefix; case and Latin diacritics are folded like
+//!   FTS5 `unicode61` (see [`folded_text_tokens`]).
 
 use std::collections::{HashMap, HashSet};
 
@@ -212,24 +213,99 @@ impl Predicate {
     }
 }
 
-/// Split `text` into lower-cased alphanumeric tokens (approximating SQLite's `unicode61`).
+/// Split `text` into lower-cased alphanumeric tokens (approximating SQLite's `unicode61`), after
+/// NFC normalisation so a mark typed as a separate combining code point stays in its word.
+///
+/// The tokens are NOT diacritic-folded: the FTS5 query builders in `muster-store` use them, and
+/// FTS5 folds the query itself exactly as it folds the index. Folding here would turn a non-Latin
+/// word (`й`, `が`, Hangul, Devanagari) into a token the index never holds. The in-memory matcher
+/// folds separately ([`folded_text_tokens`]).
 #[must_use]
 pub fn text_tokens(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_alphanumeric())
+    nfc(text)
+        .split(|c: char| !c.is_alphanumeric())
         .filter(|s| !s.is_empty())
         .map(str::to_lowercase)
         .collect()
+}
+
+/// [`text_tokens`] folded the way FTS5 `unicode61` (default `remove_diacritics=1`) folds them, so
+/// the in-memory `text:` match (the TUI `/` filter) agrees with SQL search: `cafe` matches "café"
+/// and `café` matches "cafe", while `й`/`и`, `が`/`か`, Greek tonos, Hangul and Indic text stay
+/// distinct, as they do in FTS5. See [`fold_char`] for the exact rule.
+#[must_use]
+pub fn folded_text_tokens(text: &str) -> Vec<String> {
+    text_tokens(text)
+        .into_iter()
+        .map(|tok| {
+            if tok.is_ascii() {
+                tok
+            } else {
+                tok.chars().filter_map(fold_char).collect()
+            }
+        })
+        .collect()
+}
+
+/// NFC form of `text`; ASCII text is returned unchanged without normalising.
+fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
+    use unicode_normalization::UnicodeNormalization;
+    if text.is_ascii() {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    std::borrow::Cow::Owned(text.nfc().collect())
+}
+
+/// Fold one lower-cased character like SQLite's `unicode61` with `remove_diacritics=1`:
+/// - a character whose canonical decomposition is an ASCII letter plus exactly one combining mark
+///   becomes that letter (`é` → `e`, `ș` → `s`, `ơ` → `o`); a letter with two marks (`ệ`, `ǖ`)
+///   or a non-ASCII base (`ǽ`, `ǿ`) keeps its marks, as in FTS5;
+/// - a stray mark from the Combining Diacritical Marks block (left by lower-casing `İ`) is dropped;
+/// - the lower-case letters FTS5 case-folds to another letter (`ς`, `µ`, `ſ`, Greek symbol
+///   variants) map to that letter;
+/// - every other character (Cyrillic, Greek with tonos, kana, Hangul, Indic, CJK) is kept.
+fn fold_char(c: char) -> Option<char> {
+    use unicode_normalization::char::{decompose_canonical, is_combining_mark};
+    let special = match c {
+        'ς' => Some('σ'),
+        'µ' => Some('μ'),
+        'ſ' | 'ẛ' => Some('s'),
+        'ϐ' => Some('β'),
+        'ϑ' => Some('θ'),
+        'ϕ' => Some('φ'),
+        'ϖ' => Some('π'),
+        'ϰ' => Some('κ'),
+        'ϱ' => Some('ρ'),
+        'ϵ' => Some('ε'),
+        '\u{300}'..='\u{36f}' => return None,
+        _ => None,
+    };
+    if special.is_some() {
+        return special;
+    }
+    let (mut parts, mut len) = (['\0'; 2], 0usize);
+    decompose_canonical(c, |d| {
+        if len < 2 {
+            parts[len] = d;
+        }
+        len += 1;
+    });
+    if len == 2 && parts[0].is_ascii_alphabetic() && is_combining_mark(parts[1]) {
+        Some(parts[0].to_ascii_lowercase())
+    } else {
+        Some(c)
+    }
 }
 
 /// FTS5-like phrase match: `needle`'s tokens must appear consecutively in `haystack`, with the
 /// final token matching as a prefix. A needle without tokens never matches.
 #[must_use]
 pub fn text_matches(needle: &str, haystack: &str) -> bool {
-    let needle = text_tokens(needle);
+    let needle = folded_text_tokens(needle);
     let Some((last, init)) = needle.split_last() else {
         return false;
     };
-    let hay = text_tokens(haystack);
+    let hay = folded_text_tokens(haystack);
     if hay.len() < needle.len() {
         return false;
     }

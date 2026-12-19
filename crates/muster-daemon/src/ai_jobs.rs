@@ -89,6 +89,18 @@ pub struct AiRun {
     pub outcome: Background,
 }
 
+/// A background AI run still `running` after this long was interrupted (its process stopped,
+/// or a lease hand-over dropped the in-flight request): it is closed and the trigger is
+/// claimed again (P-106). Well above the 60 s stream-idle timeout of a live call.
+pub const AI_RUN_STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+fn stale_before(now: Timestamp) -> Timestamp {
+    now.checked_sub(jiff::SignedDuration::from_secs(
+        i64::try_from(AI_RUN_STALE_AFTER.as_secs()).unwrap_or(i64::MAX),
+    ))
+    .unwrap_or(Timestamp::UNIX_EPOCH)
+}
+
 /// The enabled background AI triggers and what they need.
 #[derive(Clone)]
 pub struct AiTriggers {
@@ -187,7 +199,15 @@ impl AiTriggers {
         let mut out = Vec::new();
         if self.brief_on_launch
             && let Some(window) = self.brief_window(now, tz)
-            && let Some(run) = SchedulerRunsRepo::claim(conn, BRIEF_JOB, holder, pid, window, now)?
+            && let Some(run) = SchedulerRunsRepo::claim_reclaiming_stale(
+                conn,
+                BRIEF_JOB,
+                holder,
+                pid,
+                window,
+                stale_before(now),
+                now,
+            )?
         {
             out.push(self.plan(conn, SummaryKind::Brief, now, tz, run)?);
         }
@@ -197,8 +217,15 @@ impl AiTriggers {
                     i64::try_from(DIGEST_EVERY.as_secs()).unwrap_or(i64::MAX),
                 ))
                 .unwrap_or(Timestamp::UNIX_EPOCH);
-            if let Some(run) = SchedulerRunsRepo::claim(conn, DIGEST_JOB, holder, pid, since, now)?
-            {
+            if let Some(run) = SchedulerRunsRepo::claim_reclaiming_stale(
+                conn,
+                DIGEST_JOB,
+                holder,
+                pid,
+                since,
+                stale_before(now),
+                now,
+            )? {
                 out.push(self.plan(conn, SummaryKind::Digest, now, tz, run)?);
             }
         }

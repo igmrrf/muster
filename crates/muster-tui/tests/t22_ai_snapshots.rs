@@ -755,3 +755,32 @@ fn settings_tab_loads_on_visit_and_db_ops_persist() {
     assert_eq!(data.month_usage[0].provider, "ollama");
     assert_eq!(AiRepo::consents(store.connection()).unwrap().len(), 1);
 }
+
+/// P-90 (b): the optimistic in-session grant merges the consented ids into the provider's
+/// earlier grant (as the store does) instead of replacing it with the narrower list.
+#[test]
+fn p90_optimistic_grant_merges_with_the_earlier_grant() {
+    let mut m = fixture("dusk");
+    let earlier = muster_core::WorkspaceId::new();
+    let cmds = start(
+        &mut m,
+        AiData {
+            grants: vec![AiConsent {
+                provider: "anthropic".into(),
+                workspace_ids: vec![earlier],
+                granted_at: at(-60),
+            }],
+            ..AiData::default()
+        },
+    );
+    assert!(cmds.is_empty(), "a newly eligible workspace asks first");
+    m.update(key(KeyCode::Char('y')), Instant::now());
+    let grant =
+        m.ai.data
+            .grants
+            .iter()
+            .find(|g| g.provider == "anthropic")
+            .unwrap();
+    assert!(grant.workspace_ids.contains(&earlier), "{grant:?}");
+    assert!(grant.workspace_ids.len() >= 2, "{grant:?}");
+}

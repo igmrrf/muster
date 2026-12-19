@@ -398,7 +398,7 @@ impl Model {
             prompt,
             title,
             summary,
-            ..
+            window,
         } = req;
         let label = self.active_context_label();
         let result = {
@@ -418,7 +418,11 @@ impl Model {
                 month_usage: &self.ai.data.month_usage,
                 trigger: Trigger::OnDemand,
                 allow_once: false,
-                limits: Limits::default(),
+                // P-97: excluded time blocks in the same window become `Busy`.
+                limits: Limits {
+                    busy_window: window.map(|w| (w.from, w.to)),
+                    ..Limits::default()
+                },
             };
             session::prepare(&input, prompt)
         };
@@ -518,13 +522,30 @@ impl Model {
                         .map(|e| e.id)
                         .collect::<Vec<_>>();
                     let provider = d.prepared.route.spec.id.clone();
-                    // Optimistic: later calls in this session do not re-prompt.
-                    self.ai.data.grants.retain(|g| g.provider != provider);
-                    self.ai.data.grants.push(AiConsent {
-                        provider: provider.clone(),
-                        workspace_ids: ids.clone(),
-                        granted_at: self.now_timestamp(),
-                    });
+                    // Optimistic: later calls in this session do not re-prompt. Merge like
+                    // the store does (P-90), so a narrower call keeps the wider grant.
+                    let granted_at = self.now_timestamp();
+                    match self
+                        .ai
+                        .data
+                        .grants
+                        .iter_mut()
+                        .find(|g| g.provider == provider)
+                    {
+                        Some(g) => {
+                            for id in &ids {
+                                if !g.workspace_ids.contains(id) {
+                                    g.workspace_ids.push(*id);
+                                }
+                            }
+                            g.granted_at = granted_at;
+                        }
+                        None => self.ai.data.grants.push(AiConsent {
+                            provider: provider.clone(),
+                            workspace_ids: ids.clone(),
+                            granted_at,
+                        }),
+                    }
                     cmds.push(EffectCmd::Db(DbRequest::Ai(AiDbOp::GrantConsent {
                         provider,
                         workspace_ids: ids,

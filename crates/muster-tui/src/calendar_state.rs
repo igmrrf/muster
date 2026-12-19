@@ -33,6 +33,10 @@ pub const DAY_MINUTES: i64 = 24 * 60;
 /// How far back time entries are loaded for focus totals and the Year heatmap.
 pub const TIME_ENTRY_LOOKBACK_DAYS: i64 = 400;
 
+/// Events are loaded into the snapshot for this many days either side of now (P-10). It
+/// covers the Google sync window (−30 to +180 days) and the Year view with room to spare.
+pub const EVENT_WINDOW_DAYS: i64 = 400;
+
 /// Calendar slice of the store snapshot.
 #[derive(Debug, Clone, Default)]
 pub struct CalendarData {

@@ -56,6 +56,34 @@ use crate::quick_add::{QuickAddState, build_quick_add_context};
 pub const ASK_WINDOW_DAYS: i64 = 14;
 /// Recent / open context tasks added to Ask Muster's FTS5 hits.
 pub const ASK_CONTEXT_TASKS: usize = 25;
+/// FTS5 task hits and event hits Ask sends at most (each), after the eligibility filter.
+pub const ASK_FTS_HITS: usize = 30;
+/// FTS5 rows the DB worker reads per kind before Ask filters them (a memory bound only).
+pub const ASK_FTS_SCAN: usize = 2000;
+
+/// Ask's FTS5 hits that may be offered to `prepare()`: tasks of `eligible` workspaces and
+/// visible events of `eligible` workspaces, at most [`ASK_FTS_HITS`] of each. The filter runs
+/// before the cap, so excluded matches never crowd out eligible ones (P-110, P-111).
+#[must_use]
+pub fn eligible_fts_hits(
+    tasks: &[Task],
+    events: &[Event],
+    eligible: &std::collections::HashSet<WorkspaceId>,
+) -> (Vec<Task>, Vec<Event>) {
+    let tasks = tasks
+        .iter()
+        .filter(|t| eligible.contains(&t.workspace_id))
+        .take(ASK_FTS_HITS)
+        .cloned()
+        .collect();
+    let events = events
+        .iter()
+        .filter(|e| e.visible && eligible.contains(&e.workspace_id))
+        .take(ASK_FTS_HITS)
+        .cloned()
+        .collect();
+    (tasks, events)
+}
 
 /// What a pending load / call is for.
 #[derive(Debug, Clone, PartialEq)]
@@ -253,13 +281,14 @@ fn load(
     let mut event_hits: Vec<Event> = Vec::new();
     let mut tasks: Vec<Task> = Vec::new();
     if let Some(q) = fts {
+        // Not capped to the sent count here: Ask filters by eligibility first (P-110).
         tasks = TasksRepo::search_fts(conn, q, false)?
             .into_iter()
-            .take(30)
+            .take(ASK_FTS_SCAN)
             .collect();
         event_hits = EventsRepo::search_fts(conn, q)?
             .into_iter()
-            .take(30)
+            .take(ASK_FTS_SCAN)
             .collect();
     }
     if let Some(w) = window {
@@ -445,6 +474,11 @@ impl Model {
 
     /// The `@workspace` the deterministic parser assigns to `text` in the open Quick-add.
     fn parse_target_slug(&self, text: &str) -> Option<String> {
+        self.parse_target(text).map(|(slug, _)| slug)
+    }
+
+    /// The workspace a quick-add text is aimed at, and whether the user typed it (`@slug`).
+    fn parse_target(&self, text: &str) -> Option<(String, bool)> {
         let Overlay::QuickAdd(qa) = &self.overlay else {
             return None;
         };
@@ -457,7 +491,13 @@ impl Model {
             &self.tasks,
             self.now_timestamp(),
         );
-        parse_quick_add(text, &ctx).ok().map(|p| p.workspace)
+        parse_quick_add(text, &ctx).ok().map(|p| {
+            let explicit = p
+                .spans
+                .iter()
+                .any(|s| s.kind == muster_core::TokenKind::Workspace);
+            (p.workspace, explicit)
+        })
     }
 
     /// `true` while the shared AI dialog runs an Ask Muster call (the Ask modal shows the
@@ -863,12 +903,7 @@ impl Model {
             .prepare_with(Feature::Ask, ask::prompt(), &[], &[])?
             .scope
             .included_ids();
-        let mut tasks: Vec<Task> = data
-            .tasks
-            .iter()
-            .filter(|t| eligible.contains(&t.workspace_id))
-            .cloned()
-            .collect();
+        let (mut tasks, event_hits) = eligible_fts_hits(&data.tasks, &data.event_hits, &eligible);
         // Context filter: recent completions and the most urgent open tasks of the context.
         let since = self
             .now_timestamp()
@@ -898,13 +933,9 @@ impl Model {
             .filter(|e| e.visible && in_ctx.contains(&e.workspace_id))
             .cloned()
             .collect();
-        for e in data
-            .event_hits
-            .iter()
-            .filter(|e| e.visible && eligible.contains(&e.workspace_id))
-        {
+        for e in event_hits {
             if !events.iter().any(|x| x.id == e.id) {
-                events.push(e.clone());
+                events.push(e);
             }
         }
         events.sort_by_key(|e| e.start);
@@ -1019,8 +1050,13 @@ impl Model {
                     Ok(mut task) => {
                         // Only names that were offered: an unknown workspace falls back to the
                         // checked target, an unknown project is dropped.
-                        let target = self.parse_target_slug(&text);
-                        task.restrict_to(&self.parse_catalog(scope), target.as_deref());
+                        // P-108: an explicit `@workspace` is kept over the reply's.
+                        let (target, explicit) = self.parse_target(&text).unzip();
+                        task.restrict_to(
+                            &self.parse_catalog(scope),
+                            target.as_deref(),
+                            explicit.unwrap_or(false),
+                        );
                         let rewritten = parse::to_quick_add(&task);
                         let (ws, pr, cats, tags, tasks, ts) = (
                             self.workspaces.clone(),

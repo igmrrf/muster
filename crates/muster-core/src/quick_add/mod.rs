@@ -59,6 +59,26 @@ pub enum QuickAddWarning {
         /// Referenced task display ID.
         display_id: DisplayId,
     },
+    /// Date words right after a `due:` / `sched:` / `on:` / `defer:` value were not used by
+    /// it (`due:9am next week 5pm`, `due:feb 29` in a non-leap year): they stay in the title,
+    /// and the value may not be the date that was meant.
+    IgnoredDateWords {
+        /// The date prefix, e.g. `"due:"`.
+        token: String,
+        /// The unused words, e.g. `"next week 5pm"`.
+        words: String,
+    },
+    /// A bare month name equal to the current month (`due:dec` typed in December, after the
+    /// 1st) rolled to the 1st of that month next year, almost a year out, while the user most
+    /// likely meant this month (t28 R1-2).
+    MonthRolledToNextYear {
+        /// The date prefix, e.g. `"due:"`.
+        token: String,
+        /// The month word as typed, e.g. `"dec"`.
+        month: String,
+        /// The resolved date, e.g. `"2027-12-01"`.
+        date: String,
+    },
     /// A time-block endpoint falls in a DST gap (the local time does not exist that day), so it
     /// was shifted forward to the next valid instant (`compatible` disambiguation).
     NonexistentLocalTime {
@@ -93,6 +113,14 @@ impl fmt::Display for QuickAddWarning {
             } => write!(
                 f,
                 "Local time {requested} does not exist (DST change); using {resolved}"
+            ),
+            Self::IgnoredDateWords { token, words } => write!(
+                f,
+                "{token} did not use '{words}' (kept in the title); check the date"
+            ),
+            Self::MonthRolledToNextYear { token, month, date } => write!(
+                f,
+                "{token}{month} is the current month, so it means {date} (next year); check the date"
             ),
         }
     }
@@ -584,6 +612,25 @@ pub fn parse_quick_add(
                         if let Some((dt, consumed)) =
                             date::parse_prefixed_date(&candidates, &ctx.now, eod_time)
                         {
+                            if let Some(ignored) = date::ignored_date_words(&candidates, consumed) {
+                                warnings.push(QuickAddWarning::IgnoredDateWords {
+                                    token: format!("{prefix}:"),
+                                    words: ignored,
+                                });
+                                has_ambiguity = true;
+                            }
+                            if let Some(month) = date::rolled_current_month(
+                                &candidates[..consumed],
+                                ctx.now.date(),
+                                dt.zoned.date(),
+                            ) {
+                                warnings.push(QuickAddWarning::MonthRolledToNextYear {
+                                    token: format!("{prefix}:"),
+                                    month: month.to_owned(),
+                                    date: dt.zoned.date().to_string(),
+                                });
+                                has_ambiguity = true;
+                            }
                             let end = words[i + consumed - 1].end;
                             let span_text = &input[word.start..end];
                             match prefix.as_str() {

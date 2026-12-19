@@ -90,6 +90,28 @@ pub fn due_proximity(due_at: Option<Timestamp>, now: Timestamp) -> f64 {
     (1.0 - days_out / DUE_PROXIMITY_HORIZON_DAYS).clamp(0.0, 1.0)
 }
 
+/// The instant a task's due date is measured against for `due_proximity`: the due time, or
+/// for a date-only due (stored at local midnight) approximately the end of that day, so it
+/// scores as fully due only once it is about to be overdue (SPEC §6.1, P-05).
+///
+/// The end of the day is the stored midnight plus a fixed 24 hours, since this module has no
+/// time zone. On a DST-change day (23 or 25 local hours) it is therefore up to one hour off
+/// the local end of the day that [`Task::is_overdue_at`] uses: `due_proximity` reaches 1.0 an
+/// hour early or late: an error of at most `1 / 24 / 14` (about 0.003) of the normalised term,
+/// about 0.036 of the score at the default weight of 12. Overdue
+/// state itself always comes from [`Task::is_overdue_at`], never from this score.
+#[must_use]
+pub fn effective_due(task: &Task) -> Option<Timestamp> {
+    let due = task.due_at?;
+    if task.due_has_time {
+        return Some(due);
+    }
+    Some(
+        due.checked_add(jiff::SignedDuration::from_hours(24))
+            .unwrap_or(due),
+    )
+}
+
 /// Compute normalized task age in `[0.0, 1.0]` (linear from 0 to [`AGE_SATURATION_DAYS`]).
 #[must_use]
 pub fn age_norm(created_at: Timestamp, now: Timestamp) -> f64 {
@@ -117,7 +139,7 @@ pub fn compute_urgency(
     config: &UrgencyConfig,
 ) -> UrgencyBreakdown {
     let priority = config.priority * task.priority.normalized();
-    let due_prox = config.due_proximity * due_proximity(task.due_at, ctx.now);
+    let due_prox = config.due_proximity * due_proximity(effective_due(task), ctx.now);
     let is_next = if task.status == TaskStatus::Next {
         config.is_next
     } else {
@@ -245,6 +267,53 @@ mod tests {
         assert_eq!(due_proximity(Some(thirty_days), now), 0.0);
     }
 
+    /// P-05: a date-only due is measured against the end of its day, so a task due today
+    /// scored at 09:00 is not yet fully due; a timed due at the same instant still is.
+    #[test]
+    fn p05_date_only_due_is_measured_against_the_end_of_its_day() {
+        let now = base_now();
+        let midnight = Timestamp::from_second(now.as_second() - 9 * 3600).unwrap();
+        let mut task = make_task(now);
+        task.due_at = Some(midnight);
+        task.due_has_time = false;
+        let ctx_ids = HashSet::new();
+        let ctx = UrgencyContext {
+            now,
+            today: base_today(),
+            open_task_ids: &ctx_ids,
+            is_blocking: false,
+            tag_names: &[],
+        };
+        let cfg = UrgencyConfig::default();
+        let b = compute_urgency(&task, &ctx, &cfg);
+        // 15 h to the end of the day: 1 - (15 / 24) / 14.
+        let want = cfg.due_proximity * (1.0 - (15.0 / 24.0) / DUE_PROXIMITY_HORIZON_DAYS);
+        assert!((b.due_proximity - want).abs() < 1e-9, "{}", b.due_proximity);
+        assert!(b.due_proximity < cfg.due_proximity);
+
+        task.due_has_time = true;
+        let b = compute_urgency(&task, &ctx, &cfg);
+        assert_eq!(b.due_proximity, cfg.due_proximity);
+    }
+
+    /// t28 R1-4 (characterisation): the date-only end of day is a fixed 24 h after the stored
+    /// midnight, even across a DST change; the doc comment states the bounded error.
+    #[test]
+    fn p05_date_only_end_of_day_is_a_fixed_24_hours() {
+        let now = base_now();
+        let mut task = make_task(now);
+        task.due_at = Some(now);
+        task.due_has_time = false;
+        assert_eq!(
+            effective_due(&task),
+            Some(Timestamp::from_second(now.as_second() + 86_400).unwrap())
+        );
+        task.due_has_time = true;
+        assert_eq!(effective_due(&task), Some(now));
+        task.due_at = None;
+        assert_eq!(effective_due(&task), None);
+    }
+
     #[test]
     fn ac4_full_formula_exact_match_and_breakdown_sum() {
         let now = base_now();
@@ -256,6 +325,7 @@ mod tests {
         task.status = TaskStatus::Next;
         task.priority = Priority::Urgent; // 1.0 * 6.0 = 6.0
         task.due_at = Some(Timestamp::from_second(now.as_second() - 3600).unwrap()); // overdue => 1.0 * 12.0 = 12.0
+        task.due_has_time = true;
         task.scheduled_for = Some(today); // +3.0
         task.estimate_min = Some(45); // +1.0
         task.depends_on = vec![dep_id]; // is_blocked => -5.0

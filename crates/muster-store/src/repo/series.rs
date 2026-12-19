@@ -467,6 +467,17 @@ impl SeriesRepo {
         Ok(false)
     }
 
+    /// Restore `task_id` from Trash. Only a task that will be open after the restore can clash
+    /// with the series' single open instance, so only an open task is detached; a restored
+    /// completed or cancelled instance keeps its series lineage (P-07).
+    pub fn restore_instance(batch: &mut BatchTx<'_>, task_id: TaskId) -> Result<Task, StoreError> {
+        let task = TasksRepo::get(batch.tx(), task_id)?.ok_or_else(|| not_found_task(task_id))?;
+        if task.status.is_open() {
+            Self::detach_if_conflicting(batch, task_id)?;
+        }
+        TasksRepo::restore(batch, task_id)
+    }
+
     /// Stop a series: no further instances are generated (history is untouched).
     pub fn end_series(batch: &mut BatchTx<'_>, id: SeriesId) -> Result<(), StoreError> {
         let mut stored = Self::get(batch.tx(), id)?.ok_or_else(|| not_found_series(id))?;

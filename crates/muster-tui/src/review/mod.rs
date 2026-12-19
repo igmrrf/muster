@@ -134,6 +134,10 @@ pub struct Wizard {
     /// `#` pressed: `y` confirms deleting this task.
     pub confirm_delete: Option<TaskId>,
     pub summary: Option<CapturedSummary>,
+    /// Data changed after the summary was captured (a mutation, undo / redo or another
+    /// process): the next visit to the summary step regenerates it instead of serving the
+    /// cached text (P-112).
+    pub summary_stale: bool,
 }
 
 impl Wizard {
@@ -151,6 +155,7 @@ impl Wizard {
             pending: None,
             confirm_delete: None,
             summary: None,
+            summary_stale: false,
         }
     }
 
@@ -272,7 +277,25 @@ impl Model {
     pub(crate) fn review_after_snapshot(&mut self) {
         if let Some(w) = self.review.wizard.as_mut() {
             w.stale = true;
+            // P-112: a summary captured before this change no longer describes the data.
+            if w.summary.is_some() {
+                w.summary_stale = true;
+            }
         }
+    }
+
+    /// Open the summary overlay for the wizard's summary step: a stale captured summary is
+    /// dropped and regenerated (P-112), otherwise `regenerate` decides.
+    fn review_open_summary(&mut self, regenerate: bool) -> Vec<EffectCmd> {
+        let Some(w) = self.review.wizard.as_mut() else {
+            return Vec::new();
+        };
+        let (_, kind) = w.kind.summary_step();
+        let regenerate = regenerate || std::mem::take(&mut w.summary_stale);
+        if regenerate {
+            w.summary = None;
+        }
+        self.summary_open(kind, regenerate)
     }
 
     /// Per-tick: reload stale data and keep the last summary text.
@@ -447,9 +470,9 @@ impl Model {
         w.step = next as usize;
         w.selected = 0;
         w.pending = None;
-        let (summary_step, kind) = w.kind.summary_step();
-        if w.step == summary_step && w.summary.is_none() {
-            return self.summary_open(kind, false);
+        let (summary_step, _) = w.kind.summary_step();
+        if w.step == summary_step && (w.summary.is_none() || w.summary_stale) {
+            return self.review_open_summary(false);
         }
         Vec::new()
     }
@@ -457,10 +480,9 @@ impl Model {
     /// Summary step: `enter` / `o` reopen the overlay, `r` regenerates, `y` copies.
     fn review_summary_key(&mut self, key: KeyEvent, now: Instant) -> Option<Vec<EffectCmd>> {
         let w = self.review.wizard.as_ref()?;
-        let (_, kind) = w.kind.summary_step();
         match key.code {
-            KeyCode::Enter | KeyCode::Char('o') => Some(self.summary_open(kind, false)),
-            KeyCode::Char('r') => Some(self.summary_open(kind, true)),
+            KeyCode::Enter | KeyCode::Char('o') => Some(self.review_open_summary(false)),
+            KeyCode::Char('r') => Some(self.review_open_summary(true)),
             KeyCode::Char('y') => {
                 let Some(text) = w.summary.as_ref().map(|s| s.text.clone()) else {
                     self.push_toast(ToastLevel::Info, "No summary yet - press enter", now);

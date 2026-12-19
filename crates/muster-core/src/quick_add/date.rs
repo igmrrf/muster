@@ -195,6 +195,14 @@ fn parse_interim_fallback(words: &[&str], now: &ZonedDateTime) -> Option<(Parsed
         if len == 1 && words[0].bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
+        // A bare month name is the 1st of its next occurrence (`interim` picks this
+        // year's, which may have passed; P-03).
+        if len == 1
+            && let Some(month) = parse_month(words[0])
+        {
+            let date = resolve_month_day(now.date(), month, 1)?;
+            return finish_date_with_optional_time(date, &words[1..], 1, now.time_zone());
+        }
         let Some(parsed) = interim_parse(&words[..len], now) else {
             continue;
         };
@@ -282,11 +290,14 @@ fn is_interim_vocab(word: &str) -> bool {
     ) {
         return true;
     }
-    // Plain numbers and numeric dates (`2026`, `12/20`, `12/20/2026`, `20.12.2026`).
+    // Plain numbers and numeric dates (`2026`, `12/20`, `12/20/2026`, `20.12.2026`). A dotted
+    // numeric needs three parts: `12.20`, `3.14` or `1.5` are decimals, not dates, and
+    // `interim` would read them as clock times (P-01).
     lower.bytes().any(|b| b.is_ascii_digit())
         && lower
             .bytes()
             .all(|b| b.is_ascii_digit() || matches!(b, b'/' | b'-' | b'.'))
+        && (!lower.contains('.') || lower.split('.').count() == 3)
 }
 
 /// Whether `word` pins a date on its own (weekday, month, relative day, `next`/`last`/`this`,
@@ -760,4 +771,57 @@ fn candidate_has_explicit_time(words: &[&str]) -> bool {
             || lower.ends_with("pm")
             || matches!(lower.as_str(), "noon" | "midnight")
     })
+}
+
+/// The month word of a prefixed value that is a bare month equal to `today`'s month and so
+/// rolled to the 1st of that month next year (`due:dec` typed on 19 December gives
+/// 2027-12-01), for an ambiguity warning (t28 R1-2). A month with a day number (`dec 1`) is an
+/// explicit date and does not warn; on the 1st the bare month resolves to today.
+pub(crate) fn rolled_current_month<'a>(
+    consumed: &[&'a str],
+    today: Date,
+    resolved: Date,
+) -> Option<&'a str> {
+    if resolved.year() <= today.year() || resolved.month() != today.month() || resolved.day() != 1 {
+        return None;
+    }
+    let is_day = |w: Option<&&str>| w.is_some_and(|w| parse_day_number(w).is_some());
+    consumed.iter().enumerate().find_map(|(i, w)| {
+        let bare = parse_month(w) == Some(today.month())
+            && !is_day(consumed.get(i + 1))
+            && !is_day(i.checked_sub(1).and_then(|p| consumed.get(p)));
+        bare.then_some(*w)
+    })
+}
+
+/// Date words a prefixed value left unused that the user most likely meant as part of it
+/// (P-02, P-03), for an ambiguity warning:
+///
+/// - a time-only value followed by date vocabulary (`due:9am next week 5pm` resolves to today
+///   09:00 and keeps `next week 5pm` in the title);
+/// - a value ending in a month name followed by a day number that month does not have
+///   (`due:feb 29` in a non-leap year, `due:march 32`).
+pub(crate) fn ignored_date_words(candidates: &[&str], consumed: usize) -> Option<String> {
+    let rest = candidates.get(consumed..)?;
+    let next = rest.first()?;
+    let time_only = parse_time_words(candidates).is_some_and(|(_, n)| n == consumed);
+    if time_only && is_interim_vocab(next) && is_date_anchor(next) {
+        let words: Vec<&str> = rest
+            .iter()
+            .take(INTERIM_MAX_WORDS)
+            .take_while(|w| is_interim_vocab(w))
+            .copied()
+            .collect();
+        return Some(words.join(" "));
+    }
+    let last = candidates.get(consumed.checked_sub(1)?)?;
+    let day_like = {
+        let lower = next.to_ascii_lowercase();
+        let digits = lower.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+        !digits.is_empty()
+            && digits.len() <= 3
+            && digits.bytes().all(|b| b.is_ascii_digit())
+            && matches!(&lower[digits.len()..], "" | "st" | "nd" | "rd" | "th")
+    };
+    (parse_month(last).is_some() && day_like).then(|| (*next).to_owned())
 }

@@ -7,6 +7,10 @@ from read-only ICS subscriptions, and task time blocks sync to Google as single 
 but still block the planner when `blocks_planner` is set. Edits to read-only events (ICS, other
 people's invites) are refused.
 
+The TUI loads events from 400 days before to 400 days after today (this covers the Google sync
+window of −30 to +180 days). Events further away stay in the database and in `muster` CLI
+output, but the Today and Calendar screens do not show them.
+
 All times are shown in your local time zone (the `TZ` environment variable, else the system zone),
 never UTC. Days are real local days, so daylight-saving days are 23 or 25 hours long; the timeline
 rows follow the wall clock.

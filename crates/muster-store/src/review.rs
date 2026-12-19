@@ -10,8 +10,12 @@
 //!   due date on or before today, and not flagged as stale (those get their own step).
 //! - **Stale rolled:** open tasks with `rollover_count >= 3` ([`ROLLOVER_REVIEW_THRESHOLD`]),
 //!   not deferred and not parked in `someday`, most-rolled first.
-//! - **Stale someday:** `someday` tasks untouched (`updated_at`) for [`STALE_SOMEDAY_DAYS`] days.
-//! - **Waiting age:** whole days since the task was last updated.
+//! - **Stale someday:** `someday` tasks whose status has been `someday` for
+//!   [`STALE_SOMEDAY_DAYS`]+ days ([`status_since`]).
+//! - **Waiting age:** whole days since the task entered `waiting` ([`status_since`]). Other
+//!   edits and an undo do not reset either age (P-114). When no status audit row survives and
+//!   the task is older than the 90-day audit retention, the age is the lower bound `90d+`
+//!   ([`AgedTask::at_least`]).
 //! - **Project health:** active (non-archived) projects; a project with zero open tasks in
 //!   `next` status is flagged ("no next action").
 //! - **Streak:** consecutive local days with at least one completion, counted back from today
@@ -30,9 +34,12 @@ use muster_core::{
 use rusqlite::Connection;
 
 use crate::error::StoreError;
+use crate::housekeeping::AUDIT_LOG_RETENTION_DAYS;
+use crate::repo::audit_log::AuditLogRepo;
 use crate::repo::categories::CategoriesRepo;
 use crate::repo::events::EventsRepo;
 use crate::repo::projects::ProjectsRepo;
+use crate::repo::tasks::ENTITY_TASK;
 use crate::repo::tasks::{TaskFilter, TasksRepo};
 use crate::repo::time_entries::TimeEntriesRepo;
 use crate::repo::workspaces::WorkspacesRepo;
@@ -79,6 +86,23 @@ pub struct ShutdownReview {
 pub struct AgedTask {
     pub task: Task,
     pub days: i64,
+    /// `days` is a lower bound: no status audit row survives and the task is older than the
+    /// audit retention horizon ([`crate::housekeeping::AUDIT_LOG_RETENTION_DAYS`]), so the
+    /// rows that dated the status were probably pruned. `days` is then the horizon, shown as
+    /// `90d+`, instead of the age since creation, which can overstate it.
+    pub at_least: bool,
+}
+
+impl AgedTask {
+    /// The age as a short label: `12d`, or `90d+` for a lower bound.
+    #[must_use]
+    pub fn days_label(&self) -> String {
+        if self.at_least {
+            format!("{}d+", self.days)
+        } else {
+            format!("{}d", self.days)
+        }
+    }
 }
 
 /// Health of one active project.
@@ -373,23 +397,77 @@ fn age_days(since: Timestamp, now: Timestamp) -> i64 {
     (now.as_second() - since.as_second()).max(0) / 86_400
 }
 
-fn aged(scope: &Scope, status: TaskStatus, now: Timestamp, min_days: i64) -> Vec<AgedTask> {
-    let mut out: Vec<AgedTask> = scope
-        .tasks
-        .iter()
-        .filter(|t| t.status == status)
-        .map(|t| AgedTask {
-            task: t.clone(),
-            days: age_days(t.updated_at, now),
-        })
-        .filter(|a| a.days >= min_days)
+/// When `task` entered its current status, from the task's `status` audit rows.
+///
+/// The latest row that set the current status counts, except that an undo row (batch
+/// [`crate::audit::UNDO_BATCH_PREFIX`]) reverting the change right before it cancels that
+/// change: the task kept its status through both, so the search continues before them. With no
+/// such row (the status was set on creation, or the rows were pruned) the task's `created_at`
+/// is used. Unlike `updated_at`, an unrelated edit or an undo does not reset it (P-114).
+pub fn status_since(conn: &Connection, task: &Task) -> Result<Timestamp, StoreError> {
+    Ok(status_row_since(conn, task)?.unwrap_or(task.created_at))
+}
+
+/// [`status_since`] without the `created_at` fallback: `None` when no status audit row dates
+/// the current status.
+fn status_row_since(conn: &Connection, task: &Task) -> Result<Option<Timestamp>, StoreError> {
+    let current = serde_json::to_string(&task.status)?;
+    let rows: Vec<_> = AuditLogRepo::list_by_entity(conn, ENTITY_TASK, &task.id.to_string())?
+        .into_iter()
+        .filter(|r| r.entry.field == "status")
         .collect();
+    let mut i = rows.len();
+    while i > 0 {
+        let r = &rows[i - 1];
+        if r.entry.new_value.as_deref() != Some(current.as_str()) {
+            break;
+        }
+        if i >= 2 && r.batch_id.starts_with(crate::audit::UNDO_BATCH_PREFIX) {
+            let p = &rows[i - 2].entry;
+            if p.old_value == r.entry.new_value && p.new_value == r.entry.old_value {
+                i -= 2;
+                continue;
+            }
+        }
+        return Ok(Some(r.entry.timestamp));
+    }
+    Ok(None)
+}
+
+fn aged(
+    conn: &Connection,
+    scope: &Scope,
+    status: TaskStatus,
+    now: Timestamp,
+    min_days: i64,
+) -> Result<Vec<AgedTask>, StoreError> {
+    let mut out: Vec<AgedTask> = Vec::new();
+    for t in scope.tasks.iter().filter(|t| t.status == status) {
+        let (days, at_least) = match status_row_since(conn, t)? {
+            Some(since) => (age_days(since, now), false),
+            None => {
+                let days = age_days(t.created_at, now);
+                if days > AUDIT_LOG_RETENTION_DAYS {
+                    (AUDIT_LOG_RETENTION_DAYS, true)
+                } else {
+                    (days, false)
+                }
+            }
+        };
+        if days >= min_days {
+            out.push(AgedTask {
+                task: t.clone(),
+                days,
+                at_least,
+            });
+        }
+    }
     out.sort_by(|a, b| {
         b.days
             .cmp(&a.days)
             .then_with(|| a.task.display_id.cmp(&b.task.display_id))
     });
-    out
+    Ok(out)
 }
 
 /// `waiting` tasks with their age in days, oldest first.
@@ -399,7 +477,7 @@ pub fn waiting_tasks(
     now: Timestamp,
 ) -> Result<Vec<AgedTask>, StoreError> {
     let scope = Scope::load(conn, context)?;
-    Ok(aged(&scope, TaskStatus::Waiting, now, 0))
+    aged(conn, &scope, TaskStatus::Waiting, now, 0)
 }
 
 /// `someday` tasks untouched for [`STALE_SOMEDAY_DAYS`]+ days, oldest first.
@@ -409,7 +487,7 @@ pub fn stale_someday(
     now: Timestamp,
 ) -> Result<Vec<AgedTask>, StoreError> {
     let scope = Scope::load(conn, context)?;
-    Ok(aged(&scope, TaskStatus::Someday, now, STALE_SOMEDAY_DAYS))
+    aged(conn, &scope, TaskStatus::Someday, now, STALE_SOMEDAY_DAYS)
 }
 
 /// Active projects in scope with open / next / done counts, by workspace then name.
@@ -578,8 +656,8 @@ pub fn weekly_review(
             .iter()
             .filter(|t| t.status == TaskStatus::Inbox)
             .count(),
-        waiting: aged(&scope, TaskStatus::Waiting, now, 0),
-        stale_someday: aged(&scope, TaskStatus::Someday, now, STALE_SOMEDAY_DAYS),
+        waiting: aged(conn, &scope, TaskStatus::Waiting, now, 0)?,
+        stale_someday: aged(conn, &scope, TaskStatus::Someday, now, STALE_SOMEDAY_DAYS)?,
         projects: project_health_from(conn, &scope)?,
         stats: weekly_stats_from(conn, &scope, from, to, now, tz)?,
     })

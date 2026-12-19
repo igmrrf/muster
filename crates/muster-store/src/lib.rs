@@ -62,7 +62,7 @@ pub use repo::plan_blocks::{
 };
 pub use repo::projects::ProjectsRepo;
 pub use repo::saved_views::SavedViewsRepo;
-pub use repo::scheduler_runs::{RunOutcome, SchedulerRun, SchedulerRunsRepo};
+pub use repo::scheduler_runs::{INTERRUPTED_DETAIL, RunOutcome, SchedulerRun, SchedulerRunsRepo};
 pub use repo::series::{
     ENTITY_SERIES, InstanceOutcome, SeriesEditScope, SeriesRepo, SeriesTemplate, StoredSeries,
 };

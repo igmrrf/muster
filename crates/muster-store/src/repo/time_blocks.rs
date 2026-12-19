@@ -43,6 +43,29 @@ impl TimeBlocksRepo {
         Ok(out)
     }
 
+    /// Events overlapping the half-open window `[from, to)`, ordered by `start_at ASC`
+    /// (the TUI snapshot loads a bounded window instead of every event row, P-10).
+    pub fn list_events_between(
+        conn: &Connection,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> Result<Vec<Event>, StoreError> {
+        let sql = format!(
+            "SELECT {EVENT_SELECT_COLS} FROM events e
+             WHERE e.end_at > ?1 AND e.start_at < ?2
+             ORDER BY e.start_at ASC;"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![ts_to_sql(from), ts_to_sql(to)], |row| {
+            Ok(map_event_row(row))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
     /// Time entries that started at or after `since`, ordered by `start_at ASC`
     /// (logged focus totals and the Year heatmap).
     pub fn list_time_entries_since(

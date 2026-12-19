@@ -449,3 +449,45 @@ fn add_ai_fails_closed_on_pinned_or_unknown_workspace_and_ignores_unoffered_repl
     assert_eq!(bodies.len(), 1);
     assert!(!bodies[0].contains("SIDEPIN") && !bodies[0].contains("SideCo"));
 }
+
+/// P-108: the reply names another eligible workspace, but the user typed `@fixpin`: the
+/// capture stays in `@fixpin`.
+#[test]
+fn add_ai_keeps_the_explicit_workspace_over_the_reply() {
+    let server = Server::start();
+    let sb = Sandbox::new(server.port);
+    sb.seed(false);
+    {
+        let mut store = Store::open(sb.db()).unwrap();
+        let now: Timestamp = "2026-12-18T08:00:00Z".parse().unwrap();
+        let pin = Workspace::new("FixPin", "fixpin", WorkspaceKind::Personal, None, now).unwrap();
+        let personal = WorkspacesRepo::get_by_slug(store.connection(), "personal")
+            .unwrap()
+            .unwrap();
+        store
+            .batch(AuditActor::User, now, |b| {
+                WorkspacesRepo::create(b, &pin)?;
+                Ok(())
+            })
+            .unwrap();
+        AiRepo::grant_consent(store.connection(), "fixture", &[personal.id, pin.id], now).unwrap();
+    }
+    server.reply(PARSED); // workspace "personal"
+    let (code, v) = sb.json(&["add", "--ai", "Renew passport @fixpin"]);
+    assert_eq!(code, 0, "{v}");
+    let filed = sb.query(
+        "SELECT w.slug FROM tasks t JOIN workspaces w ON w.id = t.workspace_id \
+         WHERE t.title = 'Renew passport'",
+    );
+    assert_eq!(filed, vec!["fixpin"], "{v}");
+
+    // Without an explicit token the reply's eligible workspace is still used.
+    server.reply(PARSED);
+    let (code, v) = sb.json(&["add", "--ai", "renew the passport"]);
+    assert_eq!(code, 0, "{v}");
+    let filed = sb.query(
+        "SELECT w.slug FROM tasks t JOIN workspaces w ON w.id = t.workspace_id \
+         WHERE t.title = 'Renew passport' ORDER BY t.short_id",
+    );
+    assert_eq!(filed, vec!["fixpin", "personal"], "{v}");
+}

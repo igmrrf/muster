@@ -52,7 +52,61 @@ fn parse_ids(key: &str) -> Result<Vec<WorkspaceId>, StoreError> {
         .collect()
 }
 
+/// A raw `ai_summaries` row (all seven columns as stored).
+pub(crate) type RawSummaryRow = [String; 7];
+
 impl AiSummariesRepo {
+    /// Raw rows whose scope includes any of `ids` (P-105: kept across a workspace update that
+    /// leaves every affected workspace's *effective* `ai` / `ai_provider` unchanged, which the
+    /// raw-column trigger would otherwise purge).
+    pub(crate) fn stash_scoped(
+        conn: &Connection,
+        ids: &[WorkspaceId],
+    ) -> Result<Vec<RawSummaryRow>, StoreError> {
+        let mut stmt = conn.prepare(
+            "SELECT kind, period, scope_key, body, provider, model, created_at
+             FROM ai_summaries
+             WHERE instr(',' || scope_key || ',', ',' || ?1 || ',') > 0;",
+        )?;
+        let mut out: Vec<RawSummaryRow> = Vec::new();
+        for id in ids {
+            let rows = stmt.query_map([id.to_string()], |r| {
+                Ok([
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ])
+            })?;
+            for row in rows {
+                let row = row?;
+                if !out.iter().any(|o| o[..3] == row[..3]) {
+                    out.push(row);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Put back rows taken with [`Self::stash_scoped`] (rows still present are kept as is).
+    pub(crate) fn restore_stash(
+        conn: &Connection,
+        rows: &[RawSummaryRow],
+    ) -> Result<(), StoreError> {
+        for r in rows {
+            conn.execute(
+                "INSERT OR IGNORE INTO ai_summaries
+                     (kind, period, scope_key, body, provider, model, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);",
+                params![r[0], r[1], r[2], r[3], r[4], r[5], r[6]],
+            )?;
+        }
+        Ok(())
+    }
+
     /// Insert or replace the row for `(kind, period, scope)`.
     ///
     /// An empty scope is never cached (all-excluded renders the template).

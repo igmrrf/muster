@@ -1048,6 +1048,84 @@ async fn shutdown_summary_streams_copies_and_a_cache_hit_sends_nothing() {
     db.send(DbRequest::Shutdown);
 }
 
+/// Stream the job queued by `cmds` to completion into the summary overlay, then close it.
+async fn finish_summary(m: &mut Model, db: &DbWorker, cmds: &[EffectCmd]) {
+    let job = take_job(cmds);
+    let (result, deltas) = run_job(&job).await;
+    for d in deltas {
+        m.update(
+            Message::Ai(AiEvent::Delta {
+                job: job.job,
+                text: d,
+            }),
+            Instant::now(),
+        );
+    }
+    let cmds = m.update(
+        Message::Ai(AiEvent::Finished {
+            job: job.job,
+            result,
+            cancelled: false,
+        }),
+        Instant::now(),
+    );
+    drain(m, db, cmds);
+    press(m, code(KeyCode::Esc));
+}
+
+/// P-112: a change made in the same review after the summary step ran makes the captured
+/// daily summary stale; going back to the summary step regenerates it (a new request), and
+/// without a change the cached text is served (no request).
+#[tokio::test]
+async fn p112_review_summary_regenerates_after_a_change_in_the_same_review() {
+    let server = wiremock::MockServer::start().await;
+    mount_sse(&server).await;
+    let (tmp, db, mut m) = open_world("p112", true);
+    use_server(&mut m, &server);
+    m.screen = Screen::Review;
+    let cmds = press(&mut m, key('s'));
+    drain(&mut m, &db, cmds);
+    press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, key('n'));
+    let rest = drain(&mut m, &db, cmds);
+    finish_summary(&mut m, &db, &rest).await;
+    assert!(wizard(&m).summary.is_some());
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+
+    // Back and forth with no change: the captured summary stays, nothing is sent.
+    press(&mut m, key('N'));
+    let cmds = press(&mut m, key('n'));
+    assert!(!has_ai_job(&drain(&mut m, &db, cmds)));
+    assert!(!wizard(&m).summary_stale);
+
+    // Back to step 1, complete a task, then return to the summary step.
+    for _ in 0..3 {
+        press(&mut m, key('N'));
+    }
+    assert_eq!(wizard(&m).step, 0);
+    select(&mut m, "Write report");
+    step(&mut m, &db, key('x'));
+    assert_eq!(read(&tmp.0, "Write report").status, TaskStatus::Done);
+    assert!(wizard(&m).summary_stale);
+    press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, key('n'));
+    let rest = drain(&mut m, &db, cmds);
+    assert!(
+        has_ai_job(&rest),
+        "the stale summary is regenerated: {rest:?}"
+    );
+    assert!(
+        wizard(&m).summary.is_none(),
+        "the stale text is not kept for `y`"
+    );
+    finish_summary(&mut m, &db, &rest).await;
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    assert!(!wizard(&m).summary_stale);
+    db.send(DbRequest::Shutdown);
+}
+
 #[tokio::test]
 async fn weekly_summary_esc_cancels_mid_stream_and_caches_nothing() {
     let server = wiremock::MockServer::start().await;
@@ -1178,6 +1256,7 @@ fn with_wizard(m: &mut Model, path: &PathBuf, kind: ReviewKind, step: usize) {
         pending: None,
         confirm_delete: None,
         summary: None,
+        summary_stale: false,
     });
     if step == kind.summary_step().0 {
         // The real no-AI path: `summary_open` gathers on the DB worker and shows the

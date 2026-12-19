@@ -199,9 +199,14 @@ pub(crate) fn handle_time_request(store: &mut Store, req: TimeRequest) -> Result
                 TimeEntriesRepo::create(b, &entry).map(|_| ())
             })
         }
-        TimeRequest::UpdateEntry(entry) => {
+        TimeRequest::UpdateEntry(mut entry) => {
             let summary = "Updated time entry - u undo".to_owned();
             entry_mutation(store, summary, |b| {
+                // An edit changes times and note only: a focus (or timer) entry keeps its
+                // source, whichever screen the edit came from (P-115).
+                if let Some(existing) = TimeEntriesRepo::get(b.tx(), entry.id)? {
+                    entry.source = existing.source;
+                }
                 TimeEntriesRepo::update(b, &entry).map(|_| ())
             })
         }

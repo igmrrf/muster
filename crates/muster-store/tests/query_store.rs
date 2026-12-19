@@ -782,6 +782,70 @@ fn query_tasks_sorts_by_view_sort_key() {
 // ---------------------------------------------------------------------------
 
 /// Deterministic pseudo-random fixture of 40 tasks across every dimension.
+/// Ticket 28 P-06: the in-memory evaluator (TUI `/` filter) folds diacritics like FTS5
+/// `unicode61`, so `text:cafe` and `text:café` select the same rows in both paths.
+#[test]
+fn p06_text_filter_folds_diacritics_like_fts5() {
+    let mut fx = Fx::new();
+    fx.add("café menu", |_| {});
+    fx.add("Cafe hours", |_| {});
+    fx.add("Crème brûlée recipe", |_| {});
+    fx.add("Coffee beans", |_| {});
+    for (query, want) in [
+        ("text:cafe", vec![1, 2]),
+        ("text:café", vec![1, 2]),
+        ("text:CAFÉ", vec![1, 2]),
+        ("\"cafe menu\"", vec![1]),
+        ("text:\"creme brulee\"", vec![3]),
+        ("text:brûl", vec![3]),
+    ] {
+        assert_eq!(fx.ids(query), want, "SQL `{query}`");
+        assert_eq!(fx.mem_ids(query), want, "in-memory `{query}`");
+    }
+}
+
+/// Ticket 28 P-06 (review-2 R2-1): non-Latin exact-text queries find their task in SQL (FTS5) and
+/// in memory alike; only Latin letters with one diacritic fold, as in `unicode61`.
+#[test]
+fn p06_non_latin_text_matches_the_same_in_sql_and_memory() {
+    let mut fx = Fx::new();
+    fx.add("Купить йогурт", |_| {}); // 1
+    fx.add("Купить иогурт", |_| {}); // 2
+    fx.add("Μάθημα Ελληνικά", |_| {}); // 3
+    fx.add("がっこう に いく", |_| {}); // 4
+    fx.add("かっこう の え", |_| {}); // 5
+    fx.add("회의록 정리", |_| {}); // 6
+    fx.add("हिन्दी पाठ", |_| {}); // 7
+    fx.add("Học tiếng Việt", |_| {}); // 8
+    fx.add("café menu", |_| {}); // 9
+    fx.add("Cafe hours", |_| {}); // 10
+    fx.add("Re\u{301}sume\u{301} draft", |_| {}); // 11, stored decomposed (NFD)
+    for (query, want) in [
+        ("text:йогурт", vec![1]),
+        ("text:иогурт", vec![2]),
+        ("text:Купить", vec![1, 2]),
+        ("text:ελληνικά", vec![3]),
+        ("text:ΕΛΛΗΝΙΚΆ", vec![3]),
+        ("text:μάθημα", vec![3]),
+        ("text:がっこう", vec![4]),
+        ("text:かっこう", vec![5]),
+        ("text:회의록", vec![6]),
+        ("text:\"회의록 정리\"", vec![6]),
+        ("text:हिन्दी", vec![7]),
+        ("text:\"tiếng việt\"", vec![8]),
+        ("text:hoc", vec![8]),
+        ("text:tieng", vec![]),
+        ("text:cafe", vec![9, 10]),
+        ("text:café", vec![9, 10]),
+        ("text:résumé", vec![11]),
+        ("text:resume", vec![11]),
+        ("text:re\u{301}sume\u{301}", vec![11]),
+    ] {
+        assert_eq!(fx.ids(query), want, "SQL `{query}`");
+        assert_eq!(fx.mem_ids(query), want, "in-memory `{query}`");
+    }
+}
+
 fn differential_fixture() -> Fx {
     let mut fx = Fx::new();
     let wss = [fx.personal, fx.acme, fx.api];

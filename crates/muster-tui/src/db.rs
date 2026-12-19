@@ -22,7 +22,7 @@ use muster_store::{
 };
 use muster_store::{NewLocalEvent, TimeBlocksRepo};
 
-use crate::calendar_state::{BlockRef, CalendarData, TIME_ENTRY_LOOKBACK_DAYS};
+use crate::calendar_state::{BlockRef, CalendarData, EVENT_WINDOW_DAYS, TIME_ENTRY_LOOKBACK_DAYS};
 
 use crate::tasks_state::ts_to_local_zoned;
 
@@ -1200,8 +1200,7 @@ fn restore_tasks(
     let count = task_ids.len();
     let (_, undo_token) = store.batch(AuditActor::User, now, |batch| {
         for id in &task_ids {
-            SeriesRepo::detach_if_conflicting(batch, *id)?;
-            TasksRepo::restore(batch, *id)?;
+            SeriesRepo::restore_instance(batch, *id)?;
         }
         Ok(())
     })?;
@@ -1314,7 +1313,15 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         ))
         .unwrap_or(Timestamp::UNIX_EPOCH);
     let calendar = CalendarData {
-        events: TimeBlocksRepo::list_events(conn)?,
+        events: {
+            let span = jiff::SignedDuration::from_hours(24 * EVENT_WINDOW_DAYS);
+            let now = Timestamp::now();
+            TimeBlocksRepo::list_events_between(
+                conn,
+                now.checked_sub(span).unwrap_or(Timestamp::MIN),
+                now.checked_add(span).unwrap_or(Timestamp::MAX),
+            )?
+        },
         time_entries: TimeBlocksRepo::list_time_entries_since(conn, since)?,
     };
     let data_version = store.data_version()?;

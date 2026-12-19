@@ -443,3 +443,62 @@ fn slow_provider_does_not_hold_the_core_lock_or_stall_reminders() {
     assert_eq!(daily_briefs(&notifier), 1);
     assert_eq!(requests(&rt, &server), 1);
 }
+
+/// P-106: the daemon stopped mid-call (the claimed brief run stays `running`, no finish). A
+/// restart the same day within the call timeout does not double-send; once the run is stale
+/// it is closed as interrupted and the day's brief is generated.
+#[test]
+fn interrupted_brief_run_is_closed_and_retried_the_same_day() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(MockServer::start());
+    mount_sse(&rt, &server, None);
+    let cfg = config(&server, true, false);
+    let mut store = Store::open_in_memory().unwrap();
+    let clock = FakeClock::new(ts("2027-05-01T09:00:00Z"));
+    grant_personal(&store, clock.now());
+    // The interrupted run: claimed, never finished.
+    muster_store::SchedulerRunsRepo::claim(
+        store.connection(),
+        muster_daemon::ai_jobs::BRIEF_JOB,
+        "old-daemon",
+        4242,
+        clock.now(),
+        clock.now(),
+    )
+    .unwrap()
+    .unwrap();
+    let notifier = RecordingNotifier::new();
+
+    clock.advance_secs(5 * 60);
+    let mut s = scheduler(&cfg, &clock, &notifier, triggers(&cfg));
+    s.tick(&mut store);
+    s.wait_ai(&store);
+    assert_eq!(
+        requests(&rt, &server),
+        0,
+        "a possibly live run is not repeated"
+    );
+
+    clock.advance_secs(20 * 60);
+    let mut s = scheduler(&cfg, &clock, &notifier, triggers(&cfg));
+    s.tick(&mut store);
+    s.wait_ai(&store);
+    assert_eq!(requests(&rt, &server), 1, "the lost brief is generated");
+    assert_eq!(daily_briefs(&notifier), 1);
+    let old: (String, Option<String>) = store
+        .connection()
+        .query_row(
+            "SELECT outcome, detail FROM scheduler_runs WHERE holder = 'old-daemon'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(old.0, "error");
+    assert_eq!(old.1.as_deref(), Some(muster_store::INTERRUPTED_DETAIL));
+
+    // Same day afterwards: once only.
+    clock.advance_secs(60 * 60);
+    s.tick(&mut store);
+    s.wait_ai(&store);
+    assert_eq!(requests(&rt, &server), 1);
+}

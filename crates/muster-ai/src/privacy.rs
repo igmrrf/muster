@@ -14,6 +14,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use jiff::Timestamp;
 use muster_core::{Context, Event, Task, Workspace, WorkspaceId};
 use serde::Serialize;
 
@@ -133,6 +134,13 @@ pub struct Limits {
     /// Include (redacted, truncated) task descriptions.
     pub include_notes: bool,
     pub notes_chars: usize,
+    /// Send events of hidden calendars (`visible = false`) of eligible workspaces as events.
+    /// Only plan assist does (user decision: the planner counts them as busy, so the AI must
+    /// plan around them); otherwise they become anonymous `Busy` when they block time.
+    pub include_hidden_events: bool,
+    /// Time blocks of excluded tasks overlapping this half-open window become `Busy`; `None`
+    /// sends none (the caller has no period to bound them to).
+    pub busy_window: Option<(Timestamp, Timestamp)>,
 }
 
 impl Default for Limits {
@@ -142,6 +150,8 @@ impl Default for Limits {
             max_events: 50,
             include_notes: true,
             notes_chars: 280,
+            include_hidden_events: false,
+            busy_window: None,
         }
     }
 }
@@ -187,6 +197,10 @@ pub struct EventItem {
 }
 
 /// An opaque busy interval (`"Busy"`, start / end only).
+///
+/// Coarsened so the payload does not reveal how many meetings an excluded workspace has or
+/// their exact times: the start is rounded down and the end up to [`BUSY_GRANULARITY_SECS`],
+/// overlapping or touching intervals merge, and the list is capped at `Limits::max_events`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BusyInterval {
     pub title: &'static str,
@@ -194,7 +208,18 @@ pub struct BusyInterval {
     pub end: String,
 }
 
+/// Busy interval granularity (15 minutes).
+pub const BUSY_GRANULARITY_SECS: i64 = 15 * 60;
+
 /// Build the redacted payload for `scope` from local data.
+///
+/// - Eligible tasks (up to `max_tasks`) and visible eligible events (up to `max_events`) are
+///   sent redacted.
+/// - Anonymous `Busy` intervals cover time that blocks the planner but may not be described:
+///   events of excluded workspaces, hidden-calendar events of eligible workspaces (unless
+///   [`Limits::include_hidden_events`]), and time blocks (`start_at` / `end_at`) of excluded
+///   tasks inside [`Limits::busy_window`]. Only events that block time count ([`Event::blocks_time`]: `blocks_planner`, not
+///   cancelled, not transparent).
 #[must_use]
 pub fn build_payload(
     scope: &Scope,
@@ -215,12 +240,21 @@ pub fn build_payload(
             .collect(),
         ..ContextPayload::default()
     };
+    let mut busy: Vec<(Timestamp, Timestamp)> = Vec::new();
     for t in tasks.iter().filter(|t| !t.is_deleted()) {
         let Some(ws) = names.get(&t.workspace_id) else {
+            if let (Some(start), Some(end), Some((from, to))) =
+                (t.start_at, t.end_at, limits.busy_window)
+                && start < end
+                && end > from
+                && start < to
+            {
+                busy.push((start, end));
+            }
             continue;
         };
         if out.tasks.len() >= limits.max_tasks {
-            break;
+            continue;
         }
         let notes = (limits.include_notes && !t.description.trim().is_empty()).then(|| {
             let red = redact_text(t.description.trim());
@@ -240,7 +274,7 @@ pub fn build_payload(
     }
     for e in events {
         match names.get(&e.workspace_id) {
-            Some(ws) => {
+            Some(ws) if e.visible || limits.include_hidden_events => {
                 if out.events.len() < limits.max_events {
                     out.events.push(EventItem {
                         title: redact_text(&e.title),
@@ -252,16 +286,45 @@ pub fn build_payload(
                     });
                 }
             }
-            None if e.blocks_planner => out.busy.push(BusyInterval {
-                title: "Busy",
-                start: e.start.to_string(),
-                end: e.end.to_string(),
-            }),
-            None => {}
+            _ if e.blocks_time() && e.start < e.end => busy.push((e.start, e.end)),
+            _ => {}
         }
     }
-    out.busy.sort_by(|a, b| a.start.cmp(&b.start));
+    out.busy = coarsen_busy(busy, limits.max_events);
     out
+}
+
+/// Round, merge and cap busy intervals (see [`BusyInterval`]).
+fn coarsen_busy(mut busy: Vec<(Timestamp, Timestamp)>, cap: usize) -> Vec<BusyInterval> {
+    let g = BUSY_GRANULARITY_SECS;
+    let round = |ts: Timestamp, up: bool| {
+        let s = ts.as_second();
+        let mut r = s.div_euclid(g) * g;
+        if up && (r < s || ts.subsec_nanosecond() > 0) {
+            r += g;
+        }
+        Timestamp::from_second(r).unwrap_or(ts)
+    };
+    for iv in &mut busy {
+        *iv = (round(iv.0, false), round(iv.1, true));
+    }
+    busy.sort();
+    let mut merged: Vec<(Timestamp, Timestamp)> = Vec::new();
+    for (start, end) in busy {
+        match merged.last_mut() {
+            Some(last) if start <= last.1 => last.1 = last.1.max(end),
+            _ => merged.push((start, end)),
+        }
+    }
+    merged.truncate(cap);
+    merged
+        .into_iter()
+        .map(|(start, end)| BusyInterval {
+            title: "Busy",
+            start: start.to_string(),
+            end: end.to_string(),
+        })
+        .collect()
 }
 
 fn truncate(s: &str, max: usize) -> String {
@@ -312,7 +375,9 @@ fn first_word(s: &str) -> &str {
 }
 
 enum Start {
-    Path,
+    /// A path; `rooted` when it has an explicit root (`/`, `\\`, `~/`, `./`, `../`, `X:`,
+    /// `\\\\host`, `file:`) rather than being a bare relative word (`a/b/c`, `dir/file.ext`).
+    Path { rooted: bool },
     /// A non-`file` URL: skip this many bytes (the rest of the word).
     Link(usize),
 }
@@ -324,7 +389,9 @@ fn find_path(s: &str) -> Option<(usize, usize)> {
     for (i, c) in s.char_indices() {
         if i >= skip_until && prev.is_none_or(is_boundary) {
             match path_start(&s[i..]) {
-                Some(Start::Path) => return Some((i, i + path_len(&s[i..], prev))),
+                Some(Start::Path { rooted }) => {
+                    return Some((i, i + path_len(&s[i..], prev, rooted)));
+                }
                 Some(Start::Link(n)) => skip_until = i + n,
                 None => {}
             }
@@ -349,7 +416,7 @@ fn url_scheme_len(s: &str) -> Option<usize> {
 fn path_start(s: &str) -> Option<Start> {
     let lower_head: String = s.chars().take(5).collect::<String>().to_ascii_lowercase();
     if lower_head == "file:" {
-        return Some(Start::Path);
+        return Some(Start::Path { rooted: true });
     }
     if url_scheme_len(s).is_some() {
         return Some(Start::Link(first_word(s).len()));
@@ -357,7 +424,7 @@ fn path_start(s: &str) -> Option<Start> {
     let mut chars = s.chars();
     let (c0, c1, c2) = (chars.next()?, chars.next(), chars.next());
     let sep = |c: Option<char>| c.is_some_and(|c| SEPARATORS.contains(&c));
-    let is_path = match c0 {
+    let rooted = match c0 {
         '~' => sep(c1),
         '.' => sep(c1) || (c1 == Some('.') && sep(c2)),
         '\\' if c1 == Some('\\') => true,
@@ -366,24 +433,34 @@ fn path_start(s: &str) -> Option<Start> {
                 && first_word(s)[1..].contains(SEPARATORS)
         }
         c if c.is_ascii_alphabetic() && c1 == Some(':') && sep(c2) => true,
-        c if c.is_alphanumeric() => is_bare_relative(first_word(s)),
+        c if c.is_alphanumeric() => {
+            let word = first_word(s);
+            let starts = is_bare_relative(word)
+                || (is_loose_path_word(word) && bare_relative_ahead(&s[word.len()..]));
+            return starts.then_some(Start::Path { rooted: false });
+        }
         _ => false,
     };
-    is_path.then_some(Start::Path)
+    rooted.then_some(Start::Path { rooted: true })
 }
 
 /// `a/b/c` (two or more separators and a letter) or `dir/file.ext`.
 fn is_bare_relative(word: &str) -> bool {
-    let w = word.trim_end_matches([
-        ')', ']', '}', '>', '"', '\'', '`', ',', '.', ';', ':', '!', '?',
-    ]);
+    let w = word.trim_end_matches(TRAILING_PUNCT);
     let seps = w.matches(SEPARATORS).count();
     if seps == 0 || !w.chars().any(char::is_alphabetic) {
         return false;
     }
-    if seps >= 2 {
-        return true;
-    }
+    seps >= 2 || has_file_ext(w)
+}
+
+const TRAILING_PUNCT: [char; 13] = [
+    ')', ']', '}', '>', '"', '\'', '`', ',', '.', ';', ':', '!', '?',
+];
+
+/// Whether the last path segment of `word` ends in a file extension (`x.txt`, `plan.md`).
+fn has_file_ext(word: &str) -> bool {
+    let w = word.trim_end_matches(TRAILING_PUNCT);
     let last = w.rsplit(SEPARATORS).next().unwrap_or_default();
     last.rsplit_once('.').is_some_and(|(name, ext)| {
         !name.is_empty()
@@ -393,8 +470,98 @@ fn is_bare_relative(word: &str) -> bool {
     })
 }
 
+/// A word that continues a path: for a rooted run, any word with a separator; for a bare
+/// relative run, a bare relative path ([`is_bare_relative`]) or any other word with a separator
+/// and a letter ([`is_loose_path_word`]), so the spaced tail of `Projects/Acme Corp/notes` is
+/// redacted too (t28 R2-2), while a known prose pair (`and/or`, `w/o`, `n/a`) or a number pair
+/// (`1/2`, `24/7`) does not pull the prose before it into the run (t28 R1-6).
+fn is_path_word(word: &str, rooted: bool) -> bool {
+    if rooted {
+        word.contains(SEPARATORS)
+    } else {
+        is_bare_relative(word) || is_loose_path_word(word)
+    }
+}
+
+/// Slash pairs that read as prose, not paths (compared lower-cased, without surrounding
+/// brackets or trailing punctuation).
+const PROSE_PAIRS: [&str; 20] = [
+    "and/or",
+    "or/and",
+    "w/o",
+    "w/",
+    "n/a",
+    "c/o",
+    "a/c",
+    "b/w",
+    "s/he",
+    "he/she",
+    "she/he",
+    "his/her",
+    "him/her",
+    "yes/no",
+    "on/off",
+    "either/or",
+    "tcp/ip",
+    "i/o",
+    "ui/ux",
+    "km/h",
+];
+
+/// A word with a separator and a letter that is not a known prose pair or a number pair
+/// (`1/2`, `24/7`, `12/31`): a possible fragment of a spaced path such as `Corp/notes`.
+fn is_loose_path_word(word: &str) -> bool {
+    let w = word
+        .trim_start_matches(['(', '[', '{', '<', '"', '\'', '`'])
+        .trim_end_matches(TRAILING_PUNCT);
+    if !w.contains(SEPARATORS) || !w.chars().any(char::is_alphabetic) {
+        return false;
+    }
+    let lower = w.to_lowercase();
+    !PROSE_PAIRS.contains(&lower.as_str())
+}
+
+/// Whether a bare relative path ([`is_bare_relative`]) follows in `after` before the next line
+/// break or clause end, so a one-separator head such as `docs/Acme` in
+/// `docs/Acme Corp/plan.md` starts the run instead of leaking (t28 R2-2).
+fn bare_relative_ahead(after: &str) -> bool {
+    let line = after.split(['\n', '\r']).next().unwrap_or_default();
+    for word in line.split_whitespace() {
+        if is_bare_relative(word) {
+            return true;
+        }
+        if word.ends_with(CLAUSE_END) {
+            return false;
+        }
+    }
+    false
+}
+
+/// Whether a path-like word follows in `after` before the next line break or clause end
+/// (the clause-ending word itself is still checked).
+fn path_word_ahead(after: &str, rooted: bool) -> bool {
+    let line = after.split(['\n', '\r']).next().unwrap_or_default();
+    for word in line.split_whitespace() {
+        if is_path_word(word, rooted) {
+            return true;
+        }
+        if word.ends_with(CLAUSE_END) {
+            return false;
+        }
+    }
+    false
+}
+
 /// Bytes of `tail` (which starts with a path) that belong to the path run.
-fn path_len(tail: &str, opener: Option<char>) -> usize {
+///
+/// - A closing bracket ends the run only when it balances the opener right before the path
+///   (`(/a/My (old) dir/x)` keeps `(old)` inside); a matching quote always ends it.
+/// - At clause punctuation followed by whitespace the run continues only when a path-like
+///   word follows later in the same line, before the next clause end (`/a/Smith, John x/y`).
+/// - A run past whitespace needs an explicit root or a file extension seen so far; a bare
+///   relative word without one (`Mon/Wed/Fri`) continues only up to a later path-like word,
+///   so the prose after it is kept.
+fn path_len(tail: &str, opener: Option<char>, rooted: bool) -> usize {
     let closer = match opener {
         Some('(') => Some(')'),
         Some('[') => Some(']'),
@@ -403,6 +570,9 @@ fn path_len(tail: &str, opener: Option<char>) -> usize {
         Some(q @ ('"' | '\'' | '`')) => Some(q),
         _ => None,
     };
+    let nests = closer.is_some() && closer != opener;
+    let mut depth = 0usize;
+    let mut greedy = rooted;
     let mut end = 0;
     loop {
         let rest = &tail[end..];
@@ -413,13 +583,20 @@ fn path_len(tail: &str, opener: Option<char>) -> usize {
                 word_len = j;
                 break;
             }
-            if end + j > 0 && Some(c) == closer {
-                word_len = j;
-                closed = true;
-                break;
+            if nests && Some(c) == opener {
+                depth += 1;
+            } else if end + j > 0 && Some(c) == closer {
+                if depth == 0 {
+                    word_len = j;
+                    closed = true;
+                    break;
+                }
+                depth -= 1;
             }
         }
-        let clause_end = rest[..word_len].ends_with(CLAUSE_END);
+        let word = &rest[..word_len];
+        let clause_end = word.ends_with(CLAUSE_END);
+        greedy |= has_file_ext(word);
         end += word_len;
         if closed {
             return end;
@@ -431,7 +608,7 @@ fn path_len(tail: &str, opener: Option<char>) -> usize {
             .map(char::len_utf8)
             .sum();
         let next = first_word(&after[gap..]);
-        if next.is_empty() || (clause_end && !next.contains(SEPARATORS)) {
+        if next.is_empty() || ((clause_end || !greedy) && !path_word_ahead(&after[gap..], greedy)) {
             break;
         }
         end += gap;
@@ -620,6 +797,103 @@ mod tests {
         let s = redact_text("see:/Users/Jos\u{e9} Garc\u{ed}a/Documentos/contrato.pdf");
         // The `see:` prefix is part of the same path-like word: over-redaction is accepted.
         assert_eq!(s, "[path]");
+    }
+
+    /// P-88: an unrooted `a/b/c` word without a file extension is redacted as one word; the
+    /// prose after it survives.
+    #[test]
+    fn p88_bare_slash_words_do_not_wipe_the_title() {
+        for (title, want) in [
+            (
+                "Mon/Wed/Fri gym with Sam before work",
+                "[path] gym with Sam before work",
+            ),
+            (
+                "Read/review/approve PR 42 by Friday",
+                "[path] PR 42 by Friday",
+            ),
+            (
+                "Yes/No/Maybe poll for team offsite in March",
+                "[path] poll for team offsite in March",
+            ),
+            (
+                "Buy S/M/L shirts and 1/2 cup sugar",
+                "Buy [path] shirts and 1/2 cup sugar",
+            ),
+            (
+                "Check example.com/docs/page before the call with Bob",
+                "Check [path] before the call with Bob",
+            ),
+            // t28 R1-6: a later one-separator word (`and/or`, `w/o`) does not pull the prose
+            // before it into the run; a later bare path still does.
+            (
+                "Mon/Wed/Fri gym with Sam and/or Bob",
+                "[path] gym with Sam and/or Bob",
+            ),
+            ("Mon/Wed/Fri gym w/o Sam", "[path] gym w/o Sam"),
+            ("docs/a/b then src/c/d.rs", "[path]"),
+            // t28 R2-2: a later one-separator word that is not a prose pair continues an open
+            // bare run, so the tail of a spaced path is not left in clear text.
+            ("Projects/Clients/Acme Corp/notes", "[path]"),
+            (
+                "Projects/Clients/Acme Corp/notes, then call",
+                "[path], then call",
+            ),
+            (
+                "Mon/Wed/Fri gym n/a for 24/7 and 1/2 of Sam",
+                "[path] gym n/a for 24/7 and 1/2 of Sam",
+            ),
+            ("Mon/Wed/Fri gym with Sam/Bob", "[path]"),
+        ] {
+            assert_eq!(redact_text(title), want, "{title}");
+        }
+        // Unchanged words: one separator, digits, URLs.
+        for s in [
+            "and/or w/o TCP/IP 24/7 1/2",
+            "see https://x.example/a/b/c now",
+        ] {
+            assert!(!redact_text(s).contains("[path]"), "{s}");
+        }
+        // A bare run that reaches a file extension still redacts the spaced folder names.
+        assert_eq!(
+            redact_text("Users/someone/My Secret Folder/x.txt, then ship"),
+            "[path], then ship"
+        );
+        // t28 R2-2: a one-separator head followed by a bare path in the same clause starts the
+        // run, so the head folder (`docs/Acme`) does not leak.
+        for (title, want) in [
+            ("docs/Acme Corp/plan.md", "[path]"),
+            ("Read docs/Acme Corp/plan.md today", "Read [path]"),
+            ("Use TCP/IP for src/net/x.rs", "Use TCP/IP for [path]"),
+            (
+                "Fix docs/Acme today. Then src/a/b",
+                "Fix docs/Acme today. Then [path]",
+            ),
+        ] {
+            assert_eq!(redact_text(title), want, "{title}");
+        }
+    }
+
+    /// P-87: clause punctuation inside a folder name, and brackets inside a bracketed path.
+    #[test]
+    fn p87_path_runs_cross_clause_punctuation_and_nested_brackets() {
+        assert_eq!(
+            redact_text("Comma /Users/someone/HR/Alpha, Commaleak Contracts/offerseg.pdf ok"),
+            "Comma [path]"
+        );
+        assert_eq!(
+            redact_text("Dot /Users/someone/Dr. Dotleak Notesleak/draftleak"),
+            "Dot [path]"
+        );
+        assert_eq!(
+            redact_text("Paren (/Users/someone/My (old) Parenleak Stuffleak/dataleak) after"),
+            "Paren ([path]) after"
+        );
+        // A clause end with no path word after it still stops the run.
+        assert_eq!(
+            redact_text("See /Users/someone/x, then call. Later/maybe"),
+            "See [path], then call. Later/maybe"
+        );
     }
 
     proptest::proptest! {

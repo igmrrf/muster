@@ -73,8 +73,12 @@ Definitions:
 
 - **Week:** Monday 00:00 to next Monday 00:00 in local time. This is the window the weekly
   summary uses (ticket 23), so the stats and the summary always cover the same days.
-- **Waiting age:** whole days since the task was last updated.
-- **Stale someday:** a `someday` task untouched (`updated_at`) for **30 days or more**.
+- **Waiting age:** whole days since the task entered `waiting` (from its status history in the
+  audit log). Other edits (a follow-up, a note) and an undo do not reset it. The daemon prunes
+  audit rows after 90 days, so a task whose status rows are gone and that is older than that
+  shows `90d+` (at least 90 days), not its age since creation.
+- **Stale someday:** a `someday` task that has been `someday` for **30 days or more**, counted
+  the same way: archiving it and pressing `u` keeps it on the list.
 - **Streak:** consecutive local days with at least one completion. It counts back from today,
   or from yesterday when nothing is done yet today.
 
@@ -93,6 +97,9 @@ The summary steps reuse the ticket 23 summary flow ([ai.md](ai.md#summaries-dail
   appear only as anonymous `Busy` slots. When nothing in the context may be sent, or no AI
   provider is configured, the template is shown and nothing is sent.
 - Closing the overlay keeps its text on the step. `y` copies it from there with OSC 52.
+- A change made after the summary was shown (completing a task, logging time, an undo, or
+  another process writing) makes that text stale: the next visit to the summary step
+  regenerates it (a new request, or the template) instead of showing the cached text.
 
 ## Undo
 
