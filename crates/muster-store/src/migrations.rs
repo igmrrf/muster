@@ -106,7 +106,65 @@ pub fn migrate_to(conn: &mut Connection, target_version: i32) -> Result<i32, Sto
     apply_migrations(conn, MIGRATIONS, Some(target_version))
 }
 
+/// Bookkeeping table that records every migration version applied to a database.
+///
+/// The runner creates it on its own (it is not a numbered migration). `PRAGMA user_version`
+/// keeps the highest applied version; this table lets the runner notice a lower-numbered
+/// migration that was registered after a higher one had already been applied (parallel
+/// feature branches merge their reserved slots in any order) and apply it then.
+pub const APPLIED_MIGRATIONS_TABLE: &str = "schema_migrations";
+
+/// Versions recorded in [`APPLIED_MIGRATIONS_TABLE`], creating the table on first use.
+///
+/// A database migrated before the table existed is backfilled with every registered version
+/// up to its `user_version`: the runner cannot know which of those really ran, so it trusts
+/// the old version-only rule once (see `docs/adr/0005-rusqlite-with-inhouse-migrations.md`).
+fn applied_versions(
+    tx: &Connection,
+    migrations: &[Migration],
+    current: i32,
+) -> Result<std::collections::BTreeSet<i32>, StoreError> {
+    let exists: bool = tx.query_row(
+        "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = ?1;",
+        [APPLIED_MIGRATIONS_TABLE],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        tx.execute_batch(&format!(
+            "CREATE TABLE {APPLIED_MIGRATIONS_TABLE} (
+                 version    INTEGER PRIMARY KEY,
+                 name       TEXT NOT NULL,
+                 applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+             );"
+        ))?;
+        for m in migrations.iter().filter(|m| m.version <= current) {
+            record_applied(tx, m)?;
+        }
+    }
+    let mut stmt = tx.prepare(&format!("SELECT version FROM {APPLIED_MIGRATIONS_TABLE};"))?;
+    let rows = stmt.query_map([], |row| row.get::<_, i32>(0))?;
+    let mut out = std::collections::BTreeSet::new();
+    for row in rows {
+        out.insert(row?);
+    }
+    Ok(out)
+}
+
+fn record_applied(tx: &Connection, m: &Migration) -> Result<(), StoreError> {
+    tx.execute(
+        &format!(
+            "INSERT OR IGNORE INTO {APPLIED_MIGRATIONS_TABLE} (version, name) VALUES (?1, ?2);"
+        ),
+        rusqlite::params![m.version, m.name],
+    )?;
+    Ok(())
+}
+
 /// Apply a custom slice of ordered migrations transactionally up to `target_version` (or all if `None`).
+///
+/// Every registered migration that is not yet recorded as applied runs, in ascending version
+/// order, even when its version is below the database's `user_version` (a slot that merged
+/// after a higher one). `user_version` never moves backwards.
 pub fn apply_migrations(
     conn: &mut Connection,
     migrations: &[Migration],
@@ -124,9 +182,10 @@ pub fn apply_migrations(
         if current > latest {
             return Err(StoreError::UnsupportedSchemaVersion { current, latest });
         }
+        let applied = applied_versions(&tx, migrations, current)?;
         let Some(migration) = migrations
             .iter()
-            .find(|m| m.version > current && m.version <= limit)
+            .find(|m| m.version <= limit && !applied.contains(&m.version))
         else {
             tx.commit()?;
             return Ok(current);
@@ -137,7 +196,8 @@ pub fn apply_migrations(
                 name: migration.name,
                 source,
             })?;
-        tx.pragma_update(None, "user_version", migration.version)?;
+        record_applied(&tx, migration)?;
+        tx.pragma_update(None, "user_version", current.max(migration.version))?;
         tx.commit()?;
     }
 }

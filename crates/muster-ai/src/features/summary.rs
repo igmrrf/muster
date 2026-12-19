@@ -545,7 +545,19 @@ pub fn finalize(prepared: &mut Prepared, data: &SummaryData) {
     } else {
         &data.events
     };
-    let mut payload = privacy::build_payload(&prepared.scope, &tasks, events, limits(kind));
+    let mut limits = limits(kind);
+    if kind != SummaryKind::Digest {
+        // P-97: time blocks of excluded tasks in the calendar window reach the payload only
+        // as anonymous `Busy` intervals (the guard never describes them).
+        limits.busy_window = Some((data.period.events_from, data.period.events_to));
+        tasks.extend(
+            data.tasks
+                .iter()
+                .filter(|t| !included.contains(&t.workspace_id) && t.start_at.is_some())
+                .cloned(),
+        );
+    }
+    let mut payload = privacy::build_payload(&prepared.scope, &tasks, events, limits);
     if kind == SummaryKind::Digest {
         // Feeds are not workspace data: the digest sends no workspace names (R1-6).
         payload.workspaces.clear();

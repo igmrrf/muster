@@ -50,9 +50,20 @@ Comparisons use the task's calendar date in your local time zone: `due:today` ma
 
 ## Text search
 
-`text:"webhook retry"` (or a bare `"webhook retry"`) matches when the words appear consecutively in the title or the description; the last word matches as a prefix (`text:web` finds "webhook"). Search is case-insensitive and ignores punctuation. Characters that are FTS5 operators (`"`, `*`, `NEAR`, `OR`, `:`) are treated as plain words.
+`text:"webhook retry"` (or a bare `"webhook retry"`) matches when the words appear consecutively in the title or the description; the last word matches as a prefix (`text:web` finds "webhook"). Search is case-insensitive, ignores punctuation and folds diacritics on Latin letters: `text:cafe` matches "café" and `text:café` matches "cafe". Other scripts are matched as written: `й` and `и`, `が` and `か`, or `ά` and `α` are different letters. Characters that are FTS5 operators (`"`, `*`, `NEAR`, `OR`, `:`) are treated as plain words.
 
-Known limitation: the TUI `/` filter evaluates `text:` in memory and is accent-sensitive (`text:cafe` does not match "café"), while store queries and palette global search use SQLite FTS5, which folds diacritics (`cafe` matches "café"). Type the accented form to match in the `/` filter.
+The TUI `/` filter evaluates `text:` in memory, while store queries, `muster ls` and palette global search use SQLite FTS5 (`unicode61` with its default `remove_diacritics=1`). The in-memory filter folds the way FTS5 does, so a query returns the same tasks in either place:
+
+- Text is put in Unicode NFC form first, so an accent typed as a separate combining mark counts as part of its letter.
+- A letter that is an ASCII letter plus exactly one mark folds to that letter (`é`, `ç`, `ş`, `ơ`, `ọ` become `e`, `c`, `s`, `o`, `o`).
+- A Latin letter with two marks (Vietnamese `ệ`, `ế`, `ǖ`) or with a non-ASCII base (`ǽ`, `ǿ`) is not folded, and neither are `ø`, `ł` or `ß`. Type these as written.
+- Every other script (Cyrillic, Greek, Japanese, Korean, Indic and others) is case-folded only, never stripped of marks. Exact words always match.
+
+Known differences, all outside everyday text (an exhaustive check of every character in the Basic Multilingual Plane found no difference for Latin letters):
+
+- Scripts with combining vowel signs or points (Devanagari, Hebrew, Arabic): FTS5 treats those signs as word breaks and the `/` filter keeps them in the word. The exact word matches in both, but FTS5 can also match a word that differs only in those signs, and a query that stops in the middle of such a word can match in one place and not the other.
+- Letters added to Unicode after version 6.1 (for example Cherokee upper case) are case-folded only in the `/` filter. Compatibility characters that NFC replaces (CJK compatibility ideographs, Greek letters with oxia) are matched by their NFC form in the `/` filter and as stored in FTS5.
+- Non-Latin text stored in decomposed form (for example `и` followed by a separate combining breve): FTS5 drops the mark or breaks the word at it, while the `/` filter composes it first (`й`). Text typed at a keyboard is normally composed already.
 
 ## Smart lists
 
@@ -73,6 +84,14 @@ Like every active view, smart lists and saved views hide snoozed tasks (`defer_u
 | Low energy | `status:open -is:blocked energy:low` | urgency |
 | Assigned to me (external) | `status:open is:assigned` | urgency |
 | Recently completed | `status:done completed:>=-7d` | completed |
+
+The `urgency` sort uses the SPEC §5.5 score. Its due-proximity term measures a date-only due
+against the end of its local day (the same rule as `is:overdue`), so a task due today without a
+time scores slightly below 1.0 of that term until the day is over; a timed due scores 1.0 from
+its time. The end of the day is taken as 24 hours after the due date's local midnight, so on a
+day with a DST change (23 or 25 hours) the term reaches 1.0 up to an hour early or late. This
+moves the score by at most about 0.04 (at the default weight of 12) and never changes
+`is:overdue`.
 
 ## Saved views
 

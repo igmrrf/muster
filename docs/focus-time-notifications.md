@@ -71,7 +71,9 @@ keeps the session running, so it does not run the "off" shortcut.
 In the Detail pane, press `T` to list the task's time entries. In that list:
 
 - `a` adds an entry, `e` edits one, and `#` deletes one. `u` undoes the last change. Every
-  change is written to the AuditLog.
+  change is written to the AuditLog. An edit (here or in the Shutdown review's time step)
+  changes the times and the note only: a focus or timer entry keeps its source. A new entry is
+  always `manual`.
 - Accepted input (local time):
   - `45m note` ends now.
   - `09:00-10:30 note` is today. A range past midnight such as `23:30-00:15` ends the next day.

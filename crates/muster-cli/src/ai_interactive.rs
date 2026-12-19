@@ -216,7 +216,12 @@ pub fn add(
     })?;
     // Only names that were offered: the task is never filed outside the checked target's
     // eligible set (an unknown workspace falls back to the target, an unknown project is dropped).
-    task.restrict_to(&catalog, Some(&target.slug));
+    // P-108: an explicit `@workspace` in the input stays where the user put it.
+    let explicit = parsed
+        .spans
+        .iter()
+        .any(|s| s.kind == muster_core::TokenKind::Workspace);
+    task.restrict_to(&catalog, Some(&target.slug), explicit);
     let rewritten = parse::to_quick_add(&task);
     let mut out = crate::tasks::add(store, &rewritten, create, false, &config.urgency)?;
     out.human = format!(

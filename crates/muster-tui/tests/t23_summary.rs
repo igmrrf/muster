@@ -386,6 +386,38 @@ fn esc_while_preparing_drops_the_pending_request() {
     }
 }
 
+/// P-107: a summary overlay replaced by another summary while the first one's usage /
+/// consent load is pending: the first request is dropped unsent (the `ai_db_result` guard),
+/// even though `ai.pending` still holds it.
+#[test]
+fn replaced_overlay_while_loading_drops_the_first_request() {
+    let mut m = fixture("dusk");
+    m.update(key(KeyCode::Char('b')), Instant::now());
+    let d = data(&m, SummaryKind::Brief, Context::All);
+    gathered(&mut m, d, Vec::new());
+    assert!(m.ai.pending.is_some());
+    // A second summary replaces the overlay before the first Load answers.
+    let cmds = m.summary_open(SummaryKind::Daily, false);
+    assert!(!cmds.is_empty());
+    assert_eq!(
+        m.ai_summary.overlay.as_ref().unwrap().kind,
+        SummaryKind::Daily
+    );
+    assert!(m.ai.pending.is_some(), "the first request is still queued");
+    let g = grants(&m);
+    let cmds = loaded(&mut m, g);
+    assert!(
+        !cmds.iter().any(|c| matches!(c, EffectCmd::Ai(_))),
+        "the replaced brief must not be sent: {cmds:?}"
+    );
+    assert!(m.ai.dialog.is_none());
+    assert!(m.ai_summary.running.is_none());
+    assert!(matches!(
+        m.ai_summary.overlay.as_ref().unwrap().body,
+        OverlayBody::Loading
+    ));
+}
+
 #[test]
 fn refusal_timeout_unconfigured_all_excluded_and_consent_declined_fall_back() {
     // Refusal.

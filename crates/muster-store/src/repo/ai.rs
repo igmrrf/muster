@@ -140,6 +140,35 @@ impl AiRepo {
         Ok(out)
     }
 
+    /// Remove `workspace_ids` from every provider's grant (P-90: a workspace whose effective
+    /// `ai` turned off must be consented again when it is turned back on, SPEC §10.2).
+    /// Returns the number of grants changed.
+    pub fn revoke_consent_workspaces(
+        conn: &Connection,
+        workspace_ids: &[WorkspaceId],
+    ) -> Result<usize, StoreError> {
+        let mut changed = 0;
+        for mut grant in Self::consents(conn)? {
+            let before = grant.workspace_ids.len();
+            grant.workspace_ids.retain(|id| !workspace_ids.contains(id));
+            if grant.workspace_ids.len() == before {
+                continue;
+            }
+            let json = serde_json::to_string(&grant.workspace_ids).map_err(|e| {
+                StoreError::InvalidData {
+                    context: "ai_consent.workspace_ids_json",
+                    reason: e.to_string(),
+                }
+            })?;
+            conn.execute(
+                "UPDATE ai_consent SET workspace_ids_json = ?1 WHERE provider = ?2;",
+                params![json, grant.provider],
+            )?;
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
     /// Record consent for `provider`, merging `workspace_ids` into earlier grants.
     pub fn grant_consent(
         conn: &Connection,

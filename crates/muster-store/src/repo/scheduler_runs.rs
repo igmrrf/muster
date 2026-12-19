@@ -44,6 +44,9 @@ pub struct SchedulerRun {
     pub detail: Option<String>,
 }
 
+/// Detail of a run closed because its process stopped before recording a finish.
+pub const INTERRUPTED_DETAIL: &str = "interrupted: the process stopped before the run finished";
+
 /// Repository for `scheduler_runs`.
 pub struct SchedulerRunsRepo;
 
@@ -71,6 +74,49 @@ impl SchedulerRunsRepo {
                 i64::from(pid),
                 ts_to_sql(now),
                 ts_to_sql(not_since)
+            ],
+        )?;
+        Ok((changed == 1).then(|| conn.last_insert_rowid()))
+    }
+
+    /// Like [`Self::claim`], but first closes runs of `job` still `running` that started before
+    /// `stale_before` (their process stopped mid-call and never recorded a finish): they are
+    /// marked `error` with detail [`INTERRUPTED_DETAIL`] and no longer count against the
+    /// window, so the job is claimed again (P-106).
+    pub fn claim_reclaiming_stale(
+        conn: &Connection,
+        job: &str,
+        holder: &str,
+        pid: u32,
+        not_since: Timestamp,
+        stale_before: Timestamp,
+        now: Timestamp,
+    ) -> Result<Option<i64>, StoreError> {
+        conn.execute(
+            "UPDATE scheduler_runs SET outcome = 'error', finished_at = ?3, detail = ?4
+             WHERE job = ?1 AND outcome = 'running' AND started_at < ?2;",
+            params![
+                job,
+                ts_to_sql(stale_before),
+                ts_to_sql(now),
+                INTERRUPTED_DETAIL
+            ],
+        )?;
+        let changed = conn.execute(
+            "INSERT INTO scheduler_runs (job, holder, pid, started_at)
+             SELECT ?1, ?2, ?3, ?4
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM scheduler_runs
+                 WHERE job = ?1 AND started_at >= ?5
+                   AND NOT (outcome = 'error' AND detail IS ?6)
+             );",
+            params![
+                job,
+                holder,
+                i64::from(pid),
+                ts_to_sql(now),
+                ts_to_sql(not_since),
+                INTERRUPTED_DETAIL
             ],
         )?;
         Ok((changed == 1).then(|| conn.last_insert_rowid()))

@@ -148,6 +148,9 @@ fn apply_field(
     }
 }
 
+/// Prefix of the `batch_id` of audit rows written by [`undo`].
+pub const UNDO_BATCH_PREFIX: &str = "undo-";
+
 /// Revert every mutation recorded under `token.batch_id` in reverse chronological order inside
 /// a single SQLite transaction.
 ///
@@ -169,7 +172,9 @@ pub fn undo(
     }
 
     records.reverse();
-    let undo_batch_id = Ulid::generate().to_string();
+    // The prefix marks inverse rows as an undo, so readers can tell an undo from a user
+    // change (review ages, P-114).
+    let undo_batch_id = format!("{UNDO_BATCH_PREFIX}{}", Ulid::generate());
 
     for rec in &records {
         let entry = &rec.entry;

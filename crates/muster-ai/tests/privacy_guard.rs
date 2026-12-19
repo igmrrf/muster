@@ -293,7 +293,7 @@ fn prompt_orders_stable_system_first_and_volatile_context_last() {
 
 /// R1-2: adversarial local paths. Each case: the text containing the path, and the path's
 /// segments (usernames, folders, file names) that must never reach the provider.
-const PATH_CASES: [(&str, &[&str]); 16] = [
+const PATH_CASES: [(&str, &[&str]); 19] = [
     (
         "/Users/John Smith/Documents/secret-contract.pdf",
         &["John", "Smith", "Documents", "secret-contract"],
@@ -333,6 +333,19 @@ const PATH_CASES: [(&str, &[&str]); 16] = [
     (
         "/Users/Jos\u{e9} Garc\u{ed}a/\u{65e5}\u{672c}/\u{1f389}.txt",
         &["Jos\u{e9}", "Garc\u{ed}a", "\u{65e5}\u{672c}", "\u{1f389}"],
+    ),
+    // P-87: a folder name with `, ` or `. `, and a bracketed path holding its own brackets.
+    (
+        "/Users/someone/HR/Alpha, Commaleak Contracts/offerseg.pdf",
+        &["Commaleak", "Contracts", "offerseg"],
+    ),
+    (
+        "/Users/someone/Dr. Dotleak Notesleak/draftleak",
+        &["Dotleak", "Notesleak", "draftleak"],
+    ),
+    (
+        "(/Users/someone/My (old) Parenleak Stuffleak/dataleak)",
+        &["Parenleak", "Stuffleak", "dataleak"],
     ),
 ];
 
@@ -476,8 +489,9 @@ fn excluded_workspaces_with_adversarial_text_stay_out() {
                 for leaked in acme_leaks {
                     assert!(!text.contains(leaked), "leaked `{leaked}` to anthropic");
                 }
-                // acme board + pinned call + labs standup + 2 new blocking events.
-                assert_eq!(p.payload.busy.len(), 5);
+                // acme board + pinned call + labs standup + 2 new blocking events; the two new
+                // events share 10:00-10:30 and merge into one interval (P-89).
+                assert_eq!(p.payload.busy.len(), 4);
             }
             Some(_) => {
                 // The ollama-pinned workspace is eligible for ollama; acme (ai = false) is not.
@@ -488,4 +502,187 @@ fn excluded_workspaces_with_adversarial_text_stay_out() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Ticket 28 batch a: Busy shaping (P-89), hidden calendars (P-95), transparent / cancelled
+// excluded events (P-96) and excluded time blocks (P-97).
+// ---------------------------------------------------------------------------
+
+use muster_ai::privacy::{BUSY_GRANULARITY_SECS, build_payload};
+
+fn secs(s: i64) -> Timestamp {
+    Timestamp::from_second(s).unwrap()
+}
+
+/// A world with only the eligible Personal and the `ai = false` AcmeCorp workspace.
+fn scope_world() -> (World, muster_ai::privacy::Scope) {
+    let mut w = world();
+    w.tasks.clear();
+    w.events.clear();
+    let (_, p) = prepared_text(&w, &cfg(), None).unwrap();
+    (w, p.scope)
+}
+
+fn busy_pairs(payload: &muster_ai::privacy::ContextPayload) -> Vec<(String, String)> {
+    payload
+        .busy
+        .iter()
+        .map(|b| (b.start.clone(), b.end.clone()))
+        .collect()
+}
+
+/// P-89: Busy intervals are rounded to 15 minutes, merged when they overlap or touch, and
+/// capped at `max_events`, so odd exact times and meeting counts are not revealed.
+#[test]
+fn p89_busy_intervals_are_rounded_merged_and_capped() {
+    let (w, scope) = scope_world();
+    let acme = w.workspaces[1].clone();
+    let base = 1_797_292_800; // 2026-12-15T00:00:00Z, a multiple of 15 minutes.
+    assert_eq!(base % BUSY_GRANULARITY_SECS, 0);
+    let mut odd = event(&acme, "ODD", 0, true, &[]);
+    odd.start = secs(base + 21 * 3600 + 7 * 60 + 13); // 21:07:13
+    odd.end = secs(base + 21 * 3600 + 52 * 60 + 41); // 21:52:41
+    let mut touching = event(&acme, "TOUCH", 0, true, &[]);
+    touching.start = secs(base + 22 * 3600 + 3 * 60); // 22:03 -> 22:00, touches 22:00
+    touching.end = secs(base + 22 * 3600 + 20 * 60); // 22:20 -> 22:30
+    let payload = build_payload(&scope, &[], &[odd, touching], Limits::default());
+    assert_eq!(
+        busy_pairs(&payload),
+        vec![(
+            "2026-12-15T21:00:00Z".to_owned(),
+            "2026-12-15T22:30:00Z".to_owned()
+        )]
+    );
+
+    // Cap: 60 separate hourly meetings send at most `max_events` intervals.
+    let many: Vec<Event> = (0..60)
+        .map(|i| {
+            let mut e = event(&acme, "MANY", 0, true, &[]);
+            e.start = secs(base + i * 7200);
+            e.end = secs(base + i * 7200 + 1800);
+            e
+        })
+        .collect();
+    let limits = Limits::default();
+    let payload = build_payload(&scope, &[], &many, limits);
+    assert_eq!(payload.busy.len(), limits.max_events);
+}
+
+/// P-95: hidden-calendar events of an eligible workspace are never described: a blocking one
+/// becomes an anonymous `Busy`, a non-blocking one is omitted. Plan assist keeps them (user
+/// decision) through `include_hidden_events`.
+#[test]
+fn p95_hidden_calendar_events_are_masked_unless_plan_keeps_them() {
+    let (w, scope) = scope_world();
+    let personal = w.workspaces[0].clone();
+    let mut hidden_block = event(&personal, "HIDDEN-BLOCKING", 60, true, &["a@b.example"]);
+    hidden_block.visible = false;
+    let mut hidden_free = event(&personal, "HIDDEN-FREE", 120, false, &[]);
+    hidden_free.visible = false;
+    let shown = event(&personal, "SHOWN", 180, false, &[]);
+    let events = [hidden_block, hidden_free, shown];
+
+    let payload = build_payload(&scope, &[], &events, Limits::default());
+    let text = serde_json::to_string(&payload).unwrap();
+    assert!(!text.contains("HIDDEN-"), "{text}");
+    assert_eq!(payload.events.len(), 1);
+    assert_eq!(payload.events[0].title, "SHOWN");
+    assert_eq!(payload.busy.len(), 1, "the blocking hidden event is Busy");
+
+    // Through `prepare`: only `Feature::Plan` keeps hidden events as events.
+    let mut w = w;
+    w.events = events.to_vec();
+    for (feature, kept) in [
+        (muster_ai::Feature::Plan, true),
+        (muster_ai::Feature::Brief, false),
+        (muster_ai::Feature::Ask, false),
+        (muster_ai::Feature::Test, false),
+    ] {
+        let env = MapEnv::with(&[("ANTHROPIC_API_KEY", KEY)]);
+        let store = MemoryStore::new();
+        let input = PrepareInput {
+            cfg: &cfg(),
+            feature,
+            overrides: &Overrides::default(),
+            env: &env,
+            secrets: &store,
+            workspaces: &w.workspaces,
+            context: &Context::All,
+            context_label: "All",
+            tasks: &[],
+            events: &w.events,
+            grants: &[],
+            month_usage: &[],
+            trigger: Trigger::OnDemand,
+            allow_once: false,
+            limits: Limits::default(),
+        };
+        let p = prepare(&input, test_prompt()).unwrap();
+        let sent = serde_json::to_string(&p.payload).unwrap();
+        assert_eq!(
+            sent.contains("HIDDEN-BLOCKING"),
+            kept,
+            "{feature:?}: {sent}"
+        );
+    }
+}
+
+/// P-96: transparent and cancelled events of an excluded workspace do not block time, so
+/// they are not sent as `Busy` (same rule as the planner's `Event::blocks_time`).
+#[test]
+fn p96_transparent_or_cancelled_excluded_events_are_not_busy() {
+    let (w, scope) = scope_world();
+    let acme = w.workspaces[1].clone();
+    let mut transparent = event(&acme, "T", 60, true, &[]);
+    transparent.transparency = EventTransparency::Transparent;
+    let mut cancelled = event(&acme, "C", 120, true, &[]);
+    cancelled.status = EventStatus::Cancelled;
+    let opaque = event(&acme, "O", 300, true, &[]);
+    for e in [&transparent, &cancelled] {
+        assert!(!e.blocks_time());
+    }
+    let payload = build_payload(
+        &scope,
+        &[],
+        &[transparent, cancelled, opaque],
+        Limits::default(),
+    );
+    assert_eq!(payload.busy.len(), 1, "{:?}", payload.busy);
+}
+
+/// P-97: a time block of an excluded task inside the request window becomes an anonymous
+/// `Busy` interval; its title never leaves; blocks outside the window or without a window
+/// are not sent.
+#[test]
+fn p97_excluded_time_blocks_become_busy_inside_the_window() {
+    let (w, scope) = scope_world();
+    let acme = w.workspaces[1].clone();
+    let mut t = Task::new(
+        DisplayId::new(7).unwrap(),
+        "ACME-BLOCKED-TASK",
+        acme.id,
+        ts(0),
+    )
+    .unwrap();
+    t.start_at = Some(ts(60));
+    t.end_at = Some(ts(120));
+    let mut far = t.clone();
+    far.display_id = DisplayId::new(8).unwrap();
+    far.start_at = Some(ts(60 * 24 * 30));
+    far.end_at = Some(ts(60 * 24 * 30 + 60));
+    let tasks = [t, far];
+
+    let none = build_payload(&scope, &tasks, &[], Limits::default());
+    assert!(none.busy.is_empty(), "no window, no task blocks");
+
+    let limits = Limits {
+        busy_window: Some((ts(0), ts(60 * 24))),
+        ..Limits::default()
+    };
+    let payload = build_payload(&scope, &tasks, &[], limits);
+    let text = serde_json::to_string(&payload).unwrap();
+    assert!(!text.contains("ACME-BLOCKED-TASK"), "{text}");
+    assert!(payload.tasks.is_empty());
+    assert_eq!(payload.busy.len(), 1, "{text}");
 }

@@ -115,7 +115,9 @@ with `structured_outputs`). Markdown code fences are stripped before JSON parsin
   sends it (up to 30 s; longer waits fail without retrying), otherwise 1–2 s. There is never a
   retry on `400`, `401`, `403` or any other `4xx`.
 - `esc` cancels an in-flight request immediately, including during the retry wait or
-  mid-stream.
+  mid-stream. A cancelled request records no `ai_usage` row: the wire adapters report token
+  usage only with a complete response, so input tokens a provider may still bill for a
+  cancelled stream are not counted toward the budget (a small under-count).
 - Termination reasons normalize to `FinishReason`: `Stop`, `MaxTokens`, `Refusal` or `Other`.
 
 ## Privacy guard
@@ -127,17 +129,41 @@ Every payload is built by one guard, and the preview shows exactly what it produ
   `company` and `client` workspaces default to `ai = false`. `ai = false` is enforced for every
   provider, local `ollama` included.
 - **Exclusion:** tasks, notes, titles, projects and workspace names of excluded workspaces never
-  enter a payload. Their `blocks_planner` calendar events become anonymous intervals
-  (`{"title": "Busy", "start": …, "end": …}`). Their other events are omitted.
+  enter a payload. Their calendar events that block time (`blocks_planner`, not cancelled, not
+  transparent: the planner's own rule) become anonymous intervals
+  (`{"title": "Busy", "start": …, "end": …}`). Their other events are omitted. Time blocks
+  (`start_at` / `end_at`) of their tasks inside the request's own period become `Busy` too.
+- **Busy shaping:** `Busy` intervals are rounded to 15 minutes (start down, end up), merged when
+  they overlap or touch, and capped at 50, so the payload shows when time is taken but not how
+  many meetings an excluded workspace has or their exact times.
+- **Hidden calendars:** events of calendars with `visible = false` are never described, even in
+  an eligible workspace. Every event loader except plan assist's reads only visible calendars (the
+  digest sends no events at all), so outside plan assist hidden events are left out of the
+  payload entirely, not even as `Busy`. As a second line of defence, the guard itself masks any hidden event
+  that reaches it: one that blocks time becomes an anonymous `Busy`, any other is dropped. Plan
+  assist is the exception (see below): the planner counts hidden events as busy, so they are
+  sent like any other event there.
 - **Field stripping (even when eligible):** no credentials, no `AuditLog`, no event locations or
   meeting links, and attendee *counts* instead of emails. Free text (titles, notes) has local
   file paths replaced with `[path]`, emails with `[email]`, links with `[link]` and key-like
   tokens with `[secret]`. Path redaction is deliberately greedy: a path is recognised anywhere
   in a word (`see:/Users/…`, `path=~/…`, `(./x)`, quotes, `C:\…`, `C:/…`, `\\host\…`,
-  `file:` URLs, `a/b/c`, `dir/file.ext`), and everything from its start to the end of the
-  clause (a line break, the matching closing bracket or quote, or `, ; . ! ? :` followed by a
-  space) becomes one `[path]`, so paths with spaces never leak a fragment. Some ordinary words
-  after a path may be redacted too.
+  `file:` URLs, `a/b/c`, `dir/file.ext`). For a rooted path (or one that reaches a file
+  extension), everything from its start to the end of the clause becomes one `[path]`, so paths
+  with spaces never leak a fragment. The clause ends at a line break, at the closing bracket or
+  quote that balances an opener right before the path (`(/a/My (old) dir/x)` is one path), or at
+  `, ; . ! ? :` followed by a space, unless a later word on the same line before the next clause
+  end still contains a separator (`/Users/a/Smith, John Contracts/x.pdf` is one path). A bare
+  `a/b/c` word with no root and no file extension (`Mon/Wed/Fri gym`) is redacted as one word
+  and the prose after it is kept, unless a later word in the same clause still contains a
+  separator and a letter (`src/c/d.rs`, or `Corp/notes` in `Projects/Clients/Acme Corp/notes`):
+  then the run extends to it, so a spaced folder name never leaves its tail in clear text.
+  Common prose pairs (`and/or`, `w/o`, `n/a`, `c/o`, `he/she`, `yes/no`, `on/off`, `TCP/IP`,
+  `I/O` and a few more) and number pairs (`1/2`, `24/7`) do not extend the run. A
+  one-separator word followed by a bare path in the same clause starts the run, so
+  `docs/Acme Corp/plan.md` becomes one `[path]`. Over-redaction is preferred to leaking a
+  path fragment: ordinary words after a path, or between two slash words such as
+  `Mon/Wed/Fri gym with Sam/Bob`, may still be redacted.
 - **Nothing eligible:** the call declines with `AI off for <context>` and points to
   Settings → Workspaces.
 
@@ -153,6 +179,9 @@ It appears:
   `ai = false` to `ai = true`).
 
 Consent is stored per provider in SQLite (`ai_consent`, with the workspace ids it covered).
+Turning a workspace's effective `ai` off (directly, or through its parent) removes it from every
+stored grant, so turning it back on asks again. A grant given in the current session adds its
+workspaces to the provider's earlier grant; a narrower call never shrinks it.
 
 The dialog title is the scope pill: `AI · Anthropic · Personal · 1 workspace excluded`.
 `ctrl-p` in the dialog shows the exact request before it is sent: method, URL, headers (keys as
@@ -185,13 +214,16 @@ tokens:
 |-------|------:|-------:|-----------:|-------|--------|
 | `claude-opus-5-5` | 4.00 | 20.00 | 0.20 | 2026-11-03 | Anthropic API rates |
 | `claude-sonnet-5-5` | 2.00 | 10.00 | 0.10 | 2026-11-03 | Anthropic API rates |
-| `claude-haiku-5-5` | 0.10 | 0.50 | 0.01 | 2026-11-03 | Anthropic API rates (prompts up to 100K tokens) |
+| `claude-haiku-5-5` | 0.10 | 0.50 | 0.01 | 2026-11-03 | Anthropic API rates (prompts up to 100K tokens); cache read estimated |
 | `claude-fable-5-2` | 8.00 | 40.00 | 0.20 | 2026-11-03 | Anthropic API rates |
 | `gpt-5.1` | 1.25 | 10.00 | 0.125 | 2025-12 | OpenAI list price |
 | `grok-4` | 3.00 | 15.00 | 0.75 | 2025-12 | xAI list price (prompts up to 128K tokens) |
 | `deepseek-chat` | 0.28 | 0.42 | 0.028 | 2025-12 | DeepSeek list price (cache miss / hit) |
 | `gemini-2.5-pro` | — | — | — | — | not built in: tiered pricing, set your own |
 | `openrouter/auto` | — | — | — | — | not built in: depends on the routed model |
+
+The `claude-haiku-5-5` cache-read rate (0.01) is an estimate: the source lists only its input
+and output prices. Override it with `[ai.prices]` if your bill differs.
 
 Longer-prompt tiers are not modelled, so long prompts on tiered models are under-estimated.
 To correct a price, or to price any other model, add an `[ai.prices]` entry. It replaces the
@@ -245,7 +277,9 @@ Natural-language capture runs only on an explicit trigger: `ctrl-a` in Quick-add
   date, estimate `1`–`1440` minutes, energy `low` / `med` / `high`) and rewritten as canonical
   quick-add text (`Renew passport @personal #errands !2 due:2026-12-18 17:00 ~1h`). Title words
   that look like tokens are escaped. A workspace or project the reply names that was not in the
-  list sent to the model is ignored: the task stays in the checked target workspace. The
+  list sent to the model is ignored: the task stays in the checked target workspace. When the
+  capture names its workspace (`@side`), the reply cannot move it to another one, even an
+  eligible one. The
   deterministic parser then fills the usual chips, and the normal save path applies (unknown entities still need confirmation or `--create`).
 - **Failure** (refusal, truncation, schema error, network): an error toast; the typed text is
   unchanged and nothing is saved.
@@ -298,7 +332,9 @@ Type `?` and a question in the Command Palette (`ctrl-k`), then `enter`. TUI onl
   active context's open tasks and completions of the last 14 days, plus events within ±14 days.
   FTS5 matches are kept only from workspaces eligible for the routed provider (not `ai = false`,
   not pinned to another provider, inside the active context), so an excluded task or event that
-  matches the question is never sent, not even as a `Busy` interval. The guard then drops every
+  matches the question is never sent, not even as a `Busy` interval. The filter runs before the
+  30-hit cap (30 task hits and 30 event hits), so excluded matches never crowd out eligible
+  ones. The guard then drops every
   other excluded item; events of excluded workspaces inside the ±14-day window are sent only as
   `Busy`. `ai = false` data is never sent.
 - **Hidden calendars:** events of calendars with `visible = false` are left out of Ask (window
@@ -414,7 +450,8 @@ for weekly, and `latest` for the digest, so only the latest digest per scope is 
   workspace set.
 - Changing a workspace's `ai`, `ai_provider`, `kind` or `parent` deletes every row that included
   it, or its children, inside the same write (a SQLite trigger). The open TUI drops those rows
-  at once.
+  at once. A change that leaves the effective settings of the workspace and its children as
+  they were (for example `inherit (on)` to an explicit `on`) keeps the cached rows.
 - Refusals, truncated replies and templates are never cached.
 
 ### Background triggers
@@ -438,6 +475,10 @@ notification. Reminders, sync and IPC keep running while a background request is
 Background calls never prompt. They send nothing until a consent grant covers the scope, and
 they pause at 100 % of the budget. Each run is logged in `scheduler_runs` (`ai.brief`,
 `ai.digest`) with `generated` / `skipped: <why>` / `failed: <why>`.
+
+A run interrupted mid-call (the daemon stopped, or the lease-holding TUI quit) has no finish
+recorded. After 15 minutes it is closed as `error` (`interrupted: …`) and no longer counts for
+its window, so the next lease holder generates that day's brief (or the digest) again.
 
 ## Development and tests
 

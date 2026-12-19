@@ -8,6 +8,8 @@ use muster_core::{
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::StoreError;
+use crate::repo::ai::AiRepo;
+use crate::repo::ai_summaries::AiSummariesRepo;
 use crate::repo::audit_log::{
     AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, record_field_diff, record_raw,
 };
@@ -296,6 +298,7 @@ impl WorkspacesRepo {
         }
         let all = Self::list(batch.tx())?;
         validate_workspace_hierarchy(updated, &all)?;
+        let ai_change = effective_ai_change(&all, updated);
 
         let mut next = updated.clone();
         next.slug = validate_slug(&updated.slug)?;
@@ -315,6 +318,14 @@ impl WorkspacesRepo {
             .transpose()?;
         let linked_accounts_json = serde_json::to_string(&next.linked_accounts)?;
 
+        // P-105: an update that leaves every affected workspace's effective `ai` and
+        // `ai_provider` as they were (e.g. `inherit (on)` -> `on`) keeps the cached summaries
+        // that the raw-column trigger (migration 0016) deletes.
+        let keep = if ai_change.changed {
+            Vec::new()
+        } else {
+            AiSummariesRepo::stash_scoped(tx, &ai_change.affected)?
+        };
         tx.execute(
             "UPDATE workspaces SET
                 name = ?1, slug = ?2, color = ?3, icon = ?4, kind = ?5, parent_id = ?6,
@@ -336,6 +347,10 @@ impl WorkspacesRepo {
                 &id_str,
             ],
         )?;
+        AiSummariesRepo::restore_stash(tx, &keep)?;
+        if !ai_change.turned_off.is_empty() {
+            AiRepo::revoke_consent_workspaces(tx, &ai_change.turned_off)?;
+        }
 
         record_field_diff(
             tx,
@@ -472,5 +487,54 @@ impl WorkspacesRepo {
             batch.now(),
         )?;
         Ok(())
+    }
+}
+
+/// How a workspace update changes effective AI settings (the workspace and its children).
+struct AiChange {
+    /// The updated workspace and its children (before or after the update).
+    affected: Vec<WorkspaceId>,
+    /// Any affected workspace's effective `ai` or `ai_provider` changes.
+    changed: bool,
+    /// Affected workspaces whose effective `ai` goes from on to off.
+    turned_off: Vec<WorkspaceId>,
+}
+
+fn effective_ai_change(before: &[Workspace], updated: &Workspace) -> AiChange {
+    let after: Vec<Workspace> = before
+        .iter()
+        .map(|w| {
+            if w.id == updated.id {
+                updated.clone()
+            } else {
+                w.clone()
+            }
+        })
+        .collect();
+    let effective = |list: &[Workspace], id: WorkspaceId| {
+        list.iter().find(|w| w.id == id).map(|w| {
+            let parent = w.parent_id.and_then(|p| list.iter().find(|x| x.id == p));
+            let s = w.resolve_settings(parent);
+            (s.ai_enabled, s.ai_provider)
+        })
+    };
+    let affected: Vec<WorkspaceId> = before
+        .iter()
+        .filter(|w| w.id == updated.id || w.parent_id == Some(updated.id))
+        .map(|w| w.id)
+        .collect();
+    let mut changed = false;
+    let mut turned_off = Vec::new();
+    for id in &affected {
+        let (old, new) = (effective(before, *id), effective(&after, *id));
+        changed |= old != new;
+        if old.as_ref().is_some_and(|o| o.0) && new.as_ref().is_some_and(|n| !n.0) {
+            turned_off.push(*id);
+        }
+    }
+    AiChange {
+        affected,
+        changed,
+        turned_off,
     }
 }

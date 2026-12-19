@@ -661,7 +661,7 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                         model.theme.info_style(),
                     ));
                 }
-                extra.push(chip(format!("{}d", a.days), model.theme.warn_style()));
+                extra.push(chip(a.days_label(), model.theme.warn_style()));
                 lines.push(task_row(model, &a.task, i == cur, width, extra));
             }
             lines.push(heading(
@@ -680,7 +680,10 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                 if i == cur {
                     cursor_line = Some(lines.len());
                 }
-                let extra = vec![chip(format!("idle {}d", a.days), model.theme.muted_style())];
+                let extra = vec![chip(
+                    format!("idle {}", a.days_label()),
+                    model.theme.muted_style(),
+                )];
                 lines.push(task_row(model, &a.task, i == cur, width, extra));
             }
         }

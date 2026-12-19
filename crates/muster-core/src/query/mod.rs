@@ -41,7 +41,7 @@ use thiserror::Error;
 use crate::status::TaskStatus;
 use crate::task::{Energy, Priority};
 
-pub use eval::{EvalContext, text_matches, text_tokens};
+pub use eval::{EvalContext, folded_text_tokens, text_matches, text_tokens};
 pub use parser::{MAX_QUERY_DEPTH, MAX_QUERY_LEN, parse_query};
 pub use smart_lists::{BUILTIN_SMART_LISTS, SmartListDef, SortKey, is_builtin_smart_list};
 

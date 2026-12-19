@@ -346,3 +346,19 @@ These cases come from the ticket 04 audit. They are not part of the 34 canonical
 | `Call mom in 2h` | `title`: `"Call mom in 2h"`; no date (bare dates accept only `in N d/w`; `due:in 2h` still works) |
 
 Greedy date values hand only leading date-vocabulary words to `interim` (weekday and month names, clock times, numbers, numeric dates, and `now`, `today`, `tomorrow`, `yesterday`, `next`, `last`, `this`, `ago`, `am`, `pm` and unit words). They stop at the first other word.
+
+## Polish Regression Cases (ticket 28)
+
+Same reference `now` (Tue 2026-12-15 10:00, UTC+01:00). Pinned by `crates/muster-core/tests/quick_add_polish.rs`.
+
+| Input | Expected |
+|-------|----------|
+| `Task due:9am 12.20` | `title`: `"Task 12.20"`; `due_at`: `2026-12-15T09:00` (a two-part dotted number is a decimal, not a time or date) |
+| `Task due:3.14` | `title`: `"Task due:3.14"`; no date |
+| `Task due:9am next week 5pm` | `title`: `"Task next week 5pm"`; `due_at`: `2026-12-15T09:00`; `has_ambiguity = true`; warning `due: did not use 'next week 5pm' (kept in the title); check the date` |
+| `Task due:jan` / `due:may` / `due:june` | `title`: `"Task"`; the 1st of the next such month (`2027-01-01`, `2027-05-01`, `2027-06-01`), never a past month start |
+| `Task due:dec` / `Task due:9am dec` (the current month, after the 1st) | `due_at`: `2027-12-01` (next year); `has_ambiguity = true`; warning `due:dec is the current month, so it means 2027-12-01 (next year); check the date`. `due:dec 1` (an explicit day) and a bare month typed on its 1st do not warn |
+| `Task due:feb 29` / `Task due:march 32` | the next 1 Feb / 1 Mar; `title` keeps the day (`"Task 29"`); `has_ambiguity = true`; warning `due: did not use '29' …` |
+| `Watch the sun` | `title`: `"Watch the"`; `due_at`: `2026-12-20` (accepted: a trailing weekday word is a conservative bare date, §6.1; the preview shows the chip. Keep the word with any `due:` value or mid-title) |
+
+Two-part dotted numbers (`12.20`, `3.14`, `1.5`) are never date vocabulary.

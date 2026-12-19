@@ -80,7 +80,7 @@ pub use timeblock::{
 };
 pub use urgency::{
     AGE_SATURATION_DAYS, DUE_PROXIMITY_HORIZON_DAYS, UrgencyBreakdown, UrgencyContext, age_norm,
-    blocking_task_ids, compute_urgency, due_proximity,
+    blocking_task_ids, compute_urgency, due_proximity, effective_due,
 };
 pub use workspace::{
     Context, DaySchedule, LinkedAccountRef, ResolvedWorkspaceSettings, TimeWindow, Weekday,

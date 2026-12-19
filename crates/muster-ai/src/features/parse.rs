@@ -135,14 +135,17 @@ impl AiTask {
     /// Keep only names that were offered in `catalog` (the eligible workspaces): a workspace
     /// that is missing or was not offered becomes `fallback` (the workspace the caller checked
     /// before sending), and a project that was not offered for the final workspace is dropped.
-    pub fn restrict_to(&mut self, catalog: &Catalog, fallback: Option<&str>) {
+    ///
+    /// `explicit` means the user typed `@workspace` (it is `fallback`): the reply may not move
+    /// the capture to another workspace, even an eligible one (P-108).
+    pub fn restrict_to(&mut self, catalog: &Catalog, fallback: Option<&str>, explicit: bool) {
         let offered = |ws: &str| {
             catalog
                 .workspaces
                 .iter()
                 .any(|w| w.eq_ignore_ascii_case(ws))
         };
-        if !self.workspace.as_deref().is_some_and(offered) {
+        if (explicit && fallback.is_some()) || !self.workspace.as_deref().is_some_and(offered) {
             self.workspace = fallback.map(str::to_owned);
         }
         if let Some(project) = &self.project {
@@ -465,23 +468,29 @@ mod tests {
         };
         // A workspace that was not offered (e.g. an `ai = false` one) falls back to the target.
         let mut t = task(Some("acme"), Some("Budget"));
-        t.restrict_to(&cat, Some("personal"));
+        t.restrict_to(&cat, Some("personal"), false);
         assert_eq!(t.workspace.as_deref(), Some("personal"));
         assert_eq!(t.project, None);
         // Missing workspace: the checked target.
         let mut t = task(None, Some("home"));
-        t.restrict_to(&cat, Some("side"));
+        t.restrict_to(&cat, Some("side"), false);
         assert_eq!(t.workspace.as_deref(), Some("side"));
         assert_eq!(t.project, None, "Home belongs to personal, not side");
         // Offered names are kept (case-insensitively).
         let mut t = task(Some("Personal"), Some("home"));
-        t.restrict_to(&cat, Some("side"));
+        t.restrict_to(&cat, Some("side"), false);
         assert_eq!(t.workspace.as_deref(), Some("Personal"));
         assert_eq!(t.project.as_deref(), Some("home"));
         // No fallback: the default workspace applies.
         let mut t = task(Some("acme"), None);
-        t.restrict_to(&cat, None);
+        t.restrict_to(&cat, None, false);
         assert_eq!(t.workspace, None);
+        // P-108: an explicit `@side` wins over an offered workspace in the reply, and the
+        // reply's project of the other workspace is dropped.
+        let mut t = task(Some("Personal"), Some("home"));
+        t.restrict_to(&cat, Some("side"), true);
+        assert_eq!(t.workspace.as_deref(), Some("side"));
+        assert_eq!(t.project, None);
     }
 
     #[test]
