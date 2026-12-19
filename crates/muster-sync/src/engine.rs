@@ -163,6 +163,9 @@ fn build_client(
         crate::linear::PROVIDER => Ok(Box::new(crate::linear::LinearProvider::from_config(
             account_id, cfg, token,
         )?)),
+        crate::atlassian::PROVIDER => Ok(Box::new(crate::atlassian::JiraProvider::from_config(
+            account_id, cfg, token,
+        )?)),
         other => {
             let _ = (account_id, cfg, token);
             Err(format!("provider `{other}` is not available in this build"))

@@ -143,6 +143,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             status,
         } => {
             let connected = daemon::connected(&paths);
+            let provider = provider.map(|p| crate::atlassian::provider_alias(&p));
             if status {
                 ok(crate::sync::status(&paths, connected)?)
             } else if connected {
@@ -194,6 +195,25 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             &muster_sync::default_store(),
             None,
         )?),
+        Commands::Auth {
+            provider: Some(p),
+            account,
+            mode,
+            site,
+            email,
+            client_id,
+            ..
+        } if p == "atlassian" || p == "jira" => ok(crate::atlassian::auth(
+            &paths,
+            account,
+            &crate::atlassian::AuthOptions {
+                mode,
+                site,
+                email,
+                client_id,
+            },
+            &muster_sync::default_store(),
+        )?),
         Commands::Comment { id, text } => {
             ok(crate::github_auth::comment(&paths, &id, &text.join(" "))?)
         }
@@ -236,6 +256,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 Commands::Done { ids } => tasks::done(&mut store, &ids, urgency)?,
                 Commands::Start { id } => tasks::start(&mut store, &id, urgency)?,
                 Commands::Stop => tasks::stop(&mut store)?,
+                Commands::Worklog { id } => crate::atlassian::worklog(&mut store, &id)?,
                 Commands::Edit { id } => tasks::edit(&mut store, &id, urgency)?,
                 Commands::Cal { week } => tasks::cal(&store, week)?,
                 Commands::Plan {
@@ -302,6 +323,7 @@ fn is_write(cmd: &Commands) -> bool {
         Commands::Done { .. } | Commands::Start { .. } | Commands::Stop | Commands::Edit { .. } => {
             true
         }
+        Commands::Worklog { .. } => true,
         Commands::Feed { action, .. } => matches!(
             action,
             Some(

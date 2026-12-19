@@ -671,6 +671,8 @@ pub const NEWS_WIDGET_KINDS: [&str; 6] = [
 pub const GITHUB_WIDGET_KINDS: [&str; 3] = ["github_inbox", "github_notifications", "repo_pulse"];
 /// Work-integration widget kinds rendered from the Linear sync cache (ticket 19).
 pub const LINEAR_WIDGET_KINDS: [&str; 1] = ["linear"];
+/// Jira work-integration widget kind, rendered from the Jira sync cache (ticket 20).
+pub const JIRA_WIDGET_KINDS: [&str; 1] = ["jira"];
 
 impl WidgetConfig {
     /// Construct a widget with basic grid coordinates.

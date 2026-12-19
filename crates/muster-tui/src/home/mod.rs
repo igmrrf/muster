@@ -9,6 +9,7 @@
 pub mod data;
 pub mod editor;
 pub mod grid;
+pub mod jira;
 pub mod persist;
 pub mod presets;
 pub mod settings;
@@ -76,6 +77,8 @@ pub struct WidgetRuntime {
     pub github: muster_store::GithubCache,
     /// Linear issues cache read by the `linear` widget (ticket 19).
     pub linear: muster_store::LinearCache,
+    /// Jira widget cache (ticket 20) from the last store snapshot.
+    pub jira: jira::JiraCache,
 }
 
 /// All Home / Layout Editor / Settings UI state carried by [`Model`].

@@ -50,6 +50,7 @@ pub fn default_title(kind: &str) -> &str {
         "oss_news" => "OSS News",
         "digest" => "Digest",
         super::linear_widget::KIND => super::linear_widget::TITLE,
+        "jira" => "Jira",
         other => super::github_widgets::title(other).unwrap_or(other),
     }
 }
@@ -368,6 +369,7 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
             let (t, d) = data::local_clock(model);
             format!("{t}{sep}{d}")
         }
+        super::jira_widget::KIND => super::jira_widget::summary(model, w),
         "weather" => weather_summary(model, w),
         "system" => model.home.runtime.system.last().map_or_else(
             || "sampling...".to_owned(),
@@ -449,6 +451,11 @@ pub fn render_widget(
         "stats" => body(frame, stats_lines(model, inner.width), inner),
         "countdown" => body(frame, countdown_lines(model, w), inner),
         "clock" => render_clock(frame, model, w, inner),
+        super::jira_widget::KIND => body(
+            frame,
+            super::jira_widget::lines(model, w, inner.width, inner.height),
+            inner,
+        ),
         "weather" => body(frame, weather_lines(model, w), inner),
         "system" => render_system(frame, model, inner),
         "quote" | "tip" => render_quote(frame, model, w, inner),

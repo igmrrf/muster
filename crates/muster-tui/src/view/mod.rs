@@ -10,6 +10,7 @@ pub mod feeds;
 pub mod focus;
 pub mod github_widgets;
 pub mod home;
+pub mod jira_widget;
 pub mod linear_widget;
 pub mod onboarding;
 pub mod overlays;

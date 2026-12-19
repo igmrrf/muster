@@ -3,6 +3,7 @@
 //! `muster-core` enforces a strict zero-I/O boundary: no filesystem access, no network
 //! access, and no async runtime dependencies.
 
+pub mod atlassian_config;
 pub mod calendar_config;
 pub mod config;
 pub mod config_time;

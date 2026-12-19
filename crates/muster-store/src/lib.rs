@@ -29,6 +29,10 @@ pub use query::{
 };
 pub use repo::BatchTx;
 pub use repo::ai::{AiConsent, AiRepo, AiUsageTotals, NewAiUsage};
+pub use repo::atlassian::{
+    AtlassianAccountRow, AtlassianAccountUpsert, AtlassianRepo, AtlassianSiteRow,
+    AtlassianSiteUpsert,
+};
 pub use repo::audit_log::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord, AuditLogRepo};
 pub use repo::calendar_sync::{
     CalendarBinding, CalendarRow, CalendarSyncRepo, EventSyncMeta, OP_DELETE_EVENT,
@@ -69,6 +73,7 @@ pub use repo::tags::TagsRepo;
 pub use repo::tasks::{NewTask, TaskFilter, TasksRepo};
 pub use repo::time_blocks::{LOCAL_CALENDAR_ID, NewLocalEvent, TimeBlocksRepo};
 pub use repo::time_entries::{TimeEntriesRepo, entry_secs};
+pub use repo::worklogs::{WORKLOG_MIN_SECS, WorklogsRepo, worklog_seconds};
 pub use repo::workspaces::WorkspacesRepo;
 pub use report::{ReportEntry, TimeBucket, TimeReport, csv_field, time_entries_csv, time_report};
 pub use rollover::{RolloverReport, list_rollover_review};

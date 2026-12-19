@@ -66,6 +66,8 @@ Secret store: keychain - macOS Keychain available (service "muster")
 
 Provider sign-in commands arrive with each integration: `muster auth github [account]` is
 described in [integrations.md](integrations.md#github).
+Jira (`muster auth atlassian`) also keeps the BYO OAuth app of `oauth_3lo` accounts under
+`atlassian_<account>_oauth`; see [`integrations.md`](integrations.md#jira).
 
 ## How a sync runs
 
@@ -105,7 +107,8 @@ Writes made by sync never queue pushes of their own.
 Local changes that must reach a provider go through the SQLite `sync_outbox` table, a FIFO queue
 per account. Today that is a status change on a linked task whose account has
 `push_status = true` (queued in the same undoable batch as the change, so `u` also removes the
-queued push), and the planner's Google Calendar time blocks.
+queued push), and the planner's Google Calendar time blocks. A stopped timer on a Jira task whose account has `push_worklogs = true` queues a
+worklog the same way (undo removes it too).
 
 - **Coalescing.** Before sending, consecutive pending status changes for the same task merge into
   one push carrying the first `from` and the last `to`. A comment, worklog or other op for that
