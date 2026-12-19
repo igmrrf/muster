@@ -3,7 +3,7 @@
 //! The pure planner in `muster-core` computes ghost blocks from the in-memory store snapshot on
 //! the UI thread (no I/O). Proposal mode is modal: `j`/`k` select a ghost block, `x` rejects it,
 //! `w` toggles Day ↔ Week, `enter` writes every block in one undoable SQLite batch through the
-//! DB worker (`u` removes them all), `r` notes that AI re-roll needs ticket 24, and `esc`
+//! DB worker (`u` removes them all), `r` asks AI for a validated re-roll (ticket 24), and `esc`
 //! discards the proposal without writing anything.
 
 use std::collections::HashSet;
@@ -78,7 +78,11 @@ impl Model {
         self.planner.proposal.is_some()
     }
 
-    fn plan_with<T>(&self, rejected: &HashSet<TaskId>, f: impl FnOnce(&PlanInput<'_>) -> T) -> T {
+    pub(crate) fn plan_with<T>(
+        &self,
+        rejected: &HashSet<TaskId>,
+        f: impl FnOnce(&PlanInput<'_>) -> T,
+    ) -> T {
         let workspaces = PlanWorkspace::resolve_all(&self.workspaces);
         let context = match self.active_context {
             Context::All => None,
@@ -204,14 +208,7 @@ impl Model {
                 self.toggle_proposal_span(now);
                 Vec::new()
             }
-            Action::ProposalReroll => {
-                self.push_toast(
-                    ToastLevel::Info,
-                    "AI re-roll needs AI (ticket 24); keeping the deterministic proposal",
-                    now,
-                );
-                Vec::new()
-            }
+            Action::ProposalReroll => self.ai_plan_reroll(now),
             Action::CloseOrBack => {
                 self.planner.proposal = None;
                 self.push_toast(

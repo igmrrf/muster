@@ -704,14 +704,10 @@ fn malformed_args_and_help_exit_codes() {
     let (code, v) = sb.json(&["daemon"]);
     assert_eq!(code, 0, "daemon defaults to status");
     assert_eq!(v["running"], false);
+    // `plan --ai` is real (ticket 24): with nothing to plan it never calls AI.
     let (code, v) = sb.json(&["plan", "--ai"]);
-    assert_eq!(code, 1);
-    assert!(
-        v["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("not available")
-    );
+    assert_eq!(code, 0);
+    assert_eq!(v["nothing_to_plan"], true);
     // `auth linear` is real (ticket 19): with no key on stdin it is a user error asking
     // for one, never "not available" (full flow in tests/linear_cli.rs).
     let (code, v) = sb.json(&["auth", "linear"]);

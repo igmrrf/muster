@@ -308,13 +308,19 @@ fn esc_discards_and_writes_nothing() {
 }
 
 #[test]
-fn enter_emits_one_atomic_apply_request_and_r_is_stubbed() {
+fn enter_emits_one_atomic_apply_request_and_r_requests_an_ai_reroll() {
     let mut m = day_fixture("dusk", IconSet::Unicode);
     press(&mut m, key('P'));
+    // `r` (ticket 24) only loads data for the AI re-roll: it never writes.
     let cmds = press(&mut m, key('r'));
-    assert!(!has_db(&cmds));
-    assert!(last_toast(&m).contains("ticket 24"));
+    assert!(matches!(
+        cmds.as_slice(),
+        [EffectCmd::Db(DbRequest::AiInteractive(
+            muster_tui::ai_interactive_ui::InteractiveDbOp::Load { .. }
+        ))]
+    ));
     assert!(m.proposal_active());
+    m.interactive.loading = None;
     let cmds = press(&mut m, code(KeyCode::Enter));
     let reqs: Vec<_> = cmds
         .iter()

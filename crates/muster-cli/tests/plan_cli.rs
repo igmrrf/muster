@@ -237,12 +237,11 @@ fn invalid_or_past_dates_and_conflicting_flags_are_user_errors() {
     let out = sb.run(&["plan", "--week", "--day", DAY]);
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("cannot be used with"));
-    let (code, v) = sb.json(&["plan", "--ai"]);
+    // `plan --ai` (ticket 24) without any AI credentials: a clear routing error, exit 1,
+    // and nothing applied.
+    sb.add("Zeta ~30m sched:2030-01-07");
+    let (code, v) = sb.json(&["plan", "--ai", "--apply", "--day", DAY]);
     assert_eq!(code, 1);
-    assert!(
-        v["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("not available")
-    );
+    let msg = v["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("AI") || msg.contains("provider"), "{msg}");
 }

@@ -1454,13 +1454,21 @@ _muster() {
             return 0
             ;;
         muster__subcmd__plan)
-            opts="-h --day --week --apply --ai --no-color --json --help"
+            opts="-h --day --week --apply --ai --provider --model --preview --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
                 --day)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --provider)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --model)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

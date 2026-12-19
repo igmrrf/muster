@@ -224,6 +224,101 @@ The `ai` group reports each provider's credential source (env var *presence* onl
 values), the resolved provider / model / effort per feature, and this month's weighted cloud
 tokens against the budget (`warn` from 80 %). It makes no inference or network calls.
 
+## Parse with AI (`parse`)
+
+Natural-language capture runs only on an explicit trigger: `ctrl-a` in Quick-add or
+`muster add --ai`. Plain `enter` never calls AI.
+
+- **Sent:** the raw capture text (redacted like any free text), the local time, weekday and
+  timezone, and the slugs, project names and used tag names of the eligible workspaces only. No
+  tasks or events.
+- **Refused before sending (fail closed):** the workspace the capture is aimed at (the parsed
+  `@workspace`, or the context default) must be eligible for the routed provider: resolved
+  `ai = true`, any `ai_provider` pin equal to that provider, inside the active context, and an
+  existing workspace. Otherwise nothing is sent: Quick-add shows a note and a toast
+  (`@side pinned to ollama; nothing sent`, `@home is outside the active context; nothing sent`),
+  and `muster add --ai` exits `1`. When Parse is routable, the Quick-add border also shows the
+  indicator (`AI off for @slug` / `@slug pinned to <id>`) as soon as the target is not allowed.
+  Without a configured provider (or with `ai.enabled = false` / `parse` disabled) the indicator
+  stays hidden.
+- **Result:** the reply is validated (title, priority `0`–`4`, `YYYY-MM-DD[THH:MM]` due, scheduled
+  date, estimate `1`–`1440` minutes, energy `low` / `med` / `high`) and rewritten as canonical
+  quick-add text (`Renew passport @personal #errands !2 due:2026-12-18 17:00 ~1h`). Title words
+  that look like tokens are escaped. A workspace or project the reply names that was not in the
+  list sent to the model is ignored: the task stays in the checked target workspace. The
+  deterministic parser then fills the usual chips, and the normal save path applies (unknown entities still need confirmation or `--create`).
+- **Failure** (refusal, truncation, schema error, network): an error toast; the typed text is
+  unchanged and nothing is saved.
+
+## Planner re-roll (`plan`)
+
+`r` in Proposal mode or `muster plan --ai`. Effort `high`, 90 s idle timeout.
+
+- The deterministic proposal is computed first. The request carries only the eligible part:
+  candidate tasks (placed and unplaced, with required minutes, due, priority, dependencies on
+  other eligible candidates and the current slot), work hours and focus caps of eligible
+  workspaces for each day, existing blocks of eligible tasks, and the planner rules (grid,
+  buffers, minimum block).
+- Blocks of excluded workspaces (their deterministic proposal blocks and existing time blocks) are
+  sent as `{"title": "Busy", "start", "end"}`; their `blocks_planner` events reach the context as
+  `Busy` through the guard. Unplaced reasons are sent as codes, never titles. `x`-rejected tasks
+  are never sent.
+- Events are loaded for the proposal's own span (day, 3-day or week), not from whatever the
+  Calendar view last showed. Events of hidden calendars (`visible = false`) are included: the
+  planner counts them as busy, so the AI must plan around them too (masked as `Busy` when their
+  workspace is excluded).
+- The reply (`{"blocks": [{"id", "start", "end"}], "rationale"}`, local times) is rebuilt into a
+  proposal: excluded workspaces' blocks stay pinned, the AI blocks replace the eligible ones. It
+  is rejected when it names an unknown, excluded or rejected task, places a task twice, drops a
+  task the deterministic proposal placed, has an invalid time, or fails
+  `muster_core::validate_proposal` (free slots, buffers, work hours, focus cap, dependency order,
+  no splitting, grid, not before now).
+- **Fallback:** any rejection, refusal, timeout or network error keeps the deterministic proposal
+  with an error toast (`AI plan rejected (…); keeping the deterministic proposal`). In the CLI it
+  prints the deterministic proposal with `ai.status = "fallback"` and applies nothing, even with
+  `--apply`. AI never writes: blocks are written only by `enter` / `--apply`.
+
+## Task breakdown (`breakdown`)
+
+`B` on a task in a list or the Detail pane.
+
+- Declined with a notice (no request) when the task's workspace has `ai = false` or is pinned to
+  another provider.
+- Sends that one task (title and redacted, truncated notes). The reply lists up to 12 subtasks
+  with estimates (list markers stripped, duplicates and blank titles dropped).
+- A checklist opens with nothing ticked: `space` ticks, `a` ticks all, `enter` creates only the
+  ticked subtasks (status `todo`, same workspace and project, under the task) in one transaction,
+  so one `u` removes them all. `esc` creates nothing.
+
+## Ask Muster (`ask`)
+
+Type `?` and a question in the Command Palette (`ctrl-k`), then `enter`. TUI only.
+
+- **Retrieval is local:** FTS5 matches of the question's words over tasks and events, plus the
+  active context's open tasks and completions of the last 14 days, plus events within ±14 days.
+  FTS5 matches are kept only from workspaces eligible for the routed provider (not `ai = false`,
+  not pinned to another provider, inside the active context), so an excluded task or event that
+  matches the question is never sent, not even as a `Busy` interval. The guard then drops every
+  other excluded item; events of excluded workspaces inside the ±14-day window are sent only as
+  `Busy`. `ai = false` data is never sent.
+- **Hidden calendars:** events of calendars with `visible = false` are left out of Ask (window
+  events and FTS5 matches alike), as in the Daily Brief and summaries.
+- The answer streams into the Ask modal (the AI dialog still handles consent, budget and
+  `ctrl-p`). Tasks are cited as `#id`; `tab` selects a reference and `enter` on an empty input
+  jumps to the task.
+- **History is ephemeral:** the questions and answers live in memory only. The last three turns
+  are repeated (redacted) in a follow-up question. Closing the modal (`esc`, a jump, or quitting)
+  drops them. Nothing about Ask is written to SQLite except the usual `ai_usage` row.
+- When the active context has no eligible workspace, the turn shows the `AI off` notice and
+  nothing is sent.
+
+## Structured output
+
+`parse`, `plan` and `breakdown` send a JSON schema (all fields required; empty string / `0` /
+`[]` mean "none") through the provider's native schema mode, and the same schema as a compact
+cue in the system prompt for `json_object` endpoints. Only a `stop` reply is accepted; fences are
+stripped before parsing.
+
 ## Configuration reference
 
 ```toml

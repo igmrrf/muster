@@ -227,6 +227,8 @@ pub enum DbRequest {
     Ai(crate::ai_ui::AiDbOp),
     /// AI summary snapshot / cache reads and writes (ticket 23).
     AiSummary(crate::ai_summary_ui::SummaryDbOp),
+    /// Interactive AI data loads and Breakdown subtask creation (ticket 24).
+    AiInteractive(crate::ai_interactive_ui::InteractiveDbOp),
     /// Gracefully stop the worker thread.
     Shutdown,
 }
@@ -273,6 +275,8 @@ pub enum DbResponse {
     Ai(crate::ai_ui::AiDbResult),
     /// Result of a [`DbRequest::AiSummary`] op (ticket 23).
     AiSummary(crate::ai_summary_ui::SummaryDbResult),
+    /// Data loaded for an interactive AI call (ticket 24).
+    AiInteractive(crate::ai_interactive_ui::InteractiveLoaded),
     /// A Settings → Sync action was persisted (`flush` = ask for an immediate sync).
     SyncPanel {
         snapshot: StoreSnapshot,
@@ -526,6 +530,9 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
         ),
         DbRequest::Ai(op) => Some(crate::ai_ui::handle_ai_op(store, op)),
         DbRequest::AiSummary(op) => Some(crate::ai_summary_ui::handle_summary_op(store, op)),
+        DbRequest::AiInteractive(op) => {
+            Some(crate::ai_interactive_ui::handle_interactive_op(store, op))
+        }
         DbRequest::Sync(op) => Some(
             crate::sync_ui::handle_sync_op(store, op)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),

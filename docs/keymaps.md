@@ -19,7 +19,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `1`–`7` | Switch screens (Home, Today, Inbox, Tasks, Calendar, Feeds, Review) |
 | `tab` / `shift-tab` | Cycle focused panes |
 | `ctrl-b` | Collapse / expand left navigation rail (`rail` preset) |
-| `ctrl-k` / `:` | Open command palette (`nucleo` fuzzy search); type `/words` for global FTS5 search over tasks, events, and feed items |
+| `ctrl-k` / `:` | Open command palette (`nucleo` fuzzy search); type `/words` for global FTS5 search over tasks, events, and feed items, or `?question` then `enter` for Ask Muster |
 | `a` | Context-aware quick-add |
 | `A` | Bare quick-add |
 | `/` | Live filter using the query language ([`queries.md`](queries.md)); malformed queries show an inline error |
@@ -68,7 +68,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `X` / `r` | Toggle Trash view / restore selected task(s) from Trash |
 | `ctrl-g` | Cycle group-by (none, status, due bucket, project, workspace, category, tag) |
 | `i` | Show urgency score breakdown |
-| `B` | AI task breakdown |
+| `B` | AI task breakdown: suggested subtasks in a checklist (declined with a notice when the task's workspace has `ai = false`, is pinned to another AI provider, or is outside the active context) |
 | `!1`–`!9` | Run configured shell shortcuts (`MR_TASK_ID`, `MR_TASK_URL`) |
 
 ### Tasks Layouts (`w` on Tasks)
@@ -104,6 +104,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `ctrl-enter` | Save task and keep modal open for rapid multi-capture |
 | `tab` / `↑` / `↓` | Fuzzy autocomplete (`@workspace`, `+project`, `#tag`, `^category`) |
 | `y` / `s` / `n` | Confirm create / accept fuzzy suggestion / cancel on unknown entity prompt |
+| `ctrl-a` | Parse with AI: rewrites the input as quick-add syntax so the chips show the result; nothing is saved until `enter`. Declined with nothing sent when the target workspace is not eligible for the AI provider (`ai = false`, pinned to another provider, outside the context, or not yet created); the border shows `AI off for @slug` / `@slug pinned to <id>` when AI is configured. Plain `enter` never calls AI |
 | `esc` | Close modal |
 
 ### Task Detail Pane (`enter` / `l` from list)
@@ -120,6 +121,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `o` | Open external URL in browser |
 | `T` | Time entries for this task (planned vs actual, manual add / edit / delete) |
 | `f` | Start a focus session on this task (auto-stops any other timer or session; returns to the session if it is already on this task) |
+| `B` | AI task breakdown (same checklist as `B` in lists) |
 | `esc` / `h` | Close detail pane and return focus to list |
 
 ### Recurring Edit Scope (modal)
@@ -277,7 +279,8 @@ icons: `~`, `!`, `||`, `*`). Exactly one toast fires per healthy → error trans
 
 ### AI dialog (modal, fixed keys)
 
-Opened by an AI action (in this release: `t` in Settings → AI). Its title is the scope pill,
+Opened by an AI action (`t` in Settings → AI, `ctrl-a` in Quick-add, `r` in Proposal mode, `B`,
+Ask Muster). Its title is the scope pill,
 `AI · <Provider> · <Scope> · N workspaces excluded`. See [`docs/ai.md`](ai.md).
 
 | Key | Action |
@@ -329,6 +332,28 @@ content columns the focused pane fills the screen under a one-line source strip.
 
 `R` (global) refreshes every feed from Home or Feeds.
 
+### Breakdown checklist (modal via `B`, fixed keys)
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` (`↓` / `↑`) | Move |
+| `space` / `x` | Tick / untick the selected subtask (nothing is ticked at first) |
+| `a` | Tick all / none |
+| `enter` | Create the ticked subtasks in one transaction (one `u` removes them all) |
+| `esc` / `q` | Discard (nothing created) |
+
+### Ask Muster (modal via `?question` in the palette, fixed keys)
+
+Answers stream into the modal from AI-enabled workspaces only. The Q&A history is kept in memory
+and dropped when the modal closes (never written to SQLite). See [`docs/ai.md`](ai.md).
+
+| Key | Action |
+|-----|--------|
+| typing, `backspace`, `ctrl-u` | Edit the next question |
+| `enter` | Ask (input not empty); with an empty input, jump to the selected `#id` (closes the modal) |
+| `tab` / `shift-tab` | Select the next / previous `#id` referenced by the last answer |
+| `esc` | Cancel a streaming answer (AI dialog), or close and forget the history |
+
 ### Proposal Mode (`[proposal]`, modal)
 
 `P` on Today or Calendar opens Proposal mode: ghost blocks (`▒`) on the timeline next to events
@@ -340,7 +365,7 @@ focus-cap usage. Nothing is written until `enter`. See [planner.md](planner.md).
 | `j` / `k` (`↓` / `↑`) | Select the next / previous ghost block (fixed keys) |
 | `enter` | Accept all proposed blocks: one SQLite batch, so a single `u` removes them all |
 | `x` | Reject selected ghost block (the task stays out when you toggle with `w`) |
-| `r` | AI re-roll proposal (needs AI support, ticket 24; shows a note and keeps the proposal) |
+| `r` | AI re-roll: the reply must pass the planner invariants; otherwise the deterministic proposal stays (error toast). Nothing is written until `enter` |
 | `w` | Toggle Day ↔ Week (week = Monday–Sunday, planned day by day from today) |
 | `esc` | Cancel proposal (writes nothing) |
 

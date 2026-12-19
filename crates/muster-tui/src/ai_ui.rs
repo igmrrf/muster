@@ -464,7 +464,7 @@ impl Model {
     }
 
     /// Move to the next pre-send stage, or send.
-    fn ai_advance(&mut self, d: &mut AiDialog) -> Vec<EffectCmd> {
+    pub(crate) fn ai_advance(&mut self, d: &mut AiDialog) -> Vec<EffectCmd> {
         if let Some(reason) = &d.consent_pending {
             d.stage = AiStage::Consent(reason.clone());
             return Vec::new();
