@@ -87,3 +87,12 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Size-tuned release build (SPEC §13.4 budgets the stripped binary under 25,000,000 bytes).
+# `panic` stays "unwind" so the TUI panic hook and any `catch_unwind` keep working; opt-level stays 3.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true
