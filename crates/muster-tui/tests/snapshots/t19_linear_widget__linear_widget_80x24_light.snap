@@ -1,0 +1,28 @@
+---
+source: crates/muster-tui/tests/t19_linear_widget.rs
+expression: "render(&m, w, h)"
+---
+ M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 12:00 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │  Work   · [ ] pages  tab focus  enter open  e edit                       
+ 2 ☀ │ Linear ──────────────────────────────────────────────────────────────────
+ 3 ◇ │ ENG Cycle 12 · 5 issues · 7d left                                        
+ 4 ☑ │ In Progress (1)                                                          
+ 5 ▦ │  ▍ ENG-101 Stream parser for large payloads                        Dec 17
+ 6 ▤ │ In Review (1)                                                            
+ 7 ◈ │  ▌ ENG-97  Retry budget for the sync outbox                        Dec 12
+ , ⚙ │ Todo (2)                                                                 
+     │  ▎ ENG-110 Document status_map                                           
+     │    ENG-111 Flaky cycle widget test on slow runners                  today
+     │ Backlog (1)                                                              
+     │  ▏ ENG-90  Old backlog idea                                              
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │ Inbox (0) 0 to triage · enter starts triage                              
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit

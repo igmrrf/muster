@@ -74,6 +74,8 @@ pub struct WidgetRuntime {
     pub last_clock_minute: i64,
     /// GitHub widget cache (items, notifications, repo pulse) from the last snapshot.
     pub github: muster_store::GithubCache,
+    /// Linear issues cache read by the `linear` widget (ticket 19).
+    pub linear: muster_store::LinearCache,
 }
 
 /// All Home / Layout Editor / Settings UI state carried by [`Model`].

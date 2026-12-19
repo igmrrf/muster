@@ -1,0 +1,44 @@
+---
+source: crates/muster-tui/tests/t19_linear_widget.rs
+expression: "render(&m, 120, 40)"
+---
+ Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 12:00 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │  Work   · [ ] pages  tab focus  enter open  e edit                                              
+ 2 Today              │ Linear ────────────────────────────────────────  Inbox (0) ─────────────────────────────────────
+ 3 Inbox              │ Linear is not connected.                         0 untriaged  inbox zero                        
+ 4 Tasks              │ Run `muster auth linear` and add                                                                
+ 5 Calendar           │ [integrations.linear.accounts.<id>]                                                             
+ 6 Feeds              │ to config.toml.                                                                                 
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit

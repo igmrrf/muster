@@ -150,6 +150,22 @@ configured GitHub account they explain how to connect one.
 
 With `icons = "ascii"` the badges become `PR ok` / `PR x` / `PR *` and the sparkline uses `_ . - =`.
 
+### Linear
+
+`linear` shows the Linear issues assigned to you, grouped by workflow state (in progress first,
+then todo, backlog and triage), for the cycle that is running now. It renders from the local
+Linear cache in SQLite, which `muster sync` / the daemon fill; it never calls the network.
+
+- The first line names the running cycles (`ENG Cycle 12 · 5 issues · 7d left`). When none of
+  your open issues is in a running cycle (teams without cycles), it lists every open issue with
+  `No active cycle`.
+- Each row: the priority bar, the identifier (`ENG-101`), the title and the due date (red when
+  overdue, `today` when due today). Rows that do not fit end in `+N more`.
+- Not connected: the tile explains `muster auth linear` and the
+  `[integrations.linear.accounts.<id>]` table (see [`integrations.md`](integrations.md#linear)).
+- Only issues of enabled, configured accounts are shown: cached rows of an account you disabled
+  or removed are hidden.
+
 ## Layout Editor (`e`)
 
 The editor works on the current page. It is a modal: other keys are ignored while it is open.

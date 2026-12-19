@@ -21,6 +21,7 @@ pub mod fixture;
 pub mod github;
 pub mod google;
 pub mod ics;
+pub mod linear;
 pub mod mapping;
 pub mod merge;
 pub mod provider;

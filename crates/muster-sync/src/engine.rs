@@ -160,6 +160,9 @@ fn build_client(
         crate::github::PROVIDER => Ok(Box::new(crate::github::GitHubProvider::from_config(
             account_id, cfg, token,
         )?)),
+        crate::linear::PROVIDER => Ok(Box::new(crate::linear::LinearProvider::from_config(
+            account_id, cfg, token,
+        )?)),
         other => {
             let _ = (account_id, cfg, token);
             Err(format!("provider `{other}` is not available in this build"))

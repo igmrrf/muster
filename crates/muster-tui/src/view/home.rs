@@ -49,6 +49,7 @@ pub fn default_title(kind: &str) -> &str {
         "github_trending" => "GitHub Trending",
         "oss_news" => "OSS News",
         "digest" => "Digest",
+        super::linear_widget::KIND => super::linear_widget::TITLE,
         other => super::github_widgets::title(other).unwrap_or(other),
     }
 }
@@ -386,6 +387,7 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
             super::feeds::news_summary(model, w)
         }
         k if super::github_widgets::KINDS.contains(&k) => super::github_widgets::summary(model, w),
+        super::linear_widget::KIND => super::linear_widget::summary(model),
         other => format!("unknown widget `{other}`"),
     }
 }
@@ -455,6 +457,11 @@ pub fn render_widget(
         k if super::github_widgets::KINDS.contains(&k) => body(
             frame,
             super::github_widgets::lines(model, w, inner.width, inner.height),
+            inner,
+        ),
+        super::linear_widget::KIND => body(
+            frame,
+            super::linear_widget::lines(model, w, inner.width, inner.height),
             inner,
         ),
         k if muster_core::config::NEWS_WIDGET_KINDS.contains(&k) => {

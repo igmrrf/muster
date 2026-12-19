@@ -53,6 +53,8 @@ pub struct StoreSnapshot {
     pub sync: muster_store::SyncHealth,
     /// GitHub widget cache (ticket 18).
     pub github: muster_store::GithubCache,
+    /// Linear widget cache (ticket 19).
+    pub linear: muster_store::LinearCache,
 }
 
 /// Kind of time block created with `a` at the cursor slot (§8.1).
@@ -1305,6 +1307,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         .checked_sub(jiff::Span::new().days(13))
         .unwrap_or(jiff::civil::Date::MIN);
     let github = muster_store::GithubRepo::cache(conn, pulse_since)?;
+    let linear = muster_store::LinearRepo::cache(conn)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -1322,6 +1325,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         calendar,
         sync,
         github,
+        linear,
     })
 }
 
