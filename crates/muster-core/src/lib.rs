@@ -26,6 +26,7 @@ pub mod task;
 pub mod timeblock;
 pub mod urgency;
 pub mod workspace;
+pub mod workspace_config;
 
 pub use config::{
     BoardConfig, Config, ConfigError, FeedsConfig, HomeConfig, KeysConfig, MusterConfig,
@@ -86,4 +87,8 @@ pub use urgency::{
 pub use workspace::{
     Context, DaySchedule, LinkedAccountRef, ResolvedWorkspaceSettings, TimeWindow, Weekday,
     WorkHours, Workspace, WorkspaceKind, validate_slug, validate_workspace_hierarchy,
+};
+pub use workspace_config::{
+    WORKSPACE_KIND_NAMES, WorkspaceConfigPlan, parse_workspace_kind, plan_workspace_config,
+    workspace_kind_name,
 };

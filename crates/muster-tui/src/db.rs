@@ -13,7 +13,7 @@ use jiff::tz::TimeZone;
 use muster_core::{
     AuditActor, Category, CategoryId, DEFAULT_STEP, ParsedQuickAdd, Project, ProjectId,
     RecurrenceMode, RecurrenceSeries, SavedView, SavedViewId, SeriesId, Tag, Task, TaskId,
-    TaskStatus, TimeEntry, UrgencyConfig, Workspace, WorkspaceId, WorkspaceKind,
+    TaskStatus, TimeEntry, UrgencyConfig, Workspace, WorkspaceId,
 };
 use muster_store::{
     AuditLogRecord, AuditLogRepo, CategoriesRepo, FocusSession, NewTask, ProjectsRepo,
@@ -85,6 +85,9 @@ pub struct QuickAddSubmission {
     pub open_detail: bool,
     /// Urgency config for score recomputation.
     pub urgency_config: UrgencyConfig,
+    /// `config.toml` text at submit time: a hand-written `[workspaces.<slug>]` table seeds a
+    /// workspace this capture creates (empty: no table, so a `company` workspace with AI off).
+    pub config_text: String,
 }
 
 /// Commands sent from the UI thread to the background DB worker.
@@ -290,6 +293,14 @@ pub enum DbResponse {
         snapshot: StoreSnapshot,
         message: String,
         flush: bool,
+    },
+    /// Hand-edited `config.toml` `[workspaces.*]` privacy keys were applied
+    /// ([`crate::home::workspace_db::WorkspaceOp::ApplyConfig`]): slugs of the rows written and
+    /// the values that could not be applied.
+    WorkspaceConfigApplied {
+        snapshot: StoreSnapshot,
+        updated: Vec<String>,
+        warnings: Vec<String>,
     },
     Error(String),
 }
@@ -875,16 +886,33 @@ pub fn persist_quick_add(
     now: Timestamp,
 ) -> Result<(Task, UndoToken)> {
     let parsed = &sub.parsed;
+    // A workspace this capture creates is built like one created in Settings: from the
+    // hand-written config table under its slug, else `company` with AI off.
+    let new_workspace = if sub.create_workspace
+        && WorkspacesRepo::get_by_slug(store.connection(), &parsed.workspace)?.is_none()
+    {
+        let slug = parsed.workspace.trim().to_ascii_lowercase();
+        let existing = WorkspacesRepo::list(store.connection())?;
+        Some(
+            crate::home::workspace_config::new_workspace_from_config(
+                &sub.config_text,
+                &slug,
+                capitalize_slug(&slug),
+                &existing,
+                now,
+            )
+            .map_err(anyhow::Error::msg)?,
+        )
+    } else {
+        None
+    };
     let result = store.batch(AuditActor::User, now, |batch| {
         // 1. Resolve or create workspace
         let ws = if let Some(existing) = WorkspacesRepo::get_by_slug(batch.tx(), &parsed.workspace)?
         {
             existing
-        } else if sub.create_workspace {
-            let slug = parsed.workspace.trim().to_ascii_lowercase();
-            let name = capitalize_slug(&slug);
-            let created = Workspace::new(name, slug, WorkspaceKind::Personal, None, now)?;
-            WorkspacesRepo::create(batch, &created)?
+        } else if let Some(created) = &new_workspace {
+            WorkspacesRepo::create(batch, created)?
         } else {
             WorkspacesRepo::get_by_slug(batch.tx(), "personal")?.ok_or_else(|| {
                 muster_store::StoreError::NotFound {

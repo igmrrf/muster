@@ -1,6 +1,6 @@
 # Google Calendar OAuth for a desktop/TUI app
 
-Research for ticket `04-google-calendar-oauth`. Question: what does a personal desktop/TUI app (Muster, SPEC §8.2) need to use Google Calendar two-way, and what is the least-friction setup for a single user?
+Question: what does a personal desktop/TUI app (Muster, SPEC §8.2) need to use Google Calendar two-way, and what is the least-friction setup for a single user?
 
 Sources were read on 2026-12-15. Every claim below cites the Google page that owns it.
 

@@ -365,7 +365,21 @@ pub fn is_first_run(paths: &MusterPaths) -> bool {
 
 /// Silent first-run bootstrap used by every local CLI subcommand: creates missing default TOML
 /// files and `muster.db` without prompting, editing shell rc files, or installing `launchd`.
+///
+/// Then applies hand-edited `[workspaces.<slug>]` privacy keys (`kind`, `ai`, `ai_provider`)
+/// from `config.toml` to the existing workspaces, so every command (and any AI request it
+/// builds) sees them. Values that cannot be applied are printed to stderr as warnings.
 pub fn bootstrap(paths: &MusterPaths) -> Result<(Store, FileReport), CliError> {
+    let (mut store, report) = bootstrap_without_reconcile(paths)?;
+    for w in muster_daemon::reconcile_workspace_config(paths, &mut store) {
+        eprintln!("warning: {w}");
+    }
+    Ok((store, report))
+}
+
+/// [`bootstrap`] without applying the workspace privacy keys (the TUI applies them itself at
+/// start and shows the warnings in its own status line).
+pub fn bootstrap_without_reconcile(paths: &MusterPaths) -> Result<(Store, FileReport), CliError> {
     let mut report = FileReport::default();
     write_config_files(paths, &ConfigSeed::default(), false, &mut report)?;
     let store = open_store(paths, &mut report)?;

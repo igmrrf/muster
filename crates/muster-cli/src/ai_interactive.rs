@@ -223,7 +223,8 @@ pub fn add(
         .any(|s| s.kind == muster_core::TokenKind::Workspace);
     task.restrict_to(&catalog, Some(&target.slug), explicit);
     let rewritten = parse::to_quick_add(&task);
-    let mut out = crate::tasks::add(store, &rewritten, create, false, &config.urgency)?;
+    // The target workspace exists (checked above), so this never creates one.
+    let mut out = crate::tasks::add(store, &rewritten, create, false, &config.urgency, None)?;
     out.human = format!(
         "Parsed with AI ({}): {rewritten}\n{}",
         prepared.pill(),

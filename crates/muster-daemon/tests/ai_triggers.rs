@@ -707,3 +707,96 @@ fn p134_daemon_stop_with_a_slow_ai_reply_closes_the_run_as_interrupted() {
         ))
     );
 }
+
+/// A long-running daemon applies `[workspaces.*]` privacy keys edited by hand in config.toml
+/// before it prepares a background run, without a restart, and only re-reads the file after it
+/// changed.
+#[test]
+fn hand_edited_workspace_privacy_applies_before_background_runs() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(MockServer::start());
+    let cfg = config(&server, true, false);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("config.toml");
+    std::fs::write(&file, "[workspaces.personal]\nai = false\n").unwrap();
+
+    let mut store = Store::open_in_memory().unwrap();
+    let ai_of = |store: &Store| {
+        WorkspacesRepo::get_by_slug(store.connection(), "personal")
+            .unwrap()
+            .unwrap()
+            .ai_enabled
+    };
+    assert_eq!(ai_of(&store), None);
+    // Before the brief window: nothing is claimed, but the file is applied already.
+    let clock = FakeClock::new(ts("2027-05-01T05:00:00Z"));
+    let notifier = RecordingNotifier::new();
+    let ai = triggers(&cfg).map(|t| t.with_config_file(file.clone()));
+    let mut s = scheduler(&cfg, &clock, &notifier, ai);
+    s.tick(&mut store);
+    assert_eq!(ai_of(&store), Some(false));
+
+    // Unchanged file: not re-applied (a Settings change in the DB would stand).
+    let mut personal = WorkspacesRepo::get_by_slug(store.connection(), "personal")
+        .unwrap()
+        .unwrap();
+    personal.ai_enabled = Some(true);
+    store
+        .batch(AuditActor::User, Timestamp::now(), |b| {
+            WorkspacesRepo::update(b, &personal)
+        })
+        .unwrap();
+    s.tick(&mut store);
+    assert_eq!(ai_of(&store), Some(true));
+
+    // Edited again (different length, so the change is seen even within one mtime tick).
+    std::fs::write(
+        &file,
+        "[workspaces.personal]\nkind = \"personal\"\nai = false\n",
+    )
+    .unwrap();
+    s.tick(&mut store);
+    assert_eq!(ai_of(&store), Some(false));
+    assert_eq!(requests(&rt, &server), 0, "nothing sent before the window");
+}
+
+/// A running daemon whose config.toml was edited into a file that does not load prepares no
+/// background run (the intended privacy keys are unknown) until the file loads again.
+#[test]
+fn unloadable_config_edit_pauses_background_runs_until_fixed() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(MockServer::start());
+    mount_sse(&rt, &server, None);
+    let cfg = config(&server, true, false);
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("config.toml");
+    // `ai = "no"` meant to turn AI off, but it is not a boolean: the file does not load.
+    std::fs::write(&file, "[workspaces.personal]\nai = \"no\"\n").unwrap();
+
+    let mut store = Store::open_in_memory().unwrap();
+    let clock = FakeClock::new(ts("2027-05-01T09:00:00Z"));
+    grant_personal(&store, clock.now());
+    let notifier = RecordingNotifier::new();
+    let ai = triggers(&cfg).map(|t| t.with_config_file(file.clone()));
+    let mut s = scheduler(&cfg, &clock, &notifier, ai);
+    for _ in 0..3 {
+        s.tick(&mut store);
+        s.wait_ai(&store);
+        clock.advance_secs(60);
+    }
+    assert_eq!(
+        requests(&rt, &server),
+        0,
+        "paused while config.toml does not load"
+    );
+
+    // Fixed (and still AI on for personal): the brief runs.
+    std::fs::write(
+        &file,
+        "[workspaces.personal]\nkind = \"personal\"\nai = true\n",
+    )
+    .unwrap();
+    s.tick(&mut store);
+    s.wait_ai(&store);
+    assert_eq!(requests(&rt, &server), 1);
+}

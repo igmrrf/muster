@@ -17,7 +17,10 @@ pub mod scheduler;
 pub mod server;
 pub mod sync_hook;
 
-pub use config::{ConfigLoadError, ConfigWatcher, load_all, resolve_paths};
+pub use config::{
+    ConfigLoadError, ConfigWatcher, load_all, reconcile_workspace_config,
+    reconcile_workspace_tables, resolve_paths,
+};
 pub use logging::{
     LogGuard, LoggingError, RedactingWriter, append_log_line_sync, init_file_logging,
 };

@@ -2,6 +2,7 @@
 //! `cal` (SPEC §6.1, §6.3, §6.5, §8.1, §11 #2, §14).
 
 use std::collections::{BTreeMap, HashSet};
+use std::path::Path;
 
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -13,6 +14,7 @@ use muster_store::{
     CategoriesRepo, EventsRepo, ProjectsRepo, QueryClock, QueryOptions, Store, TagsRepo,
     TaskFilter, TasksRepo, TimeEntriesRepo, WorkspacesRepo, query_tasks,
 };
+use muster_tui::home::workspace_config;
 use muster_tui::quick_add::build_quick_add_context;
 use muster_tui::{QuickAddSubmission, apply_status_transition, persist_quick_add};
 use serde_json::{Value, json};
@@ -122,23 +124,60 @@ pub fn create_task_from_text(
     create: bool,
     urgency: &UrgencyConfig,
 ) -> Result<Task, CliError> {
-    create_task_with_warnings(store, text, create, urgency).map(|(task, _)| task)
+    create_task_with_warnings(store, text, create, urgency, None).map(|(task, _)| task)
 }
 
 /// [`create_task_from_text`] plus the quick-add parser's non-fatal warnings (duplicate tokens,
 /// an unparsed `every:`, an unknown `dep:`, a DST-shifted block), as the TUI preview shows them.
+///
+/// A workspace created by `create` is seeded from the hand-written `[workspaces.<slug>]` table
+/// in `config_file` (else a `company` workspace with AI off), and its table is then written to
+/// `config_file` the way Settings mirrors a new workspace.
 fn create_task_with_warnings(
     store: &mut Store,
     text: &str,
     create: bool,
     urgency: &UrgencyConfig,
+    config_file: Option<&Path>,
 ) -> Result<(Task, Vec<String>), CliError> {
     let parsed = parse_against_store(store, text)?;
     if !create && let Some(err) = unknown_entity_error(&parsed) {
         return Err(err);
     }
-    let warnings = parsed.warnings.iter().map(ToString::to_string).collect();
-    let task = persist_parsed(store, parsed, create, create, create, urgency)?;
+    let mut warnings: Vec<String> = parsed.warnings.iter().map(ToString::to_string).collect();
+    let config_text = config_file
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_default();
+    let before = WorkspacesRepo::list(store.connection())?;
+    let creates_workspace = create
+        && !before
+            .iter()
+            .any(|w| w.slug.eq_ignore_ascii_case(parsed.workspace.trim()));
+    if creates_workspace {
+        // Refuse up front, as a user error, a table the new workspace cannot take faithfully.
+        let slug = parsed.workspace.trim().to_ascii_lowercase();
+        if let Err(msg) = workspace_config::new_workspace_from_config(
+            &config_text,
+            &slug,
+            slug.clone(),
+            &before,
+            jiff::Timestamp::now(),
+        ) {
+            return Err(CliError::user(format!("@{slug} not created: {msg}"))
+                .with_hint("see docs/configuration.md, [workspaces.<slug>]"));
+        }
+    }
+    let task = persist_parsed(store, parsed, create, create, create, urgency, config_text)?;
+    if creates_workspace && let Some(path) = config_file {
+        let after = WorkspacesRepo::list(store.connection())?;
+        if let Err(e) = muster_tui::home::persist::update_file(path, |text| {
+            workspace_config::sync_workspaces(text, &before, &after)
+        }) {
+            warnings.push(format!(
+                "workspace created, but config.toml not updated: {e}"
+            ));
+        }
+    }
     Ok((task, warnings))
 }
 
@@ -178,7 +217,7 @@ pub fn create_onboarding_task(
             "^{cat} is not a category (not created): task saved without one"
         ));
     }
-    let task = persist_parsed(store, parsed, false, true, false, urgency)?;
+    let task = persist_parsed(store, parsed, false, true, false, urgency, String::new())?;
     Ok((task, notes))
 }
 
@@ -191,6 +230,7 @@ fn persist_parsed(
     create_project: bool,
     create_category: bool,
     urgency: &UrgencyConfig,
+    config_text: String,
 ) -> Result<Task, CliError> {
     let sub = QuickAddSubmission {
         parsed,
@@ -199,6 +239,7 @@ fn persist_parsed(
         create_category,
         open_detail: false,
         urgency_config: urgency.clone(),
+        config_text,
     };
     let now = jiff::Timestamp::now();
     let (task, _undo) = persist_quick_add(store, &sub, now)?;
@@ -207,13 +248,15 @@ fn persist_parsed(
     Ok(TasksRepo::get(store.connection(), task.id)?.unwrap_or(task))
 }
 
-/// `mr add`.
+/// `mr add`. `config_file` is `config.toml`: a workspace created with `create` is seeded from
+/// its hand-written `[workspaces.<slug>]` table and mirrored back into it.
 pub fn add(
     store: &mut Store,
     text: &str,
     create: bool,
     preview: bool,
     urgency: &UrgencyConfig,
+    config_file: Option<&Path>,
 ) -> Result<Output, CliError> {
     let clock = Clock::system();
     if preview {
@@ -262,7 +305,7 @@ pub fn add(
         push_warning_lines(&mut human, &warnings);
         return Ok(Output::new(human, j));
     }
-    let (task, warnings) = create_task_with_warnings(store, text, create, urgency)?;
+    let (task, warnings) = create_task_with_warnings(store, text, create, urgency, config_file)?;
     let lk = lookups(store)?;
     let mut human = format!("Added #{} {}", task.display_id.get(), task.title);
     push_warning_lines(&mut human, &warnings);

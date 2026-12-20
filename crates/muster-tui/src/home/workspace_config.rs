@@ -17,6 +17,13 @@
 //!
 //! The table key is the slug, which is stable across renames; a slug change moves the table.
 //!
+//! The other direction: `kind`, `ai` and `ai_provider` edited by hand in an existing table are
+//! applied to SQLite when a process loads `config.toml` (`muster_store::apply_workspace_config`),
+//! so after a Settings change the next pass finds both sides equal and writes nothing. An open
+//! TUI applies a hand edit before its next Settings update or AI send (`home::config_watch`), so
+//! this mirror never writes a stale value over it. A table key matches its slug ignoring ASCII
+//! case, as in that reconcile.
+//!
 //! Deleting a workspace removes its whole table, but the table exactly as the user had it (keys
 //! Muster does not own such as an `ai_provider` privacy pin, comments, key order, position in the
 //! file) is kept in a [`DeletedTables`] record. When `u` undo brings the workspace back, that
@@ -141,6 +148,19 @@ fn set_or_remove(table: &mut Table, key: &str, new: Option<Value>) {
     }
 }
 
+/// Key of the `[workspaces.<slug>]` table for `slug`: the exact key, else one that differs only
+/// in ASCII case (hand-written `[workspaces.MixCase]`), matched the way the privacy keys are
+/// applied (`muster_core::plan_workspace_config`).
+fn table_key(ws_table: &Table, slug: &str) -> Option<String> {
+    if ws_table.contains_key(slug) {
+        return Some(slug.to_owned());
+    }
+    ws_table
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(slug))
+        .map(|(k, _)| k.to_owned())
+}
+
 /// Write `ws`'s mirrored keys into `[workspaces.<slug>]`, moving the table if the slug changed.
 fn upsert(
     ws_table: &mut Table,
@@ -149,17 +169,19 @@ fn upsert(
     old_slug: Option<&str>,
 ) -> Result<(), String> {
     if let Some(old) = old_slug
-        && old != ws.slug
-        && !ws_table.contains_key(&ws.slug)
-        && let Some(item) = ws_table.remove(old)
+        && !old.eq_ignore_ascii_case(&ws.slug)
+        && table_key(ws_table, &ws.slug).is_none()
+        && let Some(old_key) = table_key(ws_table, old)
+        && let Some(item) = ws_table.remove(&old_key)
     {
         ws_table.insert(&ws.slug, item);
     }
-    if !ws_table.contains_key(&ws.slug) {
+    let key = table_key(ws_table, &ws.slug).unwrap_or_else(|| {
         ws_table.insert(&ws.slug, Item::Table(Table::new()));
-    }
+        ws.slug.clone()
+    });
     let t = ws_table
-        .get_mut(&ws.slug)
+        .get_mut(&key)
         .and_then(Item::as_table_mut)
         .ok_or_else(|| format!("`workspaces.{}` in config.toml is not a table", ws.slug))?;
     set_value(t, "kind", Value::from(kind_name(ws.kind)));
@@ -307,7 +329,8 @@ fn remove_table(
     parent_slug: Option<&str>,
     deleted: &mut DeletedTables,
 ) -> Result<(), String> {
-    let Some((key, item)) = workspaces_table(doc)?.remove_entry(&ws.slug) else {
+    let table = workspaces_table(doc)?;
+    let Some((key, item)) = table_key(table, &ws.slug).and_then(|k| table.remove_entry(&k)) else {
         return Ok(());
     };
     let position = item.as_table().and_then(Table::position);
@@ -345,7 +368,7 @@ fn restore_table(
     parent_slug: Option<&str>,
     entry: &DeletedTable,
 ) -> Result<bool, String> {
-    if workspaces_table(doc)?.contains_key(&ws.slug) {
+    if table_key(workspaces_table(doc)?, &ws.slug).is_some() {
         // A table for this slug was written in the meantime; it wins.
         return Ok(false);
     }
@@ -467,6 +490,8 @@ pub struct Seed {
     pub parent: Option<String>,
     pub work_hours: Option<WorkHours>,
     pub color: Option<String>,
+    /// `ai_provider` privacy pin (non-empty).
+    pub ai_provider: Option<String>,
 }
 
 fn kind_from_name(name: &str) -> Option<WorkspaceKind> {
@@ -491,10 +516,17 @@ pub fn handwritten_table(
     let Ok(doc) = text.parse::<DocumentMut>() else {
         return Handwritten::Absent;
     };
+    // Same slug matching as the privacy-key reconcile: exact, else ASCII case-insensitive.
     let Some(item) = doc
         .get("workspaces")
         .and_then(Item::as_table_like)
-        .and_then(|t| t.get(slug))
+        .and_then(|t| {
+            t.get(slug).or_else(|| {
+                t.iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case(slug))
+                    .map(|(_, v)| v)
+            })
+        })
     else {
         return Handwritten::Absent;
     };
@@ -534,7 +566,57 @@ pub fn handwritten_table(
         Some(Some(c)) => seed.color = Some(c),
         Some(None) => return Handwritten::Conflict,
     }
+    match str_of("ai_provider") {
+        None => {}
+        Some(Some(p)) if !p.trim().is_empty() => seed.ai_provider = Some(p.trim().to_owned()),
+        Some(_) => return Handwritten::Conflict,
+    }
     Handwritten::Seed(seed)
+}
+
+/// The row for a workspace that a capture creates under `slug` (`muster add --create`, the
+/// Quick-add create confirm), built the way Settings → Workspaces builds one:
+///
+/// - a hand-written `[workspaces.<slug>]` table in `config_text` seeds it, so the user's `kind`,
+///   `ai`, `ai_provider`, `parent`, `work_hours` and `color` win;
+/// - without a table it is a top-level `company` workspace: AI off and work hours from the kind
+///   default, as for a new workspace in Settings.
+///
+/// # Errors
+/// The table holds a value Muster cannot apply faithfully (see [`Handwritten::Conflict`]), or the
+/// name / slug is invalid. Nothing is created then, so the user's table is never rewritten.
+pub fn new_workspace_from_config(
+    config_text: &str,
+    slug: &str,
+    name: String,
+    existing: &[Workspace],
+    now: jiff::Timestamp,
+) -> Result<Workspace, String> {
+    let top_level = |p: &str| {
+        existing
+            .iter()
+            .find(|w| w.slug.eq_ignore_ascii_case(p) && w.parent_id.is_none())
+    };
+    let seed = match handwritten_table(config_text, slug, |p| top_level(p).is_some()) {
+        Handwritten::Absent => Seed::default(),
+        Handwritten::Seed(seed) => seed,
+        Handwritten::Conflict => {
+            return Err(format!(
+                "config.toml [workspaces.{slug}] has a value Muster cannot apply (an unknown \
+                 kind, a non-boolean ai, an empty ai_provider, a parent that is not an existing \
+                 top-level workspace, or a work_hours form other than \"HH:MM-HH:MM\"); fix \
+                 the table or remove it, then try again"
+            ));
+        }
+    };
+    let parent_id = seed.parent.as_deref().and_then(top_level).map(|w| w.id);
+    let kind = seed.kind.unwrap_or(WorkspaceKind::Company);
+    let mut ws = Workspace::new(name, slug, kind, parent_id, now).map_err(|e| e.to_string())?;
+    ws.ai_enabled = seed.ai;
+    ws.ai_provider = seed.ai_provider;
+    ws.work_hours = seed.work_hours;
+    ws.color = seed.color;
+    Ok(ws)
 }
 
 #[cfg(test)]
@@ -802,6 +884,123 @@ kind = \"company\" # kind comment\nai = false\n\n\
             );
         }
         assert_eq!(handwritten_table(text, "x", no), Handwritten::Conflict);
+        let Handwritten::Seed(seed) = handwritten_table(CONFIG, "acme", yes) else {
+            panic!("seed expected");
+        };
+        assert_eq!(seed.ai_provider.as_deref(), Some("ollama"));
+        assert_eq!(
+            handwritten_table("[workspaces.x]\nai_provider = \"\"\n", "x", yes),
+            Handwritten::Conflict
+        );
+    }
+
+    /// A workspace created by a capture (`add --create`) takes the hand-written table, or is a
+    /// top-level `company` workspace with AI off when there is none.
+    #[test]
+    fn new_workspace_from_config_seeds_or_defaults_to_company() {
+        let now = Timestamp::UNIX_EPOCH;
+        let personal = ws("Personal", "personal", WorkspaceKind::Personal);
+        let existing = vec![personal.clone()];
+        let w = new_workspace_from_config("", "newco", "Newco".into(), &existing, now).unwrap();
+        assert_eq!(w.kind, WorkspaceKind::Company);
+        assert_eq!((w.ai_enabled, w.ai_provider.as_deref()), (None, None));
+        assert!(!w.resolve_settings(None).ai_enabled, "company: AI off");
+        assert_eq!(w.parent_id, None);
+
+        let text = "[workspaces.newco]\nkind = \"client\"\nai = false\nai_provider = \"ollama\"\n\
+                    parent = \"personal\"\ncolor = \"teal\"\n";
+        let w = new_workspace_from_config(text, "newco", "Newco".into(), &existing, now).unwrap();
+        assert_eq!(w.kind, WorkspaceKind::Client);
+        assert_eq!(w.ai_enabled, Some(false));
+        assert_eq!(w.ai_provider.as_deref(), Some("ollama"));
+        assert_eq!(w.parent_id, Some(personal.id));
+        assert_eq!(w.color.as_deref(), Some("teal"));
+
+        let err = new_workspace_from_config(
+            "[workspaces.newco]\nkind = \"agency\"\n",
+            "newco",
+            "Newco".into(),
+            &existing,
+            now,
+        )
+        .unwrap_err();
+        assert!(err.contains("[workspaces.newco]"), "{err}");
+    }
+
+    fn tables(
+        text: &str,
+    ) -> std::collections::BTreeMap<String, muster_core::config::WorkspaceConfig> {
+        muster_core::Config::parse_toml(text, "config.toml")
+            .unwrap()
+            .workspaces
+    }
+
+    /// A hand-written `ai = false` (and `ai_provider`) on a workspace that already resolves to
+    /// off, once applied to the row, survives a Settings rename and kind change of it: the
+    /// mirror writes it back instead of dropping it, and turning the parent on keeps it off.
+    #[test]
+    fn applied_handwritten_ai_false_survives_rename_and_kind_change() {
+        let beta = ws("Beta", "beta", WorkspaceKind::Company);
+        let mut app = ws("Beta-app", "beta-app", WorkspaceKind::Product);
+        app.parent_id = Some(beta.id);
+        let text = "[workspaces.beta]\nkind = \"company\"\n\n\
+                    [workspaces.beta-app]\nkind = \"product\"\nparent = \"beta\"\nai = false\n\
+                    ai_provider = \"ollama\"\n";
+        let before = vec![beta.clone(), app.clone()];
+        let plan = muster_core::plan_workspace_config(&tables(text), &before);
+        let applied: Vec<Workspace> = before
+            .iter()
+            .map(|w| {
+                plan.updates
+                    .iter()
+                    .find(|u| u.id == w.id)
+                    .cloned()
+                    .unwrap_or_else(|| w.clone())
+            })
+            .collect();
+        // The reconcile's own change, mirrored by an open TUI.
+        let out = sync_workspaces(text, &before, &applied).unwrap();
+        let mut renamed = applied.clone();
+        renamed[1].name = "Beta App".into();
+        let out = sync_workspaces(&out, &applied, &renamed).unwrap();
+        let mut kinded = renamed.clone();
+        kinded[1].kind = WorkspaceKind::Client;
+        let out = sync_workspaces(&out, &renamed, &kinded).unwrap();
+        let t = &tables(&out)["beta-app"];
+        assert_eq!(t.ai, Some(false), "{out}");
+        assert_eq!(t.ai_provider.as_deref(), Some("ollama"), "{out}");
+        assert_eq!(t.kind.as_deref(), Some("client"));
+
+        // The parent turned on (Settings or file): the child keeps its own `false`.
+        let mut on = kinded.clone();
+        on[0].ai_enabled = Some(true);
+        let out2 = sync_workspaces(&out, &kinded, &on).unwrap();
+        assert_eq!(tables(&out2)["beta-app"].ai, Some(false));
+        assert!(!on[1].resolve_settings(Some(&on[0])).ai_enabled);
+    }
+
+    /// A hand-written table whose key differs from the slug only in case seeds the workspace a
+    /// capture creates, and the mirror writes into that table instead of adding a second one.
+    #[test]
+    fn mixed_case_table_seeds_the_new_workspace_and_is_reused() {
+        let text = "[workspaces.MixCase]\nkind = \"personal\"\nai = false\n";
+        let w = new_workspace_from_config(
+            text,
+            "mixcase",
+            "Mixcase".into(),
+            &[],
+            Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        assert_eq!(w.kind, WorkspaceKind::Personal);
+        assert_eq!(w.ai_enabled, Some(false));
+        let out = sync_workspaces(text, &[], std::slice::from_ref(&w)).unwrap();
+        assert_eq!(out.matches("[workspaces.").count(), 1, "{out}");
+        assert!(out.contains("[workspaces.MixCase]"), "{out}");
+        assert!(out.contains("ai = false"), "{out}");
+        // Deleting it removes that table.
+        let gone = sync_workspaces(&out, std::slice::from_ref(&w), &[]).unwrap();
+        assert!(!gone.contains("MixCase"), "{gone}");
     }
 
     #[test]

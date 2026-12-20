@@ -589,6 +589,7 @@ mod tests {
             false,
             false,
             &urgency,
+            None,
         )
         .unwrap();
         crate::tasks::ls(&mut store, None, &urgency).unwrap();

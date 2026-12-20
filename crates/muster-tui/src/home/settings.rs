@@ -15,6 +15,7 @@ use muster_core::{
 use toml_edit::Value;
 
 use crate::db::DbRequest;
+use crate::home::config_watch::WorkspaceConfigState;
 use crate::home::persist;
 use crate::home::presets::presets;
 use crate::home::workspace_config;
@@ -113,6 +114,8 @@ pub struct SettingsState {
     /// Tables removed from `config.toml` by workspace deletes, restored verbatim on undo
     /// (in-memory copy of [`crate::home::HomePaths::workspace_trash_file`]).
     pub deleted_tables: workspace_config::DeletedTables,
+    /// Hand edits to `config.toml` workspace privacy keys while the TUI runs.
+    pub config_watch: crate::home::config_watch::WorkspaceConfigWatch,
 }
 
 /// Derive a slug from a display name (`"Acme Corp"` -> `"acme-corp"`).
@@ -303,6 +306,10 @@ impl Model {
     /// Called from [`Model::apply_snapshot`]. The first snapshot (empty `previous`) only loads
     /// state and never writes. Failures are a status toast; the next change retries the mirror.
     pub(crate) fn after_workspaces_reload(&mut self, previous: &[Workspace]) {
+        if previous != self.workspaces.as_slice() {
+            // An AI request prepared under the old list is not sent (config_watch).
+            self.home.settings.config_watch.generation += 1;
+        }
         self.settings_follow_selection();
         let base = self
             .home
@@ -323,9 +330,12 @@ impl Model {
             _ => self.home.settings.deleted_tables.clone(),
         };
         let before = deleted.clone();
-        if let Err(err) = persist::update_file(&path, |text| {
-            workspace_config::sync_workspaces_recording(text, &base, &current, &mut deleted)
-        }) {
+        let written = self.write_config_file(&path, || {
+            persist::update_file(&path, |text| {
+                workspace_config::sync_workspaces_recording(text, &base, &current, &mut deleted)
+            })
+        });
+        if let Err(err) = written {
             self.home.settings.mirror_base = Some(base);
             self.push_toast(
                 ToastLevel::Error,
@@ -369,9 +379,12 @@ impl Model {
         let Some(path) = self.home.paths.config_file.clone() else {
             return Some(" (session only)".to_owned());
         };
-        match persist::update_file(&path, |text| {
-            persist::set_config_value(text, &["ui", key], value)
-        }) {
+        let written = self.write_config_file(&path, || {
+            persist::update_file(&path, |text| {
+                persist::set_config_value(text, &["ui", key], value)
+            })
+        });
+        match written {
             Ok(()) => Some(" - saved to config.toml".to_owned()),
             Err(err) => {
                 self.push_toast(ToastLevel::Error, format!("Settings not saved: {err}"), now);
@@ -449,10 +462,40 @@ impl Model {
             );
             return Vec::new();
         }
+        // A hand edit to config.toml made while the TUI is open is applied before an update, so
+        // the update (and its mirror write of that table) never puts the stale database value
+        // back in the file. A create seeds from the file as it is now, and a delete only removes
+        // its own table (recorded verbatim for undo), so neither can revert a hand edit.
+        let (state, cmds) = if matches!(op, WorkspaceOp::Update(_)) {
+            self.workspace_config_check(now)
+        } else {
+            (WorkspaceConfigState::Current, Vec::new())
+        };
+        match state {
+            WorkspaceConfigState::Current => {}
+            WorkspaceConfigState::Applying => {
+                self.push_toast(
+                    ToastLevel::Warn,
+                    "Workspace not changed: applying hand edits to config.toml first; check it, \
+                     then retry"
+                        .to_owned(),
+                    now,
+                );
+                return cmds;
+            }
+            WorkspaceConfigState::Invalid(err) => {
+                self.push_toast(
+                    ToastLevel::Error,
+                    format!("Workspace not changed: {err}"),
+                    now,
+                );
+                return cmds;
+            }
+        }
         match &op {
             WorkspaceOp::Create(ws) => self.home.settings.pending_select = Some(ws.id),
             WorkspaceOp::Update(ws) => self.home.settings.ws_selected = Some(ws.id),
-            WorkspaceOp::Delete { .. } => {}
+            WorkspaceOp::Delete { .. } | WorkspaceOp::ApplyConfig(_) => {}
         }
         vec![EffectCmd::Db(DbRequest::Workspace(op))]
     }
@@ -602,6 +645,7 @@ impl Model {
                     Ok(mut ws) => {
                         if let Some(seed) = seed {
                             ws.ai_enabled = seed.ai;
+                            ws.ai_provider = seed.ai_provider;
                             ws.work_hours = seed.work_hours;
                             ws.color = seed.color;
                         }

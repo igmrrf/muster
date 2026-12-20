@@ -112,6 +112,14 @@ pub struct AiTriggers {
     pub feeds: FeedsConfig,
     pub env: Arc<dyn EnvSource>,
     pub secrets: Arc<dyn SecretStore>,
+    /// `config.toml` whose hand-written `[workspaces.*]` privacy keys are re-applied to the
+    /// database before a run is prepared, whenever the file changed (`None`: never re-read).
+    config_file: Option<std::path::PathBuf>,
+    /// Modification time and length of `config_file` when it was last applied.
+    config_seen: Option<(Option<std::time::SystemTime>, u64)>,
+    /// `config_file` changed and does not load: background runs wait until it does, so a hand
+    /// edit meant to restrict AI is never ignored silently.
+    config_invalid: bool,
 }
 
 impl std::fmt::Debug for AiTriggers {
@@ -142,7 +150,59 @@ impl AiTriggers {
             feeds: config.feeds.clone(),
             env,
             secrets,
+            config_file: None,
+            config_seen: None,
+            config_invalid: false,
         })
+    }
+
+    /// Re-apply `path`'s hand-written `[workspaces.*]` privacy keys (`ai`, `ai_provider`,
+    /// `kind`) before each run is prepared, whenever the file changed since the last time
+    /// ([`Self::refresh_workspace_config`]). A long-running daemon thereby honours an `ai = false`
+    /// edited by hand without a restart.
+    #[must_use]
+    pub fn with_config_file(mut self, path: std::path::PathBuf) -> Self {
+        self.config_file = Some(path);
+        self
+    }
+
+    /// Apply `config.toml`'s workspace privacy keys to `store` if the file changed since the
+    /// last call (first call: always). Returns the warnings of an applied pass.
+    pub fn refresh_workspace_config(&mut self, store: &mut Store) -> Vec<String> {
+        let Some(path) = self.config_file.as_ref() else {
+            return Vec::new();
+        };
+        let stamp = std::fs::metadata(path)
+            .map(|m| (m.modified().ok(), m.len()))
+            .unwrap_or((None, 0));
+        if self.config_seen == Some(stamp) {
+            return Vec::new();
+        }
+        let config = match crate::config::load_config(path) {
+            Ok(c) => c,
+            Err(err) => {
+                // Retried on the next change. Background runs wait until then, so neither the
+                // old values nor a half-applied edit are used while the file does not load.
+                tracing::warn!(
+                    %err,
+                    "config.toml invalid; workspace privacy keys not re-applied, background AI \
+                     runs paused until it loads"
+                );
+                self.config_seen = Some(stamp);
+                self.config_invalid = true;
+                return Vec::new();
+            }
+        };
+        self.config_seen = Some(stamp);
+        self.config_invalid = false;
+        crate::config::reconcile_workspace_tables(&config, store)
+    }
+
+    /// `true` while the watched `config.toml` changed into a file that does not load: no
+    /// background run is prepared until it loads again.
+    #[must_use]
+    pub const fn config_blocked(&self) -> bool {
+        self.config_invalid
     }
 
     /// Production triggers: the process environment and the default secret store (only
