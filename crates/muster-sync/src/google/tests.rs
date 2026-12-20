@@ -1193,6 +1193,74 @@ async fn cross_account_move_migrates_future_blocks_only() {
     assert_eq!(home.requests("POST", "/events").await.len(), 1);
 }
 
+/// A-3 (ticket 26): blocks created before the account's first sync (no binding yet, so the
+/// write hook queued nothing) are pushed by that first sync, plain or `--full`, exactly once.
+/// Past blocks, cancelled blocks and blocks in unbound workspaces stay local.
+#[tokio::test]
+async fn a3_blocks_created_before_the_first_sync_are_pushed_once() {
+    for full in [false, true] {
+        let g = Google::start().await;
+        let mut env = env_with(vec![("work", account(&g.server, "acme", &[]))]);
+        // Before any sync: no binding, so the write hook queues nothing.
+        let early = new_block(&mut env.store, "acme", "Early block", 3600, 60, 10);
+        let child = new_block(&mut env.store, "client-a", "Child block", 7200, 30, 10);
+        let past = new_block(&mut env.store, "acme", "Already over", 20, 1, 10);
+        let cancelled = new_block(&mut env.store, "acme", "Called off", 9000, 30, 10);
+        edit(&mut env.store, cancelled, 11, |task| {
+            task.status = TaskStatus::Cancelled;
+        });
+        let unbound = new_block(&mut env.store, "home", "Local only", 3600, 30, 10);
+        assert!(
+            pending(&env.store).is_empty(),
+            "nothing queued before binding"
+        );
+
+        let opts = SyncOptions {
+            full,
+            flush: true,
+            ..SyncOptions::default()
+        };
+        let r = env
+            .engine
+            .sync(&mut env.store, &opts, t(120))
+            .await
+            .unwrap();
+        assert_eq!(r.accounts[0].state, "ok", "{r:?}");
+        assert_eq!(r.pushed(), 2, "full = {full}: {r:?}");
+        let posts = g.requests("POST", "/events").await;
+        assert_eq!(posts.len(), 2, "full = {full}");
+        let muster = g.muster_cal();
+        for (id, title) in [(early, "Early block"), (child, "Child block")] {
+            let l = link(&env.store, id).unwrap_or_else(|| panic!("{title} linked"));
+            assert_eq!(l.account_id, "work");
+            assert_eq!(g.event(&muster, &l.event_id)["summary"], title);
+        }
+        for id in [past, cancelled, unbound] {
+            assert!(link(&env.store, id).is_none());
+        }
+        assert!(pending(&env.store).is_empty());
+
+        // Later syncs (plain and full) never push the same blocks again.
+        sync(&mut env, 200).await;
+        let again = SyncOptions {
+            full: true,
+            flush: true,
+            ..SyncOptions::default()
+        };
+        env.engine
+            .sync(&mut env.store, &again, t(300))
+            .await
+            .unwrap();
+        drain(&mut env, 400).await;
+        assert_eq!(
+            g.event_writes().await,
+            2,
+            "full = {full}: no duplicate push"
+        );
+        assert!(pending(&env.store).is_empty());
+    }
+}
+
 #[tokio::test]
 async fn child_workspace_inherits_binding_and_override_targets_primary() {
     let g = Google::start().await;

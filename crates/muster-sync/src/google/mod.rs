@@ -963,7 +963,8 @@ impl GoogleProvider {
     }
 
     /// Queue pushes for linked blocks whose task drifted from what was last pushed without a
-    /// queued push (undo / redo restore rows without the write hooks).
+    /// queued push (undo / redo restore rows without the write hooks), and for bound blocks
+    /// that were never pushed (created before the account's first sync).
     fn queue_drift(&self, store: &Store, now: Timestamp) -> Result<(), StoreError> {
         let conn = store.connection();
         for link in CalendarSyncRepo::links_for_account(conn, PROVIDER, &self.account_id)? {
@@ -982,20 +983,50 @@ impl GoogleProvider {
                 Desired::Upsert { start, end, .. } => start != link.start || end != link.end,
             };
             if drift {
-                CalendarSyncRepo::enqueue_or_touch(
-                    conn,
-                    &NewOutboxOp {
-                        provider: PROVIDER.to_owned(),
-                        account_id: Some(self.account_id.clone()),
-                        entity_type: "task".to_owned(),
-                        entity_id: key,
-                        operation: OUTBOX_OP_TIME_BLOCK.to_owned(),
-                        payload: json!({ "task_id": link.task_id.to_string() }),
-                    },
-                    now,
-                )?;
+                self.queue_block_push(store, link.task_id, now)?;
             }
         }
+        // Blocks that were never pushed: created before this account's first sync, when no
+        // binding existed and the write hook queued nothing (ticket 26 A-3). Pushed blocks
+        // have a link, so they are never queued twice.
+        for task_id in
+            CalendarSyncRepo::unlinked_blocks_for_account(conn, PROVIDER, &self.account_id, now)?
+        {
+            let key = task_id.to_string();
+            if CalendarSyncRepo::open_op_for(conn, PROVIDER, &key, OUTBOX_OP_TIME_BLOCK)?.is_some()
+                || CalendarSyncRepo::has_failed_op(conn, PROVIDER, &key, OUTBOX_OP_TIME_BLOCK)?
+            {
+                continue;
+            }
+            let task = TasksRepo::get(conn, task_id)?;
+            if matches!(
+                self.desired(task.as_ref(), None, now),
+                Desired::Upsert { .. }
+            ) {
+                self.queue_block_push(store, task_id, now)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn queue_block_push(
+        &self,
+        store: &Store,
+        task_id: TaskId,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        CalendarSyncRepo::enqueue_or_touch(
+            store.connection(),
+            &NewOutboxOp {
+                provider: PROVIDER.to_owned(),
+                account_id: Some(self.account_id.clone()),
+                entity_type: "task".to_owned(),
+                entity_id: task_id.to_string(),
+                operation: OUTBOX_OP_TIME_BLOCK.to_owned(),
+                payload: json!({ "task_id": task_id.to_string() }),
+            },
+            now,
+        )?;
         Ok(())
     }
 

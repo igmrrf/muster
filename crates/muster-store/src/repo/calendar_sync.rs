@@ -643,6 +643,38 @@ impl CalendarSyncRepo {
         Ok(out)
     }
 
+    /// Live, scheduled tasks with no time-block link whose block ends after `now`, in a
+    /// workspace bound (directly or through its parent) to `provider`/`account_id`. These are
+    /// blocks the write hook never queued because the binding did not exist yet (created
+    /// before the account's first sync). Past blocks are history and are not returned.
+    pub fn unlinked_blocks_for_account(
+        conn: &Connection,
+        provider: &str,
+        account_id: &str,
+        now: Timestamp,
+    ) -> Result<Vec<TaskId>, StoreError> {
+        let mut stmt = conn.prepare(
+            "SELECT t.id, t.workspace_id FROM tasks t
+             WHERE t.deleted_at IS NULL AND t.start_at IS NOT NULL AND t.end_at IS NOT NULL
+               AND t.end_at > ?1
+               AND NOT EXISTS (SELECT 1 FROM calendar_task_blocks l WHERE l.task_id = t.id)
+             ORDER BY t.start_at, t.id;",
+        )?;
+        let rows = stmt.query_map(params![ts_to_sql(now)], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (task, ws) = r?;
+            let bound = Self::binding_for_workspace(conn, WorkspaceId::parse(&ws)?)?
+                .is_some_and(|b| b.provider == provider && b.account_id == account_id);
+            if bound {
+                out.push(TaskId::parse(&task)?);
+            }
+        }
+        Ok(out)
+    }
+
     /// Insert or replace a task's link.
     pub fn upsert_link(
         conn: &Connection,
