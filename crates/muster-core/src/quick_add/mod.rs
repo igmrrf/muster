@@ -687,56 +687,18 @@ pub fn parse_quick_add(
                         }
                     }
                 }
-                "every" | "every!" => {
-                    if !rest.is_empty() {
-                        let mode = if prefix == "every!" {
-                            RecurrenceMode::AfterCompletion
-                        } else {
-                            RecurrenceMode::Fixed
-                        };
-                        let candidates = collect_greedy_candidates(rest, words, i + 1);
-                        // Out-of-range `month on <D>` (F-05): warn and consume only that phrase.
-                        if let Some(consumed) = recurrence::invalid_month_on_len(&candidates) {
-                            let end = words[i + consumed - 1].end;
-                            warnings.push(QuickAddWarning::UnrecognisedRecurrence {
-                                expression: candidates[..consumed].join(" "),
-                            });
-                            has_ambiguity = true;
-                            spans.push(TokenSpan {
-                                kind: TokenKind::Recurrence,
-                                start: word.start,
-                                end,
-                            });
-                            i += consumed;
-                            continue;
-                        }
-                        if let Some((rrule, consumed)) =
-                            recurrence::parse_recurrence_words(&candidates)
-                        {
-                            let end = words[i + consumed - 1].end;
-                            let span_text = &input[word.start..end];
-                            if let Some(prev) = recurrence_raw.replace(span_text.to_owned()) {
-                                warnings.push(QuickAddWarning::DuplicateToken {
-                                    token: "every:".to_owned(),
-                                    previous: prev,
-                                    current: span_text.to_owned(),
-                                });
-                            }
-                            recurrence = Some(RecurrenceSpec { mode, rrule });
-                            spans.push(TokenSpan {
-                                kind: TokenKind::Recurrence,
-                                start: word.start,
-                                end,
-                            });
-                            i += consumed;
-                            continue;
-                        }
-                        // Unrecognised recurrence phrase: consume contiguous non-token words,
-                        // emit ambiguity warning, and leave `recurrence` unset (F25).
-                        let consumed = candidates.len();
+                "every" | "every!" if !rest.is_empty() => {
+                    let mode = if prefix == "every!" {
+                        RecurrenceMode::AfterCompletion
+                    } else {
+                        RecurrenceMode::Fixed
+                    };
+                    let candidates = collect_greedy_candidates(rest, words, i + 1);
+                    // Out-of-range `month on <D>` (F-05): warn and consume only that phrase.
+                    if let Some(consumed) = recurrence::invalid_month_on_len(&candidates) {
                         let end = words[i + consumed - 1].end;
                         warnings.push(QuickAddWarning::UnrecognisedRecurrence {
-                            expression: candidates.join(" "),
+                            expression: candidates[..consumed].join(" "),
                         });
                         has_ambiguity = true;
                         spans.push(TokenSpan {
@@ -747,6 +709,41 @@ pub fn parse_quick_add(
                         i += consumed;
                         continue;
                     }
+                    if let Some((rrule, consumed)) = recurrence::parse_recurrence_words(&candidates)
+                    {
+                        let end = words[i + consumed - 1].end;
+                        let span_text = &input[word.start..end];
+                        if let Some(prev) = recurrence_raw.replace(span_text.to_owned()) {
+                            warnings.push(QuickAddWarning::DuplicateToken {
+                                token: "every:".to_owned(),
+                                previous: prev,
+                                current: span_text.to_owned(),
+                            });
+                        }
+                        recurrence = Some(RecurrenceSpec { mode, rrule });
+                        spans.push(TokenSpan {
+                            kind: TokenKind::Recurrence,
+                            start: word.start,
+                            end,
+                        });
+                        i += consumed;
+                        continue;
+                    }
+                    // Unrecognised recurrence phrase: consume contiguous non-token words,
+                    // emit ambiguity warning, and leave `recurrence` unset (F25).
+                    let consumed = candidates.len();
+                    let end = words[i + consumed - 1].end;
+                    warnings.push(QuickAddWarning::UnrecognisedRecurrence {
+                        expression: candidates.join(" "),
+                    });
+                    has_ambiguity = true;
+                    spans.push(TokenSpan {
+                        kind: TokenKind::Recurrence,
+                        start: word.start,
+                        end,
+                    });
+                    i += consumed;
+                    continue;
                 }
                 _ => {}
             }
