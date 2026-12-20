@@ -628,7 +628,7 @@ impl Keymap {
             }
         }
         let mut out: Vec<BindingEntry> = seen_chords.into_values().collect();
-        out.sort_by(|a, b| a.chord.to_string().cmp(&b.chord.to_string()));
+        out.sort_by_key(|a| a.chord.to_string());
         out
     }
 
@@ -648,7 +648,7 @@ impl Keymap {
                 action: *action,
             })
             .collect();
-        out.sort_by(|a, b| a.chord.to_string().cmp(&b.chord.to_string()));
+        out.sort_by_key(|a| a.chord.to_string());
         out
     }
 }

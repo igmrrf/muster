@@ -226,13 +226,9 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 .iter()
                 .filter(|t| t.status == TaskStatus::Done)
                 .count();
-            let pct = if total == 0 { 0 } else { (done * 100) / total };
+            let pct = (done * 100).checked_div(total).unwrap_or(0);
             let bar_width = 12usize;
-            let filled = if total == 0 {
-                0
-            } else {
-                (done * bar_width) / total
-            };
+            let filled = (done * bar_width).checked_div(total).unwrap_or(0);
             let bar = format!(
                 "[{}{}]",
                 fill_ch.to_string().repeat(filled),

@@ -263,10 +263,7 @@ impl Parser {
 
     fn parse_and(&mut self) -> Result<Expr, QueryError> {
         let mut items = vec![self.parse_unary()?];
-        loop {
-            let Some(tok) = self.peek() else {
-                break;
-            };
+        while let Some(tok) = self.peek() {
             match tok.keyword() {
                 Some("and") => {
                     let pos = tok.pos();

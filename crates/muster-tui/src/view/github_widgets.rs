@@ -321,11 +321,9 @@ fn sparkline(values: &[u64], ascii: bool) -> String {
     values
         .iter()
         .map(|v| {
-            let idx = if span == 0 {
-                0
-            } else {
-                usize::try_from((v - min) * (bars.len() as u64 - 1) / span).unwrap_or(0)
-            };
+            let idx = ((v - min) * (bars.len() as u64 - 1))
+                .checked_div(span)
+                .map_or(0, |q| usize::try_from(q).unwrap_or(0));
             bars[idx.min(bars.len() - 1)]
         })
         .collect()

@@ -18,7 +18,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["Muster Contributors"]
 repository = "https://github.com/igmrrf/muster"
-rust-version = "1.90"
+rust-version = "1.100"
 
 [workspace.dependencies]
 # Internal workspace crates

@@ -70,7 +70,7 @@ Homebrew downloads are not affected.
 cargo install --locked --git https://github.com/igmrrf/muster muster-cli
 ```
 
-This needs Rust 1.90 or later. It builds the same single `muster` binary.
+This needs Rust 1.100 or later. It builds the same single `muster` binary.
 
 ## Quick start
 

@@ -11,7 +11,7 @@ This guide takes you from nothing to a working Muster with your calendar, work t
 - A [Nerd Font](https://www.nerdfonts.com) in that terminal for the default icons. Without
   one, set `icons = "unicode"` or `"ascii"` (step 3).
 - Optional: the GitHub CLI (`gh`), so that `muster auth github` can reuse its sign-in.
-- To build from source: Rust 1.90 or later.
+- To build from source: Rust 1.100 or later.
 
 ## 2. Install
 
