@@ -316,7 +316,14 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                     create,
                     preview,
                     ..
-                } => tasks::add(&mut store, &text, create, preview, urgency)?,
+                } => tasks::add(
+                    &mut store,
+                    &text,
+                    create,
+                    preview,
+                    urgency,
+                    Some(&paths.config_file()),
+                )?,
                 Commands::Ls { query } => tasks::ls(&mut store, query.as_deref(), urgency)?,
                 Commands::Today => tasks::today(&mut store, urgency)?,
                 Commands::Next => tasks::next(&mut store, urgency)?,
@@ -630,7 +637,8 @@ fn run_tui(paths: &MusterPaths, no_color: bool) -> Result<(), CliError> {
             tracing::warn!("first-run onboarding: {w}");
         }
     } else {
-        let (store, _) = bootstrap::bootstrap(paths)?;
+        // The TUI applies the `[workspaces.*]` privacy keys itself and shows any warning.
+        let (store, _) = bootstrap::bootstrap_without_reconcile(paths)?;
         drop(store);
     }
     let config = bootstrap::load_config(paths)?;

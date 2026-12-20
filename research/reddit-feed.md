@@ -1,6 +1,6 @@
 # Reddit feed feasibility
 
-Research for ticket 07 ("Reddit feed feasibility") against SPEC §7.4.
+Reddit feed feasibility, researched against SPEC §7.4.
 Researched 2026-12-15.
 
 ## Recommendation

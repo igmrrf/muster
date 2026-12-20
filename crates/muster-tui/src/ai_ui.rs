@@ -33,6 +33,7 @@ use muster_sync::secrets::MemoryStore;
 
 use crate::ai_worker::{AiEvent, AiJob};
 use crate::db::{DbRequest, DbResponse};
+use crate::home::config_watch::WorkspaceConfigState;
 use crate::home::persist;
 use crate::home::settings::SettingsTab;
 use crate::model::{EffectCmd, Model, Screen, ToastLevel};
@@ -201,6 +202,9 @@ pub struct AiDialog {
     /// Largest preview scroll that still shows text, written by the last render (P-92).
     /// `u16::MAX` until the preview was drawn once.
     pub preview_max_scroll: std::cell::Cell<u16>,
+    /// Workspace list generation the request was prepared under
+    /// ([`crate::home::config_watch::WorkspaceConfigWatch::generation`]).
+    pub workspaces_gen: u64,
 }
 
 /// AI state kept on the model.
@@ -455,6 +459,7 @@ impl Model {
             cancel: CancelToken::new(),
             summary,
             preview_max_scroll: std::cell::Cell::new(u16::MAX),
+            workspaces_gen: self.home.settings.config_watch.generation,
         };
         let cmds = self.ai_advance(&mut dialog);
         self.ai_keep_dialog(dialog);
@@ -488,6 +493,27 @@ impl Model {
                 scroll: 0,
             };
             return Vec::new();
+        }
+        // Hand edits to config.toml `[workspaces.*]` privacy keys apply before anything is sent,
+        // and a request prepared under an older workspace list is not sent (home::config_watch).
+        let (state, cmds) = self.workspace_config_check(Instant::now());
+        let refused = match state {
+            WorkspaceConfigState::Current
+                if d.workspaces_gen == self.home.settings.config_watch.generation =>
+            {
+                None
+            }
+            WorkspaceConfigState::Current | WorkspaceConfigState::Applying => Some(
+                "Not sent: workspace privacy settings changed (config.toml); run it again"
+                    .to_owned(),
+            ),
+            WorkspaceConfigState::Invalid(err) => Some(format!(
+                "Not sent: config.toml does not load, so workspace privacy is unknown: {err}"
+            )),
+        };
+        if let Some(msg) = refused {
+            d.stage = AiStage::Failed(msg);
+            return cmds;
         }
         d.stage = AiStage::Running {
             text: String::new(),

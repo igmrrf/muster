@@ -1036,6 +1036,8 @@ impl Model {
             cmds.push(EffectCmd::Db(DbRequest::CheckDataVersion(
                 self.data_version,
             )));
+            // Hand edits to config.toml `[workspaces.*]` privacy keys (home::config_watch).
+            cmds.extend(self.workspace_config_check(now).1);
         }
 
         cmds.extend(self.time_tick(now));
@@ -1061,6 +1063,15 @@ impl Model {
             } => {
                 self.apply_snapshot(snapshot);
                 self.sync_panel_applied(message, flush, now)
+            }
+            DbResponse::WorkspaceConfigApplied {
+                snapshot,
+                updated,
+                warnings,
+            } => {
+                self.apply_snapshot(snapshot);
+                self.workspace_config_applied(&updated, warnings, now);
+                Vec::new()
             }
             DbResponse::SnapshotLoaded(snap) => {
                 self.apply_snapshot(snap);
@@ -1159,6 +1170,7 @@ impl Model {
             }
             DbResponse::Error(err) => {
                 self.views.pending_view_name = None;
+                self.workspace_config_failed();
                 self.rollover_failed(now);
                 self.push_toast(ToastLevel::Error, db_error_toast(&err), now);
                 Vec::new()
@@ -2724,6 +2736,16 @@ impl Model {
             create_category: qa.confirmed_create_category,
             open_detail: mode == QuickAddSaveMode::SaveAndOpenDetail,
             urgency_config: self.config.config.urgency.clone(),
+            config_text: if qa.confirmed_create_workspace {
+                self.home
+                    .paths
+                    .config_file
+                    .as_deref()
+                    .and_then(|p| std::fs::read_to_string(p).ok())
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            },
         };
 
         if mode == QuickAddSaveMode::SaveAndKeepOpen {

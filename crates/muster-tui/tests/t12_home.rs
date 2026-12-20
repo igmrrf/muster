@@ -1885,3 +1885,76 @@ fn p79_brief_does_not_count_all_day_events_as_meetings() {
         Some(("09:30".to_owned(), "Standup".to_owned()))
     );
 }
+
+/// A hand edit to `config.toml` made while the TUI is open is applied before the next Settings
+/// workspace write, so the mirror never writes the stale database value back over it: the first
+/// edit is refused while the file is applied, and the retried edit keeps the hand-written value.
+#[test]
+fn hand_edit_while_open_is_applied_before_a_settings_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("muster.db");
+    {
+        let mut store = Store::open(&db_path).unwrap();
+        let mut acme = Workspace::new(
+            "Acme",
+            "acme",
+            WorkspaceKind::Company,
+            None,
+            Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        acme.ai_enabled = Some(true);
+        store
+            .batch(AuditActor::User, Timestamp::now(), |b| {
+                WorkspacesRepo::create(b, &acme).map(|_| ())
+            })
+            .unwrap();
+    }
+    let open_text = "[workspaces.personal]\nkind = \"personal\"\nai = true\n\n\
+                     [workspaces.acme]\nkind = \"company\"\nai = true\n";
+    let (mut m, db, _) = settings_harness(dir.path(), open_text);
+    let config_path = dir.path().join("config.toml");
+    let now = Instant::now();
+
+    // Hand edit while the TUI is open.
+    let edited = open_text.replace(
+        "[workspaces.acme]\nkind = \"company\"\nai = true\n",
+        "[workspaces.acme]\nkind = \"company\"\nai = false\n",
+    );
+    std::fs::write(&config_path, &edited).unwrap();
+
+    // Settings -> Workspaces -> Acme (first row) -> rename.
+    press(&mut m, &db, key(','), now);
+    press(&mut m, &db, key('l'), now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    type_text(&mut m, &db, " Inc", now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    assert!(
+        m.toasts.iter().any(|t| t
+            .message
+            .contains("applying hand edits to config.toml first")),
+        "{:?}",
+        m.toasts.iter().map(|t| &t.message).collect::<Vec<_>>()
+    );
+    let acme = db_workspace(&db_path, "acme");
+    assert_eq!(acme.name, "Acme", "the edit was refused");
+    assert_eq!(acme.ai_enabled, Some(false), "the hand edit was applied");
+    let cfg = |p: &Path| {
+        muster_core::Config::parse_toml(&std::fs::read_to_string(p).unwrap(), "config.toml")
+            .unwrap()
+    };
+    assert_eq!(cfg(&config_path).workspaces["acme"].ai, Some(false));
+
+    // Retried: the rename goes through and the file keeps `ai = false`.
+    press(&mut m, &db, code(KeyCode::Esc), now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    type_text(&mut m, &db, " Inc", now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    let acme = db_workspace(&db_path, "acme");
+    assert_eq!(acme.name, "Acme Inc");
+    assert_eq!(acme.ai_enabled, Some(false));
+    assert_eq!(cfg(&config_path).workspaces["acme"].ai, Some(false));
+    db.send(DbRequest::Shutdown);
+}

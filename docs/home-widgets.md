@@ -220,9 +220,14 @@ while you were editing, the save is refused.
   stays on the workspace you are editing, even when a rename or new parent moves it in the
   list.
 
-  SQLite is the system of record. Every change, including `u` undo and redo, is also mirrored
-  to `config.toml` with `toml_edit`. This is the same `[workspaces.<slug>]` shape that
-  `muster init` writes, and comments and other keys (`ai_provider`, `color`) are kept:
+  Workspaces live in SQLite. Every change, including `u` undo and redo, is also mirrored to
+  `config.toml` with `toml_edit`. This is the same `[workspaces.<slug>]` shape that
+  `muster init` writes, and comments and other keys (`ai_provider`, `color`) are kept. In the
+  other direction, `kind`, `ai` and `ai_provider` edited by hand in the file are applied to
+  the workspace when the TUI starts and within 2 seconds while it runs (see
+  [configuration.md](configuration.md#workspacesslug)), and Settings then shows them. An edit
+  in Settings made before a hand edit is applied is refused, so it cannot write the old value
+  back to the file:
 
   ```toml
   [workspaces.side-gig]

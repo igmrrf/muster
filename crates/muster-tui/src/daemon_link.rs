@@ -101,7 +101,7 @@ pub fn is_local_write(resp: &DbResponse) -> bool {
             | DbResponse::RedoApplied { .. }
             | DbResponse::TimerStopped { .. }
             | DbResponse::Time(crate::time_db::TimeResponse::FocusUpdated { .. })
-    )
+    ) || matches!(resp, DbResponse::WorkspaceConfigApplied { updated, .. } if !updated.is_empty())
 }
 
 /// Whether a feed worker response reflects a local SQLite write (saved flag, mute, refresh that
@@ -187,7 +187,10 @@ fn open_in_process(paths: &MusterPaths, config: &MusterConfig, holder: &str) -> 
         holder,
     )
     // Ticket 23: `ai.brief_on_launch` / `ai.digest_auto` (None unless enabled).
-    .with_ai(muster_daemon::ai_jobs::AiTriggers::from_config(config));
+    .with_ai(
+        muster_daemon::ai_jobs::AiTriggers::from_config(config)
+            .map(|t| t.with_config_file(paths.config_file())),
+    );
     Some(InProcess { scheduler, store })
 }
 

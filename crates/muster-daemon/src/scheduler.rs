@@ -569,6 +569,12 @@ impl Scheduler {
                 tracing::warn!(job = job.as_str(), error = %e, "scheduler tick failed");
             }
         }
+        if let Some(ai) = self.ai.as_mut()
+            && self.ai_in_flight.is_none()
+        {
+            // Hand edits to `[workspaces.*]` privacy keys apply before a run is prepared.
+            let _ = ai.refresh_workspace_config(store);
+        }
         self.tick_ai(store, &mut events);
         events
     }
@@ -596,6 +602,10 @@ impl Scheduler {
         let Some(ai) = self.ai.as_ref() else {
             return;
         };
+        if ai.config_blocked() {
+            // A hand-edited config.toml that does not load: its privacy keys are unknown.
+            return;
+        }
         let jobs = match ai.begin(store, now, &self.tz, &self.holder, self.pid) {
             Ok(j) => j,
             Err(e) => {

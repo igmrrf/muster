@@ -12,6 +12,7 @@ pub mod report;
 pub mod review;
 pub mod rollover;
 pub mod seed;
+pub mod workspace_config;
 
 use std::path::Path;
 
@@ -84,6 +85,7 @@ pub use review::{
 };
 pub use rollover::{RolloverReport, list_rollover_review};
 pub use seed::{DEFAULT_WORKSPACE_SLUG, SeedReport};
+pub use workspace_config::{WorkspaceConfigReport, apply_workspace_config};
 
 /// Synchronous SQLite database handle configured for Muster's WAL runtime model.
 pub struct Store {

@@ -23,9 +23,18 @@ account name of each item is its key:
 `<account>` is the id in `[integrations.<provider>.accounts.<account>]` (for example `work`).
 `<provider>` is an AI provider id such as `anthropic` or a custom `[ai.providers.<id>]` id.
 
-Every `muster auth` command reads the secret from stdin with echo off on a terminal, checks it
-with the provider when it can, and stores it only after the check passes. Pipe the value in for
-scripts, for example `printf %s "$KEY" | muster auth linear work`.
+A `muster auth` command that takes a key, token or client secret reads it from stdin with echo
+off on a terminal, checks it with the provider when it can, and stores it only after the check
+passes. Pipe the value in for scripts, for example `printf %s "$KEY" | muster auth linear work`.
+Not every sign-in reads a secret this way:
+
+- `muster auth google` signs in through the browser; the OAuth client comes from
+  `--client-json`, the account's `client_json`, or the copy already in the Keychain.
+- Jira `oauth_3lo` reads only your app's client secret from stdin, then signs in through the
+  browser.
+- `muster auth github` for the `default` account reuses the token of a signed-in `gh` CLI
+  when it can, and asks for a token on stdin only when it cannot. Other GitHub accounts always
+  read the token from stdin.
 
 ## AI keys from environment variables
 

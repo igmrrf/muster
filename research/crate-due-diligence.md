@@ -1,6 +1,6 @@
 # Rust crate due diligence for Muster
 
-Resolves ticket 03 (crate due diligence). Checked 2026-12-15 against SPEC §13.
+Due diligence on the crates that SPEC §13 names. Checked 2026-12-15 against SPEC §13.
 
 ## Method and sources
 
@@ -97,7 +97,7 @@ Resolves ticket 03 (crate due diligence). Checked 2026-12-15 against SPEC §13.
   - Store RRULE text plus an IANA tz name.
   - Convert at the boundary: jiff tz name to `chrono_tz::Tz`, then back to `jiff::ZonedDateTime`.
   - Muster's grammar (`every:weekday`, `every:2w`, `every:month on 1`) is small. An in-house jiff expander for daily/weekly/monthly/yearly + INTERVAL + BYDAY + BYMONTHDAY + COUNT/UNTIL is a realistic fallback.
-  - Google Calendar can return expanded instances (`singleEvents=true`), so we never need to expand external RRULEs ourselves. Confirm this in the Google ticket.
+  - Google Calendar can return expanded instances (`singleEvents=true`), so we never need to expand external RRULEs ourselves. Confirm this when building the Google Calendar integration.
 
 ### keyring 4.2.0, and keyring-core + apple-native-keyring-store instead
 
@@ -236,7 +236,7 @@ Choose one of:
 3. A SQLite migration runner (`user_version`), unless rusqlite is pinned to 0.43.
 4. An oauth2 HTTP-client adapter over reqwest 0.13.
 5. Decor-preserving value updates for `toml_edit` in the layout editor.
-6. Readability extraction. The spec's "`readability`-style extraction" is not one of the ticket's crates and was not evaluated here. Scope it in the feeds ticket.
+6. Readability extraction. The spec's "`readability`-style extraction" is not one of the crates reviewed here and was not evaluated. Scope it with the feeds work.
 
 ## SPEC corrections suggested (not applied)
 

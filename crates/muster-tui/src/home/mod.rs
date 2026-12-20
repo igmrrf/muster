@@ -6,6 +6,7 @@
 //! [`EffectCmd::Widget`] requests handled by [`worker::WidgetWorker`] and applies the
 //! [`worker::WidgetResponse`]s it gets back.
 
+pub mod config_watch;
 pub mod data;
 pub mod editor;
 pub mod grid;

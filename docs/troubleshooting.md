@@ -51,6 +51,7 @@ Muster refuses to start with an invalid `config.toml` and names the key:
 
 ```text
 error: configuration error: …/config.toml: invalid value for `integrations.github.accounts.x.token`: credentials are never stored in config.toml; remove `token` and store it in the macOS Keychain (service "muster", key `github_x_token`)
+  hint: run `muster doctor` for details
 ```
 
 Fix the key and run `muster doctor` again. Key names and allowed values are in

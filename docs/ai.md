@@ -412,13 +412,17 @@ effort = "high"
 # model = "qwen2.5:14b"
 
 [workspaces.acme]
-ai = false                   # set in Settings → Workspaces; see configuration.md
+ai = false                   # or set in Settings → Workspaces; see configuration.md
+ai_provider = "ollama"       # with ai = true: @acme data only ever goes to this provider
 ```
 
-The workspace `ai_provider` pin is honoured by the privacy guard, but this version has no
-command that sets it: a hand-written `ai_provider` in `config.toml` is kept in the file and not
-applied. Turn a workspace's AI off in Settings → Workspaces to keep its data from every
-provider. See [configuration.md](configuration.md#workspacesslug).
+Workspace privacy is set in `[workspaces.<slug>]`. A hand-edited `ai`, `kind` or `ai_provider`
+applies to an existing workspace the next time Muster loads `config.toml`: at the start of every
+command, when the TUI starts (and while it runs, before it sends a request), and in a running
+daemon before it prepares a background run. So an `ai = false` or an `ai_provider` pin you add
+is in force before the next request is built.
+Removing the `ai_provider` key clears the pin. Settings → Workspaces sets `ai` and `kind` too and
+keeps the file in step. See [configuration.md](configuration.md#workspacesslug).
 
 ## Summaries: Daily Brief, daily / standup, weekly and Feed digest
 

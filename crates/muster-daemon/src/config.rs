@@ -81,6 +81,53 @@ pub fn load_config(path: &Path) -> Result<Config, ConfigLoadError> {
     }
 }
 
+/// Apply the hand-written `[workspaces.<slug>]` privacy keys (`kind`, `ai`, `ai_provider`) in
+/// `config.toml` to the existing workspace rows in `store` (SPEC §5.3, §10.2).
+///
+/// Every process that can send workspace data to an AI provider runs this after opening the
+/// database and before building a request: the CLI bootstrap, the TUI at start, and the
+/// background AI triggers whenever `config.toml` changed. A missing file changes nothing. A file
+/// that does not parse changes nothing either (the command that loads it reports the error), so a
+/// typo never widens AI access. Returns the values that were not applied, as warnings, which are
+/// also logged.
+pub fn reconcile_workspace_config(
+    paths: &MusterPaths,
+    store: &mut muster_store::Store,
+) -> Vec<String> {
+    let config = match load_config(&paths.config_file()) {
+        Ok(c) => c,
+        Err(err) => {
+            tracing::debug!(%err, "config.toml unreadable; workspace privacy keys not applied");
+            return Vec::new();
+        }
+    };
+    reconcile_workspace_tables(&config, store)
+}
+
+/// [`reconcile_workspace_config`] for an already parsed `config.toml`.
+pub fn reconcile_workspace_tables(config: &Config, store: &mut muster_store::Store) -> Vec<String> {
+    match muster_store::apply_workspace_config(store, &config.workspaces, jiff::Timestamp::now()) {
+        Ok(report) => {
+            if !report.updated.is_empty() {
+                tracing::info!(
+                    workspaces = ?report.updated,
+                    "applied hand-edited [workspaces.*] privacy keys from config.toml"
+                );
+            }
+            for w in &report.warnings {
+                tracing::warn!("{w}");
+            }
+            report.warnings
+        }
+        Err(err) => {
+            tracing::warn!(%err, "could not apply [workspaces.*] privacy keys from config.toml");
+            vec![format!(
+                "config.toml [workspaces.*] privacy keys not applied: {err}"
+            )]
+        }
+    }
+}
+
 /// Load `home.toml`, falling back to [`HomeConfig::default`] when the file does not exist.
 pub fn load_home_config(path: &Path) -> Result<HomeConfig, ConfigLoadError> {
     match read_optional(path)? {

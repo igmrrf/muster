@@ -70,6 +70,22 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     model.ai.env = std::sync::Arc::new(muster_ai::ProcessEnv);
     model.ai.secrets = muster_sync::default_store();
 
+    // Hand-edited `[workspaces.<slug>]` privacy keys (`kind`, `ai`, `ai_provider`) apply to the
+    // existing workspaces before the first snapshot loads or any AI request is built.
+    // Later hand edits are picked up by `home::config_watch`. The stamp is taken before the file
+    // is read again here, so an edit racing this read is checked again on the first poll.
+    model.home.settings.config_watch.seen = Some(crate::home::config_watch::config_stamp(
+        &paths.config_file(),
+    ));
+    let fresh = muster_daemon::config::load_config(&paths.config_file()).ok();
+    match muster_store::Store::open(paths.db_file()) {
+        Ok(mut store) => {
+            let current = fresh.as_ref().unwrap_or(&config.config);
+            let warnings = muster_daemon::reconcile_workspace_tables(current, &mut store);
+            model.toast_workspace_config_warnings(warnings, now);
+        }
+        Err(e) => tracing::warn!(error = %e, "cannot open the database to apply workspace keys"),
+    }
     let db = DbWorker::spawn_path(paths.db_file())?;
     db.send(DbRequest::LoadSnapshot);
     // Daemon socket subscription + scheduler lease participation (ticket 15).

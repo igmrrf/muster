@@ -843,3 +843,109 @@ fn p98_ai_tab_body_has_a_one_column_inset() {
         assert_eq!(before, " │", "{w}x{h}: {row}");
     }
 }
+
+/// A hand edit to `config.toml` `[workspaces.*]` privacy keys made while the TUI is open is
+/// applied before an interactive AI request is sent: a request prepared before the edit is not
+/// sent, the file is applied, and a request prepared under an older workspace list is refused
+/// even when nothing is left to apply.
+#[test]
+fn hand_edited_workspace_privacy_blocks_a_stale_send() {
+    let dir = tempfile::tempdir().unwrap();
+    let config_path = dir.path().join("config.toml");
+    std::fs::write(&config_path, "[workspaces.personal]\nkind = \"personal\"\n").unwrap();
+    let mut m = fixture("dusk");
+    m.home.paths.config_file = Some(config_path.clone());
+    m.config.config.ai.always_preview = true;
+    let data = AiData {
+        grants: granted(&m),
+        ..AiData::default()
+    };
+    let cmds = start(&mut m, data.clone());
+    assert!(cmds.is_empty());
+    assert!(matches!(
+        m.ai.dialog.as_ref().unwrap().stage,
+        AiStage::Preview { .. }
+    ));
+
+    // Personal turned off by hand while the preview is open.
+    std::fs::write(
+        &config_path,
+        "[workspaces.personal]\nkind = \"personal\"\nai = false\n",
+    )
+    .unwrap();
+    let cmds = m.update(key(KeyCode::Enter), Instant::now());
+    assert!(
+        !cmds.iter().any(|c| matches!(c, EffectCmd::Ai(_))),
+        "not sent"
+    );
+    let tables = match cmds.as_slice() {
+        [
+            EffectCmd::Db(DbRequest::Workspace(
+                muster_tui::home::workspace_db::WorkspaceOp::ApplyConfig(tables),
+            )),
+        ] => tables.clone(),
+        other => panic!("expected ApplyConfig, got {other:?}"),
+    };
+    assert_eq!(tables["personal"].ai, Some(false));
+    assert!(matches!(
+        m.ai.dialog.as_ref().unwrap().stage,
+        AiStage::Failed(ref msg) if msg.starts_with("Not sent")
+    ));
+    m.update(key(KeyCode::Esc), Instant::now());
+
+    // The DB worker applied it; the next request no longer includes Personal's data.
+    let mut ws = m.workspaces.clone();
+    ws.iter_mut()
+        .find(|w| w.slug == "personal")
+        .unwrap()
+        .ai_enabled = Some(false);
+    m.update(
+        Message::Db(DbResponse::WorkspaceConfigApplied {
+            snapshot: muster_tui::StoreSnapshot {
+                workspaces: ws,
+                tasks: m.tasks.clone(),
+                data_version: 2,
+                ..muster_tui::StoreSnapshot::default()
+            },
+            updated: vec!["personal".into()],
+            warnings: Vec::new(),
+        }),
+        Instant::now(),
+    );
+    let cmds = m.ai_start_test();
+    let cmds: Vec<EffectCmd> = cmds.into_iter().chain(loaded(&mut m, data)).collect();
+    assert!(
+        !cmds.iter().any(|c| matches!(c, EffectCmd::Ai(_))),
+        "Personal is off now and Acme is off by kind: nothing eligible to send"
+    );
+}
+
+/// A request prepared under one workspace list is not sent once the list changed (another
+/// process changed a workspace's privacy settings while the preview was open).
+#[test]
+fn workspace_list_change_while_previewing_refuses_the_send() {
+    let mut m = fixture("dusk");
+    m.config.config.ai.always_preview = true;
+    let data = AiData {
+        grants: granted(&m),
+        ..AiData::default()
+    };
+    assert!(start(&mut m, data).is_empty());
+    let mut ws = m.workspaces.clone();
+    ws.iter_mut()
+        .find(|w| w.slug == "personal")
+        .unwrap()
+        .ai_enabled = Some(false);
+    m.apply_snapshot(muster_tui::StoreSnapshot {
+        workspaces: ws,
+        tasks: m.tasks.clone(),
+        data_version: 2,
+        ..muster_tui::StoreSnapshot::default()
+    });
+    let cmds = m.update(key(KeyCode::Enter), Instant::now());
+    assert!(!cmds.iter().any(|c| matches!(c, EffectCmd::Ai(_))));
+    assert!(matches!(
+        m.ai.dialog.as_ref().unwrap().stage,
+        AiStage::Failed(ref msg) if msg.starts_with("Not sent")
+    ));
+}

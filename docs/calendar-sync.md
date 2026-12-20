@@ -69,8 +69,10 @@ muster sync google/work      # first pull: creates the `Muster` calendar and lis
 
 Run the sign-in on the Mac itself: it opens your default browser and waits up to 5 minutes for
 Google to redirect back to Muster. It does not print the URL, so it cannot run over SSH. After
-the sign-in you can delete the downloaded JSON file: Muster keeps a copy of the client id and
-secret in the Keychain.
+the sign-in Muster keeps a copy of the client id and secret in the Keychain, so you can delete
+the downloaded JSON file, unless the account table sets `client_json`. A later
+`muster auth google` reads that path before the Keychain copy and fails when the file is gone,
+so keep the file or remove the `client_json` key first.
 
 `muster auth google [account]`:
 
@@ -223,6 +225,15 @@ one until the next local change to the block.
 
 **Undo and redo.** Undoing (or redoing) a block change that was already pushed queues the push
 again at once, so the event follows on the next outbox tick, without waiting for a pull.
+
+**Blocks Muster has not pushed yet.** Every pull (the first sync, `muster sync --full`, and the
+regular pulls) also looks for future time blocks in the account's workspaces that have no event
+yet and no push waiting, and queues a push for each. Blocks you created before the account's
+first sync are therefore sent on that sync. This also means that discarding (`d` in
+Settings → Sync) a failed push for such a block does not stop it for good: the next pull queues
+it again, as it does for an already linked block whose time differs from Google's. To stop a push
+that keeps failing, fix its cause (the account's sign-in or the target calendar), or unschedule
+the block.
 
 ## 6. ICS subscriptions (read-only)
 

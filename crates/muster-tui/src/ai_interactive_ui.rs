@@ -736,6 +736,7 @@ impl Model {
             cancel: CancelToken::new(),
             summary: None,
             preview_max_scroll: std::cell::Cell::new(u16::MAX),
+            workspaces_gen: self.home.settings.config_watch.generation,
         };
         let cmds = self.ai_advance(&mut dialog);
         self.ai.dialog = Some(dialog);

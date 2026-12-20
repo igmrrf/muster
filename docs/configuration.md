@@ -90,44 +90,66 @@ external = "#7b5ea7"   # accent for items mirrored from GitHub, Linear and Jira
 
 ### `[workspaces.<slug>]`
 
-Workspaces live in SQLite, which is the system of record. Muster writes a
-`[workspaces.<slug>]` table for each one, so the file shows what is set, but it does not read
-these tables back for a workspace that already exists:
+Workspaces live in SQLite. Muster writes a `[workspaces.<slug>]` table for each one, so the
+file shows what is set, and Settings → Workspaces keeps the table up to date when you change a
+workspace there. You can also edit the privacy keys by hand:
 
-- Create a workspace in the first-run wizard (step 2) or in Settings → Workspaces (`,`, `l` until
-  the Workspaces tab, then `a`). Both set its kind and AI privacy.
-- Change kind, parent, work hours or AI on/off in Settings → Workspaces. Editing those keys in
-  `config.toml` by hand has no effect on an existing workspace.
-- To set a `color`, write the table first, then create the workspace with that slug in
-  Settings. Settings reads the hand-written `kind`, `ai`, `parent`, Monday-to-Friday
-  `work_hours` and `color` when it creates the workspace and leaves the table as written. A
-  value it cannot store (an unknown kind, a per-day `work_hours`) makes it use the next free
-  slug (`<slug>-2`) instead.
-- `ai_provider` is not applied in this version: Muster keeps the key in the file, but no
-  command copies it into the database. To keep a workspace's data away from cloud providers,
-  turn its AI off.
-- `muster add "... @slug" --create` also creates a missing workspace, but always as kind
-  `personal` with AI allowed, and it ignores a hand-written table. Use Settings for any
-  workspace whose data must stay away from AI.
+- `kind`, `ai` and `ai_provider` edited by hand apply to an existing workspace the next time
+  Muster loads `config.toml`: at the start of every `muster` command, when the TUI starts, and
+  in a running daemon before it prepares a background AI run. The change is written to SQLite
+  as a normal, audited change, and cached AI summaries that included the workspace are dropped
+  when its effective `ai` or `ai_provider` changes. When the file and the database already
+  agree, nothing is written.
+- An open TUI checks the file every 2 seconds and applies a hand edit the same way. Until it
+  has, it does not send an AI request or save a Settings → Workspaces edit: it shows "Not
+  sent" or "Workspace not changed" instead, and you run the action again once the edit is
+  applied. A request prepared before the edit is never sent.
+- `ai = false` is always stored on the workspace itself, even when it is already off through
+  its kind or its parent. So turning the parent on later, or changing the kind, keeps it off.
+  An `ai_provider` is stored on the workspace itself too, even when its parent has the same pin.
+- `ai_provider` is read only from this file: removing the key from an existing table clears the
+  pin. Removing `ai` or `kind` leaves the current value in place.
+- The table key matches the workspace slug without regard to case (`[workspaces.Acme]` is the
+  table of `acme`).
+- A value Muster cannot use, such as an unknown `kind` or an empty `ai_provider`, is not
+  applied. The command prints a `warning:` line on stderr (the TUI shows a toast), and the
+  workspace keeps its current value. A `config.toml` that does not parse changes nothing: a
+  command reports the error and stops, an open TUI sends no AI request and saves no workspace
+  edit, and a running daemon prepares no background AI run until the file parses again.
+- `parent`, `work_hours` and `color` are not read back for an existing workspace. Change them
+  in Settings → Workspaces (`,`, `l` until the Workspaces tab, `enter`).
+- A new workspace takes the hand-written table under its slug, so write the table first if you
+  want to choose its values. Settings → Workspaces (`a`), `muster add "... @slug" --create` and
+  the Quick-add create prompt all read the hand-written `kind`, `ai`, `ai_provider`, `parent`,
+  Monday-to-Friday `work_hours` and `color` and leave the table as written. Without a table
+  the new workspace is a top-level `company` workspace with AI off, and its table is added to
+  the file. A value it cannot store (an unknown kind, a per-day `work_hours`, a `parent` that is
+  not a top-level workspace) makes Settings use the next free slug (`<slug>-2`); `muster add
+  --create` and Quick-add refuse to create the workspace and name the table instead.
 
 A table alone does **not** create a workspace: an integration or rule that names a missing
 workspace files its items under `personal`, and `muster doctor` warns about it.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `kind` | `personal` | `personal`, `company`, `product` or `client` |
+| `kind` | `company` | `personal`, `company`, `product` or `client`. A new workspace without this key is a `company` workspace. |
 | `ai` | by kind | May AI features see this workspace? Default `true` for `personal` and `product`, `false` for `company` and `client`. A child workspace inherits its parent's value. |
-| `ai_provider` | unset | Intended to pin this workspace's data to one AI provider id (for example `"ollama"`). Not applied in this version (see above). |
+| `ai_provider` | unset | Pin this workspace's data to one AI provider id (for example `"ollama"`). A call through any other provider excludes the workspace, and shows its calendar blocks only as `Busy`. A child workspace inherits its parent's pin. |
 | `color` | unset | Accent colour name or `"#rrggbb"` |
 | `parent` | unset | Parent slug. Workspaces nest one level deep. |
 | `work_hours` | by kind | `"09:00-17:30"` (Monday to Friday). The parser also reads a per-day form, `"mon 09:00-12:00 13:00-17:00, sat 10:00-14:00"`, but Settings cannot create a workspace with it (see above). Default for `company`, `product` and `client`: Monday to Friday 09:00–18:00. Default for `personal`: Monday to Friday 18:30–21:30, Saturday and Sunday 09:00–17:00. A child inherits its parent's hours. |
 
-Example tables (written before the workspaces are created in Settings):
+Example tables (written before the workspaces are created, or edited later):
 
 ```toml
 [workspaces.acme]
 kind = "company"
 ai = false            # nothing from @acme is ever sent to an AI provider
+
+[workspaces.client-q]
+kind = "client"
+ai = true
+ai_provider = "ollama" # @client-q data only ever goes to the local Ollama provider
 
 [workspaces.side-project]
 kind = "product"
