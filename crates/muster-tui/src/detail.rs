@@ -3,7 +3,7 @@
 
 use muster_core::{Task, TaskId};
 use muster_store::AuditLogRecord;
-use tui_textarea::TextArea;
+use tui_textarea::{TextArea, WrapMode};
 
 /// Navigable rows/fields inside the Detail pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,12 +82,7 @@ impl DetailState {
     /// Open detail state for `task`.
     #[must_use]
     pub fn for_task(task: &Task) -> Self {
-        let lines: Vec<String> = if task.description.is_empty() {
-            vec![String::new()]
-        } else {
-            task.description.lines().map(str::to_owned).collect()
-        };
-        let textarea = TextArea::new(lines);
+        let textarea = description_editor(&task.description);
         Self {
             task_id: task.id,
             field_idx: 0,
@@ -112,12 +107,7 @@ impl DetailState {
         if self.editing_description {
             return;
         }
-        let lines: Vec<String> = if task.description.is_empty() {
-            vec![String::new()]
-        } else {
-            task.description.lines().map(str::to_owned).collect()
-        };
-        self.textarea = TextArea::new(lines);
+        self.textarea = description_editor(&task.description);
     }
 
     /// Return the full edited description text from the `tui-textarea-2` buffer.
@@ -125,4 +115,19 @@ impl DetailState {
     pub fn description_text(&self) -> String {
         self.textarea.lines().join("\n")
     }
+}
+
+/// The description editor for `text`. Long lines soft-wrap at word boundaries (P-131): the
+/// widget's default (`WrapMode::None`) scrolled one long line sideways instead. Wrapping is
+/// render-only, so [`DetailState::description_text`] returns the typed text without soft
+/// breaks; an oversized word (or a CJK run without spaces) splits at grapheme boundaries.
+fn description_editor(text: &str) -> TextArea<'static> {
+    let lines: Vec<String> = if text.is_empty() {
+        vec![String::new()]
+    } else {
+        text.lines().map(str::to_owned).collect()
+    };
+    let mut textarea = TextArea::new(lines);
+    textarea.set_wrap_mode(WrapMode::Word);
+    textarea
 }

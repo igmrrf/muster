@@ -1,0 +1,56 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+╭ Muster · Mon 14 Dec 08:30 · ◉ All · ⟳ local ─────────────────────────────────────────────────────────────────────────╮
+│ 1 Home   2 Today   3 Inbox(1)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Pick a review                                                                                                         │
+│                                                                                                                      │
+│▸ [s] Shutdown review                                                                                                 │
+│      Unfinished today, stale rolled, time, day summary, tomorrow                                                     │
+│                                                                                                                      │
+│  [w] Weekly review                                                                                                   │
+│      Inbox, waiting & someday, projects, stats, summary                                                              │
+│                                                                                                                      │
+│s shutdown  w weekly  j/k move  enter start  b daily brief                                                            │
+│Also grs / grw, or ctrl-k "Shutdown review" / "Weekly review".                                                        │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 3759 fg #dce0e8 bg #111318 -
+  376 fg #7aa2f7 bg #111318 bold
+  303 fg #808898 bg #111318 -
+  197 fg #363c4a bg #111318 -
+   72 fg #dce0e8 bg #1a1d26 -
+   32 fg #808898 bg #1a1d26 -
+   26 fg #dce0e8 bg #111318 bold
+   15 fg #dce0e8 bg #1a1d26 bold
+   10 fg #111318 bg #7aa2f7 bold
+   10 fg #7aa2f7 bg #1a1d26 bold
+-- style runs (row, columns, style) hash 7b436e5bc0af2a7d --

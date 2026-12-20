@@ -81,23 +81,28 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     // Inline reader images: one graphics-capability query (Kitty / Sixel / iTerm2) before the
     // event loop reads stdin; skipped in tmux / non-ttys, short timeout. It runs inside crossterm
     // raw mode (pristine termios saved first, restored by `leave_terminal`), and replies that
-    // arrive after the timeout are dropped from the key stream by the reply filter.
-    let probe = with_panic_hook_installed(install_panic_hook, || {
-        crate::feeds::images::probe_terminal_graphics(config.config.ui.images)
+    // arrive after the timeout are dropped from the key stream by the reply filter. R1T-1: it
+    // runs on the alternate screen, which is cleared before the first paint, so a terminal that
+    // prints the query instead of answering it (Terminal.app) leaves nothing in the shell.
+    let started = with_panic_hook_installed(install_panic_hook, || {
+        start_screen(
+            enter_terminal,
+            || crate::feeds::images::probe_terminal_graphics(config.config.ui.images),
+            |terminal: &mut Tui| terminal.clear().context("failed to clear after the probe"),
+        )
     });
+    let (mut terminal, probe) = match started {
+        Ok(started) => started,
+        Err(err) => {
+            // Raw mode may be on even when entering the alternate screen failed.
+            let _ = disable_raw_mode();
+            return Err(err);
+        }
+    };
     let mut reply_filter =
         crate::feeds::images::ProbeReplyFilter::new(probe.queried, Instant::now());
     model.set_image_picker(probe.picker);
 
-    let mut terminal = match enter_terminal() {
-        Ok(terminal) => terminal,
-        Err(err) => {
-            if probe.queried {
-                let _ = disable_raw_mode();
-            }
-            return Err(err);
-        }
-    };
     // t28c R1-5: a hung-up terminal (closed window, `screen -X quit`) leaves crossterm spinning
     // on end-of-file reads, so exit from a watcher thread like the default SIGHUP action would.
     #[cfg(unix)]
@@ -470,8 +475,28 @@ fn panic_hook(restore: impl Fn() + Send + Sync + 'static, prev: PanicHook) -> Pa
     })
 }
 
-/// Install the panic hook before the graphics probe runs (P-39): the probe enters raw mode, so
-/// a panic between the probe and `enter_terminal` must already restore the terminal.
+/// Take over the terminal and run the startup graphics `probe` (R1T-1): enter the alternate
+/// screen first, so whatever the probe writes (a terminal that does not understand the Kitty
+/// query prints its payload, e.g. Terminal.app's `Gi=31,…;AAAA`) lands on the alternate screen,
+/// never in the shell's scrollback; then `redraw` clears it before the first paint. A failed
+/// clear is only logged: the first draw then fails the same way and exits through the normal
+/// restore path.
+fn start_screen<T, P>(
+    enter: impl FnOnce() -> Result<T>,
+    probe: impl FnOnce() -> P,
+    redraw: impl FnOnce(&mut T) -> Result<()>,
+) -> Result<(T, P)> {
+    let mut screen = enter()?;
+    let probed = probe();
+    if let Err(err) = redraw(&mut screen) {
+        tracing::debug!(%err, "clear after the graphics probe failed");
+    }
+    Ok((screen, probed))
+}
+
+/// Install the panic hook before the terminal is taken over and the graphics probe runs (P-39):
+/// a panic while the probe holds raw mode or the alternate screen must already restore the
+/// terminal.
 fn with_panic_hook_installed<P>(install: impl FnOnce(), probe: impl FnOnce() -> P) -> P {
     install();
     probe()
@@ -702,6 +727,47 @@ mod tests {
             out.matches("\u{1b}[?1049l").count(),
             2,
             "leave twice: {out:?}"
+        );
+    }
+
+    /// R1T-1: the startup graphics probe writes only while the alternate screen is up, and the
+    /// screen is cleared after it, before the first paint, so a terminal that prints the Kitty
+    /// query (Terminal.app) leaves nothing in the shell's scrollback.
+    #[test]
+    fn r1t_1_graphics_probe_writes_only_inside_the_cleared_alternate_screen() {
+        let _lock = screen_lock();
+        const QUERY: &str = "\u{1b}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1b}\\";
+        let screen = Sink::default();
+        let mut probe_out = screen.clone();
+        let started = start_screen(
+            || open_screen(no_tty(&screen), Viewport::Fullscreen),
+            || probe_out.write_all(QUERY.as_bytes()).unwrap(),
+            |t: &mut ScreenTerminal<NoTty>| t.clear().context("clear"),
+        );
+        let (mut terminal, ()) = match started {
+            Ok(started) => started,
+            Err(err) => {
+                crate::stderr_redirect::restore();
+                panic!("start_screen failed: {err:#}");
+            }
+        };
+        close_screen(&mut terminal, || Ok(())).unwrap();
+        let out = String::from_utf8(screen.0.borrow().clone()).unwrap();
+        let enter = out
+            .find("\u{1b}[?1049h")
+            .expect("entered the alternate screen");
+        let query = out.find(QUERY).expect("probe wrote its query");
+        let leave = out
+            .rfind("\u{1b}[?1049l")
+            .expect("left the alternate screen");
+        assert!(
+            enter < query && query < leave,
+            "probe bytes outside the alternate screen: {out:?}"
+        );
+        let after = &out[query..leave];
+        assert!(
+            after.contains("\u{1b}[2J") || after.contains("\u{1b}[J"),
+            "screen cleared after the probe, before the first paint: {out:?}"
         );
     }
 

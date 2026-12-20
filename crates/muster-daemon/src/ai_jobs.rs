@@ -37,7 +37,7 @@ use muster_ai::wire::ChatResponse;
 use muster_core::config::AiConfig;
 use muster_core::{Context, FeedsConfig, MusterConfig};
 use muster_feeds::view::{FeedQuery, FeedSort, list_feed};
-use muster_store::{RunOutcome, SchedulerRunsRepo, Store, StoreError};
+use muster_store::{AiRepo, RunOutcome, SchedulerRunsRepo, Store, StoreError};
 use muster_sync::SecretStore;
 use rusqlite::Connection;
 
@@ -187,7 +187,8 @@ impl AiTriggers {
 
     /// Close the claimed run of `job` as interrupted (lease hand-over while its request is in
     /// flight, P-130): the next holder's claim retries it at once, as for a stale run (P-106).
-    /// The job's reply, if it still arrives, is never recorded.
+    /// The job's reply, if it still arrives, is never cached; only its token usage is recorded
+    /// ([`record_abandoned_usage`], P-133).
     pub fn abandon(&self, store: &Store, job_run: i64, now: Timestamp) -> Result<(), StoreError> {
         SchedulerRunsRepo::finish(
             store.connection(),
@@ -317,6 +318,26 @@ impl AiTriggers {
         tracing::info!(kind = kind.key(), %detail, "background AI trigger");
         Ok(AiRun { kind, outcome })
     }
+}
+
+/// Record only the token usage of `jobs` whose runs were abandoned at a lease hand-over (P-133).
+/// Their replies are not cached and their runs stay closed as interrupted (the next lease
+/// holder generates the summary again), but a request that reached the provider still counts
+/// toward the monthly AI budget. Returns how many usage rows were written.
+pub fn record_abandoned_usage(
+    cfg: &AiConfig,
+    conn: &Connection,
+    jobs: &[AiJob],
+    now: Timestamp,
+) -> Result<usize, StoreError> {
+    let mut written = 0;
+    for job in jobs {
+        if let (BackgroundPlan::Send(prepared), Some(Ok(resp))) = (&job.plan, &job.reply) {
+            AiRepo::record_usage(conn, &prepared.usage_row(cfg, resp), now)?;
+            written += 1;
+        }
+    }
+    Ok(written)
 }
 
 /// One claimed background trigger between [`AiTriggers::begin`] and

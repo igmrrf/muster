@@ -10,12 +10,14 @@
 //!
 //! [`AnchoredBackend`] keeps any such difference inside the cluster's own cells: before a cell
 //! whose symbol is a multi-codepoint cluster or wider than one cell, it blanks the cells the
-//! cluster covers, and the cell after it always starts with an explicit cursor move.
+//! cluster covers, and the cell after it always starts with an explicit cursor move. A cell
+//! whose producer forced its width (an inline image carrying an escape sequence) covers only
+//! that width.
 
 use std::io::{self, Write};
 
 use ratatui::backend::{Backend, ClearType, WindowSize};
-use ratatui::buffer::Cell;
+use ratatui::buffer::{Cell, CellDiffOption};
 use ratatui::layout::{Position, Size};
 
 /// Wraps a backend so complex clusters cannot shift the rest of a row (see the module docs).
@@ -39,8 +41,19 @@ impl<B> AnchoredBackend<B> {
 /// A cell the terminal may draw with a width other than ratatui's: more than one code point
 /// (combining marks, a virama conjunct, ZWJ / VS16 emoji) or more than one cell wide.
 fn is_complex(cell: &Cell) -> bool {
-    let symbol = cell.symbol();
-    symbol.chars().nth(1).is_some() || unicode_width::UnicodeWidthStr::width(symbol) > 1
+    cell.symbol().chars().nth(1).is_some() || covered_width(cell) > 1
+}
+
+/// Cells `cell` covers on screen. A producer that puts an escape sequence in a symbol (an
+/// inline image: the Kitty transmit sequence plus its placeholder) forces the cell's width, as
+/// the text width of such a symbol counts every byte of the payload; ratatui honours the forced
+/// width, and so must the blanking below (ticket 26: it wrote thousands of spaces, which
+/// wrapped and scrolled the screen).
+fn covered_width(cell: &Cell) -> usize {
+    match cell.diff_option {
+        CellDiffOption::ForcedWidth(w) => usize::from(w.get()),
+        _ => unicode_width::UnicodeWidthStr::width(cell.symbol()),
+    }
 }
 
 impl<B: Backend> Backend for AnchoredBackend<B> {
@@ -61,7 +74,7 @@ impl<B: Backend> Backend for AnchoredBackend<B> {
             // terminal draws it narrower), draw the cluster, and start a new run (each `draw`
             // call begins with a cursor move).
             self.inner.draw(std::mem::take(&mut run).into_iter())?;
-            let width = unicode_width::UnicodeWidthStr::width(cell.symbol()).max(1);
+            let width = covered_width(cell).max(1);
             let mut blank = cell.clone();
             blank.set_symbol(" ");
             let blanks: Vec<(u16, u16, &Cell)> = (0..width)
@@ -181,6 +194,41 @@ mod tests {
             out[..cluster].contains("\u{1b}[1;3H   "),
             "cells blanked: {out:?}"
         );
+    }
+
+    /// Ticket 26 (terminal QA, Rex): an inline-image cell carries the Kitty transmit escape
+    /// sequence in its symbol, with a forced width of one cell (ratatui-image). Its text width
+    /// is thousands of "cells", and blanking that many cells wrote a screenful of spaces that
+    /// wrapped and scrolled the terminal, so the reader showed a blank screen with text holes
+    /// the first time an article image was drawn. The cell must cover only its forced width.
+    #[test]
+    fn t26_escape_carrier_cell_blanks_only_its_forced_width() {
+        use std::num::NonZeroU16;
+
+        use ratatui::buffer::CellDiffOption;
+
+        let area = Rect::new(0, 0, 20, 2);
+        let prev = Buffer::empty(area);
+        let mut next = Buffer::empty(area);
+        next.set_string(0, 1, "after", Style::new());
+        let payload = "A".repeat(4000);
+        let symbol =
+            format!("\u{1b}_Gq=2,i=7,a=T,U=1,f=32,m=0;{payload}\u{1b}\\\u{10EEEE}\u{305}\u{305}");
+        next[(3, 0)]
+            .set_symbol(&symbol)
+            .set_diff_option(CellDiffOption::ForcedWidth(NonZeroU16::new(1).unwrap()));
+        let sink = Sink::default();
+        let mut backend = AnchoredBackend::new(CrosstermBackend::new(sink.clone()));
+        backend.draw(prev.diff(&next).into_iter()).unwrap();
+        Write::flush(&mut backend).unwrap();
+        let out = String::from_utf8(sink.0.borrow().clone()).unwrap();
+        let longest_blank_run = out.split(|c| c != ' ').map(str::len).max().unwrap_or(0);
+        assert!(
+            longest_blank_run <= 20,
+            "no run of spaces wider than the row: {longest_blank_run}"
+        );
+        assert!(out.contains(&symbol), "the image cell is drawn as is");
+        assert!(out.contains("after"));
     }
 
     /// Plain text is drawn in one contiguous run (no extra cursor moves).

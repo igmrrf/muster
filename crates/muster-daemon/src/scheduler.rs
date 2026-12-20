@@ -631,7 +631,8 @@ impl Scheduler {
     /// already arrived are recorded as a tick would; the runs still waiting are closed as
     /// interrupted at once, so the next lease holder claims them again on its next tick
     /// instead of after [`crate::ai_jobs::AI_RUN_STALE_AFTER`]. A reply that arrives later is
-    /// dropped. Returns the events of any recorded replies.
+    /// not cached, but its token usage is recorded (P-133). Returns the events of any recorded
+    /// replies.
     pub fn abandon_ai(&mut self, store: &Store) -> Vec<SchedulerEvent> {
         let mut events = Vec::new();
         let runs = std::mem::take(&mut self.ai_in_flight_runs);
@@ -642,8 +643,9 @@ impl Scheduler {
             self.join_ai(store, handle, &mut events);
             return events;
         }
-        // Detach the worker: its blocking call ends on its own, and its result is never read.
-        drop(handle);
+        // Detach the worker: its blocking call ends on its own and its reply is never cached;
+        // only its token usage is recorded once it ends (P-133).
+        self.detach_ai(store, handle);
         if let Some(ai) = self.ai.as_ref() {
             let now = self.clock.now();
             for run in runs {
@@ -654,6 +656,54 @@ impl Scheduler {
             tracing::info!("lease handed over: background AI request abandoned");
         }
         events
+    }
+
+    /// Hand an abandoned worker to a reaper thread that waits for it and records only the
+    /// token usage of the requests that reached the provider (P-133), through its own
+    /// connection to the database file, so it needs neither this scheduler nor the lease. An
+    /// in-memory store (tests) has no file to reopen: the worker is then only detached. A
+    /// process that exits first (daemon stop, TUI quit) ends the reaper with it; see
+    /// docs/ai.md.
+    fn detach_ai(
+        &self,
+        store: &Store,
+        handle: std::thread::JoinHandle<Vec<crate::ai_jobs::AiJob>>,
+    ) {
+        let db = store
+            .connection()
+            .path()
+            .filter(|p| !p.is_empty())
+            .map(std::path::PathBuf::from);
+        let (Some(db), Some(ai)) = (db, self.ai.as_ref()) else {
+            drop(handle);
+            return;
+        };
+        let cfg = ai.ai.clone();
+        let clock = Arc::clone(&self.clock);
+        let spawned = std::thread::Builder::new()
+            .name("muster-ai-usage".to_owned())
+            .spawn(move || {
+                let Ok(jobs) = handle.join() else {
+                    tracing::warn!("abandoned background AI worker panicked");
+                    return;
+                };
+                if !jobs.iter().any(crate::ai_jobs::AiJob::sends) {
+                    return;
+                }
+                let written = Store::open_unmigrated(&db).and_then(|s| {
+                    crate::ai_jobs::record_abandoned_usage(&cfg, s.connection(), &jobs, clock.now())
+                });
+                match written {
+                    Ok(n) if n > 0 => {
+                        tracing::info!(requests = n, "recorded usage of an abandoned AI request");
+                    }
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, "cannot record abandoned AI usage"),
+                }
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "cannot start the abandoned AI usage recorder");
+        }
     }
 
     /// Whether a background AI request is in flight.

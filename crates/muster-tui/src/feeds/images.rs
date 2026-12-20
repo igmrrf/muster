@@ -1,11 +1,14 @@
 //! Optional inline article images in the Feeds reader preview (SPEC §7.3).
 //!
-//! - **Detection** runs once at startup, before the event loop reads stdin
-//!   ([`probe_terminal_graphics`]), inside crossterm raw mode (so the pristine termios is what is
+//! - **Detection** runs once at startup, after the alternate screen is entered (cleared again
+//!   before the first paint, so a terminal that prints the query leaves nothing in the shell,
+//!   R1T-1) and before the event loop reads stdin ([`probe_terminal_graphics`]), inside crossterm
+//!   raw mode (so the pristine termios is what is
 //!   restored at exit, even when the query times out); replies that arrive after the timeout are
 //!   dropped from the key stream by [`ProbeReplyFilter`]. It is skipped (text fallback) when `[ui] images = false`,
-//!   stdin/stdout are not terminals, `TERM=dumb`, or inside tmux / GNU screen (passthrough is
-//!   unreliable there, and probing would change the user's tmux options). Otherwise
+//!   stdin/stdout are not terminals, `TERM=dumb`, inside tmux / GNU screen (passthrough is
+//!   unreliable there, and probing would change the user's tmux options), or in Terminal.app
+//!   (`TERM_PROGRAM=Apple_Terminal`, no graphics protocol). Otherwise
 //!   `ratatui-image`'s stdio query asks for Kitty / Sixel / iTerm2 support with a short timeout
 //!   ([`PROBE_TIMEOUT_MS`]); the query ends with a Device Status Report every terminal answers, so
 //!   a terminal that ignores the graphics queries costs one round trip, and a silent one costs at
@@ -58,6 +61,9 @@ pub enum ProbeSkip {
     NotATerminal,
     DumbTerminal,
     Multiplexer,
+    /// A terminal known to have no graphics protocol (Terminal.app): querying it only costs a
+    /// round trip, and it prints the Kitty query instead of answering it (R1T-1).
+    NoGraphics,
 }
 
 /// Decide whether the terminal may be queried for graphics support. `env` reads an environment
@@ -86,6 +92,9 @@ pub fn probe_gate(
         || env("TERM_PROGRAM").is_some_and(|p| p == "tmux")
     {
         return Err(ProbeSkip::Multiplexer);
+    }
+    if env("TERM_PROGRAM").is_some_and(|p| p == "Apple_Terminal") {
+        return Err(ProbeSkip::NoGraphics);
     }
     Ok(())
 }
@@ -526,6 +535,32 @@ mod tests {
                 Err(ProbeSkip::Multiplexer)
             );
         }
+        // R1T-1: Terminal.app has no graphics protocol; tmux inside it is still a multiplexer.
+        assert_eq!(
+            probe_gate(
+                true,
+                true,
+                true,
+                env_of(&[
+                    ("TERM", "xterm-256color"),
+                    ("TERM_PROGRAM", "Apple_Terminal")
+                ])
+            ),
+            Err(ProbeSkip::NoGraphics)
+        );
+        assert_eq!(
+            probe_gate(
+                true,
+                true,
+                true,
+                env_of(&[
+                    ("TERM", "xterm-256color"),
+                    ("TERM_PROGRAM", "Apple_Terminal"),
+                    ("TMUX", "/tmp/tmux-1/default,1,0"),
+                ])
+            ),
+            Err(ProbeSkip::Multiplexer)
+        );
     }
 
     #[test]

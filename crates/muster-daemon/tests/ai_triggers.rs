@@ -556,3 +556,154 @@ fn lease_hand_over_abandons_the_in_flight_brief_run_at_once() {
     old.wait_ai(&store);
     assert_eq!(daily_briefs(&notifier), 1);
 }
+
+fn usage_rows(store: &Store) -> i64 {
+    store
+        .connection()
+        .query_row("SELECT COUNT(*) FROM ai_usage", [], |r| r.get(0))
+        .unwrap()
+}
+
+/// Ticket 26 P-133: the request abandoned at a lease hand-over still reaches the provider, so
+/// its token usage is recorded once it ends (the reply itself is not cached and its run stays
+/// closed as interrupted). The monthly budget then counts both the abandoned request and the
+/// new holder's retry.
+#[test]
+fn p133_abandoned_request_usage_is_recorded_once_it_ends() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(MockServer::start());
+    mount_sse(&rt, &server, Some(Duration::from_millis(1500)));
+    let cfg = config(&server, true, false);
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(dir.path().join("muster.db")).unwrap();
+    let clock = FakeClock::new(ts("2027-05-01T09:00:00Z"));
+    grant_personal(&store, clock.now());
+    let notifier = RecordingNotifier::new();
+
+    let mut old = scheduler(&cfg, &clock, &notifier, triggers(&cfg));
+    old.tick(&mut store);
+    assert!(old.ai_in_flight());
+    old.abandon_ai(&store);
+
+    clock.advance_secs(60);
+    let mut new = scheduler(&cfg, &clock, &notifier, triggers(&cfg));
+    new.tick(&mut store);
+    new.wait_ai(&store);
+    assert!(usage_rows(&store) >= 1, "the new holder's request");
+
+    // The abandoned request ends ~1.5 s after it was sent (about when the retry does); its
+    // usage row follows from the reaper thread.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while usage_rows(&store) < 2 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(requests(&rt, &server), 2);
+    assert_eq!(
+        usage_rows(&store),
+        2,
+        "both requests count toward the budget"
+    );
+    // Only the new holder's reply is cached and announced.
+    assert_eq!(
+        AiSummariesRepo::list(store.connection(), "brief", "2027-05-01")
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(daily_briefs(&notifier), 1);
+    let first: (String, Option<String>) = store
+        .connection()
+        .query_row(
+            "SELECT outcome, detail FROM scheduler_runs WHERE job = ?1 ORDER BY id LIMIT 1",
+            [muster_daemon::ai_jobs::BRIEF_JOB],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(first.0, "error");
+    assert_eq!(first.1.as_deref(), Some(muster_store::INTERRUPTED_DETAIL));
+}
+
+/// A provider that needs no key (`auth = "none"`), so triggers built from the process
+/// environment (`AiTriggers::from_config`, as the daemon and the TUI build them) can send.
+fn keyless_config(server: &MockServer, brief: bool, digest: bool) -> MusterConfig {
+    let mut c = config(server, brief, digest);
+    let p = c.config.ai.providers.get_mut("fixture").unwrap();
+    p.auth = Some("none".into());
+    p.api_key_env = None;
+    c.config.notifications.enabled = false;
+    c
+}
+
+fn brief_run(store: &Store) -> Option<(Option<String>, Option<String>)> {
+    store
+        .connection()
+        .query_row(
+            "SELECT outcome, detail FROM scheduler_runs WHERE job = ?1 ORDER BY id LIMIT 1",
+            [muster_daemon::ai_jobs::BRIEF_JOB],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .ok()
+}
+
+/// Ticket 26 P-134: stopping the daemon while its background brief request is in flight closes
+/// the claimed run as interrupted (the `abandon_ai` call in the daemon's shutdown path), so the
+/// next lease holder retries it at once instead of after the 15-minute stale rule.
+#[test]
+fn p134_daemon_stop_with_a_slow_ai_reply_closes_the_run_as_interrupted() {
+    use muster_daemon::daemon::{self, DaemonOptions};
+    use std::sync::atomic::Ordering;
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(MockServer::start());
+    mount_sse(&rt, &server, Some(Duration::from_secs(20)));
+    let cfg = keyless_config(&server, true, false);
+    let dir = tempfile::tempdir().unwrap();
+    let paths = muster_core::MusterPaths::from_roots(
+        dir.path().join("c"),
+        dir.path().join("d"),
+        dir.path().join("s"),
+    );
+    std::fs::create_dir_all(&paths.data_dir).unwrap();
+    let clock = FakeClock::new(ts("2027-05-01T09:00:00Z"));
+    let store = Store::open(paths.db_file()).unwrap();
+    grant_personal(&store, clock.now());
+
+    let mut opts = DaemonOptions::production(paths.clone(), cfg);
+    opts.clock = Arc::new(clock.clone());
+    opts.tz = TimeZone::UTC;
+    opts.notifier = Box::new(RecordingNotifier::new());
+    opts.sync = Box::new(NoIntegrations);
+    opts.feeds = Box::new(NoFeeds);
+    opts.tick = Duration::from_millis(50);
+    opts.lease_retry = Duration::from_millis(50);
+    opts.handle_signals = false;
+    let shutdown = Arc::clone(&opts.shutdown);
+    let handle = std::thread::spawn(move || daemon::run(opts));
+
+    // The brief request reaches the provider; its reply is 20 s away.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while requests(&rt, &server) == 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(requests(&rt, &server), 1, "brief request in flight");
+    assert_eq!(
+        brief_run(&store).map(|r| r.0),
+        Some(Some("running".to_owned())),
+        "run claimed, still open"
+    );
+
+    let stopped = Instant::now();
+    shutdown.store(true, Ordering::SeqCst);
+    handle.join().unwrap().unwrap();
+    assert!(
+        stopped.elapsed() < Duration::from_secs(10),
+        "stop does not wait for the reply"
+    );
+    assert_eq!(
+        brief_run(&store),
+        Some((
+            Some("error".to_owned()),
+            Some(muster_store::INTERRUPTED_DETAIL.to_owned())
+        ))
+    );
+}

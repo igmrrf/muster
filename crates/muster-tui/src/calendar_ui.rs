@@ -445,6 +445,16 @@ impl Model {
                 }
                 Vec::new()
             }
+            // P-132: Month / Year have no time slots to cycle; say where `c` works instead of
+            // falling through to the generic "registered for upcoming screen" toast.
+            Action::CycleOverlap if on_cal => {
+                self.push_toast(
+                    ToastLevel::Info,
+                    "c cycles overlapping blocks in the 3-day and Week views",
+                    now,
+                );
+                Vec::new()
+            }
             Action::OpenExternalUrl if self.timeline_active() => self.open_selected_link(now),
             Action::ScheduleNextSlot if on_today => self.schedule_selected_next_slot(now),
             Action::RunPlanner => self.run_planner(now),

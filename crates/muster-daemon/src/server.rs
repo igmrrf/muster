@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::ipc::{
     Event, EventKind, IpcError, MAX_LINE_BYTES, Request, RequestEnvelope, Response, ServerMessage,
-    check_socket_path, encode_line,
+    check_socket_path, encode_line, set_timeout_unless_closed,
 };
 
 /// Maximum concurrently connected clients; extra connections get a `busy` error.
@@ -460,8 +460,10 @@ fn serve_client(
     hub: &Hub,
     shutdown: &AtomicBool,
 ) -> io::Result<()> {
-    stream.set_read_timeout(Some(POLL))?;
-    stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
+    // P-135: a client that wrote its request and closed at once makes these fail with EINVAL
+    // on macOS; the buffered request is still read and handled.
+    set_timeout_unless_closed(stream.set_read_timeout(Some(POLL)))?;
+    set_timeout_unless_closed(stream.set_write_timeout(Some(WRITE_TIMEOUT)))?;
     let writer: SharedWriter = Arc::new(Mutex::new(stream.try_clone()?));
     let mut reader = LineReader::new(stream);
     while !shutdown.load(Ordering::SeqCst) {
@@ -518,6 +520,46 @@ fn serve_client(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Records every request it handles.
+    #[derive(Default)]
+    struct Recording(Mutex<Vec<Request>>);
+
+    impl Handler for Recording {
+        fn handle(&self, request: &Request, _hub: &Hub) -> Reply {
+            self.0.lock().unwrap().push(request.clone());
+            Reply::Ok(json!({}))
+        }
+    }
+
+    /// Ticket 26 P-135 (P-121 on the server side): a client writes a request and shuts the
+    /// connection down before `serve_client` sets its socket timeouts. macOS
+    /// `setsockopt(SO_RCVTIMEO)` then fails with EINVAL; the buffered request must still be
+    /// handled instead of dropped.
+    #[test]
+    fn p135_request_buffered_before_the_client_closed_is_still_handled() {
+        let (server_side, client_side) = UnixStream::pair().unwrap();
+        let line = encode_line(&RequestEnvelope {
+            id: Some(1),
+            request: Request::NotifyChanged {
+                source: Some("cli".into()),
+            },
+        });
+        (&client_side).write_all(line.as_bytes()).unwrap();
+        client_side.shutdown(std::net::Shutdown::Both).unwrap();
+        drop(client_side);
+        let handler = Recording::default();
+        let hub = Hub::default();
+        let shutdown = AtomicBool::new(false);
+        // The reply cannot be written (the client is gone); that error is expected.
+        let _ = serve_client(1, server_side, &handler, &hub, &shutdown);
+        assert_eq!(
+            *handler.0.lock().unwrap(),
+            vec![Request::NotifyChanged {
+                source: Some("cli".into())
+            }]
+        );
+    }
 
     /// Ticket 28 P-51: a subscriber that stops reading never stalls a broadcast (or the
     /// `notify_changed` reply that triggers it); it is dropped once its queue overflows.

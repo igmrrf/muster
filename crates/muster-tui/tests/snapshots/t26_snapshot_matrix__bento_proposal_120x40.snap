@@ -1,0 +1,59 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+╭ Muster · Mon 14 Dec 08:30 · ◉ All · ⟳ local ─────────────────────────────────────────────────────────────────────────╮
+│ 1 Home   2 Today   3 Inbox(1)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Proposal · Day · Mon 14 Dec ──────────────────────────────────────╮ ╭ Unplaced (0) ──────────────────────────────────╮
+│07:30                                                              │ │Every candidate fits.                           │
+│08:00                                                              │ │                                                │
+│08:30                                                              │ │Selected #1 Fix webhook retry                   │
+│09:00 ▇▇ 09:00-09:30 Standup                                       │ │  Mon 14 09:40-10:25 · 45m                      │
+│09:30 ▒▒ 09:40-10:25 Fix webhook retry 45m                         │ │                                                │
+│10:00 ▒▒ 10:25-10:50 Review PR #482 25m                            │ │Focus cap                                       │
+│10:30 ▒▒                                                           │ │  @acme 2h40m / 6h                              │
+│11:00 ▇▇ 11:00-11:30 1:1 with lead                                 │ │                                                │
+│11:30 ▒▒ 11:40-13:10 Write Q1 roadmap draft 1h30m                  │ │                                                │
+│12:00 ▒▒                                                           │ │                                                │
+│12:30 ▒▒                                                           │ │                                                │
+│13:00 ▒▒                                                           │ │                                                │
+│13:30                                                              │ │                                                │
+│14:00 ▇▇ 14:00-15:00 Architecture sync                             │ │                                                │
+│14:30 ▇▇                                                           │ │                                                │
+│15:00                                                              │ │                                                │
+│15:30                                                              │ │                                                │
+│16:00                                                              │ │                                                │
+│16:30                                                              │ │                                                │
+│17:00                                                              │ │                                                │
+│17:30                                                              │ │                                                │
+│18:00                                                              │ │                                                │
+│18:30                                                              │ │                                                │
+│19:00                                                              │ │                                                │
+│19:30                                                              │ │                                                │
+│20:00                                                              │ │                                                │
+│20:30                                                              │ │                                                │
+│21:00                                                              │ │                                                │
+│21:30                                                              │ │                                                │
+│22:00                                                              │ │                                                │
+│22:30                                                              │ │                                                │
+│23:00                                                              │ │                                                │
+│23:30                                                              │ │                                                │
+╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────╯
+ PROPOSAL  Day · 3 blocks · 2h40m  j/k select · enter accept · x reject · w week · r AI · esc cancel                    
+4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 3539 fg #dce0e8 bg #111318 -
+  349 fg #363c4a bg #111318 -
+  269 fg #7aa2f7 bg #111318 bold
+  161 fg #808898 bg #111318 -
+   98 fg #808898 bg #1a1d26 -
+   92 fg #dce0e8 bg #1a1d26 -
+   84 fg #7aa2f7 bg #111318 -
+   84 fg #7aa2f7 bg #111318 bold+italic
+   55 fg #111318 bg #7aa2f7 bold
+   34 fg #7aa2f7 bg #1a1d26 bold
+   21 fg #8ac492 bg #111318 -
+    9 fg #808898 bg #111318 bold
+    5 fg #eb6f80 bg #111318 -
+-- style runs (row, columns, style) hash 49d5ab08352fa77c --

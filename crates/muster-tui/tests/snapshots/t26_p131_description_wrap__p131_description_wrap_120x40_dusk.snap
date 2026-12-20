@@ -1,0 +1,62 @@
+---
+source: crates/muster-tui/tests/t26_p131_description_wrap.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Tue 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Tasks (1)                                                                                       
+ 2 Today              │  ◎ Sort out the flat move                                                                       
+ 3 Inbox              │    @personal · #1 · next                                                                        
+ 4 Tasks              │                                                                                                 
+ 5 Calendar           ╭ Detail [EDITING DESC - ctrl-s/Esc save] ─────────────────────────────────╮                      
+ 6 Feeds              │#1 Sort out the flat move                                                 │                      
+ 7 Review             │Editing Markdown Description (ctrl-s or Esc to save):                     │                      
+ , Settings           │                                                                          │                      
+                      │Call the landlord about the boiler service, then collect the spare keys   │                      
+ WORKSPACES           │from the agency and drop the signed lease at the post office before noon  │                      
+──────────────────────│on Friday                                                                 │                      
+ ◉ All                │                                                                          │                      
+ ● Personal           │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      │                                                                          │                      
+                      ╰──────────────────────────────────────────────────────────────────────────╯                      
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │1 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3745 fg #dce0e8 bg #1a1d26 -
+  229 fg #7aa2f7 bg #1a1d26 bold
+  206 fg #363c4a bg #111318 -
+  176 fg #dce0e8 bg #111318 -
+  154 fg #dce0e8 bg #1a1d26 underlined
+   63 fg #808898 bg #111318 -
+   53 fg #74b2e8 bg #1a1d26 -
+   49 fg #808898 bg #1a1d26 -
+   44 fg #363c4a bg #1a1d26 -
+   33 fg #dce0e8 bg #1a1d26 bold
+   22 fg #808898 bg #1a1d26 bold
+   14 fg #7aa2f7 bg #111318 bold
+    7 fg #dce0e8 bg #111318 bold
+    2 fg #7aa2f7 bg #1a1d26 -
+    2 fg #ecb866 bg #1a1d26 -
+    1 fg #dce0e8 bg #1a1d26 reversed
+-- style runs (row, columns, style) hash 4ae2b381c7d69adf --

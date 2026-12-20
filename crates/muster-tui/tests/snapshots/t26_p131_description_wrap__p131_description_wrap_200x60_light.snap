@@ -1,0 +1,82 @@
+---
+source: crates/muster-tui/tests/t26_p131_description_wrap.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Tue 15 Dec 09:12 
+──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home                   │ Tasks (1)                                                                                               Detail [EDITING DESC - ctrl-s/Esc save]                             
+ 2 Today                  │  ◎ Sort out the flat move                                                                              #1 Sort out the flat move                                            
+ 3 Inbox                  │    @personal · #1 · next                                                                               Editing Markdown Description (ctrl-s or Esc to save):                
+ 4 Tasks                  │                                                                                                                                                                             
+ 5 Calendar               │                                                                                                        Call the landlord about the boiler service, then collect the spare   
+ 6 Feeds                  │                                                                                                        keys from the agency and drop the signed lease at the post office    
+ 7 Review                 │                                                                                                        before noon on Friday                                                
+ , Settings               │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│                                                                                                                                                                             
+ ◉ All                    │                                                                                                                                                                             
+ ● Personal               │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │                                                                                                                                                                             
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                          │1 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+10748 fg #181c24 bg #eceff4 -
+  406 fg #c4cad6 bg #f8f9fb -
+  328 fg #181c24 bg #f8f9fb -
+  154 fg #181c24 bg #eceff4 underlined
+   66 fg #2563eb bg #eceff4 bold
+   63 fg #646e80 bg #f8f9fb -
+   53 fg #1d70b8 bg #eceff4 -
+   52 fg #c4cad6 bg #eceff4 -
+   49 fg #646e80 bg #eceff4 -
+   33 fg #181c24 bg #eceff4 bold
+   22 fg #646e80 bg #eceff4 bold
+   14 fg #2563eb bg #f8f9fb bold
+    7 fg #181c24 bg #f8f9fb bold
+    2 fg #2563eb bg #eceff4 -
+    2 fg #b46e0c bg #eceff4 -
+    1 fg #181c24 bg #eceff4 reversed
+-- style runs (row, columns, style) hash 0e146e897750d8b9 --

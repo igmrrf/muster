@@ -116,6 +116,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `enter` *(on Repeat)* | Set / change / clear the recurrence (`every:…`, `every!:…`, raw `FREQ=…`, blank clears) with a live next-5-dates preview |
 | `enter` / `e` / `space` | Edit or cycle focused field (enters `tui-textarea-2` on Description) |
 | `ctrl-s` / `esc` *(while editing description)* | Save description to SQLite and exit editor |
+| `←` `→` `↑` `↓` / `home` / `end` *(while editing description)* | Move the cursor. Long lines soft-wrap at word boundaries to the pane width: `↑` / `↓` move by wrapped row, `home` / `end` go to the start / end of the paragraph. Wrapping is display-only: the saved text keeps your line breaks and adds none |
 | `a` | Create subtask under this task |
 | `E` | Open task in `$EDITOR` (front-matter + markdown round-trip) |
 | `i` | Show urgency breakdown modal |
@@ -241,7 +242,7 @@ cursor. See [calendar.md](calendar.md) for details.
 | `j` / `k`, `h` / `l` | Move the cursor (30-min rows / days on time grids, weeks / days on Month, days / weeks on Year) |
 | `a` | New event or task at cursor slot (`t:` prefix = task; an `https://` word becomes the meeting link) |
 | `enter` | Open selected block; on Month drill into that day (Today timeline); on Year open Month |
-| `c` | 3-day / Week: select the next block among overlapping blocks under the cursor (the footer shows `c next 1/2`); Today's timeline uses `h` / `l` for this |
+| `c` | 3-day / Week: select the next block among overlapping blocks under the cursor (the footer shows `c next 1/2`); Today's timeline uses `h` / `l` for this. In Month / Year it only shows a hint |
 | `m` | Move time block (`hjkl` in 15-min / 1-day steps, `enter` save, `esc` cancel) |
 | `+` / `-` | Resize time block by 15 minutes |
 | `o` | Open link / join call (`http`/`https` only) |
