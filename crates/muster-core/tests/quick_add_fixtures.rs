@@ -627,12 +627,12 @@ fn f34_privacy_gate_on_ai_fallback() {
 
 #[test]
 fn ac3_cpp_urls_emails_numeric_hash_and_escaped_bang() {
-    let input = r"Port C++ parser from https://example.com/a/b, ask ops@acme.com about #482 \!1 // raw @ws +proj !4";
+    let input = r"Port C++ parser from https://example.com/a/b, ask ops@acme.example about #482 \!1 // raw @ws +proj !4";
     let p = parse_quick_add(input, &ref_ctx()).unwrap();
     assert_spans_valid(input, &p);
     assert_eq!(
         p.title,
-        "Port C++ parser from https://example.com/a/b, ask ops@acme.com about #482 !1"
+        "Port C++ parser from https://example.com/a/b, ask ops@acme.example about #482 !1"
     );
     assert_eq!(p.description.as_deref(), Some("raw @ws +proj !4"));
     assert_eq!(p.workspace, "personal");

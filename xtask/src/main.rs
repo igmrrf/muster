@@ -1,9 +1,11 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use clap_complete::{Shell, generate_to};
 use clap_mangen::Man;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+use xtask::{dist, hygiene, perf};
 
 #[derive(Debug, Parser)]
 #[command(name = "xtask", about = "Muster workspace automation tasks")]
@@ -26,6 +28,87 @@ enum XtaskCommand {
         #[arg(long, default_value = "docs/completions")]
         out_dir: PathBuf,
     },
+    /// Measure the SPEC §13.4 budgets on a seeded 10k-task + 5k-feed-item database; prints a
+    /// table and exits non-zero when a budget is missed. Re-runs itself with `--release`.
+    Perf(PerfArgs),
+    /// Build, strip, ad-hoc sign and package a release tarball plus its `.sha256` file.
+    Dist {
+        /// Target triple (`aarch64-apple-darwin` or `x86_64-apple-darwin`).
+        #[arg(long, default_value = "aarch64-apple-darwin")]
+        target: String,
+        /// Output directory.
+        #[arg(long, default_value = "dist")]
+        out_dir: PathBuf,
+        /// Package this already-built binary instead of running `cargo build`.
+        #[arg(long)]
+        bin: Option<PathBuf>,
+    },
+    /// Render the Homebrew formula from the `.sha256` files written by `dist`.
+    Formula {
+        /// Directory holding both targets' `.sha256` files.
+        #[arg(long, default_value = "dist")]
+        dist_dir: PathBuf,
+        /// Version (defaults to the workspace version).
+        #[arg(long)]
+        version: Option<String>,
+        /// Output file.
+        #[arg(long, default_value = "dist/muster.rb")]
+        out: PathBuf,
+    },
+    /// Scan tracked and untracked files for personal data, e-mails, credentials and OAuth
+    /// client IDs; exits non-zero on any finding.
+    Hygiene {
+        /// Extra identity terms to deny (also `MUSTER_HYGIENE_DENY`, comma-separated).
+        #[arg(long = "deny")]
+        deny: Vec<String>,
+        /// Also scan `.scratch/` (internal planning notes, excluded by default).
+        #[arg(long)]
+        include_scratch: bool,
+    },
+}
+
+#[derive(Debug, clap::Args)]
+struct PerfArgs {
+    /// Seeded tasks.
+    #[arg(long, default_value_t = 10_000)]
+    tasks: usize,
+    /// Seeded cached feed items.
+    #[arg(long, default_value_t = 5_000)]
+    feed_items: usize,
+    /// Seed for the deterministic data generator.
+    #[arg(long, default_value_t = 26)]
+    seed: u64,
+    /// Measured cold starts (after one warm-up).
+    #[arg(long, default_value_t = 5)]
+    runs: usize,
+    /// Idle CPU sampling window in seconds.
+    #[arg(long, default_value_t = 10)]
+    idle_secs: u64,
+    /// Binary for cold start / idle CPU / memory (default: a `dev-fixtures` release-profile
+    /// build in `target/perf`, whose secret store never reads the Keychain).
+    #[arg(long)]
+    bin: Option<PathBuf>,
+    /// Release binary for the size budget (default: `cargo build --release -p muster-cli`).
+    #[arg(long)]
+    release_bin: Option<PathBuf>,
+    /// Use the existing default binaries instead of building them.
+    #[arg(long)]
+    skip_build: bool,
+    /// Skip cold start, idle CPU and memory.
+    #[arg(long)]
+    skip_runtime: bool,
+    /// Skip the binary size budget.
+    #[arg(long)]
+    skip_size: bool,
+    /// In-process terminal sizes, e.g. `120x40,200x60`.
+    #[arg(long, default_value = "120x40,200x60")]
+    sizes: String,
+    /// Keep the seeded sandbox in this (new) directory.
+    #[arg(long)]
+    keep_dir: Option<PathBuf>,
+    /// Also write the table to this file.
+    #[arg(long)]
+    out: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -33,7 +116,179 @@ fn main() -> Result<()> {
     match args.command {
         XtaskCommand::Man { out_dir } => generate_man_pages(&out_dir),
         XtaskCommand::Completions { out_dir } => generate_completions(&out_dir),
+        XtaskCommand::Perf(perf_args) => run_perf(&perf_args),
+        XtaskCommand::Dist {
+            target,
+            out_dir,
+            bin,
+        } => run_dist(&target, &out_dir, bin),
+        XtaskCommand::Formula {
+            dist_dir,
+            version,
+            out,
+        } => {
+            let ws = workspace_root();
+            let template = fs::read_to_string(ws.join(dist::FORMULA_TEMPLATE))?;
+            let version = version.unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
+            let formula = dist::render_formula_from_dist(&template, &version, &dist_dir)?;
+            if let Some(parent) = out.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&out, formula)?;
+            println!("Generated {}", out.display());
+            Ok(())
+        }
+        XtaskCommand::Hygiene {
+            deny,
+            include_scratch,
+        } => run_hygiene(&deny, include_scratch),
     }
+}
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+}
+
+fn parse_sizes(s: &str) -> Result<Vec<(u16, u16)>> {
+    s.split(',')
+        .map(|part| {
+            let (w, h) = part
+                .trim()
+                .split_once('x')
+                .with_context(|| format!("size `{part}` is not WxH"))?;
+            Ok((w.parse()?, h.parse()?))
+        })
+        .collect()
+}
+
+fn run_perf(a: &PerfArgs) -> Result<()> {
+    // Latency numbers from an unoptimised harness are meaningless: re-run in release.
+    if cfg!(debug_assertions) && std::env::var_os("MUSTER_PERF_IN_RELEASE").is_none() {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let status = std::process::Command::new(cargo)
+            .current_dir(workspace_root())
+            .args(["run", "--release", "-p", "xtask", "--", "perf"])
+            .args(std::env::args().skip(2))
+            .env("MUSTER_PERF_IN_RELEASE", "1")
+            .status()
+            .context("re-running xtask perf with --release")?;
+        std::process::exit(status.code().unwrap_or(1));
+    }
+    let ws = workspace_root();
+    let runtime_bin = if a.skip_runtime {
+        None
+    } else if let Some(bin) = &a.bin {
+        Some(bin.clone())
+    } else if a.skip_build {
+        Some(ws.join("target/perf/release/muster"))
+    } else {
+        Some(perf::build_muster(&ws, true)?)
+    };
+    let release_bin = if a.skip_size {
+        None
+    } else if let Some(bin) = &a.release_bin {
+        Some(bin.clone())
+    } else if a.skip_build {
+        Some(ws.join("target/release/muster"))
+    } else {
+        Some(perf::build_muster(&ws, false)?)
+    };
+    let opts = perf::PerfOptions {
+        seed: perf::SeedSpec {
+            tasks: a.tasks,
+            feed_items: a.feed_items,
+            seed: a.seed,
+        },
+        runtime_bin,
+        release_bin,
+        runs: a.runs,
+        idle: Duration::from_secs(a.idle_secs),
+        sizes: parse_sizes(&a.sizes)?,
+        keep_dir: a.keep_dir.clone(),
+    };
+    let report = perf::run(&opts)?;
+    let table = report.table();
+    print!("{table}");
+    if let Some(out) = &a.out {
+        fs::write(out, &table)?;
+    }
+    if !report.all_pass() {
+        bail!("one or more SPEC §13.4 budgets were missed");
+    }
+    Ok(())
+}
+
+fn run_dist(target: &str, out_dir: &Path, bin: Option<PathBuf>) -> Result<()> {
+    if !dist::TARGETS.contains(&target) {
+        bail!(
+            "unsupported target `{target}` (expected one of {:?})",
+            dist::TARGETS
+        );
+    }
+    let ws = workspace_root();
+    let bin = match bin {
+        Some(bin) => bin,
+        None => dist::build_release(&ws, target)?,
+    };
+    let opts = dist::DistOptions {
+        workspace: ws,
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        target: target.to_owned(),
+        out_dir: out_dir.to_path_buf(),
+        bin,
+        strip_and_sign: true,
+        size_budget: dist::size_budget_for(target),
+    };
+    let gen_docs = |man: &Path, comp: &Path| -> Result<()> {
+        generate_man_pages(man)?;
+        generate_completions(comp)
+    };
+    let art = dist::package(&opts, &gen_docs)?;
+    if opts.size_budget.is_none() && art.binary_bytes >= perf::BINARY_BUDGET_BYTES {
+        eprintln!(
+            "warning: {target} bin/muster is {} B, over the {} B Apple Silicon budget \
+             (reported, not gated)",
+            art.binary_bytes,
+            perf::BINARY_BUDGET_BYTES
+        );
+    }
+    println!(
+        "Packaged {} ({} B binary)\nsha256 {}  {}",
+        art.tarball.display(),
+        art.binary_bytes,
+        art.sha256,
+        art.sha_file.display()
+    );
+    Ok(())
+}
+
+fn run_hygiene(deny: &[String], include_scratch: bool) -> Result<()> {
+    let excludes: Vec<String> = if include_scratch {
+        Vec::new()
+    } else {
+        hygiene::DEFAULT_EXCLUDES
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect()
+    };
+    let report = hygiene::scan_repo(&workspace_root(), &excludes, deny)?;
+    for f in &report.findings {
+        println!("{f}");
+    }
+    println!(
+        "hygiene: {} files scanned ({} binary skipped, excluded {:?}), {} identity terms, {} findings",
+        report.files_scanned,
+        report.skipped_binary,
+        excludes,
+        report.identity_terms,
+        report.findings.len()
+    );
+    if !report.findings.is_empty() {
+        bail!("hygiene scan found {} problem(s)", report.findings.len());
+    }
+    Ok(())
 }
 
 fn generate_man_pages(out_dir: &Path) -> Result<()> {

@@ -311,7 +311,7 @@ Write Q1 plan ^Admin sched:mon est:2h energy:high
 ```
 ╭ Today · Mon 15 Dec ─────────────────────╮╭ Tasks ────────────────────────────╮
 │ 08:00                                   ││ OVERDUE                            │
-│ 09:00 ▇▇ Standup (Meet)       @Umbrella ││ ○ !3 Renew SSL cert   @OR  -1d     │
+│ 09:00 ▇▇ Standup (Meet)       @Umbrella ││ ○ !3 Renew SSL cert   @UM  -1d     │
 │ 09:30 ░░ Fix webhook retry  ~45m        ││ DUE TODAY                          │
 │ 10:15                                   ││ ◐ !3 Fix webhook retry  14:00      │
 │ 11:00 ▇▇ 1:1 with Ada                   ││ ○ !2 Review PR #482    ⑂ GH       │
@@ -914,8 +914,10 @@ Also planned (versions to pin at implementation time): `serde`/`serde_json`, `th
 | Quick-add open → typing | ≤ 50 ms |
 | Filter over 10k tasks | ≤ 30 ms |
 | Idle CPU (TUI open, no animation) | < 1% |
-| Binary size (release, stripped) | < 25 MB |
+| Binary size (release, stripped) | < 25 MB (< 25,000,000 B; Apple Silicon build) |
 | Memory (10k tasks, 5k feed items) | < 120 MB |
+
+The binary-size budget applies to the Apple Silicon (`aarch64-apple-darwin`) build, where these budgets are measured; `cargo xtask dist` and `cargo xtask perf` fail when it is missed. The Intel (`x86_64-apple-darwin`) build is larger; its stripped size is reported as a warning and is not gated.
 
 ### 13.5 Testing & performance validation
 
@@ -924,7 +926,7 @@ Also planned (versions to pin at implementation time): `serde`/`serde_json`, `th
 - `muster-sync` / `muster-feeds` / `muster-ai`: `wiremock` with recorded JSON/XML fixtures checked into `tests/fixtures/`; zero live network calls in CI.
 - `muster-tui`: snapshot tests with ratatui `TestBackend` + `insta` for every screen at **3 sizes** (`80×24`, `120×40`, `200×60`) across **2 themes** (default Dark + default Light).
 - End-to-end: scripted key sequences driving the Elm `Model`/`update` loop headlessly against a temp SQLite DB (e.g. "add task, schedule, complete, undo").
-- Performance validation (§13.4 budgets): opt-in local benchmark harness (`xtask perf` / `#[ignore]` integration test) against a seeded 10k-task + 5k-feed-item DB on Apple Silicon (not gating flaky CI runners on wall-clock latency), plus a release binary-size check (< 25 MB).
+- Performance validation (§13.4 budgets): opt-in local benchmark harness (`xtask perf` / `#[ignore]` integration test) against a seeded 10k-task + 5k-feed-item DB on Apple Silicon (not gating flaky CI runners on wall-clock latency), plus a release binary-size check (< 25 MB on the Apple Silicon build; the Intel size is reported, not gated).
 
 ### 13.6 Licence, distribution & packaging
 
@@ -1022,6 +1024,6 @@ All read commands support `--json`; exit codes: 0 ok, 1 user error, 2 not found,
 2. ~~Autostart method~~ — resolved: manual TUI launch by default (configurable `[launch]` terminal app by macOS app name + `mr launch`); optional `launchd`-managed `mr daemon`.
 3. **Notes storage:** markdown files on disk (git-friendly) vs. inside SQLite only?
 4. **Sync (phase 5):** git-backed export vs. CRDT relay — decide after 4 weeks of single-machine use.
-5. **Jira auth:** API token is simplest; is OAuth 3LO required by Umbrella's Atlassian admin policy?
+5. **Jira auth:** API token is simplest; is OAuth 3LO required by an employer's Atlassian admin policy?
 6. ~~Default work hours / daily focus cap per workspace?~~ — resolved: `company`/`client`/`product` Mon–Fri 09:00–18:00 (`6h` cap); `personal` Mon–Fri 18:30–21:30 (`2h`) + Sat–Sun 09:00–17:00 (`4h`), configurable per workspace.
 7. ~~Licence / open source?~~ — resolved: open source on GitHub, dual `MIT OR Apache-2.0`; macOS-only v1.0 prebuilt binaries via Homebrew tap + GitHub Releases + `cargo install --git`; `muster`-only package binary with conflict-aware `mr` auto-alias in `install.sh`/`muster init`; zero embedded OAuth client IDs.

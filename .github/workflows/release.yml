@@ -1,0 +1,147 @@
+name: Release
+
+# Builds the macOS release tarballs on a `v*` tag, publishes them with SHA-256 checksums, and
+# updates the Homebrew tap formula. The packaging steps are `cargo xtask dist` and
+# `cargo xtask formula`, so a local run produces the same tarballs.
+
+on:
+  push:
+    tags: ["v*"]
+  # Manual runs build and upload the artifacts only; nothing is published, even when started on a
+  # tag ref: the publish and tap steps require a real tag push (github.event_name == 'push').
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Homebrew tap repository (owner/name) that receives Formula/muster.rb.
+  TAP_REPO: igmrrf/homebrew-tap
+
+jobs:
+  build:
+    name: Package ${{ matrix.target }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Check the tag matches the workspace version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 \
+            | python3 -c 'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "muster-cli"))')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the workspace version $version"
+            exit 1
+          fi
+
+      # Release build, full strip, ad-hoc codesign, size budget (< 25,000,000 B on aarch64;
+      # the Intel size is reported), man pages,
+      # completions, tarball layout check and the .sha256 file.
+      - name: Package
+        run: cargo xtask dist --target "${{ matrix.target }}" --out-dir dist
+
+      - name: Smoke test the packaged binary
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          mkdir -p smoke
+          tar -xzf dist/muster-*-aarch64-apple-darwin.tar.gz -C smoke
+          bin="$(find smoke -path '*/bin/muster' -type f)"
+          "$bin" --version
+          codesign --verify --strict "$bin"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish
+    needs: build
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    env:
+      # A step's `if` is evaluated before that step's own `env`, so the tap step's condition reads
+      # this job-level flag; the token itself stays scoped to the tap step.
+      HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Verify checksums
+        working-directory: dist
+        run: shasum -a 256 -c ./*.sha256
+
+      - name: Render the Homebrew formula
+        run: |
+          cargo xtask formula --dist-dir dist --out dist/muster.rb
+          ruby -c dist/muster.rb
+
+      - name: Upload the formula
+        uses: actions/upload-artifact@v4
+        with:
+          name: homebrew-formula
+          path: dist/muster.rb
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.tar.gz.sha256 \
+            --title "Muster $GITHUB_REF_NAME" --generate-notes --verify-tag
+
+      # Needs a HOMEBREW_TAP_TOKEN secret with push access to the tap; skipped without it.
+      - name: Update the Homebrew tap
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && env.HAS_TAP_TOKEN == 'true'
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap
+          mkdir -p tap/Formula
+          cp dist/muster.rb tap/Formula/muster.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/muster.rb
+          if git diff --cached --quiet; then
+            echo "Formula unchanged"
+            exit 0
+          fi
+          git commit -m "muster ${GITHUB_REF_NAME#v}"
+          git push origin HEAD

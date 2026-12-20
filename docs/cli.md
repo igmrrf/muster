@@ -9,6 +9,30 @@ exception is `muster feed refresh`, which fetches feeds over the network (see `d
 Generated references: `muster(1)` (`docs/man/muster.1`), `muster-keys(5)`, and the shell completions
 in `docs/completions/` are regenerated with `cargo xtask man && cargo xtask completions`.
 
+## Install
+
+Release builds are macOS only (`aarch64-apple-darwin` and `x86_64-apple-darwin`). Every channel
+installs the single `muster` binary, `muster(1)`, `muster-keys(5)` and the zsh, bash and fish
+completions; none installs an `mr` binary.
+
+| Channel | Command |
+|---------|---------|
+| Homebrew tap | `brew install igmrrf/tap/muster` |
+| Install script | `curl -fsSL https://raw.githubusercontent.com/igmrrf/muster/main/install.sh \| sh` |
+| GitHub release | `muster-<version>-<target>.tar.gz` plus its `.sha256` file |
+| Source | `cargo install --locked --git https://github.com/igmrrf/muster muster-cli` |
+
+`install.sh` picks the tarball for this Mac, verifies its SHA-256 checksum (a mismatch installs
+nothing), and installs under `~/.local` (`--prefix DIR` changes that; `sudo` is never used). It
+then runs `muster completions <shell> --install` for your `$SHELL`, which follows the `mr` rules
+below; `--no-shell` (or `MUSTER_NO_SHELL=1`) skips that step. `--version X.Y.Z` (or
+`MUSTER_VERSION`) pins a release. Re-running it replaces the files and leaves the rc block as is.
+
+Tarball layout: `bin/muster`, `share/man/man1/muster.1`, `share/man/man5/muster-keys.5`,
+`share/zsh/site-functions/_muster`, `share/bash-completion/completions/muster`,
+`share/fish/vendor_completions.d/muster.fish`, `README.md` and the licence files, under one
+`muster-<version>-<target>/` directory. The binary is stripped and ad-hoc signed (not notarized).
+
 ## First run
 
 | You run | What happens |
@@ -55,7 +79,7 @@ prints the summary; it does not open Home.
 Muster installs only the `muster` binary. `mr` is an optional alias, and Muster never overrides an
 existing one:
 
-- The wizard and `muster completions <shell> --install` check `PATH` for an `mr` executable
+- The wizard, `install.sh` and `muster completions <shell> --install` check `PATH` for an `mr` executable
   (`myrepos`, for example) and your rc file (`$ZDOTDIR/.zshrc` or `~/.zshrc`, `~/.bashrc`, or
   `$XDG_CONFIG_HOME/fish/config.fish`) for an existing `mr` alias or shell function (`mr() {`,
   `function mr`). They also read common sourced files without running your shell: `.zshenv` and
