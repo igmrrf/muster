@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  M   │ Calendar                              ◉ All · ⟳ local · Fri 18 Dec 12:05 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Calendar · 3-day                                                         
- 2 ☀ │ Fri 18 Dec – Sun 20 Dec 2026  v Week · [ ] period · T today · a add · m m
+ 2 ☀ │ Fri 18 Dec – Sun 20 Dec 2026  v Week · [ ] period · T today · a add      
  3 ◇ │      │Fri 18               │Sat 19               │Sun 20                 
  4 ☑ │allday│                     │▇▇ Founders Day      │▇▇ Local offsite       
  5 ▦ │06:30 │                     │                     │                       
@@ -27,8 +27,8 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1190 fg #dce0e8 bg #1a1d26 -
-  224 fg #808898 bg #1a1d26 -
+ 1196 fg #dce0e8 bg #1a1d26 -
+  218 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
    98 fg #dce0e8 bg #111318 -
    63 fg #808898 bg #111318 -
@@ -40,4 +40,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    15 fg #111318 bg #7aa2f7 bold
    12 fg #808898 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 78fab57a9ef823e2 --
+-- style runs (row, columns, style) hash 3e0d68eb62cb8a5f --

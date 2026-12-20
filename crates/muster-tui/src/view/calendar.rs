@@ -45,7 +45,7 @@ pub fn render_calendar(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Br
         ])
         .split(inner);
 
-    frame.render_widget(Paragraph::new(period_line(model)), rows[0]);
+    frame.render_widget(Paragraph::new(period_line(model, rows[0].width)), rows[0]);
     match view {
         CalendarView::ThreeDay | CalendarView::Week => {
             let dates = model.calendar_grid_dates();
@@ -66,12 +66,15 @@ pub fn render_calendar(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Br
         CalendarView::Year => render_year(frame, model, rows[1]),
     }
     frame.render_widget(
-        Paragraph::new(calendar_footer(model)).style(model.theme.surface_style()),
+        Paragraph::new(calendar_footer(model, rows[2].width)).style(model.theme.surface_style()),
         rows[2],
     );
 }
 
-fn period_line(model: &Model) -> Line<'static> {
+/// Period label plus key hints. The `m move` / `+/- resize` hints (also shown in the
+/// selected-block footer) are left out when the whole line does not fit `width`, so a narrow
+/// terminal never shows a hint cut mid-word (P-127).
+fn period_line(model: &Model, width: u16) -> Line<'static> {
     let theme = &model.theme;
     let cg = cal_glyphs(model.glyphs.icon_set);
     let cursor = model.calendar_cursor_date();
@@ -98,19 +101,24 @@ fn period_line(model: &Model) -> Line<'static> {
     } else {
         String::new()
     };
+    let head = format!(" {label} ");
+    let base = format!(
+        " v {} {sep} [ ] period {sep} T today {sep} a add",
+        model.calendar.view.next().label()
+    );
+    let fits = |text: &str| Line::from(format!("{head}{text}")).width() <= usize::from(width);
+    let hints = if fits(&format!("{base}{edit_hints}")) {
+        format!("{base}{edit_hints}")
+    } else {
+        base
+    };
     Line::from(vec![
-        Span::styled(format!(" {label} "), theme.accent_style()),
-        Span::styled(
-            format!(
-                " v {} {sep} [ ] period {sep} T today {sep} a add{edit_hints}",
-                model.calendar.view.next().label()
-            ),
-            theme.muted_style(),
-        ),
+        Span::styled(head, theme.accent_style()),
+        Span::styled(hints, theme.muted_style()),
     ])
 }
 
-fn calendar_footer(model: &Model) -> Line<'static> {
+fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
     let theme = &model.theme;
     let sep = format!(" {} ", model.glyphs.sep_dot());
     if model.calendar.moving.is_some() {
@@ -125,19 +133,39 @@ fn calendar_footer(model: &Model) -> Line<'static> {
                     Span::styled(model.display_text(&b.title), theme.accent_style()),
                     Span::styled(format!(" {label}"), theme.base_style()),
                 ];
+                // Key hints, each added only while the whole hint fits (P-126, P-127): a
+                // narrow footer drops trailing hints instead of cutting one mid-word.
+                let mut hints: Vec<String> = Vec::new();
+                // P-126: `c` cycles the blocks that share the cursor slot.
+                let overlaps = model.blocks_at_cursor().len();
+                if overlaps > 1 {
+                    hints.push(format!(
+                        "c next {}/{overlaps}",
+                        model.calendar.pick % overlaps + 1
+                    ));
+                }
                 if b.meet_url.is_some() {
-                    spans.push(Span::styled(format!("{sep}o join"), theme.muted_style()));
+                    hints.push("o join".to_owned());
                 }
                 // Read-only events (ICS, read-only calendars, others' invites) cannot be moved
                 // or resized: no hint for keys that would only be refused (ticket 28 P-67).
-                spans.push(Span::styled(
-                    if b.read_only {
-                        format!("{sep}read-only{sep}u undo")
-                    } else {
-                        format!("{sep}m move{sep}+/- resize{sep}u undo")
-                    },
-                    theme.muted_style(),
-                ));
+                if b.read_only {
+                    hints.push("read-only".to_owned());
+                } else {
+                    hints.push("m move".to_owned());
+                    hints.push("+/- resize".to_owned());
+                }
+                hints.push("u undo".to_owned());
+                let mut used = Line::from(spans.clone()).width();
+                for hint in hints {
+                    let text = format!("{sep}{hint}");
+                    let w = Line::from(text.as_str()).width();
+                    if used + w > usize::from(width) {
+                        break;
+                    }
+                    used += w;
+                    spans.push(Span::styled(text, theme.muted_style()));
+                }
                 Line::from(spans)
             } else {
                 let (_, minute) = model.timeline_cursor();

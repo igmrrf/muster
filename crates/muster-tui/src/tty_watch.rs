@@ -8,10 +8,12 @@
 //!
 //! [`spawn`] starts a small thread that polls the terminal fd for `POLLHUP` without reading from
 //! it (a live tty never reports it), and calls the given handler once when it appears. The
-//! runtime's handler logs and exits the process with status 129 (128 + `SIGHUP`), the same
-//! outcome as the default `SIGHUP` action.
+//! runtime starts it through [`spawn_exit_on_hangup`]: its [`hangup_handler`] writes the log line
+//! synchronously and exits the process with status 129 (128 + `SIGHUP`), the same outcome as
+//! the default `SIGHUP` action.
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// How often the watcher checks the terminal.
@@ -19,6 +21,36 @@ pub const POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Exit status after a hang-up (128 + `SIGHUP`).
 pub const HANGUP_EXIT_CODE: i32 = 129;
+
+/// Log message written before the hang-up exit.
+pub const HANGUP_LOG_MESSAGE: &str = "terminal hung up; exiting";
+
+/// The runtime's hang-up handler: write [`HANGUP_LOG_MESSAGE`] to the log file in `logs_dir`
+/// synchronously (P-120: the non-blocking tracing appender would drop it at `process::exit`),
+/// then call `exit` with [`HANGUP_EXIT_CODE`].
+pub fn hangup_handler<E>(logs_dir: Option<PathBuf>, exit: E) -> impl FnOnce() + Send + 'static
+where
+    E: FnOnce(i32) + Send + 'static,
+{
+    move || {
+        if let Some(dir) = &logs_dir {
+            let _ = muster_daemon::append_log_line_sync(
+                dir,
+                "WARN",
+                module_path!(),
+                HANGUP_LOG_MESSAGE,
+            );
+        }
+        exit(HANGUP_EXIT_CODE);
+    }
+}
+
+/// What `run_tui` starts (P-120): watch the TUI's terminal and, on a hang-up, log to
+/// `logs_dir` and exit the process with [`HANGUP_EXIT_CODE`]. `None` when there is no terminal
+/// to watch or the thread cannot start.
+pub fn spawn_exit_on_hangup(logs_dir: Option<PathBuf>) -> Option<()> {
+    spawn(hangup_handler(logs_dir, |code| std::process::exit(code)))
+}
 
 /// Whether `fd` reports a hang-up (`POLLHUP`). Never blocks and never consumes input. An
 /// error or `POLLNVAL` (macOS cannot poll `/dev/tty` itself) counts as "not hung up".
@@ -99,6 +131,32 @@ mod tests {
         let (r, w) = pipe();
         drop(w);
         assert!(hung_up(r.as_fd()));
+    }
+
+    /// P-120: the runtime handler writes "terminal hung up; exiting" to the log file before it
+    /// exits (the non-blocking tracing appender would drop it at `process::exit`), and exits
+    /// with 129.
+    #[test]
+    fn p120_hangup_handler_logs_synchronously_then_exits_129() {
+        let logs = tempfile::tempdir().unwrap();
+        let dir = logs.path().to_path_buf();
+        let (r, w) = pipe();
+        let (tx, rx) = mpsc::channel();
+        let read_dir = dir.clone();
+        let handler = hangup_handler(Some(dir), move |code| {
+            // What is on disk at the moment the process would exit.
+            let text: String = std::fs::read_dir(&read_dir)
+                .unwrap()
+                .filter_map(|e| std::fs::read_to_string(e.unwrap().path()).ok())
+                .collect();
+            tx.send((code, text)).unwrap();
+        });
+        spawn_watch(r, Duration::from_millis(10), handler).unwrap();
+        drop(w);
+        let (code, text) = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(code, HANGUP_EXIT_CODE);
+        assert!(text.contains(HANGUP_LOG_MESSAGE), "{text:?}");
+        assert!(text.contains("WARN"), "{text:?}");
     }
 
     #[test]

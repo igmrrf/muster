@@ -160,10 +160,14 @@ Every payload is built by one guard, and the preview shows exactly what it produ
   then the run extends to it, so a spaced folder name never leaves its tail in clear text.
   Common prose pairs (`and/or`, `w/o`, `n/a`, `c/o`, `he/she`, `yes/no`, `on/off`, `TCP/IP`,
   `I/O` and a few more) and number pairs (`1/2`, `24/7`) do not extend the run. A
-  one-separator word followed by a bare path in the same clause starts the run, so
-  `docs/Acme Corp/plan.md` becomes one `[path]`. Over-redaction is preferred to leaking a
-  path fragment: ordinary words after a path, or between two slash words such as
-  `Mon/Wed/Fri gym with Sam/Bob`, may still be redacted.
+  one-separator word followed by a bare path or another slash word with a letter in the same
+  clause starts the run, so `docs/Acme Corp/plan.md` and `docs/Acme Corp/plan` each become one
+  `[path]`. Over-redaction is preferred to leaking a path fragment: ordinary words after a
+  path, or between two slash words such as `Mon/Wed/Fri gym with Sam/Bob` or
+  `Sam/Bob lunch with Ann/Lee`, may still be redacted. Known limit: an unrooted path whose
+  last folder name contains a space and has no separator after it cannot be told from prose,
+  so `Projects/Clients/Acme Corp notes` becomes `[path] Corp notes`. Write such paths with a
+  root (`~/Projects/…`) or a file name at the end to have them redacted whole.
 - **Nothing eligible:** the call declines with `AI off for <context>` and points to
   Settings → Workspaces.
 
@@ -476,9 +480,11 @@ Background calls never prompt. They send nothing until a consent grant covers th
 they pause at 100 % of the budget. Each run is logged in `scheduler_runs` (`ai.brief`,
 `ai.digest`) with `generated` / `skipped: <why>` / `failed: <why>`.
 
-A run interrupted mid-call (the daemon stopped, or the lease-holding TUI quit) has no finish
-recorded. After 15 minutes it is closed as `error` (`interrupted: …`) and no longer counts for
-its window, so the next lease holder generates that day's brief (or the digest) again.
+When the scheduler lease moves while a request is in flight (a TUI yields to a starting
+daemon, the lease-holding TUI quits, or the daemon stops), the run is closed at once as `error`
+(`interrupted: …`), its late reply is dropped, and the next lease holder generates that day's
+brief (or the digest) on its next tick. A run whose process was killed mid-call has no finish
+recorded; after 15 minutes it is closed the same way and no longer counts for its window.
 
 ## Development and tests
 

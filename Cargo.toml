@@ -77,7 +77,8 @@ tempfile = "3.27.0"
 rustix = { version = "1.1.6", default-features = false, features = ["std", "stdio", "event", "termios"] }
 proptest = "1.6.0"
 rrule = "0.14.0"
-# Diacritic folding for the in-memory `text:` filter (ticket 28, P-06): NFD + combining-mark strip.
+# Diacritic folding for the in-memory `text:` filter (ticket 28, P-06): NFC, then an ASCII letter
+# plus exactly one combining mark folds to the letter (like FTS5 `unicode61` remove_diacritics=1).
 unicode-normalization = "0.1.26"
 # Home widgets (ticket 12): system sampler, ANSI command output, HTTP mocks for tests
 sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }

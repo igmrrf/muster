@@ -186,6 +186,27 @@ fn add_prints_quick_add_parser_warnings() {
     );
 }
 
+/// Ticket 28 P-123: `add --preview` prints the local due time when the text sets one.
+#[test]
+fn p123_add_preview_prints_the_due_time() {
+    let sb = Sandbox::new();
+    let out = sb.run(&["add", "--preview", "Call bank 2027-01-05 at 14:30"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains(" due 2027-01-05 14:30"),
+        "{}",
+        stdout(&out)
+    );
+    let (code, v) = sb.json(&["add", "--preview", "Call bank 2027-01-05 at 14:30"]);
+    assert_eq!(code, 0);
+    assert_eq!(v["due_has_time"], true, "{v}");
+    // A date without a time still prints the date alone.
+    let out = sb.run(&["add", "--preview", "Call bank 2027-01-05"]);
+    let text = stdout(&out);
+    assert!(text.contains(" due 2027-01-05"), "{text}");
+    assert!(!text.contains(" due 2027-01-05 "), "{text}");
+}
+
 #[test]
 fn add_prints_id_and_persists_with_json_shape() {
     let sb = Sandbox::new();

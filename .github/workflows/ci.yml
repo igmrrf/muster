@@ -37,6 +37,10 @@ jobs:
       - name: Probe termios regression (pty)
         run: cargo test -p muster-tui --lib -- --ignored --exact feeds::images::tests::p38_probe_restores_termios_on_a_silent_pty
 
+      # The P-120 hang-up check runs the TUI in a pty under script(1), so it is ignored by default.
+      - name: TTY hang-up exit (pty)
+        run: cargo test -p muster-cli --test p120_tty_hangup -- --ignored
+
       - name: Verify crate layering
         run: |
           if cargo tree -p muster-core | grep -E '(^| )(tokio|rusqlite|reqwest|notify) '; then

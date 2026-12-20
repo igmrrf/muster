@@ -429,6 +429,22 @@ impl Model {
                 };
                 self.resize_selected(delta, now)
             }
+            // P-126: `h` / `l` move by day on the 3-day / Week grids, so `c` cycles the
+            // overlapping blocks under the cursor slot (Today's timeline uses `h` / `l`).
+            Action::CycleOverlap
+                if on_cal
+                    && matches!(
+                        self.calendar.view,
+                        CalendarView::ThreeDay | CalendarView::Week
+                    ) =>
+            {
+                let n = self.blocks_at_cursor().len();
+                if n > 1 {
+                    self.calendar.pick = (self.calendar.pick % n + 1) % n;
+                    self.dirty = true;
+                }
+                Vec::new()
+            }
             Action::OpenExternalUrl if self.timeline_active() => self.open_selected_link(now),
             Action::ScheduleNextSlot if on_today => self.schedule_selected_next_slot(now),
             Action::RunPlanner => self.run_planner(now),

@@ -185,6 +185,19 @@ impl AiTriggers {
             .collect()
     }
 
+    /// Close the claimed run of `job` as interrupted (lease hand-over while its request is in
+    /// flight, P-130): the next holder's claim retries it at once, as for a stale run (P-106).
+    /// The job's reply, if it still arrives, is never recorded.
+    pub fn abandon(&self, store: &Store, job_run: i64, now: Timestamp) -> Result<(), StoreError> {
+        SchedulerRunsRepo::finish(
+            store.connection(),
+            job_run,
+            RunOutcome::Error,
+            Some(muster_store::INTERRUPTED_DETAIL),
+            now,
+        )
+    }
+
     /// Phase 1 (needs the store): claim the due triggers in the run log, gather their
     /// snapshots and prepare the requests. Nothing is sent.
     pub fn begin(
@@ -328,6 +341,12 @@ impl std::fmt::Debug for AiJob {
 }
 
 impl AiJob {
+    /// Run-log row claimed for this job.
+    #[must_use]
+    pub fn run_id(&self) -> i64 {
+        self.run
+    }
+
     /// Whether phase 2 sends a request (false when the outcome is already known).
     #[must_use]
     pub fn sends(&self) -> bool {

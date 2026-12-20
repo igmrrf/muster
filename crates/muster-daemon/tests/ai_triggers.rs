@@ -502,3 +502,57 @@ fn interrupted_brief_run_is_closed_and_retried_the_same_day() {
     s.wait_ai(&store);
     assert_eq!(requests(&rt, &server), 1);
 }
+
+/// P-130: a lease hand-over while the brief request is in flight closes the claimed run as
+/// interrupted at once, so the new holder generates the day's brief on its next tick instead
+/// of after the 15-minute stale rule. The abandoned reply is dropped, not cached twice.
+#[test]
+fn lease_hand_over_abandons_the_in_flight_brief_run_at_once() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(MockServer::start());
+    mount_sse(&rt, &server, Some(Duration::from_secs(2)));
+    let cfg = config(&server, true, false);
+    let mut store = Store::open_in_memory().unwrap();
+    let clock = FakeClock::new(ts("2027-05-01T09:00:00Z"));
+    grant_personal(&store, clock.now());
+    let notifier = RecordingNotifier::new();
+
+    let mut old = scheduler(&cfg, &clock, &notifier, triggers(&cfg));
+    old.tick(&mut store);
+    assert!(old.ai_in_flight(), "brief request in flight");
+    // The lease moves to another holder (here in the same process).
+    old.abandon_ai(&store);
+    assert!(!old.ai_in_flight(), "the old holder no longer waits for it");
+    let first: (String, Option<String>) = store
+        .connection()
+        .query_row(
+            "SELECT outcome, detail FROM scheduler_runs WHERE job = ?1 ORDER BY id LIMIT 1",
+            [muster_daemon::ai_jobs::BRIEF_JOB],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(first.0, "error");
+    assert_eq!(first.1.as_deref(), Some(muster_store::INTERRUPTED_DETAIL));
+
+    // One minute later (far inside the 15-minute stale window) the new holder retries.
+    clock.advance_secs(60);
+    let mut new = scheduler(&cfg, &clock, &notifier, triggers(&cfg));
+    new.tick(&mut store);
+    assert!(
+        new.ai_in_flight(),
+        "the new holder claims the brief at once"
+    );
+    new.wait_ai(&store);
+    assert_eq!(
+        AiSummariesRepo::list(store.connection(), "brief", "2027-05-01")
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(daily_briefs(&notifier), 1);
+    // The old holder never records its late reply, even when ticked again.
+    std::thread::sleep(Duration::from_millis(2500));
+    old.tick(&mut store);
+    old.wait_ai(&store);
+    assert_eq!(daily_briefs(&notifier), 1);
+}

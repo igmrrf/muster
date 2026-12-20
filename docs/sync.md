@@ -146,7 +146,9 @@ queues a status push from what the remote now has to the status the undo restore
 remote follows the undo (nothing is queued when they already match). Redo queues the change
 again. "What the remote now has" is the target of the newest status push sent or still queued
 for that task, so repeated undos and redos each start where the previous push left the remote
-(GitHub, for example, reopens an issue only for a push whose `from` is closed).
+(GitHub, for example, reopens an issue only for a push whose `from` is closed). When a pull
+after that push was sent recorded another remote status (the item moved on remotely since),
+the push starts from that pulled status instead.
 
 - **Coalescing.** Before sending, consecutive pending status changes for the same task merge into
   one push carrying the first `from` and the last `to`. A comment, worklog or other op for that

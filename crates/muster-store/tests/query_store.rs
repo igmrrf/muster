@@ -801,7 +801,6 @@ fn query_tasks_sorts_by_view_sort_key() {
 // Differential property test: SQL == in-memory evaluator
 // ---------------------------------------------------------------------------
 
-/// Deterministic pseudo-random fixture of 40 tasks across every dimension.
 /// Ticket 28 P-06: the in-memory evaluator (TUI `/` filter) folds diacritics like FTS5
 /// `unicode61`, so `text:cafe` and `text:café` select the same rows in both paths.
 #[test]
@@ -866,6 +865,23 @@ fn p06_non_latin_text_matches_the_same_in_sql_and_memory() {
     }
 }
 
+/// Ticket 28 P-117 (characterisation of the documented difference in docs/queries.md): Latin
+/// Extended-D capitals added after Unicode 6.1 (U+A796–U+A7F5, e.g. `Ꞗ`) are case-folded by the
+/// `/` filter but not by FTS5 `unicode61`. The query is lower-cased before it reaches FTS5, so a
+/// lower-case title matches either spelling in both paths; a title stored with the capital is
+/// found only by the `/` filter.
+#[test]
+fn p117_post_unicode_6_1_latin_capitals_fold_only_in_memory() {
+    let mut fx = Fx::new();
+    fx.add("q\u{A797}q", |_| {}); // 1: qꞗq
+    fx.add("Q\u{A796}Q", |_| {}); // 2: QꞖQ
+    for query in ["text:q\u{A797}q", "text:Q\u{A796}Q"] {
+        assert_eq!(fx.ids(query), vec![1], "SQL `{query}`");
+        assert_eq!(fx.mem_ids(query), vec![1, 2], "in-memory `{query}`");
+    }
+}
+
+/// Deterministic pseudo-random fixture of 40 tasks across every dimension.
 fn differential_fixture() -> Fx {
     let mut fx = Fx::new();
     let wss = [fx.personal, fx.acme, fx.api];

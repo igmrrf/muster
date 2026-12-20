@@ -1,0 +1,42 @@
+---
+source: crates/muster-tui/tests/t28f_calendar_overlap.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ M   │ Calendar                              ◉ All · ⟳ local · Tue 15 Dec 08:05 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Calendar · Week                                                          
+ 2 ☀ │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add     
+ 3 ◇ │      │14      │15      │16      │17      │18      │19      │20           
+ 4 ☑ │allday│        │        │        │        │        │        │             
+ 5 ▦ │09:00 │        │▇▇ Stand│        │        │        │        │             
+ 6 ▤ │09:30 │        │        │        │        │        │        │             
+ 7 ◈ │10:00 │        │        │        │        │        │        │             
+ , ⚙ │10:30 │        │        │        │        │        │        │             
+     │11:00 │        │▇▇ B    │        │        │        │        │             
+     │11:30▸│        │▇▇  ▇▇ D│        │        │        │        │             
+     │12:00 │        │    ▇▇  │        │        │        │        │             
+     │12:30 │        │        │        │        │        │        │             
+     │13:00 │        │        │        │        │        │        │             
+     │13:30 │        │        │        │        │        │        │             
+     │14:00 │        │        │        │        │        │        │             
+     │14:30 │        │        │        │        │        │        │             
+     │15:00 │        │        │        │        │        │        │             
+     │15:30 │        │        │        │        │        │        │             
+     │16:00 │        │        │        │        │        │        │             
+     │ Design sync Tue 15 Dec 11:30-12:30 · c next 2/2 · m move · +/- resize    
+     │──────────────────────────────────────────────────────────────────────────
+     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1174 fg #dce0e8 bg #1a1d26 -
+  257 fg #808898 bg #1a1d26 -
+  172 fg #363c4a bg #111318 -
+  132 fg #dce0e8 bg #111318 -
+   63 fg #7aa2f7 bg #1a1d26 bold
+   63 fg #808898 bg #111318 -
+   19 fg #111318 bg #7aa2f7 bold
+   17 fg #7aa2f7 bg #111318 bold
+   12 fg #808898 bg #1a1d26 bold
+    5 fg #363c4a bg #1a1d26 -
+    4 fg #7aa2f7 bg #1a1d26 -
+    2 fg #dce0e8 bg #1a1d26 bold
+-- style runs (row, columns, style) hash 881458b32865c9d6 --

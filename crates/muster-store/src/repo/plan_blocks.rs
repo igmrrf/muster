@@ -225,6 +225,10 @@ pub(crate) fn reinsert_outbox(conn: &Connection, snapshot_json: &str) -> Result<
 /// `row`: the `to` of the newest status row for the same task and account that was sent, is
 /// being sent or is still queued. `None` when no status row for it ever went out or is queued.
 ///
+/// When that newest row was already sent and a pull recorded the remote's status after it
+/// (`external_ref.synced_at` later than the row's completion, with a mapped status), the remote
+/// moved on since the push, so the pulled status wins (ticket 28 P-129).
+///
 /// Compensating pushes (undo) and redone pushes use it as their `from`, so a second undo or a
 /// redo never claims a status the remote no longer has. That matters to providers that act on
 /// the `from` (GitHub reopens an issue only when `from` is closed; ticket 28 P-56, review R2-2).
@@ -232,9 +236,9 @@ fn last_outgoing_status(
     conn: &Connection,
     row: &OutboxRow,
 ) -> Result<Option<serde_json::Value>, StoreError> {
-    let payload: Option<String> = conn
+    let newest: Option<(String, String, String)> = conn
         .query_row(
-            "SELECT payload_json FROM sync_outbox
+            "SELECT payload_json, status, updated_at FROM sync_outbox
              WHERE provider = ?1 AND account_id IS ?2 AND entity_type = ?3 AND entity_id = ?4
                AND operation = ?5
                AND (status IN ('pending', 'in_flight')
@@ -248,13 +252,47 @@ fn last_outgoing_status(
                 row.entity_id,
                 crate::repo::sync::OP_STATUS
             ],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    Ok(payload
-        .map(|p| serde_json::from_str::<serde_json::Value>(&p))
-        .transpose()?
-        .map(|p| p["to"].clone()))
+    let Some((payload, status, updated_at)) = newest else {
+        return Ok(None);
+    };
+    if status == "completed"
+        && let Some(pulled) = pulled_status_since(conn, &row.entity_id, &updated_at)?
+    {
+        return Ok(Some(pulled));
+    }
+    let payload: serde_json::Value = serde_json::from_str(&payload)?;
+    Ok(Some(payload["to"].clone()))
+}
+
+/// The mapped remote status a pull recorded on task `task_id` after `since` (an outbox
+/// `updated_at`), or `None` when the last pull is not newer or recorded no mapped status.
+fn pulled_status_since(
+    conn: &Connection,
+    task_id: &str,
+    since: &str,
+) -> Result<Option<serde_json::Value>, StoreError> {
+    let recorded: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT json_extract(external_ref_json, '$.synced_at'),
+                    json_extract(external_ref_json, '$.remote_mapped')
+             FROM tasks WHERE id = ?1 AND external_ref_json IS NOT NULL;",
+            params![task_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((Some(synced_at), Some(mapped))) = recorded else {
+        return Ok(None);
+    };
+    let (Ok(synced_at), Ok(since)) = (
+        synced_at.parse::<jiff::Timestamp>(),
+        since.parse::<jiff::Timestamp>(),
+    ) else {
+        return Ok(None);
+    };
+    Ok((synced_at > since).then_some(serde_json::Value::String(mapped)))
 }
 
 /// A creation stamp at the wall clock, never before the newest outbox row (FIFO order).

@@ -149,7 +149,7 @@ Subscribers receive push events:
 
 ## Shutdown and crashes
 
-On `SIGTERM`, `SIGINT` or a `stop` request, the daemon shuts down in this order:
+On `SIGTERM`, `SIGINT` or a `stop` request (or, with `MUSTER_EXIT_WITH_PARENT=1`, when the process that started it exits; test harnesses use this), the daemon shuts down in this order:
 
 1. It stops accepting connections and removes `muster.sock`.
 2. It lets in-flight requests and the current job finish.

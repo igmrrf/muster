@@ -69,7 +69,7 @@ pub type ReadyCallback = Box<dyn FnOnce(&ReadyInfo) + Send>;
 /// Why and how the daemon stopped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DaemonExit {
-    /// `SIGTERM`, `SIGINT`, `stop request`, or `shutdown flag`.
+    /// `SIGTERM`, `SIGINT`, `stop request`, `parent process exited`, or `shutdown flag`.
     pub reason: String,
 }
 
@@ -94,6 +94,10 @@ pub struct DaemonOptions {
     pub shutdown: Arc<AtomicBool>,
     /// Called once the socket is bound.
     pub on_ready: Option<ReadyCallback>,
+    /// Shut down when the parent process is no longer this pid (it exited and the daemon was
+    /// re-parented). Set by `muster daemon start` when `MUSTER_EXIT_WITH_PARENT=1`, so a daemon
+    /// started by a test harness never outlives it, even when the harness is SIGKILLed (P-128).
+    pub exit_with_parent: Option<u32>,
 }
 
 impl std::fmt::Debug for DaemonOptions {
@@ -125,6 +129,7 @@ impl DaemonOptions {
             handle_signals: true,
             shutdown: Arc::new(AtomicBool::new(false)),
             on_ready: None,
+            exit_with_parent: None,
         }
     }
 }
@@ -346,6 +351,7 @@ pub fn run(opts: DaemonOptions) -> Result<DaemonExit, DaemonError> {
         handle_signals,
         shutdown,
         on_ready,
+        exit_with_parent,
     } = opts;
     let socket = paths.socket_file();
     check_socket_path(&socket).map_err(DaemonError::SocketPath)?;
@@ -418,6 +424,14 @@ pub fn run(opts: DaemonOptions) -> Result<DaemonExit, DaemonError> {
     let mut next_tick = Instant::now();
     let mut next_dv = Instant::now() + data_version_poll;
     while !shutdown.load(Ordering::SeqCst) {
+        if let Some(parent) = exit_with_parent
+            && std::os::unix::process::parent_id() != parent
+        {
+            if let Ok(mut r) = stop_reason.lock() {
+                r.get_or_insert_with(|| "parent process exited".to_owned());
+            }
+            break;
+        }
         let now = Instant::now();
         if !lease.is_held() && now >= next_lease_try {
             next_lease_try = now + lease_retry;
@@ -476,8 +490,13 @@ pub fn run(opts: DaemonOptions) -> Result<DaemonExit, DaemonError> {
     tracing::info!(%reason, "muster daemon shutting down");
     // Drain: join client threads (their in-flight requests finish first) and remove the socket.
     server.shutdown();
-    // Close SQLite (checkpoints WAL) once no request can still use it.
+    // Close SQLite (checkpoints WAL) once no request can still use it. A background AI run
+    // still in flight is closed as interrupted first, so the next lease holder retries it at
+    // once (P-130).
     if let Ok(mut core) = shared.core.lock() {
+        if let Some(c) = core.as_mut() {
+            let _ = c.scheduler.abandon_ai(&c.store);
+        }
         core.take();
     }
     lease.release();

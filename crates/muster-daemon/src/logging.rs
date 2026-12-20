@@ -134,6 +134,22 @@ pub fn init_file_logging(
     })
 }
 
+/// Append one `level` line for `target` to today's `muster.log` in `logs_dir` at once, on the
+/// calling thread. For a message that must reach the disk right before `process::exit`: the
+/// non-blocking writer behind [`init_file_logging`] would drop it (its worker never flushes).
+pub fn append_log_line_sync(
+    logs_dir: &Path,
+    level: &str,
+    target: &str,
+    message: &str,
+) -> io::Result<()> {
+    fs::create_dir_all(logs_dir)?;
+    let mut file = tracing_appender::rolling::daily(logs_dir, "muster.log");
+    let line = format!("{}  {level} {target}: {message}\n", jiff::Timestamp::now());
+    file.write_all(line.as_bytes())?;
+    file.flush()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
