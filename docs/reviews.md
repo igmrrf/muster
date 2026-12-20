@@ -73,7 +73,7 @@ Notes:
 Definitions:
 
 - **Week:** Monday 00:00 to next Monday 00:00 in local time. This is the window the weekly
-  summary uses (ticket 23), so the stats and the summary always cover the same days.
+  summary uses, so the stats and the summary always cover the same days.
 - **Waiting age:** whole days since the task entered `waiting` (from its status history in the
   audit log). Other edits (a follow-up, a note) and an undo do not reset it. The daemon prunes
   audit rows after 90 days, so a task whose status rows are gone and that is older than that
@@ -85,7 +85,7 @@ Definitions:
 
 ## Summaries, AI and privacy
 
-The summary steps reuse the ticket 23 summary flow ([ai.md](ai.md#summaries-daily-brief-daily--standup-weekly-and-feed-digest)):
+The summary steps reuse the AI summary flow ([ai.md](ai.md#summaries-daily-brief-daily--standup-weekly-and-feed-digest)):
 
 - The Shutdown review asks for the `daily` kind: completions and tracked time from today
   00:00 to now, and today's events, so it describes the same day as step 3. (The `standup`

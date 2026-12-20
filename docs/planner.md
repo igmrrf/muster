@@ -173,7 +173,7 @@ returns every violation as a typed `ProposalViolation`:
 | `OffGrid`, `BeforeNow`, `OutsideSpan`, `TooEarly` | Not on the 5-minute grid, in the past, outside the planned days, or before `scheduled_for` / `defer_until`. |
 | `UnknownTask`, `NotPlannable` | Missing task, excluded status, or already time-blocked. |
 
-Planner output always passes the validator (checked by property tests). AI re-rolls (ticket 24)
+Planner output always passes the validator (checked by property tests). AI re-rolls
 must pass it too, or Muster falls back to the deterministic proposal.
 
 ## How the worked examples are read
@@ -209,4 +209,4 @@ used, chosen to match SPEC §6.6:
 - `muster plan --apply` has no CLI undo; the batch id is printed in `--json` (`undo_batch_id`), and
   the TUI undo stack only covers its own session.
 - Undoing an accepted proposal removes still-queued Google outbox rows. Once the sync engine has
-  pushed a block (ticket 16), undo does not delete the remote event.
+  pushed a block, undo does not delete the remote event.

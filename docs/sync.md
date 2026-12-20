@@ -83,8 +83,10 @@ account listed as `unavailable` (its provider is not in this build, or its confi
 is never read by the drain: a token cannot fix it, only a config change and a restart of the
 daemon or TUI.
 
-Provider sign-in commands arrive with each integration: `muster auth github [account]` is
-described in [integrations.md](integrations.md#github).
+Each provider's sign-in command is described with its integration: Google in
+[calendar-sync.md](calendar-sync.md), GitHub, Linear and Jira in
+[integrations.md](integrations.md). [secrets.md](secrets.md) lists every Keychain item and how
+to remove one.
 Jira (`muster auth atlassian`) also keeps the BYO OAuth app of `oauth_3lo` accounts under
 `atlassian_<account>_oauth`; see [`integrations.md`](integrations.md#jira).
 

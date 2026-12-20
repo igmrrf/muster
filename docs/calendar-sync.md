@@ -10,17 +10,49 @@ retry rules, conflicts, Settings → Sync and `muster sync --status`.
 
 ## 1. Create your own OAuth client (one time, ~5 minutes)
 
-Muster ships no Google client id. Each user creates a **Desktop app** OAuth client in
-**Personal** mode, which needs no verification and has no 7-day token expiry:
+Muster ships no Google client id. You create your own **Desktop app** OAuth client in Google
+Cloud, download its JSON file, and give that file to `muster auth google` once. Nothing is
+published and nobody else can use your client.
 
-1. Sign in to Google Cloud Console as the Google account to sync.
-2. Open the Personal-mode OAuth setup (`console.cloud.google.com/auth/overview/personal`) and
-   create a **Desktop app** client. Download the JSON at once, because the secret is shown
-   only once.
-3. Enable the Google Calendar API in that project.
+### Recommended: Personal mode
 
-A second Google account needs its own Personal-mode client, created while signed in as that
-account.
+Google's **Personal** audience lets only the Google account that created the client sign in.
+It needs no app verification, shows no "unverified app" warning, and its refresh tokens do not
+expire after 7 days.
+
+1. Sign in to <https://console.cloud.google.com> as the Google account you want to sync.
+2. Open <https://console.cloud.google.com/auth/overview/personal>. Follow the steps to create
+   an OAuth client and choose the application type **Desktop app**. Google creates (or reuses)
+   a project for it.
+3. Download the client JSON (`client_secret_<…>.json`) at once: Google shows the client
+   secret only when the client is created.
+4. In the same project, open **APIs & Services → Library**, search for **Google Calendar API**
+   and click **Enable**.
+
+A second Google account needs its own client: sign out, sign in as that account and repeat
+the steps. Personal mode cannot be shared between accounts (the other account gets
+`client_user_mismatch`).
+
+### Fallback: a regular project
+
+Use this when Personal mode is not offered, for example when a Google Workspace admin
+blocks it.
+
+1. Create a project at <https://console.cloud.google.com/projectcreate>.
+2. Enable the **Google Calendar API** (APIs & Services → Library).
+3. Open **Google Auth Platform** (APIs & Services → OAuth consent screen) and set up the app:
+   - **Internal** audience if your account belongs to a Google Workspace organisation. Only
+     members of that organisation can sign in, and tokens do not expire.
+   - Otherwise **External**, publishing status **Testing**, and add your own address under
+     **Test users**. Google expires Testing-mode refresh tokens after 7 days, so you then run
+     `muster auth google <account>` again every week.
+4. Under **Data access**, add the scopes `…/auth/calendar.events`,
+   `…/auth/calendar.calendarlist.readonly` and `…/auth/calendar.app.created`. Muster asks for
+   these three scopes when you sign in.
+5. Under **Clients**, create a client of type **Desktop app** and download its JSON.
+
+You do not need to enter a redirect URI: Desktop app clients accept the loopback address
+(`http://127.0.0.1:<port>`) that Muster listens on.
 
 ## 2. Configure and sign in
 
@@ -32,7 +64,13 @@ default_workspace = "acme"     # the workspace this account binds to (default: p
 
 ```sh
 muster auth google work --client-json ~/Downloads/client_secret_example.json
+muster sync google/work      # first pull: creates the `Muster` calendar and lists your calendars
 ```
+
+Run the sign-in on the Mac itself: it opens your default browser and waits up to 5 minutes for
+Google to redirect back to Muster. It does not print the URL, so it cannot run over SSH. After
+the sign-in you can delete the downloaded JSON file: Muster keeps a copy of the client id and
+secret in the Keychain.
 
 `muster auth google [account]`:
 

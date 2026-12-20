@@ -182,8 +182,9 @@ Doctor never creates or modifies anything:
 - It opens SQLite read-only, or with `immutable=1` when no WAL is active, so no `-wal` / `-shm` files
   appear.
 - It never prints secret values. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
-  `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `GH_TOKEN` and `GITHUB_TOKEN` are reported as
-  `set ([REDACTED])` or `not set`.
+  `XAI_API_KEY` and `DEEPSEEK_API_KEY` are reported as `set ([REDACTED])` or `not set`;
+  `GH_TOKEN` and `GITHUB_TOKEN` are listed only when set. (`OPENROUTER_API_KEY` shows up in the
+  `ai` group as the `openrouter` credential source.)
 - It does not run `gh auth status`, which makes network calls. Instead it checks that the `gh`
   binary and its hosts file exist, without reading the file.
 - Secrets: it reports the secret store (the macOS Keychain, service `"muster"`) and, for every
@@ -234,11 +235,12 @@ Muster does not query Terminal.app either (it has no graphics protocol). The que
 Muster's own screen, which is cleared before the first paint, so a terminal that prints the query
 instead of answering it leaves no stray text in the shell after you quit.
 
-Checked for v1 (ticket 26) in Rex, tmux 3.8 and GNU screen 4.00 (nested in tmux): `shift-tab`
+Checked for v1 in Rex, tmux 3.8 and GNU screen 4.00 (nested in tmux): `shift-tab`
 and `ctrl` keys, soft-wrapped description editing, colour modes, the image probe and its text
 fallback, notifications posted during a session (they never write over the screen), and an
-unchanged terminal mode (`stty -g`) after quitting. Terminal.app was checked for the same items
-except real key presses.
+unchanged terminal mode (`stty -g`) after quitting. Terminal.app was checked for the same items,
+with real key presses; there Home/End and `ctrl-a`/`ctrl-e` move the cursor in the description
+editor, but shift+Home/End do nothing (Terminal.app sends no bytes for them).
 
 ## Environment
 
@@ -253,9 +255,17 @@ except real key presses.
 | `MUSTER_LAUNCHCTL` | Program run instead of `/bin/launchctl` by `muster daemon install` / `uninstall` |
 | `MUSTER_EXIT_WITH_PARENT` | `1`: `muster daemon start` shuts down cleanly as soon as the process that started it exits (meant for test harnesses, so a daemon never outlives a killed test run) |
 | `TZ` | Local day boundaries for `today`, `cal` and `summary` |
+| `NO_COLOR` | Turn colour off (same as `--no-color`) |
+| `COLORTERM`, `TERM` | Colour depth (see [Terminals](#terminals)) |
+| `NO_MOTION` | Turn TUI animations off (same as `[ui] animations = false`) |
+| `MUSTER_URL_OPENER` | Command that opens links (`o` in the TUI) instead of macOS `open` |
+| `MUSTER_WEATHER_URL` | Base URL of the Open-Meteo API for the Home weather widget (a self-hosted instance) |
+| `RUST_LOG` | Log level of the log files (default `info`; for example `RUST_LOG=debug`) |
 | `MUSTER_GH` | Development builds only: program run as `gh` by `muster auth github` (a sandbox shim). Unset, development builds never run `gh`. Release builds always run `gh` from `PATH`. |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` (or a custom provider's `api_key_env`) | AI credentials; each wins over the Keychain item `ai_<provider>_api_key` (see [`docs/ai.md`](ai.md)) |
-| `MUSTER_SECRET_STORE` | Development builds only (`--features dev-fixtures`): `file:<path>` (sandbox JSON file), `memory` or `keychain`. Release builds ignore it and always use the macOS Keychain. |
+| `MUSTER_SECRET_STORE` | Development builds only (`--features dev-fixtures`): `file:<path>` (sandbox JSON file), `memory` or `keychain`. Release builds ignore it and always use the macOS Keychain. See [secrets.md](secrets.md). |
+| `MUSTER_BROWSER_OPENER` | Development builds only: `print` (default there), `fetch` or `system` for the Google and Jira OAuth sign-in. Release builds always open the system browser. |
+| `MUSTER_NOTIFIER` | Development builds only: `stderr` writes notifications to standard error instead of posting them. |
 
 ## `muster summary --json`
 

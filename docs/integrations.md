@@ -40,6 +40,9 @@ Two-way calendar sync with time blocks, plus read-only ICS subscriptions. Full g
 
 ### Sign in
 
+Muster syncs only accounts that have a table in `config.toml` (see [Configure](#configure); an
+empty `[integrations.github.accounts.default]` is enough). Sign the account in:
+
 ```console
 $ muster auth github            # the only configured account, else `default`
 $ muster auth github work       # a named account
@@ -51,9 +54,13 @@ $ echo "$PAT" | muster auth github work   # scripted
   personal access token instead.
 - **Named accounts:** always a personal access token, read from stdin with echo off on a
   terminal.
-  - **Classic token** (recommended): scopes `repo` (private repos; `public_repo` is enough
-    otherwise), `notifications` and `read:user`.
-  - **Fine-grained token:** repository permissions *Issues* and *Pull requests* (read, plus
+  - **Classic token** (recommended): create it at <https://github.com/settings/tokens/new>
+    (Settings → Developer settings → Personal access tokens → Tokens (classic)) with the
+    scopes `repo` (private repos; `public_repo` is enough otherwise), `notifications` and
+    `read:user`. Pick an expiry you are happy to renew; when it expires the account shows
+    `auth expired` and you run `muster auth github <account>` again.
+  - **Fine-grained token** (<https://github.com/settings/personal-access-tokens/new>): choose
+    the resource owner and repositories, then the repository permissions *Issues* and *Pull requests* (read, plus
     write for `push_status` / comments), *Checks* (read) and *Metadata* (read). Fine-grained
     tokens **cannot use GitHub's notifications API** (there is no notifications permission), so
     with one the `github_notifications` widget stays empty and `mark_notifications_read` does
@@ -177,6 +184,30 @@ Multi-account work sync over Linear's GraphQL API (`https://api.linear.app/graph
 personal API key. Issues assigned to you become External tasks; the Home `linear` widget shows
 them by state for the current cycle.
 
+### Set up Linear
+
+1. In Linear, open **Settings → Account → Security & Access**, and under **Personal API keys**
+   create a key. Give it **Read** access, plus **Write** (or "Create and update issues" and
+   "Create comments") if you want `push_status` or `muster comment`. Copy the key.
+2. Add the account to `config.toml`:
+
+   ```toml
+   [integrations.linear.accounts.work]
+   default_workspace = "acme"     # must exist in Muster
+   ```
+
+3. Store the key and run the first sync:
+
+   ```sh
+   muster auth linear work        # paste the key, then Enter
+   muster sync linear/work
+   ```
+
+Each Linear workspace you use is one account: add `[integrations.linear.accounts.<other>]` and
+run `muster auth linear <other>` with a key from that workspace.
+
+### Reference
+
 - **Accounts:** `[integrations.linear.accounts.<id>]` with the shared account keys
   (`default_workspace`, `push_status`, ordered `rules` matched on the **team key**, e.g.
   `match = "ENG"`, and `auto_accept`, default `false`: new issues land in Inbox).
@@ -255,6 +286,95 @@ Jira Cloud issues assigned to you become tasks, with status pushes, explicit ADF
 worklogs from your timers (SPEC §9.3). Accounts live under `[integrations.atlassian.accounts.<id>]`;
 several accounts with different auth modes coexist, each with its own sites.
 
+### Set up Jira
+
+Pick one auth mode per account. Start with a scoped API token unless your organisation blocks
+API tokens.
+
+**Scoped API token** (`auth_mode = "scoped_api_token"`, the default):
+
+1. Open <https://id.atlassian.com/manage-profile/security/api-tokens> and choose **Create API
+   token with scopes**. Name it, set an expiry (at most one year), and choose the app **Jira**.
+2. Select the scopes `read:jira-work`, `write:jira-work` and `read:jira-user`, plus
+   `read:sprint:jira-software` for the Home widget's sprint progress. Copy the token.
+3. Add the account:
+
+   ```toml
+   [integrations.atlassian.accounts.work]
+   site = "acme"                 # acme.atlassian.net
+   email = "you@example.com"     # the email of your Atlassian account
+   default_workspace = "acme"
+   ```
+
+4. Store the token and sync:
+
+   ```sh
+   muster auth jira work         # paste the token, then Enter
+   muster sync jira/work
+   ```
+
+**Classic API token** (`auth_mode = "classic_api_token"`): for sites where scoped tokens do
+not work. Choose **Create API token** (without scopes) on the same page. It carries all your
+Jira permissions. The config is the same, plus `auth_mode = "classic_api_token"`.
+
+**OAuth 2.0 (3LO) app** (`auth_mode = "oauth_3lo"`): for organisations that block API tokens,
+or to reach every site your account can see with one sign-in.
+
+1. Open <https://developer.atlassian.com/console/myapps/> and choose **Create → OAuth 2.0
+   integration**.
+2. Under **Permissions**, add **Jira API** and select the scopes `read:jira-work`,
+   `write:jira-work` and `read:jira-user`. Muster also requests `read:sprint:jira-software` and
+   `read:issue:jira-software`, so add those Jira Software scopes too.
+3. Under **Authorization**, set the callback URL to `http://127.0.0.1:8742/callback` (or your
+   own loopback URL with a fixed port, set as `callback_url` in the account table).
+4. Under **Settings**, copy the **Client ID** and the **Secret**.
+5. Add the account and sign in. The secret is read from stdin, then your browser opens:
+
+   ```toml
+   [integrations.atlassian.accounts.cloud]
+   auth_mode = "oauth_3lo"
+   # sites = ["acme"]            # optional: only these of the discovered sites
+   ```
+
+   ```sh
+   muster auth jira cloud --client-id <CLIENT_ID>   # paste the secret, then Enter
+   muster sync jira/cloud
+   ```
+
+**Several Jira accounts.** Give each one its own table and id, with any mix of modes. Each id
+gets its own Keychain item (`atlassian_<id>_token`), and rules route each site and project to
+a workspace:
+
+```toml
+[integrations.atlassian.accounts.work]       # scoped token on your employer's site
+site = "acme"
+email = "you@example.com"
+default_workspace = "acme"
+
+[integrations.atlassian.accounts.client]     # classic token on a client's site
+auth_mode = "classic_api_token"
+site = "client-a"
+email = "you@example.com"
+default_workspace = "client-a"
+
+[[integrations.atlassian.accounts.client.rules]]
+match = "client-a/OPS"
+workspace = "client-a"
+project = "ops"
+```
+
+```sh
+muster auth jira work
+muster auth jira client
+muster auth status            # both items present?
+```
+
+`muster sync jira` syncs every Jira account; `muster sync jira/client` syncs one.
+`muster auth jira` also takes `--mode`, `--site` and `--email`, which override the account's
+config for that sign-in.
+
+### Reference
+
 ```toml
 [integrations.atlassian.accounts.work]
 auth_mode = "scoped_api_token"   # default; or "oauth_3lo" / "classic_api_token"
@@ -266,6 +386,7 @@ widget_jql = "assignee = currentUser() AND statusCategory != Done ORDER BY prior
 default_workspace = "acme"
 push_status = true               # transitions (default false)
 push_worklogs = true             # worklogs on timer stop (default false)
+# sprint = false                 # skip the sprint-progress lookup for the Home widget (default true)
 
 [integrations.atlassian.accounts.work.status_map]   # remote status name -> local status
 "In Review" = "waiting"          # every project

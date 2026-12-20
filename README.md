@@ -74,6 +74,9 @@ This needs Rust 1.90 or later. It builds the same single `muster` binary.
 
 ## Quick start
 
+New to Muster? [docs/getting-started.md](docs/getting-started.md) walks through install,
+configuration, every integration, AI keys, the daemon and uninstalling.
+
 1. Run `muster`. The first run shows a 4-step wizard (appearance, workspaces, shell setup, first
    task), then opens Home. Press `Esc` on any step to accept safe defaults.
 2. Press `a` to capture a task. Quick-add reads `@workspace +project #tag ^category !priority
@@ -116,20 +119,29 @@ This needs Rust 1.90 or later. It builds the same single `muster` binary.
 | `~/.config/muster/home.toml` | Home dashboard pages and widgets |
 | `~/.config/muster/keys.toml` | Keybinding overrides (see `muster-keys(5)`) |
 | `~/.config/muster/feeds.toml` | Feed sources, interests and mutes |
+| `~/.config/muster/themes/<name>.toml` | Optional custom colour themes |
 | `~/.local/share/muster/muster.db` | Your data (SQLite) |
 | `~/.local/state/muster/logs/` | Logs |
 
-Muster follows `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` when they are set. Secrets
-(OAuth refresh tokens, API keys) are stored only in the macOS Keychain, never in these files.
-Muster ships no OAuth client IDs: every integration uses credentials you supply. Run
-`muster doctor` to check your setup.
+Muster follows `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` when they are set. Every
+key and its default is listed in [docs/configuration.md](docs/configuration.md).
+
+Secrets (OAuth refresh tokens, API tokens, AI keys) are stored in the macOS Keychain, never in
+these files; AI keys can also come from environment variables such as `ANTHROPIC_API_KEY`.
+Muster ships no OAuth client IDs: every integration uses credentials you create. See
+[docs/secrets.md](docs/secrets.md). Run `muster doctor` to check your setup, and see
+[docs/troubleshooting.md](docs/troubleshooting.md) when something is wrong.
 
 ## Documentation
 
 | Topic | Document |
 |-------|----------|
+| Install, first run, integrations, AI, daemon, uninstall | [docs/getting-started.md](docs/getting-started.md) |
+| Every config key and default, environment variables | [docs/configuration.md](docs/configuration.md) |
+| Keychain items, AI key variables, revoking access | [docs/secrets.md](docs/secrets.md) |
+| `muster doctor` and common problems | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | CLI commands, `--json`, exit codes, the `mr` alias, terminals | [docs/cli.md](docs/cli.md) |
-| Keybindings | [docs/keymaps.md](docs/keymaps.md), `man muster-keys` |
+| Keybindings and `keys.toml` | [docs/keymaps.md](docs/keymaps.md), `man muster-keys` |
 | Query language (`/`, saved views, `muster ls`) | [docs/queries.md](docs/queries.md) |
 | Quick-add syntax examples | [docs/quick-add-fixtures.md](docs/quick-add-fixtures.md) |
 | Recurrence | [docs/recurrence.md](docs/recurrence.md) |
@@ -140,8 +152,8 @@ Muster ships no OAuth client IDs: every integration uses credentials you supply.
 | Home widgets | [docs/home-widgets.md](docs/home-widgets.md) |
 | Feeds | [docs/feeds.md](docs/feeds.md) |
 | Sync engine and conflicts | [docs/sync.md](docs/sync.md) |
-| Google Calendar | [docs/calendar-sync.md](docs/calendar-sync.md) |
-| GitHub, Linear, Jira | [docs/integrations.md](docs/integrations.md) |
+| Google Calendar (OAuth client setup) and ICS | [docs/calendar-sync.md](docs/calendar-sync.md) |
+| GitHub, Linear, Jira (tokens, multiple accounts) | [docs/integrations.md](docs/integrations.md) |
 | AI providers, privacy, budget | [docs/ai.md](docs/ai.md) |
 | Daemon and `launchd` | [docs/daemon.md](docs/daemon.md) |
 | Design decisions | [docs/adr/](docs/adr/) |

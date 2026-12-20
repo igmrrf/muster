@@ -457,3 +457,223 @@ enter = "T"
 ```
 
 Same-scope collisions are validated on startup; conflicting keys emit a warning toast and fall back to their default bindings. See `man 5 muster-keys` for the man-page reference.
+
+Put the file at `~/.config/muster/keys.toml` (or `$XDG_CONFIG_HOME/muster/keys.toml`). Each table
+is a scope, and each entry maps an action name to a key:
+
+- a single key: `"x"`, `"X"`, `"?"`, `"space"`, `"enter"`, `"esc"`, `"tab"`, `"shift-tab"`,
+  `"backspace"`, `"up"`, `"down"`, `"left"`, `"right"`;
+- a modifier: `"ctrl-k"`, `"alt-x"`;
+- a two-key sequence that starts with `g`, `p`, `s`, `z` or `!`: `"gt"`, `"zs"`;
+- `""` to unbind the action.
+
+An override replaces the action's default key and its aliases. An unknown action name is
+ignored and an unparsable key keeps the default; both show a startup warning, and `muster doctor` reports a
+`keys.toml` that is not valid TOML. Restart the TUI to apply changes. Screens and modals
+marked "fixed keys" above cannot be rebound.
+
+### Action names
+
+These are every rebindable action, with its default key.
+
+#### `[global]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `screen_home` | `1` | Switch to Home |
+| `screen_today` | `2` | Switch to Today |
+| `screen_inbox` | `3` | Switch to Inbox |
+| `screen_tasks` | `4` | Switch to Tasks |
+| `screen_calendar` | `5` | Switch to Calendar |
+| `screen_feeds` | `6` | Switch to Feeds |
+| `screen_review` | `7` | Switch to Review |
+| `settings` | `,` | Open Settings |
+| `cycle_pane_next` | `tab` | Cycle focused pane |
+| `cycle_pane_prev` | `shift-tab` | Cycle focused pane backward |
+| `toggle_rail` | `ctrl-b` | Toggle left rail |
+| `command_palette` | `ctrl-k` / `:` | Open command palette |
+| `quick_add` | `a` | Context-aware quick-add |
+| `quick_add_bare` | `A` | Bare quick-add |
+| `filter` | `/` | Filter current view |
+| `help` | `?` | Toggle help overlay |
+| `switch_context` | `@` / `gc` | Switch workspace context |
+| `daily_brief` | `b` | Open Daily Brief |
+| `refresh` | `R` | Sync / refresh now |
+| `undo` | `u` | Undo last change |
+| `redo` | `ctrl-r` | Redo last change |
+| `focus_timer` | `f` | Toggle focus timer |
+| `scramble` | `ctrl-s` | Toggle scramble privacy mode |
+| `history_back` | `backspace` | Navigate history back |
+| `back` | `esc` | Back out / close overlay |
+| `quit_prompt` | `q` | Quit confirmation prompt |
+| `quit_immediate` | `Q` | Quit immediately |
+| `suspend` | `ctrl-z` | Suspend to shell |
+| `go_top` | `gg` | Jump to top |
+| `go_today` | `gt` | Go to Today |
+| `go_inbox` | `gi` | Go to Inbox |
+| `go_project` | `gp` | Project picker |
+| `go_workspace` | `gw` | Workspace picker |
+| `go_date` | `gd` | Jump to date |
+| `go_review` | `gr` | Review picker (then s shutdown, w weekly) |
+| `go_views` | `gv` | Go to saved views / smart lists |
+
+#### `[lists]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `move_down` | `j` / `down` | Move selection down |
+| `move_up` | `k` / `up` | Move selection up |
+| `move_left` | `h` / `left` | Move left |
+| `move_bottom` | `G` | Jump to bottom |
+| `open_detail` | `enter` / `l` / `right` | Open task detail |
+| `mark_done` | `x` | Mark task done |
+| `toggle_timer` | `space` | Start / stop task timer |
+| `edit_inline` | `e` | Edit title inline |
+| `edit_external` | `E` | Edit in $EDITOR |
+| `set_due` | `d` | Set due date |
+| `set_scheduled` | `D` | Set scheduled date |
+| `push_due_forward` | `>` | Push due +1 day |
+| `push_due_back` | `<` | Push due -1 day |
+| `edit_tags` | `t` | Edit tags |
+| `move_task` | `m` | Move workspace / project |
+| `set_category` | `c` | Set category |
+| `priority_0` | `p0` | Priority: none |
+| `priority_1` | `p1` | Priority: low |
+| `priority_2` | `p2` | Priority: medium |
+| `priority_3` | `p3` | Priority: high |
+| `priority_4` | `p4` | Priority: urgent |
+| `status_todo` | `st` | Status: todo |
+| `status_next` | `sn` | Status: next |
+| `status_in_progress` | `sp` | Status: in-progress |
+| `status_waiting` | `sw` | Status: waiting |
+| `status_someday` | `ss` | Status: someday |
+| `status_cancelled` | `sc` | Status: cancelled |
+| `snooze_tomorrow` | `zt` | Snooze until tomorrow |
+| `snooze_next_week` | `zw` | Snooze until next week |
+| `snooze_next_month` | `zm` | Snooze until next month |
+| `snooze_custom` | `zd` | Snooze until custom date |
+| `skip_occurrence` | `zs` | Skip recurring occurrence |
+| `fold_toggle` | `za` | Toggle fold (Tree view) |
+| `fold_open` | `zo` | Open fold (Tree view) |
+| `fold_close` | `zc` | Close fold (Tree view) |
+| `visual_select` | `v` | Visual select |
+| `visual_select_all` | `V` | Select all |
+| `reorder_down` | `J` | Reorder item down |
+| `reorder_up` | `K` | Reorder item up |
+| `board_left` | `H` | Move board column left |
+| `board_right` | `L` | Move board column right |
+| `cycle_layout` | `w` | Cycle Tasks layout (List / Board / Tree) |
+| `yank` | `y` | Yank task (OSC 52) |
+| `open_url` | `o` | Open external URL |
+| `delete` | `#` | Delete task |
+| `toggle_trash` | `X` | Toggle Trash view |
+| `group_by` | `ctrl-g` | Group-by selector |
+| `urgency_info` | `i` | Urgency breakdown |
+| `ai_breakdown` | `B` | AI task breakdown |
+| `shell_1` | `!1` | Run shell shortcut 1 |
+| `shell_2` | `!2` | Run shell shortcut 2 |
+| `shell_3` | `!3` | Run shell shortcut 3 |
+| `shell_4` | `!4` | Run shell shortcut 4 |
+| `shell_5` | `!5` | Run shell shortcut 5 |
+| `shell_6` | `!6` | Run shell shortcut 6 |
+| `shell_7` | `!7` | Run shell shortcut 7 |
+| `shell_8` | `!8` | Run shell shortcut 8 |
+| `shell_9` | `!9` | Run shell shortcut 9 |
+
+#### `[today]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `prev_day` | `[` | Previous day |
+| `next_day` | `]` | Next day |
+| `jump_today` | `T` | Jump to today |
+| `schedule_slot` | `S` | Schedule at next free slot |
+| `run_planner` | `P` | Run planner |
+| `open_block` | `enter` | Open block at cursor (timeline) |
+| `move_block` | `m` | Move time block (timeline) |
+| `resize_grow` | `+` | Grow time block 15m |
+| `resize_shrink` | `-` | Shrink time block 15m |
+| `open_url` | `o` | Join meeting / open link (timeline) |
+
+#### `[calendar]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `prev_period` | `[` / `N` | Previous period |
+| `next_period` | `]` / `n` | Next period |
+| `jump_today` | `T` | Jump to today |
+| `cycle_view` | `v` | Cycle calendar view |
+| `new_item` | `a` | New event/task at cursor |
+| `open` | `enter` | Open selected event / block |
+| `move_block` | `m` | Move time block |
+| `resize_grow` | `+` | Grow time block |
+| `resize_shrink` | `-` | Shrink time block |
+| `cycle_overlap` | `c` | Select next overlapping block (3-day / Week) |
+| `open_url` | `o` | Open link / join call |
+| `run_planner` | `P` | Run planner |
+
+#### `[home]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `prev_page` | `[` / `H` | Previous Home page |
+| `next_page` | `]` / `L` | Next Home page |
+| `expand` | `enter` | Expand widget / open item |
+| `edit_layout` | `e` | Edit Home layout |
+| `refresh_widget` | `r` | Refresh focused widget |
+| `open_url` | `o` | Open item link |
+| `save_read_later` | `s` | Save to read-later |
+| `item_to_task` | `a` | Turn item into task |
+
+#### `[feeds]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `open_url` | `o` | Open article in browser |
+| `save_read_later` | `s` | Save to read-later |
+| `item_to_task` | `a` | Turn item into task |
+| `comments` | `c` | Open comments |
+| `mute` | `m` | Mute source / domain / keyword |
+| `refresh_feed` | `r` | Refresh feed |
+| `toggle_sort` | `t` | Toggle Ranked / Newest sort |
+
+#### `[proposal]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `accept_all` | `enter` | Accept all proposed blocks |
+| `reject_selected` | `x` | Reject selected ghost block |
+| `reroll` | `r` | AI re-roll proposal |
+| `toggle_span` | `w` | Toggle Day / Week |
+| `cancel` | `esc` | Cancel proposal |
+
+#### `[triage]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `triage_todo` | `t` | Move to todo |
+| `triage_next` | `n` | Move to next |
+| `triage_someday` | `s` | Move to someday |
+| `set_due` | `d` | Set due date |
+| `move_task` | `m` | Move workspace / project |
+| `delete` | `#` | Delete item |
+| `skip` | `right` | Skip item |
+| `exit` | `esc` | Exit triage |
+| `enter` | `T` | Enter Triage mode (Inbox screen) |
+
+#### `[layout_editor]`
+
+| Action | Default | Description |
+|--------|---------|-------------|
+| `move_left` | `h` / `left` | Move widget left |
+| `move_down` | `j` / `down` | Move widget down |
+| `move_up` | `k` / `up` | Move widget up |
+| `move_right` | `l` / `right` | Move widget right |
+| `resize_left` | `H` | Shrink widget width |
+| `resize_down` | `J` | Grow widget height |
+| `resize_up` | `K` | Shrink widget height |
+| `resize_right` | `L` | Grow widget width |
+| `add_widget` | `a` | Add widget from catalog |
+| `remove_widget` | `#` | Remove widget |
+| `save_exit` | `esc` | Save & exit layout editor |
+

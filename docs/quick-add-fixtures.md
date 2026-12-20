@@ -320,9 +320,9 @@ Unless a fixture specifies otherwise:
 
 ---
 
-## Hardening Regression Cases (ticket 27)
+## Hardening Regression Cases
 
-These cases come from the ticket 04 audit. They are not part of the 34 canonical fixtures above; they are encoded in `crates/muster-core/tests/quick_add_hardening.rs` and the grammar-aware property tests in `crates/muster-core/tests/quick_add_grammar_props.rs`. Same reference environment.
+These cases come from a parser audit. They are not part of the 34 canonical fixtures above; they are encoded in `crates/muster-core/tests/quick_add_hardening.rs` and the grammar-aware property tests in `crates/muster-core/tests/quick_add_grammar_props.rs`. Same reference environment.
 
 | Input | Expected |
 |-------|----------|
@@ -347,7 +347,7 @@ These cases come from the ticket 04 audit. They are not part of the 34 canonical
 
 Greedy date values hand only leading date-vocabulary words to `interim` (weekday and month names, clock times, numbers, numeric dates, and `now`, `today`, `tomorrow`, `yesterday`, `next`, `last`, `this`, `ago`, `am`, `pm` and unit words). They stop at the first other word.
 
-## Polish Regression Cases (ticket 28)
+## Polish Regression Cases
 
 Same reference `now` (Tue 2026-12-15 10:00, UTC+01:00). Pinned by `crates/muster-core/tests/quick_add_polish.rs`.
 

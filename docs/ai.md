@@ -61,6 +61,39 @@ count_toward_budget = true
 
 Provider ids are lower-case `[a-z0-9_-]`, at most 32 characters.
 
+## Get an API key
+
+| Provider | Where to create a key |
+|----------|-----------------------|
+| `anthropic` | <https://console.anthropic.com/settings/keys> |
+| `openai` | <https://platform.openai.com/api-keys> |
+| `gemini` | <https://aistudio.google.com/apikey> |
+| `xai` | <https://console.x.ai> (API Keys) |
+| `deepseek` | <https://platform.deepseek.com/api_keys> |
+| `openrouter` | <https://openrouter.ai/settings/keys> |
+| `ollama` | No key. Install Ollama, pull a model (`ollama pull <model>`) and set `[ai.providers.ollama] default_model`. |
+
+Cloud providers bill your account for usage; the monthly budget below caps how many tokens
+Muster spends.
+
+Quick setup with one provider:
+
+```sh
+muster auth ai anthropic       # paste the key, then Enter; verified, then stored in the Keychain
+muster auth ai                 # check: anthropic shows `Keychain`, features route to it
+muster summary --daily         # first AI call: asks for consent once, then streams
+```
+
+With a local model only:
+
+```toml
+[ai]
+provider = "ollama"
+
+[ai.providers.ollama]
+default_model = "llama3.1:8b"   # any model you pulled
+```
+
 ## Credentials
 
 The lookup order for each provider is the env var first, then the macOS Keychain (service
@@ -379,14 +412,18 @@ effort = "high"
 # model = "qwen2.5:14b"
 
 [workspaces.acme]
-ai = true
-ai_provider = "ollama"       # acme data may only go to local ollama
+ai = false                   # set in Settings → Workspaces; see configuration.md
 ```
+
+The workspace `ai_provider` pin is honoured by the privacy guard, but this version has no
+command that sets it: a hand-written `ai_provider` in `config.toml` is kept in the file and not
+applied. Turn a workspace's AI off in Settings → Workspaces to keep its data from every
+provider. See [configuration.md](configuration.md#workspacesslug).
 
 ## Summaries: Daily Brief, daily / standup, weekly and Feed digest
 
-Ticket 23 adds the four streaming text features. All four stream over SSE, and `esc` cancels
-a streaming reply at once.
+These four features produce streaming text. All four stream over SSE, and `esc` cancels a
+streaming reply at once.
 
 | Kind | Feature key | Trigger | Period (only these events are loaded and sent) |
 |------|-------------|---------|------------------------------------------------|

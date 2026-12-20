@@ -2,7 +2,7 @@
 
 Muster uses `rusqlite` (with `bundled` SQLite, FTS5, and `jiff` support) over `sqlx`, keeping `muster-store` strictly synchronous and free of Tokio. SQLite runs in WAL mode (`journal_mode=WAL`, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`): async processes (TUI and daemon) offload DB work to a dedicated writer/worker thread or `spawn_blocking` so the UI never blocks on disk I/O, while local CLI commands (`mr add/ls/done/today`) open SQLite directly on the main thread with zero Tokio startup overhead. Schema migrations run via an in-house ~50-line `PRAGMA user_version` runner rather than `sqlx`, `refinery`, or `rusqlite_migration`: `sqlx` adds async/compile-time overhead with no local benefit and conflicts with `rusqlite 0.44` (`libsqlite3-sys`), while `rusqlite_migration` and `refinery` do not support `rusqlite 0.44`.
 
-## Applied-version tracking (ticket 28, P-08)
+## Applied-version tracking
 
 Parallel feature branches reserve migration slots, and they merge in any order, so a lower slot
 can land after a higher one. `PRAGMA user_version` alone would then skip the lower slot on every
