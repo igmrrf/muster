@@ -272,8 +272,9 @@ pub fn encode_line<T: Serialize>(msg: &T) -> String {
 /// `setsockopt` fails with EINVAL once the peer has shut the connection down, even when its
 /// last reply is still buffered (P-121: the daemon answers `stop`, then closes). A closed
 /// socket never blocks, so the following read returns the buffered data, then end-of-file,
-/// and a write fails with a broken pipe.
-fn set_timeout_unless_closed(result: io::Result<()>) -> io::Result<()> {
+/// and a write fails with a broken pipe. The server uses it too (P-135): a client may write
+/// its request and close before `serve_client` sets the timeouts.
+pub(crate) fn set_timeout_unless_closed(result: io::Result<()>) -> io::Result<()> {
     match result {
         Err(e) if e.raw_os_error() == Some(EINVAL) => Ok(()),
         other => other,

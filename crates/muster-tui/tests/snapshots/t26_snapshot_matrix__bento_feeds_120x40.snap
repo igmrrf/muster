@@ -1,0 +1,57 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+╭ Muster · Mon 14 Dec 08:30 · ◉ All · ⟳ local ─────────────────────────────────────────────────────────────────────────╮
+│ 1 Home   2 Today   3 Inbox(1)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Sources ─────────╮╭ All sources · Ranked ────────────────────────╮╭ Preview ─────────────────────────────────────────╮
+│ All sources     2││ ● A fast terminal UI toolkit                 ││ A fast terminal UI toolkit                       │
+│ Read later      0││   HN 400 · example.test · 1h                 ││ HN 400 · example.test · 1h                       │
+│ ─────────────────││ ● Notes on SQLite WAL mode                   ││                                                  │
+│ HN top          2││   HN 200 · example.test · 2h                 ││ https://example.test/terminal-ui                 │
+│ Lobsters hotte… 0││                                              ││                                                  │
+│ dev.to top      0││                                              ││ enter loads the article (fetched once, cached 7  │
+│ GH Trending da… 0││                                              ││ days; forever when saved)                        │
+│ This Week in R… 0││                                              ││ c opens the discussion                           │
+│ The Rust Blog   0││                                              ││                                                  │
+│ GitHub Blog     0││                                              ││                                                  │
+│ Changelog News  0││                                              ││                                                  │
+│ LWN Headlines   0││                                              ││                                                  │
+│ OpenSSF Blog    0││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+│                  ││                                              ││                                                  │
+╰──────────────────╯╰──────────────────────────────────────────────╯╰──────────────────────────────────────────────────╯
+ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane                                    
+4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 3515 fg #dce0e8 bg #111318 -
+  472 fg #363c4a bg #111318 -
+  353 fg #808898 bg #111318 -
+  253 fg #7aa2f7 bg #111318 bold
+   72 fg #dce0e8 bg #1a1d26 -
+   40 fg #dce0e8 bg #111318 bold
+   32 fg #808898 bg #1a1d26 -
+   26 fg #dce0e8 bg #1a1d26 bold
+   18 fg #74b2e8 bg #111318 -
+   10 fg #7aa2f7 bg #1a1d26 bold
+    9 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash bd363d1e53ae21f9 --

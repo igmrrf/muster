@@ -482,9 +482,15 @@ they pause at 100 % of the budget. Each run is logged in `scheduler_runs` (`ai.b
 
 When the scheduler lease moves while a request is in flight (a TUI yields to a starting
 daemon, the lease-holding TUI quits, or the daemon stops), the run is closed at once as `error`
-(`interrupted: …`), its late reply is dropped, and the next lease holder generates that day's
-brief (or the digest) on its next tick. A run whose process was killed mid-call has no finish
-recorded; after 15 minutes it is closed the same way and no longer counts for its window.
+(`interrupted: …`), its late reply is not cached, and the next lease holder generates that
+day's brief (or the digest) on its next tick. The abandoned request still reached the provider,
+so when its reply arrives its token usage is recorded in `ai_usage` and counts toward the
+monthly budget (the retry is counted too). This needs the process that sent it to keep running
+until the reply arrives: a TUI that yields to a daemon does, but when the daemon stops or the
+lease-holding TUI quits, the request ends with the process and its usage is not recorded (the
+provider may still bill it, so the budget can undercount by that one call). A run whose process
+was killed mid-call has no finish recorded; after 15 minutes it is closed the same way and no
+longer counts for its window.
 
 ## Development and tests
 

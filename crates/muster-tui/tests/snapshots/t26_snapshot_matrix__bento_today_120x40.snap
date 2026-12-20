@@ -1,0 +1,60 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+╭ Muster · Mon 14 Dec 08:30 · ◉ All · ⟳ local ─────────────────────────────────────────────────────────────────────────╮
+│ 1 Home   2 Today   3 Inbox(1)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Today · Mon 14 Dec ────────────────────────────────────────────╮ ╭ Tasks ────────────────────────────────────────────╮
+│05:30                                                           │ │DUE TODAY (1)                                      │
+│06:00                                                           │ │▸ ○    Fix webhook retry                      14:00│
+│06:30                                                           │ │UNSCHEDULED NEXT (2)  S schedule                   │
+│07:00                                                           │ │  ◎    Write Q1 roadmap draft                ~1h30m│
+│07:30                                                           │ │  ◎    Review PR #482                          ~25m│
+│08:00                                                           │ │                                                   │
+│08:30 ── now ───────────────────────────────────────────────────│ │                                                   │
+│09:00 ▇▇ Standup                                                │ │                                                   │
+│09:30                                                           │ │                                                   │
+│10:00                                                           │ │                                                   │
+│10:30                                                           │ │                                                   │
+│11:00 ▇▇ 1:1 with lead                                          │ │                                                   │
+│11:30                                                           │ │                                                   │
+│12:00                                                           │ │                                                   │
+│12:30                                                           │ │                                                   │
+│13:00                                                           │ │                                                   │
+│13:30                                                           │ │                                                   │
+│14:00 ▇▇ Architecture sync                                      │ │                                                   │
+│14:30 ▇▇                                                        │ │                                                   │
+│15:00                                                           │ │                                                   │
+│15:30                                                           │ │                                                   │
+│16:00                                                           │ │                                                   │
+│16:30                                                           │ │                                                   │
+│17:00                                                           │ │                                                   │
+│17:30                                                           │ │                                                   │
+│18:00                                                           │ │                                                   │
+│18:30                                                           │ │                                                   │
+│19:00                                                           │ │                                                   │
+│19:30                                                           │ │                                                   │
+│20:00                                                           │ │                                                   │
+│20:30                                                           │ │                                                   │
+│21:00                                                           │ │                                                   │
+│21:30                                                           │ │                                                   │
+╰────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────╯
+ Capacity: 45m planned / 7h available · 3 meetings · focus 0m logged                                                    
+4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+-- styles (cells) --
+ 3660 fg #dce0e8 bg #111318 -
+  375 fg #363c4a bg #111318 -
+  223 fg #7aa2f7 bg #111318 bold
+  169 fg #808898 bg #111318 -
+  124 fg #dce0e8 bg #1a1d26 -
+   58 fg #eb6f80 bg #111318 -
+   49 fg #808898 bg #1a1d26 -
+   45 fg #808898 bg #111318 bold
+   40 fg #dce0e8 bg #1a1d26 bold
+   15 fg #8ac492 bg #1a1d26 -
+   15 fg #ecb866 bg #111318 -
+   10 fg #7aa2f7 bg #1a1d26 bold
+    9 fg #111318 bg #7aa2f7 bold
+    8 fg #7aa2f7 bg #111318 -
+-- style runs (row, columns, style) hash 52d8970f435846a0 --

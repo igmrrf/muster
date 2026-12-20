@@ -196,6 +196,26 @@ of the same text shows the same damage there, so it is a limit of that terminal,
 Muster. Under such a `screen`, set `icons = "ascii"` in the `[ui]` section of `config.toml`,
 or run Muster directly in tmux or a newer terminal.
 
+Colours follow the environment: `NO_COLOR` (or `--no-color`) turns them off, `COLORTERM=truecolor`
+(or `24bit`) selects 24-bit colour, and a `TERM` containing `256color` selects the 256-colour
+palette. GNU screen 4.00 cannot show 24-bit colour, but it passes on the `COLORTERM` of the
+terminal it runs in, so Muster sends 24-bit colour that screen drops, and the UI shows without
+colour. Start Muster there as `COLORTERM= muster` (it then picks colours from `TERM`, which screen
+shows in 16 colours), or use tmux.
+
+Inline article images (Feeds reader) need a terminal that answers the Kitty, Sixel or iTerm2
+graphics query (Rex answers Kitty). Inside tmux or GNU screen Muster does not query the terminal
+and shows the `[image: …]` caption instead, as it does in terminals without a graphics protocol.
+Muster does not query Terminal.app either (it has no graphics protocol). The query runs on
+Muster's own screen, which is cleared before the first paint, so a terminal that prints the query
+instead of answering it leaves no stray text in the shell after you quit.
+
+Checked for v1 (ticket 26) in Rex, tmux 3.8 and GNU screen 4.00 (nested in tmux): `shift-tab`
+and `ctrl` keys, soft-wrapped description editing, colour modes, the image probe and its text
+fallback, notifications posted during a session (they never write over the screen), and an
+unchanged terminal mode (`stty -g`) after quitting. Terminal.app was checked for the same items
+except real key presses.
+
 ## Environment
 
 | Variable | Used by |

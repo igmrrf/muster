@@ -1,0 +1,53 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ Muster · Focus · session 2/4                                                                                           
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                  #1 Fix webhook retry                                                  
+                                                                                                                        
+                                          ██       ███           ████    █████                                          
+                                         ███      ████    ██    ██  ██  ██   ██                                         
+                                          ██     ██ ██    ██        ██  ██  ███                                         
+                                          ██    ██  ██            ███   ██ ████                                         
+                                          ██    ███████             ██  ████ ██                                         
+                                          ██        ██    ██    ██  ██  ███  ██                                         
+                                        ██████     ████   ██     ████    █████                                          
+                                                                                                                        
+                                                                                                                        
+                                  ████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░  42%                                 
+                                     elapsed 10:30 / 25:00 planned · task total 10m                                     
+                                                         RUNNING                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                          space pause  enter done  + extend  s stop  b break  esc back  q quit                          
+-- styles (cells) --
+ 4134 fg #dce0e8 bg #111318 -
+  368 fg #7aa2f7 bg #111318 bold
+  143 fg #dce0e8 bg #1a1d26 -
+   82 fg #808898 bg #1a1d26 -
+   51 fg #808898 bg #111318 -
+   15 fg #7aa2f7 bg #1a1d26 bold
+    7 fg #8ac492 bg #111318 -
+-- style runs (row, columns, style) hash b79d42fc10954667 --

@@ -1,0 +1,42 @@
+---
+source: crates/muster-tui/tests/t26_p131_description_wrap.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ╭ Detail [EDITING DESC - ctrl-s/Esc save] ───────────────────────────────╮   
+ 2 │#1 Sort out the flat move                                               │   
+ 3 │Editing Markdown Description (ctrl-s or Esc to save):                   │   
+ 4 │                                                                        │   
+ 5 │Call the landlord about the boiler service, then collect the spare keys │   
+ 6 │from the agency and drop the signed lease at the post office before     │   
+ 7 │noon on Friday                                                          │   
+ , │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   │                                                                        │   
+   ╰────────────────────────────────────────────────────────────────────────╯   
+     │──────────────────────────────────────────────────────────────────────────
+     │1 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1172 fg #181c24 bg #eceff4 -
+  208 fg #2563eb bg #eceff4 bold
+  154 fg #181c24 bg #eceff4 underlined
+  152 fg #c4cad6 bg #f8f9fb -
+   71 fg #181c24 bg #f8f9fb -
+   63 fg #646e80 bg #f8f9fb -
+   53 fg #1d70b8 bg #eceff4 -
+   24 fg #646e80 bg #eceff4 -
+   14 fg #2563eb bg #f8f9fb bold
+    5 fg #c4cad6 bg #eceff4 -
+    3 fg #f8f9fb bg #2563eb bold
+    1 fg #181c24 bg #eceff4 reversed
+-- style runs (row, columns, style) hash 4203ef32de9b63fd --

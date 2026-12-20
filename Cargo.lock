@@ -2207,6 +2207,7 @@ dependencies = [
  "anyhow",
  "clap",
  "clap_complete",
+ "crossterm",
  "jiff",
  "muster-ai",
  "muster-core",

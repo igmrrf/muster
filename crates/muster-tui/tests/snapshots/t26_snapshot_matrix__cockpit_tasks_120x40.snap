@@ -1,0 +1,54 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+┌ TASKS (4) ───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ID    ST  PRI  TITLE                                                                             WS             URG   │
+│#1    ○   !0   Fix webhook retry                                                                 @acme          20.0  │
+│#2    ◎   !0   Write Q1 roadmap draft                                                            @acme          15.0  │
+│#3    ◎   !0   Review PR #482                                                                    @acme          10.0  │
+│#4    ◇   !0   Look into flaky CI job                                                            @acme          2.0   │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ NORMAL   4 open · 1 inbox                                                                                         dusk 
+-- styles (cells) --
+ 3936 fg #dce0e8 bg #111318 -
+  323 fg #7aa2f7 bg #111318 bold
+  147 fg #111318 bg #7aa2f7 bold
+  118 fg #dce0e8 bg #1a1d26 bold
+  111 fg #808898 bg #1a1d26 -
+   96 fg #dce0e8 bg #1a1d26 -
+   60 fg #808898 bg #111318 -
+    9 fg #7aa2f7 bg #1a1d26 bold
+-- style runs (row, columns, style) hash d7662b7d1541cbf7 --

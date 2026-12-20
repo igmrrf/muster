@@ -35,6 +35,8 @@ toml_edit.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# Key events for the headless golden-path E2E (ticket 26) driving the TUI model.
+crossterm.workspace = true
 # Tests get the in-memory secret store default and the fixture provider (never the Keychain).
 muster-sync = { workspace = true, features = ["dev-fixtures"] }
 tempfile.workspace = true

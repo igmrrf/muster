@@ -256,11 +256,13 @@ Kitty (Kitty, Ghostty), Sixel (for example foot, or xterm with Sixel enabled) or
 WezTerm).
 Everywhere else the clean `[image: alt]` caption stays, so the article reads the same.
 
-- **Detection** runs once at startup, before the TUI takes over the terminal: one capability query
-  (Kitty graphics, device attributes, cell size), finished by a status report that every terminal
-  answers, with a 300 ms ceiling if nothing replies. It is skipped, and text is used, inside tmux or
-  GNU screen (passthrough is unreliable and probing would change tmux options), when stdin or
-  stdout is not a terminal, and with `TERM=dumb`. The halfblock fallback is never used for articles.
+- **Detection** runs once at startup, right after the TUI switches to its own (alternate) screen:
+  one capability query (Kitty graphics, device attributes, cell size), finished by a status report
+  that every terminal answers, with a 300 ms ceiling if nothing replies. The screen is cleared
+  before the first paint, so a terminal that prints the query instead of answering it leaves no
+  text in your shell. It is skipped, and text is used, inside tmux or GNU screen (passthrough is
+  unreliable and probing would change tmux options), in Terminal.app (no graphics protocol), when
+  stdin or stdout is not a terminal, and with `TERM=dumb`. The halfblock fallback is never used for articles.
 - **Terminal safety.** The query runs in raw mode entered the same way as the TUI's, so quitting
   restores the exact terminal settings you launched with, even when the terminal never answers.
   A reply that arrives after the 300 ms ceiling (slow SSH link, slow terminal) is dropped from the

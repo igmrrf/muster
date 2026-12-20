@@ -1,0 +1,53 @@
+---
+source: crates/muster-tui/tests/t26_snapshot_matrix.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+┌ SETTINGS ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│▸Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                           │
+│                                                                                                                      │
+│▸UI preset    [cockpit]  rail / bento / cockpit                                                                       │
+│ Theme        [dusk]  dusk, light, catppuccin, tokyo-night, ...                                                       │
+│ Icons        [unicode]  nerd / unicode / ascii                                                                       │
+│ Animations   [off]  subtle transitions (NO_MOTION also disables)                                                     │
+│ Scramble     [off]  mask titles for screen sharing (session only)                                                    │
+│                                                                                                                      │
+│ Status glyphs (8 stored + derived blocked):                                                                          │
+│ ◇ inbox  ○ todo  ◎ next  ◐ active  ◷ waiting  ◌ someday  ● done  × cancelled  ⊘ blocked                              │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│ j/k select  enter/space cycle (live, saved to config.toml)                                                           │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ NORMAL   4 open · 1 inbox                                                                                         dusk 
+-- styles (cells) --
+ 3767 fg #dce0e8 bg #111318 -
+  405 fg #808898 bg #111318 -
+  358 fg #7aa2f7 bg #111318 bold
+  120 fg #808898 bg #1a1d26 -
+   96 fg #dce0e8 bg #1a1d26 -
+   40 fg #111318 bg #7aa2f7 bold
+   14 fg #dce0e8 bg #1a1d26 bold
+-- style runs (row, columns, style) hash c7718cb77445115b --
