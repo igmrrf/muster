@@ -26,6 +26,8 @@ As you type, the Quick-add preview shows the next 5 dates. If the capture has no
 
 To set, change or clear a rule on an existing task, open the task detail (`enter`), move to **Repeat**, and press `enter`. The editor accepts `every:…`, `every!:…`, a bare phrase (`month on last`), or a raw RRULE (`FREQ=WEEKLY;BYDAY=TU`). It shows a live preview of the next 5 dates. Leave the field blank (or type `none`) to stop repeating. The detail pane's **Next 5** line lists the dates after the current instance; for an overdue fixed (`every!:`) instance it starts after today, because completing it today skips the missed dates.
 
+Raw rules follow RFC 5545 for `BYDAY`. A day number (an ordinal such as `1MO` or `-1FR`) only means something in monthly and yearly rules; in daily and weekly rules it is ignored, so `FREQ=WEEKLY;BYDAY=1MO` repeats every Monday, and the editor describes it as `weekly on Mon`. In a monthly or yearly rule, numbered and plain days can be mixed: `FREQ=MONTHLY;BYDAY=1MO,TU` repeats on the first Monday and on every Tuesday of each month (`monthly on the 1st Mon and every Tue`). The same rules apply to events read from calendar feeds.
+
 ## How instances are generated
 
 - A recurring task is a hidden **series** (rule, mode, `EXDATE` exceptions, template) plus **one open instance** at a time. A database constraint enforces that limit, so instances never pile up while you are away.

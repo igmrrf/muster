@@ -18,7 +18,9 @@ pub mod server;
 pub mod sync_hook;
 
 pub use config::{ConfigLoadError, ConfigWatcher, load_all, resolve_paths};
-pub use logging::{LogGuard, LoggingError, RedactingWriter, init_file_logging};
+pub use logging::{
+    LogGuard, LoggingError, RedactingWriter, append_log_line_sync, init_file_logging,
+};
 pub use notifier::{
     DesktopNotifier, LogNotifier, Notification, NotificationKind, Notifier, NotifyError,
     RecordingNotifier, notifier_from_config,

@@ -53,8 +53,13 @@ impl Sandbox {
 
     fn cmd(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_muster"));
-        c.args(args)
-            .env_clear()
+        c.args(args);
+        self.sandbox_env(c)
+    }
+
+    /// Sandboxed environment for `c` (no inherited variables).
+    fn sandbox_env(&self, mut c: Command) -> Command {
+        c.env_clear()
             .env("HOME", self.root.join("home"))
             .env("XDG_CONFIG_HOME", self.root.join("config"))
             .env("XDG_DATA_HOME", self.root.join("data"))
@@ -62,7 +67,10 @@ impl Sandbox {
             .env("MUSTER_LAUNCH_AGENTS_DIR", self.root.join("agents"))
             .env("MUSTER_LAUNCHCTL", self.root.join("fake-launchctl"))
             .env("TZ", "UTC")
-            .env("PATH", "/usr/bin:/bin");
+            .env("PATH", "/usr/bin:/bin")
+            // P-128: a daemon started by a test exits when its parent (this harness) dies,
+            // also when the harness is SIGKILLed and the kill-on-drop guard cannot run.
+            .env("MUSTER_EXIT_WITH_PARENT", "1");
         c
     }
 
@@ -183,6 +191,64 @@ fn assert_cleaned_up(sb: &Sandbox) {
     let (_, status) = sb.json(&["daemon", "status"]);
     assert_eq!(status["running"], false);
     assert_eq!(status["lease"]["held"], false);
+}
+
+fn pid_alive(pid: u32) -> bool {
+    Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Ticket 28 P-128: a daemon started with `MUSTER_EXIT_WITH_PARENT=1` shuts down cleanly when
+/// its parent is SIGKILLed (the test-harness case, where no drop guard can run). The parent here
+/// is a `sh` that starts the daemon in the background; the test kills it with `-KILL`.
+#[test]
+fn p128_daemon_exits_when_its_sigkilled_parent_dies() {
+    let sb = Sandbox::new();
+    let mut sh = Command::new("/bin/sh");
+    sh.args([
+        "-c",
+        &format!(
+            "'{}' daemon start >/dev/null 2>&1 & echo $!; wait",
+            env!("CARGO_BIN_EXE_muster")
+        ),
+    ]);
+    let mut harness = Daemon(
+        sb.sandbox_env(sh)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let mut line = String::new();
+    BufReader::new(harness.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let daemon_pid: u32 = line.trim().parse().unwrap();
+    // Whatever happens below, never leave the daemon running.
+    struct KillPid(u32);
+    impl Drop for KillPid {
+        fn drop(&mut self) {
+            let _ = Command::new("kill")
+                .args(["-KILL", &self.0.to_string()])
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+    let _guard = KillPid(daemon_pid);
+    assert!(
+        wait_for(|| sb.sock().exists(), Duration::from_secs(10)),
+        "daemon socket did not appear"
+    );
+    signal(&harness, "KILL");
+    let _ = harness.wait();
+    assert!(
+        wait_for(|| !pid_alive(daemon_pid), Duration::from_secs(10)),
+        "daemon {daemon_pid} outlived its SIGKILLed parent"
+    );
+    assert_cleaned_up(&sb);
 }
 
 #[test]

@@ -343,6 +343,8 @@ pub enum Action {
     MoveBlock,
     ResizeBlockGrow,
     ResizeBlockShrink,
+    /// Select the next block among overlapping blocks under the Calendar cursor (P-126).
+    CycleOverlap,
     // Home
     PrevHomePage,
     NextHomePage,
@@ -1566,6 +1568,14 @@ fn default_action_specs() -> Vec<ActionSpec> {
             description: "Shrink time block",
             action: Action::ResizeBlockShrink,
             default_primary: Single(KeyStroke::char('-')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Calendar,
+            name: "cycle_overlap",
+            description: "Select next overlapping block (3-day / Week)",
+            action: Action::CycleOverlap,
+            default_primary: Single(KeyStroke::char('c')),
             default_aliases: vec![],
         },
         ActionSpec {

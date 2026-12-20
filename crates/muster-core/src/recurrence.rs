@@ -653,6 +653,22 @@ pub fn describe_rrule(rrule: &str) -> String {
     let Ok(rule) = normalize_rrule(rrule) else {
         return rrule.to_owned();
     };
+    // P-125: describe a weekly or daily rule as the evaluator runs it (ordinals dropped,
+    // `WEEKLY;BYDAY=1MO` is every Monday); the fallback still shows the rule as written.
+    if rule.contains("FREQ=WEEKLY") || rule.contains("FREQ=DAILY") {
+        let evaluated = evaluation_rule(&rule);
+        let described = describe_canonical(&evaluated);
+        if described != evaluated {
+            return described;
+        }
+    }
+    describe_canonical(&rule)
+}
+
+/// [`describe_rrule`] for a rule that is already canonical; returns `rule` itself when the
+/// pattern is outside the §6.1 vocabulary.
+fn describe_canonical(rule: &str) -> String {
+    let rule = rule.to_owned();
     let mut freq = "";
     let mut interval: u32 = 1;
     let mut byday: Option<&str> = None;
@@ -695,18 +711,35 @@ pub fn describe_rrule(rrule: &str) -> String {
         ("MONTHLY", None, Some(d)) => {
             let _ = write!(out, " on day {d}");
         }
-        ("MONTHLY", Some(pos), None) if pos.len() >= 3 => {
-            let (ord, day) = pos.split_at(pos.len() - 2);
-            let ord_label = match ord {
-                "1" | "+1" => "1st",
-                "2" | "+2" => "2nd",
-                "3" | "+3" => "3rd",
-                "4" | "+4" => "4th",
-                "5" | "+5" => "5th",
-                "-1" => "last",
-                _ => return rule,
-            };
-            let _ = write!(out, " on the {ord_label} {}", weekday_name(day));
+        ("MONTHLY", Some(days), None) => {
+            // `1MO` → "the 1st Mon"; a plain day in a mix (`1MO,TU`, P-125) → "every Tue".
+            let mut labels = Vec::new();
+            let mut any_ordinal = false;
+            for pos in days.split(',') {
+                if pos.len() < 2 {
+                    return rule;
+                }
+                let (ord, day) = pos.split_at(pos.len() - 2);
+                let ord_label = match ord {
+                    "" => {
+                        labels.push(format!("every {}", weekday_name(day)));
+                        continue;
+                    }
+                    "1" | "+1" => "1st",
+                    "2" | "+2" => "2nd",
+                    "3" | "+3" => "3rd",
+                    "4" | "+4" => "4th",
+                    "5" | "+5" => "5th",
+                    "-1" => "last",
+                    _ => return rule,
+                };
+                any_ordinal = true;
+                labels.push(format!("the {ord_label} {}", weekday_name(day)));
+            }
+            if !any_ordinal {
+                return rule;
+            }
+            let _ = write!(out, " on {}", labels.join(" and "));
         }
         (_, None, None) => {}
         _ => return rule,
@@ -1315,6 +1348,42 @@ mod tests {
         assert_eq!(
             describe_rrule("FREQ=MONTHLY;BYSETPOS=-1;BYDAY=MO,TU,WE,TH,FR"),
             "FREQ=MONTHLY;BYSETPOS=-1;BYDAY=MO,TU,WE,TH,FR"
+        );
+    }
+
+    /// Ticket 28 P-125: rules the evaluator normalises (ordinals in weekly rules, mixed
+    /// ordinal and plain days in monthly rules) are described as they repeat, not printed raw.
+    #[test]
+    fn p125_describe_uses_the_normalised_rule() {
+        assert_eq!(describe_rrule("FREQ=WEEKLY;BYDAY=1MO"), "weekly on Mon");
+        assert_eq!(
+            describe_rrule("FREQ=WEEKLY;INTERVAL=2;BYDAY=1MO,-1FR"),
+            "every 2 weeks on Mon,Fri"
+        );
+        assert_eq!(
+            describe_rrule("FREQ=MONTHLY;BYDAY=1MO,TU"),
+            "monthly on the 1st Mon and every Tue"
+        );
+        assert_eq!(
+            describe_rrule("FREQ=MONTHLY;BYDAY=1MO,-1FR"),
+            "monthly on the 1st Mon and the last Fri"
+        );
+        // Each description matches what the evaluator produces.
+        let weekly = RRuleRecurrence::new(
+            "FREQ=WEEKLY;BYDAY=1MO",
+            RecurrenceMode::Fixed,
+            jiff::civil::date(2026, 12, 1),
+            Vec::new(),
+        )
+        .unwrap();
+        let dates = weekly
+            .preview(jiff::civil::date(2026, 12, 1), 3, &TimeZone::UTC)
+            .unwrap();
+        assert!(
+            dates
+                .iter()
+                .all(|d| d.weekday() == jiff::civil::Weekday::Monday),
+            "{dates:?}"
         );
     }
 }

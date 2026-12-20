@@ -521,13 +521,14 @@ fn is_loose_path_word(word: &str) -> bool {
     !PROSE_PAIRS.contains(&lower.as_str())
 }
 
-/// Whether a bare relative path ([`is_bare_relative`]) follows in `after` before the next line
-/// break or clause end, so a one-separator head such as `docs/Acme` in
-/// `docs/Acme Corp/plan.md` starts the run instead of leaking (t28 R2-2).
+/// Whether a bare relative path ([`is_bare_relative`]) or another loose path word
+/// ([`is_loose_path_word`]) follows in `after` before the next line break or clause end, so a
+/// one-separator head such as `docs/Acme` in `docs/Acme Corp/plan.md` (t28 R2-2) or
+/// `docs/Acme Corp/plan` (P-119) starts the run instead of leaking.
 fn bare_relative_ahead(after: &str) -> bool {
     let line = after.split(['\n', '\r']).next().unwrap_or_default();
     for word in line.split_whitespace() {
-        if is_bare_relative(word) {
+        if is_bare_relative(word) || is_loose_path_word(word) {
             return true;
         }
         if word.ends_with(CLAUSE_END) {
@@ -872,6 +873,38 @@ mod tests {
         ] {
             assert_eq!(redact_text(title), want, "{title}");
         }
+    }
+
+    /// P-119: a one-separator head followed by another loose path word in the same clause
+    /// (`docs/Acme Corp/plan`, no root, no file extension) starts the run, so neither half
+    /// stays in clear text. A spaced last segment with no separator after it
+    /// (`Projects/Clients/Acme Corp notes`) cannot be told from prose: that limit is
+    /// documented in docs/ai.md and characterised here.
+    #[test]
+    fn p119_spaced_unrooted_path_forms() {
+        for (title, want) in [
+            ("docs/Acme Corp/plan", "[path]"),
+            ("Read docs/Acme Corp/plan today", "Read [path] today"),
+            ("docs/Acme Corp/plan, then call", "[path], then call"),
+            // Prose pairs still neither start nor extend a run.
+            ("Use TCP/IP and/or w/o Bob", "Use TCP/IP and/or w/o Bob"),
+            // A clause end between the two slash words stops the run start.
+            (
+                "Fix docs/Acme today. Then Corp/plan",
+                "Fix docs/Acme today. Then Corp/plan",
+            ),
+        ] {
+            assert_eq!(redact_text(title), want, "{title}");
+        }
+        // Documented over-redaction: two loose slash words in one clause form one run.
+        assert_eq!(redact_text("Sam/Bob lunch with Ann/Lee"), "[path]");
+        // Documented limit (docs/ai.md): the spaced last segment reads as prose; a rooted form
+        // is redacted whole.
+        assert_eq!(
+            redact_text("Projects/Clients/Acme Corp notes"),
+            "[path] Corp notes"
+        );
+        assert_eq!(redact_text("~/Projects/Clients/Acme Corp notes"), "[path]");
     }
 
     /// P-87: clause punctuation inside a folder name, and brackets inside a bracketed path.

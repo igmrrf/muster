@@ -241,6 +241,7 @@ cursor. See [calendar.md](calendar.md) for details.
 | `j` / `k`, `h` / `l` | Move the cursor (30-min rows / days on time grids, weeks / days on Month, days / weeks on Year) |
 | `a` | New event or task at cursor slot (`t:` prefix = task; an `https://` word becomes the meeting link) |
 | `enter` | Open selected block; on Month drill into that day (Today timeline); on Year open Month |
+| `c` | 3-day / Week: select the next block among overlapping blocks under the cursor (the footer shows `c next 1/2`); Today's timeline uses `h` / `l` for this |
 | `m` | Move time block (`hjkl` in 15-min / 1-day steps, `enter` save, `esc` cancel) |
 | `+` / `-` | Resize time block by 15 minutes |
 | `o` | Open link / join call (`http`/`https` only) |

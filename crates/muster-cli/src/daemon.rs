@@ -46,6 +46,10 @@ fn ipc_error(e: IpcError) -> CliError {
 /// `KeepAlive.SuccessfulExit = false` does not respawn the agent in a loop.
 pub fn start(paths: &MusterPaths, config: MusterConfig, launchd: bool) -> Result<Output, CliError> {
     let mut opts = DaemonOptions::production(paths.clone(), config);
+    // P-128: test harnesses set this so the daemon exits when they die, even by SIGKILL.
+    if std::env::var_os("MUSTER_EXIT_WITH_PARENT").is_some_and(|v| v == "1") {
+        opts.exit_with_parent = Some(std::os::unix::process::parent_id());
+    }
     opts.on_ready = Some(Box::new(|info: &ReadyInfo| {
         let stale = if info.stale_socket_replaced {
             " (replaced a stale socket)"

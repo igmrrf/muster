@@ -191,6 +191,15 @@ fn open_in_process(paths: &MusterPaths, config: &MusterConfig, holder: &str) -> 
     Some(InProcess { scheduler, store })
 }
 
+/// Before the lease leaves this TUI: close an in-flight background AI run as interrupted, so
+/// the next holder (usually the daemon) generates the brief at once instead of after the
+/// 15-minute stale rule (ticket 28 P-130).
+fn abandon_background_ai(in_process: Option<&mut InProcess>) {
+    if let Some(ip) = in_process {
+        let _ = ip.scheduler.abandon_ai(&ip.store);
+    }
+}
+
 fn event_from_ipc(ev: &ipc::Event) -> Option<LinkEvent> {
     match ev.event {
         EventKind::DbChanged => Some(LinkEvent::DbChanged),
@@ -282,6 +291,7 @@ fn run_link(
         loop {
             match rx.try_recv() {
                 Ok(Msg::Shutdown) | Err(mpsc::TryRecvError::Disconnected) => {
+                    abandon_background_ai(in_process.as_mut());
                     lease.release();
                     return;
                 }
@@ -337,6 +347,7 @@ fn run_link(
         if sub.is_some() {
             // A daemon runs: it has priority, so yield on this tick.
             if lease.is_held() {
+                abandon_background_ai(in_process.as_mut());
                 lease.release();
             }
         } else if !lease.is_held() && now >= next_lease {

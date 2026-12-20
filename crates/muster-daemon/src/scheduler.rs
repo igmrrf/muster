@@ -398,6 +398,8 @@ pub struct Scheduler {
     ai: Option<crate::ai_jobs::AiTriggers>,
     /// Background AI requests in flight on a worker thread (no store, no lock held).
     ai_in_flight: Option<std::thread::JoinHandle<Vec<crate::ai_jobs::AiJob>>>,
+    /// Run-log rows of the requests in [`Self::ai_in_flight`] (closed by [`Self::abandon_ai`]).
+    ai_in_flight_runs: Vec<i64>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -451,6 +453,7 @@ impl Scheduler {
             stats: BTreeMap::new(),
             ai: None,
             ai_in_flight: None,
+            ai_in_flight_runs: Vec::new(),
         }
     }
 
@@ -585,6 +588,7 @@ impl Scheduler {
                 self.ai_in_flight = Some(handle);
                 return;
             }
+            self.ai_in_flight_runs.clear();
             self.join_ai(store, handle, events);
             return;
         }
@@ -606,6 +610,7 @@ impl Scheduler {
         if send.is_empty() {
             return;
         }
+        let runs: Vec<i64> = send.iter().map(crate::ai_jobs::AiJob::run_id).collect();
         let spawned = std::thread::Builder::new()
             .name("muster-ai-bg".to_owned())
             .spawn(move || {
@@ -614,9 +619,41 @@ impl Scheduler {
                     .collect::<Vec<_>>()
             });
         match spawned {
-            Ok(h) => self.ai_in_flight = Some(h),
+            Ok(h) => {
+                self.ai_in_flight = Some(h);
+                self.ai_in_flight_runs = runs;
+            }
             Err(e) => tracing::warn!(error = %e, "cannot start background AI worker"),
         }
+    }
+
+    /// Lease hand-over (P-130): give up the background AI requests in flight. Replies that
+    /// already arrived are recorded as a tick would; the runs still waiting are closed as
+    /// interrupted at once, so the next lease holder claims them again on its next tick
+    /// instead of after [`crate::ai_jobs::AI_RUN_STALE_AFTER`]. A reply that arrives later is
+    /// dropped. Returns the events of any recorded replies.
+    pub fn abandon_ai(&mut self, store: &Store) -> Vec<SchedulerEvent> {
+        let mut events = Vec::new();
+        let runs = std::mem::take(&mut self.ai_in_flight_runs);
+        let Some(handle) = self.ai_in_flight.take() else {
+            return events;
+        };
+        if handle.is_finished() {
+            self.join_ai(store, handle, &mut events);
+            return events;
+        }
+        // Detach the worker: its blocking call ends on its own, and its result is never read.
+        drop(handle);
+        if let Some(ai) = self.ai.as_ref() {
+            let now = self.clock.now();
+            for run in runs {
+                if let Err(e) = ai.abandon(store, run, now) {
+                    tracing::warn!(error = %e, "cannot close an abandoned background AI run");
+                }
+            }
+            tracing::info!("lease handed over: background AI request abandoned");
+        }
+        events
     }
 
     /// Whether a background AI request is in flight.
@@ -631,6 +668,7 @@ impl Scheduler {
     pub fn wait_ai(&mut self, store: &Store) -> Vec<SchedulerEvent> {
         let mut events = Vec::new();
         if let Some(handle) = self.ai_in_flight.take() {
+            self.ai_in_flight_runs.clear();
             self.join_ai(store, handle, &mut events);
         }
         events

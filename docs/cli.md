@@ -183,6 +183,19 @@ Doctor never creates or modifies anything:
 Doctor exits `1` only when a check fails, such as an invalid TOML file or a schema newer than the
 binary. Warnings, such as a missing alias, still exit `0`.
 
+## Terminals
+
+Muster measures text by grapheme cluster (combining marks, emoji with variation selectors and
+other wide characters), so rows line up in Rex, tmux and other current terminals.
+
+GNU screen 4.00 (the version that ships with macOS), especially when nested in tmux, measures
+some characters differently from Muster: after a row with Devanagari combining signs or an
+emoji with a variation selector (`⚠️`), the rail border can disappear and stray fragments can
+appear, and Nerd Font icons outside the Basic Multilingual Plane show as `�`. Plain `printf`
+of the same text shows the same damage there, so it is a limit of that terminal, not of
+Muster. Under such a `screen`, set `icons = "ascii"` in the `[ui]` section of `config.toml`,
+or run Muster directly in tmux or a newer terminal.
+
 ## Environment
 
 | Variable | Used by |
@@ -194,6 +207,7 @@ binary. Warnings, such as a missing alias, still exit `0`.
 | `TERM_PROGRAM` | `muster launch` fallback terminal |
 | `MUSTER_LAUNCH_AGENTS_DIR` | `muster daemon install` / `uninstall` target directory (default `~/Library/LaunchAgents`) |
 | `MUSTER_LAUNCHCTL` | Program run instead of `/bin/launchctl` by `muster daemon install` / `uninstall` |
+| `MUSTER_EXIT_WITH_PARENT` | `1`: `muster daemon start` shuts down cleanly as soon as the process that started it exits (meant for test harnesses, so a daemon never outlives a killed test run) |
 | `TZ` | Local day boundaries for `today`, `cal` and `summary` |
 | `MUSTER_GH` | Development builds only: program run as `gh` by `muster auth github` (a sandbox shim). Unset, development builds never run `gh`. Release builds always run `gh` from `PATH`. |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` (or a custom provider's `api_key_env`) | AI credentials; each wins over the Keychain item `ai_<provider>_api_key` (see [`docs/ai.md`](ai.md)) |

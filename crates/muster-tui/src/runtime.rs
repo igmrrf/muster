@@ -101,10 +101,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     // t28c R1-5: a hung-up terminal (closed window, `screen -X quit`) leaves crossterm spinning
     // on end-of-file reads, so exit from a watcher thread like the default SIGHUP action would.
     #[cfg(unix)]
-    let _ = crate::tty_watch::spawn(|| {
-        tracing::warn!("terminal hung up; exiting");
-        std::process::exit(crate::tty_watch::HANGUP_EXIT_CODE);
-    });
+    let _ = crate::tty_watch::spawn_exit_on_hangup(Some(paths.logs_dir()));
     let fx = Fx {
         db: &db,
         widgets: &widgets,

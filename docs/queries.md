@@ -61,10 +61,10 @@ The TUI `/` filter evaluates `text:` in memory, while store queries, `muster ls`
 - A Latin letter with two marks (Vietnamese `ệ`, `ế`, `ǖ`) or with a non-ASCII base (`ǽ`, `ǿ`) is not folded, and neither are `ø`, `ł` or `ß`. Type these as written.
 - Every other script (Cyrillic, Greek, Japanese, Korean, Indic and others) is case-folded only, never stripped of marks. Exact words always match.
 
-Known differences, all outside everyday text (an exhaustive check of every character in the Basic Multilingual Plane found no difference for Latin letters):
+Known differences, all outside everyday text (an exhaustive check of every character in the Basic Multilingual Plane found no difference for Latin letters encoded in Unicode 6.1 or earlier):
 
 - Scripts with combining vowel signs or points (Devanagari, Hebrew, Arabic): FTS5 treats those signs as word breaks and the `/` filter keeps them in the word. The exact word matches in both, but FTS5 can also match a word that differs only in those signs, and a query that stops in the middle of such a word can match in one place and not the other.
-- Letters added to Unicode after version 6.1 (for example Cherokee upper case) are case-folded only in the `/` filter. Compatibility characters that NFC replaces (CJK compatibility ideographs, Greek letters with oxia) are matched by their NFC form in the `/` filter and as stored in FTS5.
+- Letters added to Unicode after version 6.1 (for example Cherokee upper case, and 34 Latin Extended-D capitals in U+A796–U+A7F5 such as `Ꞗ`) are case-folded only in the `/` filter: a task titled `QꞖQ` matches the `/` filter `qꞗq`, but `muster ls text:qꞗq` (or `text:QꞖQ`) does not find it. Compatibility characters that NFC replaces (CJK compatibility ideographs, Greek letters with oxia) are matched by their NFC form in the `/` filter and as stored in FTS5.
 - Non-Latin text stored in decomposed form (for example `и` followed by a separate combining breve): FTS5 drops the mark or breaks the word at it, while the `/` filter composes it first (`й`). Text typed at a keyboard is normally composed already.
 
 ## Smart lists

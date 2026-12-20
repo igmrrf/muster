@@ -1,0 +1,59 @@
+---
+source: crates/muster-tui/tests/t28f_calendar_overlap.rs
+expression: "muster_tui :: snapshot :: styled(out)"
+---
+ Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 08:05 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Calendar · Week                                                                                 
+ 2 Today              │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize      
+ 3 Inbox              │      │Mon 14      │Tue 15      │Wed 16      │Thu 17      │Fri 18      │Sat 19      │Sun 20      
+ 4 Tasks              │allday│            │            │            │            │            │            │            
+ 5 Calendar           │08:30 │            │            │            │            │            │            │            
+ 6 Feeds              │09:00 │            │▇▇ Standup  │            │            │            │            │            
+ 7 Review             │09:30 │            │            │            │            │            │            │            
+ , Settings           │10:00 │            │            │            │            │            │            │            
+                      │10:30 │            │            │            │            │            │            │            
+ WORKSPACES           │11:00 │            │▇▇ Bud      │            │            │            │            │            
+──────────────────────│11:30▸│            │▇▇    ▇▇ Des│            │            │            │            │            
+ ◉ All                │12:00 │            │      ▇▇    │            │            │            │            │            
+ ● Acme Corp          │12:30 │            │            │            │            │            │            │            
+                      │13:00 │            │            │            │            │            │            │            
+                      │13:30 │            │            │            │            │            │            │            
+                      │14:00 │            │            │            │            │            │            │            
+                      │14:30 │            │            │            │            │            │            │            
+                      │15:00 │            │            │            │            │            │            │            
+                      │15:30 │            │            │            │            │            │            │            
+                      │16:00 │            │            │            │            │            │            │            
+                      │16:30 │            │            │            │            │            │            │            
+                      │17:00 │            │            │            │            │            │            │            
+                      │17:30 │            │            │            │            │            │            │            
+                      │18:00 │            │            │            │            │            │            │            
+                      │18:30 │            │            │            │            │            │            │            
+                      │19:00 │            │            │            │            │            │            │            
+                      │19:30 │            │            │            │            │            │            │            
+                      │20:00 │            │            │            │            │            │            │            
+                      │20:30 │            │            │            │            │            │            │            
+                      │21:00 │            │            │            │            │            │            │            
+                      │21:30 │            │            │            │            │            │            │            
+                      │22:00 │            │            │            │            │            │            │            
+                      │22:30 │            │            │            │            │            │            │            
+                      │23:00 │            │            │            │            │            │            │            
+                      │23:30 │            │            │            │            │            │            │            
+                      │ Design sync Tue 15 Dec 11:30-12:30 · c next 2/2 · m move · +/- resize · u undo                  
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3571 fg #dce0e8 bg #1a1d26 -
+  436 fg #808898 bg #1a1d26 -
+  270 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
+   64 fg #7aa2f7 bg #1a1d26 bold
+   63 fg #808898 bg #111318 -
+   47 fg #808898 bg #1a1d26 bold
+   44 fg #363c4a bg #1a1d26 -
+   23 fg #111318 bg #7aa2f7 bold
+   18 fg #dce0e8 bg #1a1d26 bold
+   17 fg #7aa2f7 bg #111318 bold
+    7 fg #dce0e8 bg #111318 bold
+    6 fg #7aa2f7 bg #1a1d26 -
+-- style runs (row, columns, style) hash c7af8e1e198ecad9 --

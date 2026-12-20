@@ -268,6 +268,21 @@ pub fn encode_line<T: Serialize>(msg: &T) -> String {
     s
 }
 
+/// Result of setting a socket timeout, with EINVAL treated as success: macOS (BSD)
+/// `setsockopt` fails with EINVAL once the peer has shut the connection down, even when its
+/// last reply is still buffered (P-121: the daemon answers `stop`, then closes). A closed
+/// socket never blocks, so the following read returns the buffered data, then end-of-file,
+/// and a write fails with a broken pipe.
+fn set_timeout_unless_closed(result: io::Result<()>) -> io::Result<()> {
+    match result {
+        Err(e) if e.raw_os_error() == Some(EINVAL) => Ok(()),
+        other => other,
+    }
+}
+
+/// `EINVAL` (22 on macOS, the BSDs and Linux).
+const EINVAL: i32 = 22;
+
 fn is_timeout(e: &io::Error) -> bool {
     matches!(
         e.kind(),
@@ -330,7 +345,7 @@ impl Client {
 
     /// Send a request without waiting for the answer.
     pub fn send(&mut self, envelope: &RequestEnvelope) -> Result<(), IpcError> {
-        self.writer.set_write_timeout(Some(SHORT_TIMEOUT))?;
+        set_timeout_unless_closed(self.writer.set_write_timeout(Some(SHORT_TIMEOUT)))?;
         self.writer.write_all(encode_line(envelope).as_bytes())?;
         self.writer.flush()?;
         Ok(())
@@ -345,7 +360,7 @@ impl Client {
     /// Read the next server line, waiting at most `timeout`. `Ok(None)` on timeout.
     pub fn read_message(&mut self, timeout: Duration) -> Result<Option<ServerMessage>, IpcError> {
         let timeout = timeout.max(Duration::from_millis(1));
-        self.reader.get_ref().set_read_timeout(Some(timeout))?;
+        set_timeout_unless_closed(self.reader.get_ref().set_read_timeout(Some(timeout)))?;
         loop {
             match self.reader.read_until(b'\n', &mut self.pending) {
                 Ok(0) => return Err(IpcError::Closed),
@@ -417,6 +432,45 @@ pub fn notify_changed_best_effort(path: &Path, source: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn client_on(stream: UnixStream) -> Client {
+        Client {
+            reader: BufReader::new(stream.try_clone().unwrap()),
+            writer: stream,
+            next_id: 1,
+            pending: Vec::new(),
+        }
+    }
+
+    /// P-121 (daemon_ipc flake: `Io(EINVAL)` from `request(Stop)`): the daemon answers `stop`
+    /// and closes the connection while shutting down. When that happens before the client sets
+    /// its read timeout, macOS `setsockopt(SO_RCVTIMEO)` fails with EINVAL although the reply
+    /// is already buffered. The client must still read the buffered reply.
+    #[test]
+    fn p121_reply_buffered_before_the_peer_closed_is_still_read() {
+        use std::io::Write as _;
+        let (client_side, server_side) = UnixStream::pair().unwrap();
+        let mut client = client_on(client_side);
+        let reply = Response {
+            id: Some(1),
+            ok: true,
+            cmd: Some("stop".into()),
+            data: serde_json::json!({ "stopping": true }),
+            error: None,
+        };
+        (&server_side)
+            .write_all(encode_line(&ServerMessage::Response(reply.clone())).as_bytes())
+            .unwrap();
+        server_side.shutdown(std::net::Shutdown::Both).unwrap();
+        drop(server_side);
+        let got = client.read_message(Duration::from_secs(2)).unwrap();
+        assert_eq!(got, Some(ServerMessage::Response(reply)));
+        // After the buffered reply the closed connection reads as closed, not as an I/O error.
+        assert!(matches!(
+            client.read_message(Duration::from_secs(2)),
+            Err(IpcError::Closed)
+        ));
+    }
 
     #[test]
     fn requests_round_trip_as_ndjson() {

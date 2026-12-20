@@ -2040,6 +2040,59 @@ async fn p56_undo_after_the_push_was_sent_queues_a_compensating_push() {
     assert_eq!(pending[0].payload()["to"], "done");
 }
 
+/// Record what a pull saw for `id`'s remote item at `at` (what `merge` writes to the
+/// external ref), without touching the local status.
+fn record_pull(store: &Store, id: muster_core::TaskId, remote: &str, mapped: TaskStatus, at: i64) {
+    store
+        .connection()
+        .execute(
+            "UPDATE tasks SET external_ref_json = json_set(external_ref_json,
+                 '$.remote_status', ?2, '$.remote_mapped', ?3, '$.synced_at', ?4)
+             WHERE id = ?1;",
+            rusqlite::params![id.to_string(), remote, mapped.as_str(), t(at).to_string()],
+        )
+        .unwrap();
+}
+
+/// P-129: an undo's compensating push starts from the remote status a pull recorded after the
+/// last push was sent (the remote moved on since), not from that push's target. A pull older
+/// than the push still yields the push's target (P-56).
+#[tokio::test]
+async fn p129_undo_starts_from_a_status_pulled_after_the_last_push() {
+    let script = Script::new(vec![ok(), ok()]);
+    let server = push_server(&script).await;
+    for (pulled_at, want_from) in [(15, "in_progress"), (5, "done")] {
+        let mut e = env(&server.uri(), true, true);
+        let id = linked_task(&mut e.store, "r1", 1);
+        let token = status_batch(&mut e.store, id, TaskStatus::Done, 2);
+        assert_eq!(
+            e.engine
+                .drain(&mut e.store, true, t(10))
+                .await
+                .unwrap()
+                .pushed(),
+            1
+        );
+        record_pull(
+            &e.store,
+            id,
+            "In Progress",
+            TaskStatus::InProgress,
+            pulled_at,
+        );
+        e.store.undo(&token, &AuditActor::User, t(16)).unwrap();
+        let pending =
+            SyncRepo::pending_for_account(e.store.connection(), "fixture", Some("a")).unwrap();
+        assert_eq!(pending.len(), 1, "pulled at {pulled_at}: {pending:?}");
+        let p = pending[0].payload();
+        assert_eq!(
+            (p["from"].as_str(), p["to"].as_str()),
+            (Some(want_from), Some("todo")),
+            "pulled at {pulled_at}"
+        );
+    }
+}
+
 /// A user status change as its own undoable batch.
 fn status_batch(
     store: &mut Store,
