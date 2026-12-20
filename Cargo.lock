@@ -5337,7 +5337,17 @@ dependencies = [
  "clap",
  "clap_complete",
  "clap_mangen",
+ "crossterm",
+ "jiff",
  "muster-cli",
+ "muster-core",
+ "muster-feeds",
+ "muster-store",
+ "muster-tui",
+ "ratatui",
+ "regex",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]

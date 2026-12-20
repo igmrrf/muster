@@ -101,9 +101,11 @@ pub(crate) const TASK_SELECT_COLS: &str = "
     t.urgency, t.position, t.created_at, t.updated_at, t.completed_at, t.deleted_at
 ";
 
+// `prepare_cached`: `list` calls these once per task, so a snapshot of 10k tasks would otherwise
+// compile 20k statements on every TUI snapshot load (ticket 26 cold-start budget).
 fn load_task_tags(conn: &Connection, task_id: &str) -> Result<Vec<TagId>, StoreError> {
-    let mut stmt =
-        conn.prepare("SELECT tag_id FROM task_tags WHERE task_id = ?1 ORDER BY tag_id ASC;")?;
+    let mut stmt = conn
+        .prepare_cached("SELECT tag_id FROM task_tags WHERE task_id = ?1 ORDER BY tag_id ASC;")?;
     let rows = stmt.query_map(params![task_id], |row| row.get::<_, String>(0))?;
     let mut out = Vec::new();
     for row in rows {
@@ -113,7 +115,7 @@ fn load_task_tags(conn: &Connection, task_id: &str) -> Result<Vec<TagId>, StoreE
 }
 
 fn load_task_deps(conn: &Connection, task_id: &str) -> Result<Vec<TaskId>, StoreError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT depends_on_id FROM task_deps WHERE task_id = ?1 ORDER BY depends_on_id ASC;",
     )?;
     let rows = stmt.query_map(params![task_id], |row| row.get::<_, String>(0))?;

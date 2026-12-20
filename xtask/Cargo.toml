@@ -6,14 +6,25 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Build automation for Muster: man pages, shell completions, and local benchmarks"
+description = "Build automation for Muster: man pages, shell completions, benchmarks, packaging and hygiene"
 
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
 clap_mangen.workspace = true
+crossterm.workspace = true
+jiff.workspace = true
 muster-cli.workspace = true
+muster-core.workspace = true
+muster-feeds.workspace = true
+muster-store.workspace = true
+muster-tui.workspace = true
+ratatui.workspace = true
+# Hygiene scan patterns; already in the dependency graph via feed-rs (same version).
+regex = "1.13.2"
+sha2.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

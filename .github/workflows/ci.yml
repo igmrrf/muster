@@ -56,3 +56,21 @@ jobs:
         run: |
           cargo xtask man
           cargo xtask completions
+          git diff --exit-code -- docs/man docs/completions
+
+      # CI runners have no git identity, so personal-name terms come from the optional
+      # MUSTER_HYGIENE_DENY secret (comma-separated); without it only credentials, e-mails and
+      # home paths are checked here and identity terms are checked by local runs.
+      - name: Public repo hygiene scan
+        env:
+          MUSTER_HYGIENE_DENY: ${{ secrets.MUSTER_HYGIENE_DENY }}
+        run: cargo xtask hygiene
+
+      - name: Lint install.sh
+        run: |
+          if command -v shellcheck >/dev/null; then
+            shellcheck install.sh
+          else
+            echo "shellcheck not installed on this runner; skipped"
+          fi
+          sh -n install.sh
