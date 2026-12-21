@@ -24,7 +24,7 @@ pub const SET_PROJECT_HINT: &str = "Project name, blank to clear (use @ws +proj 
 impl Model {
     /// Open the detail Project row prompt, prefilled with the task's current project name.
     pub(crate) fn open_set_project_prompt(&mut self, task: &Task) {
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind: InlinePromptKind::SetProject,
             target_ids: vec![task.id],
             input: task
@@ -213,7 +213,7 @@ impl Model {
                         None => Vec::new(),
                     },
                     kind => {
-                        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                        self.open_inline_prompt(InlinePromptState {
                             kind,
                             target_ids,
                             ..prompt
@@ -259,7 +259,7 @@ impl Model {
     }
 
     fn open_confirm(&mut self, kind: InlinePromptKind, target_ids: Vec<TaskId>) {
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind,
             target_ids,
             input: String::new(),

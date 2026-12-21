@@ -833,7 +833,7 @@ impl Model {
             }
             _ => return Vec::new(),
         };
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind,
             target_ids: Vec::new(),
             input,
@@ -1337,7 +1337,7 @@ impl Model {
                     || "Live filter - enter keeps it, esc restores, empty clears".to_owned(),
                     |e| format!("Error: {e}"),
                 );
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::FilterTasks,
                     target_ids: Vec::new(),
                     input: self.text_filter.clone(),

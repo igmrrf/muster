@@ -565,7 +565,7 @@ impl Model {
 
     /// `zd`: the existing custom snooze prompt, for this task only.
     fn review_defer_custom(&mut self, id: TaskId) -> Vec<EffectCmd> {
-        self.overlay = crate::model::Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind: InlinePromptKind::SnoozeCustom,
             target_ids: vec![id],
             input: String::new(),

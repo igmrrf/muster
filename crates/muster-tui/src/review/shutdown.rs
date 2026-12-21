@@ -14,7 +14,7 @@ use std::time::Instant;
 use crossterm::event::{KeyCode, KeyEvent};
 use muster_core::{TaskId, TaskStatus};
 
-use crate::model::{EffectCmd, Model, Overlay, Screen};
+use crate::model::{EffectCmd, Model, Screen};
 use crate::tasks_state::{InlinePromptKind, InlinePromptState, shift_days};
 
 impl Model {
@@ -110,7 +110,7 @@ impl Model {
             }
             (2, KeyCode::Char('a')) => Some(match id {
                 Some(id) => {
-                    self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    self.open_inline_prompt(InlinePromptState {
                         kind: InlinePromptKind::AddTimeEntry,
                         target_ids: vec![id],
                         input: String::new(),

@@ -421,10 +421,15 @@ pub fn render_time_entries_with_prompt(
             )),
         ];
         frame.render_widget(Paragraph::new(prompt_lines), bottom);
+    } else if state.search.is_visible() {
+        frame.render_widget(
+            Paragraph::new(state.search.render_bar(&model.theme)),
+            bottom,
+        );
     } else {
         frame.render_widget(
             Paragraph::new(Span::styled(
-                "a add  e edit  # delete  u undo  j/k move  esc close",
+                "a add  e edit  # delete  u undo  j/k move  / search  esc close",
                 model.theme.muted_style(),
             )),
             bottom,

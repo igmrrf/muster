@@ -102,6 +102,40 @@ impl Model {
             .collect()
     }
 
+    /// Plain text of one panel row for the Settings `/` search (kind, task, summary / error).
+    #[must_use]
+    pub fn sync_row_search_text(&self, row: &PanelRow<'_>) -> String {
+        let task = |entity_id: &str| {
+            muster_core::TaskId::parse(entity_id)
+                .ok()
+                .and_then(|id| self.task_by_id(id))
+                .map_or_else(
+                    || entity_id.to_owned(),
+                    |t| format!("#{} {}", t.display_id.get(), self.display_text(&t.title)),
+                )
+        };
+        match row {
+            PanelRow::Conflict(c) => format!(
+                "conflict {} {} {}",
+                c.provider,
+                task(&c.entity_id),
+                c.summary
+            ),
+            PanelRow::Op(o) => format!(
+                "{} {} {} {} {}",
+                match o.status {
+                    muster_store::OutboxStatus::Failed => "failed",
+                    muster_store::OutboxStatus::InFlight => "sending",
+                    _ => "pending",
+                },
+                o.provider,
+                o.operation,
+                task(&o.entity_id),
+                o.last_error.as_deref().unwrap_or("")
+            ),
+        }
+    }
+
     /// Ask the scheduler owner (daemon or this TUI's in-process scheduler) to sync now.
     pub(crate) fn request_sync(&mut self, full: bool) -> EffectCmd {
         self.sync.running = true;
