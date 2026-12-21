@@ -73,7 +73,7 @@ pub fn render_calendar(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Br
 
 /// Period label plus key hints. The `m move` / `+/- resize` hints (also shown in the
 /// selected-block footer) are left out when the whole line does not fit `width`, so a narrow
-/// terminal never shows a hint cut mid-word (P-127).
+/// terminal never shows a hint cut mid-word.
 fn period_line(model: &Model, width: u16) -> Line<'static> {
     let theme = &model.theme;
     let cg = cal_glyphs(model.glyphs.icon_set);
@@ -133,10 +133,10 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
                     Span::styled(model.display_text(&b.title), theme.accent_style()),
                     Span::styled(format!(" {label}"), theme.base_style()),
                 ];
-                // Key hints, each added only while the whole hint fits (P-126, P-127): a
-                // narrow footer drops trailing hints instead of cutting one mid-word.
+                // Key hints, each added only while the whole hint fits: a narrow
+                // footer drops trailing hints instead of cutting one mid-word.
                 let mut hints: Vec<String> = Vec::new();
-                // P-126: `c` cycles the blocks that share the cursor slot.
+                // `c` cycles the blocks that share the cursor slot.
                 let overlaps = model.blocks_at_cursor().len();
                 if overlaps > 1 {
                     hints.push(format!(
@@ -148,7 +148,7 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
                     hints.push("o join".to_owned());
                 }
                 // Read-only events (ICS, read-only calendars, others' invites) cannot be moved
-                // or resized: no hint for keys that would only be refused (ticket 28 P-67).
+                // or resized: no hint for keys that would only be refused.
                 if b.read_only {
                     hints.push("read-only".to_owned());
                 } else {

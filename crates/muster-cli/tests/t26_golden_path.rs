@@ -1,4 +1,4 @@
-//! Ticket 26 AC2: headless scripted E2E of the v1 golden path, offline and with no AI key.
+//! Headless scripted E2E of the v1 golden path, offline and with no AI key.
 //!
 //! bootstrap (`muster init --defaults`) -> quick-add (TUI `a`) -> triage (Inbox `T`) -> plan
 //! (Today `P`, `enter`) -> focus timer (`f`, `s`) -> complete (`x`) -> undo (`u`) ->

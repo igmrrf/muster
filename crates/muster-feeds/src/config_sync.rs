@@ -132,7 +132,7 @@ fn take_key_comment(doc: &mut DocumentMut, key: &str) -> Option<String> {
 
 /// Put `comment` (lines ending in `\n`) above the `[[...]]` header of `table`. The comment keeps
 /// its own leading blank lines (none for a comment right under the previous key), so removing
-/// every table later restores the original layout byte for byte (P-27).
+/// every table later restores the original layout byte for byte.
 fn attach_comment(table: &mut Table, comment: String) {
     let existing = table
         .decor()
@@ -523,7 +523,7 @@ mod tests {
         text.lines().filter(|l| *l == line).count()
     }
 
-    /// R2-1: a user's comment above `custom = []` lands above the first `[[custom]]`, once.
+    /// A user's comment above `custom = []` lands above the first `[[custom]]`, once.
     #[test]
     fn comment_above_empty_custom_array_is_kept_once_on_import() {
         let existing = "interests = [\"ai\"]\n# my feeds, keep me\n# second line\ncustom = []\n# after\nreleases = []\n";
@@ -659,9 +659,9 @@ mod tests {
             assert_eq!(again, next, "{step}: second export not idempotent");
             if want.is_empty() {
                 assert!(next.contains("mute = []"), "{step}:\n{next}");
-                // P-27: removing every rule restores a `mute = []` file byte for byte when
-                // `mute` is the last plain key (as in the seeded feeds.toml); otherwise the
-                // array of tables keeps its new place after the plain keys.
+                // Removing every rule restores a `mute = []` file byte for byte when `mute`
+                // is the last plain key (as in the seeded feeds.toml); otherwise the array
+                // of tables keeps its new place after the plain keys.
                 if existing.contains("mute = []\n\n[") {
                     assert_eq!(next, existing, "{step}: not restored byte for byte");
                 }
@@ -670,7 +670,7 @@ mod tests {
         }
     }
 
-    /// R3-1: the comment above `mute = []` (moved onto the first `[[mute]]` on add) survives
+    /// The comment above `mute = []` (moved onto the first `[[mute]]` on add) survives
     /// unmuting the first rule, unmuting every rule and re-adding, never duplicated.
     #[test]
     fn mute_comment_survives_remove_first_remove_all_and_re_add() {
@@ -682,7 +682,7 @@ mod tests {
         );
     }
 
-    /// P-27: the seeded layout (comment right under the previous key, `mute = []` last before
+    /// The seeded layout (comment right under the previous key, `mute = []` last before
     /// the tables) is restored byte for byte.
     #[test]
     fn p27_seed_layout_is_restored_byte_for_byte() {
@@ -690,7 +690,7 @@ mod tests {
         mute_lifecycle(existing, &["# Mute rules, e.g.:", "# [[mute]]"], &[]);
     }
 
-    /// P-27: the same lifecycle with a blank line above the comment keeps exactly that one.
+    /// The same lifecycle with a blank line above the comment keeps exactly that one.
     #[test]
     fn p27_blank_line_above_mute_comment_is_kept_not_doubled() {
         let existing =
@@ -698,7 +698,7 @@ mod tests {
         mute_lifecycle(existing, &["# my mute rules"], &[]);
     }
 
-    /// R3-1: a section comment above a hand-written first `[[mute]]` is not lost when that rule
+    /// A section comment above a hand-written first `[[mute]]` is not lost when that rule
     /// is unmuted.
     #[test]
     fn section_comment_above_hand_written_first_mute_survives_lifecycle() {
@@ -708,7 +708,7 @@ mod tests {
         mute_lifecycle(existing, &["# section: noise I never want"], &[]);
     }
 
-    /// R3-1: the same lifecycle for `[[custom]]` via OPML import and `remove_from_config`.
+    /// The same lifecycle for `[[custom]]` via OPML import and `remove_from_config`.
     #[test]
     fn custom_comment_survives_import_remove_first_remove_all_and_re_import() {
         use crate::opml::remove_from_config;
@@ -754,7 +754,7 @@ mod tests {
         assert_eq!(again, t);
     }
 
-    /// R3-2: a file that omits `oss_news` keeps polling the defaults; export must not copy them
+    /// A file that omits `oss_news` keeps polling the defaults; export must not copy them
     /// into `[[custom]]` nor add an empty `[github_trending]`.
     #[test]
     fn export_treats_implicit_default_feeds_as_configured() {

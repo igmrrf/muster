@@ -204,7 +204,7 @@ pub trait SyncHook: Send {
         req: &SyncRequest,
         now: Timestamp,
     ) -> Result<SyncOutcome, JobError>;
-    /// Tell the hook which scheduler runs it (per-provider pull cadences, ticket 17).
+    /// Tell the hook which scheduler runs it (per-provider pull cadences).
     fn set_role(&mut self, _role: Role) {}
 
     /// Shortest per-account pull interval for the hook's role, when shorter than the
@@ -394,7 +394,7 @@ pub struct Scheduler {
     next_feeds: Option<Timestamp>,
     next_sync_check: Option<Timestamp>,
     stats: BTreeMap<Job, JobStats>,
-    /// Opt-in background AI triggers (ticket 23); `None` = off (the default).
+    /// Opt-in background AI triggers; `None` = off (the default).
     ai: Option<crate::ai_jobs::AiTriggers>,
     /// Background AI requests in flight on a worker thread (no store, no lock held).
     ai_in_flight: Option<std::thread::JoinHandle<Vec<crate::ai_jobs::AiJob>>>,
@@ -457,8 +457,8 @@ impl Scheduler {
         }
     }
 
-    /// Enable the opt-in background AI triggers (`ai.brief_on_launch`, `ai.digest_auto`;
-    /// ticket 23). `None` keeps them off.
+    /// Enable the opt-in background AI triggers (`ai.brief_on_launch`, `ai.digest_auto`). `None`
+    /// keeps them off.
     #[must_use]
     pub fn with_ai(mut self, ai: Option<crate::ai_jobs::AiTriggers>) -> Self {
         self.ai = ai;
@@ -579,7 +579,7 @@ impl Scheduler {
         events
     }
 
-    /// Ticket 23: background Daily Brief / Feed digest, only when explicitly enabled.
+    /// Background Daily Brief / Feed digest, only when explicitly enabled.
     ///
     /// The provider call never runs inside `tick`: due triggers are claimed and prepared here
     /// (store access), the requests are sent on a worker thread that holds neither the store
@@ -637,12 +637,11 @@ impl Scheduler {
         }
     }
 
-    /// Lease hand-over (P-130): give up the background AI requests in flight. Replies that
-    /// already arrived are recorded as a tick would; the runs still waiting are closed as
-    /// interrupted at once, so the next lease holder claims them again on its next tick
-    /// instead of after [`crate::ai_jobs::AI_RUN_STALE_AFTER`]. A reply that arrives later is
-    /// not cached, but its token usage is recorded (P-133). Returns the events of any recorded
-    /// replies.
+    /// Lease hand-over: give up the background AI requests in flight. Replies that already
+    /// arrived are recorded as a tick would; the runs still waiting are closed as interrupted
+    /// at once, so the next lease holder claims them again on its next tick instead of after
+    /// [`crate::ai_jobs::AI_RUN_STALE_AFTER`]. A reply that arrives later is not cached, but
+    /// its token usage is recorded. Returns the events of any recorded replies.
     pub fn abandon_ai(&mut self, store: &Store) -> Vec<SchedulerEvent> {
         let mut events = Vec::new();
         let runs = std::mem::take(&mut self.ai_in_flight_runs);
@@ -654,7 +653,7 @@ impl Scheduler {
             return events;
         }
         // Detach the worker: its blocking call ends on its own and its reply is never cached;
-        // only its token usage is recorded once it ends (P-133).
+        // only its token usage is recorded once it ends.
         self.detach_ai(store, handle);
         if let Some(ai) = self.ai.as_ref() {
             let now = self.clock.now();
@@ -669,11 +668,10 @@ impl Scheduler {
     }
 
     /// Hand an abandoned worker to a reaper thread that waits for it and records only the
-    /// token usage of the requests that reached the provider (P-133), through its own
-    /// connection to the database file, so it needs neither this scheduler nor the lease. An
-    /// in-memory store (tests) has no file to reopen: the worker is then only detached. A
-    /// process that exits first (daemon stop, TUI quit) ends the reaper with it; see
-    /// docs/ai.md.
+    /// token usage of the requests that reached the provider, through its own connection to
+    /// the database file, so it needs neither this scheduler nor the lease. An in-memory
+    /// store (tests) has no file to reopen: the worker is then only detached. A process that
+    /// exits first (daemon stop, TUI quit) ends the reaper with it; see docs/ai.md.
     fn detach_ai(
         &self,
         store: &Store,
@@ -891,7 +889,7 @@ impl Scheduler {
         }
         // A scheduled refresh a TUI feed worker started (it held the lease until this process
         // took it) is still fetching: wait for it instead of fetching the same sources again,
-        // and look again shortly (ticket 28 P-53). A row older than the guard is a crashed run.
+        // and look again shortly. A row older than the guard is a crashed run.
         if SchedulerRunsRepo::running_since(
             store.connection(),
             Job::Feeds.as_str(),

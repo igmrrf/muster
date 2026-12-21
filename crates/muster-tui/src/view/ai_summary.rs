@@ -1,4 +1,4 @@
-//! Ticket 23 views: the summary overlay (Brief overlay for `b`; also standup / weekly / digest)
+//! AI summary views: the summary overlay (Brief overlay for `b`; also standup / weekly / digest)
 //! and the Home `brief` / `digest` widget bodies when an AI output is cached.
 
 use muster_ai::features::summary::{

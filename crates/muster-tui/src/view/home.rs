@@ -455,7 +455,7 @@ pub fn render_widget(
         inner
     };
     match w.kind.as_str() {
-        // Ticket 23: a cached AI brief when valid, else the template brief.
+        // A cached AI brief when valid, else the template brief.
         "brief" => match super::ai_summary::brief_widget_lines(model) {
             Some(lines) => frame.render_widget(
                 Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }),
@@ -513,7 +513,7 @@ pub fn render_widget(
     }
 }
 
-/// Tile body: a line wider than the tile ends with `…` instead of being cut mid-word (P-22).
+/// Tile body: a line wider than the tile ends with `…` instead of being cut mid-word.
 fn body(frame: &mut Frame<'_>, lines: Vec<Line<'static>>, area: Rect) {
     let lines = super::fit::fit_lines(lines, usize::from(area.width));
     frame.render_widget(Paragraph::new(lines), area);
@@ -1420,7 +1420,7 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             inner,
         );
     }
-    // P-22: a shorter hint row when the full one does not fit (80 columns), then `…` if needed.
+    // A shorter hint row when the full one does not fit (80 columns), then `…` if needed.
     const HINTS: &str = " hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit";
     const SHORT_HINTS: &str = " hjkl move  HJKL size  tab next  a add  # del  esc save";
     let hints = if usize::from(footer.width) >= 6 + super::fit::display_width(HINTS) {

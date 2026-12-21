@@ -1,4 +1,4 @@
--- 0015: Atlassian multi-account registry and Jira Cloud sync (SPEC §9.3; ticket 20).
+-- 0015: Atlassian multi-account registry and Jira Cloud sync (SPEC §9.3).
 --
 -- * `atlassian_accounts` (from 0001) gains the account's auth mode, its primary site URL and
 --   when its credential was last verified. `cloud_account_id` holds the Atlassian accountId

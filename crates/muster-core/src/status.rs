@@ -152,7 +152,7 @@ pub fn open_task_ids(tasks: &[Task]) -> HashSet<TaskId> {
 }
 
 /// Compute the derived-only `blocked` state for `task` given the set of currently open task IDs
-/// (§5.4, ADR-0002, AC3).
+/// (§5.4, ADR-0002).
 ///
 /// Returns `true` iff `task.depends_on` contains at least one task ID present in `open_dep_ids`
 /// (i.e. a dependency whose status is neither `done` nor `cancelled`).
@@ -163,7 +163,7 @@ pub fn is_blocked(task: &Task, open_dep_ids: &HashSet<TaskId>) -> bool {
         .any(|dep_id| open_dep_ids.contains(dep_id))
 }
 
-/// Compute derived `blocked` directly from a dependency status lookup closure (AC3).
+/// Compute derived `blocked` directly from a dependency status lookup closure.
 #[must_use]
 pub fn is_blocked_by_statuses(
     task: &Task,

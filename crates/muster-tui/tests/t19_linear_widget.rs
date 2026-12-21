@@ -1,4 +1,4 @@
-//! Ticket 19: Home `linear` widget (my issues by state for the current cycle).
+//! Home `linear` widget (my issues by state for the current cycle).
 //!
 //! The widget renders only from the SQLite Linear cache: a DB-worker test loads a seeded cache
 //! through the real snapshot path, and `insta` snapshots cover a populated page at

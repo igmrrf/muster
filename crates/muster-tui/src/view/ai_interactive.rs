@@ -1,6 +1,6 @@
-//! Interactive AI views (ticket 24): the Breakdown checklist modal, the Ask Muster modal, the
-//! Quick-add AI badge / note and the palette's `?` row. Plain ASCII markers (`[x]`, `>`) keep
-//! every icon set readable.
+//! Interactive AI views: the Breakdown checklist modal, the Ask Muster modal, the Quick-add
+//! AI badge / note and the palette's `?` row. Plain ASCII markers (`[x]`, `>`) keep every
+//! icon set readable.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;

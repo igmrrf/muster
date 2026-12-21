@@ -56,7 +56,7 @@ impl From<&OnboardingChoices> for ConfigSeed {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FileReport {
     pub created: Vec<PathBuf>,
-    /// Existing files rewritten by `--force` (each one backed up first, P-28).
+    /// Existing files rewritten by `--force` (each one backed up first).
     pub rewritten: Vec<PathBuf>,
     pub kept: Vec<PathBuf>,
     pub backed_up: Vec<(PathBuf, PathBuf)>,
@@ -221,15 +221,15 @@ enum SeedKeys {
     /// The wizard: the user just chose these values, so the render wins.
     Win,
     /// Headless `--force`: the render holds defaults nobody chose, so the old value (and its
-    /// comment) wins; the render only fills keys and tables the old file lacks (t28c R1-2).
+    /// comment) wins; the render only fills keys and tables the old file lacks.
     FillMissing,
 }
 
 /// Carry the `[workspaces.<slug>]` tables of the `config.toml` that `--force` replaces into the
-/// freshly rendered one (P-29). With [`SeedKeys::Win`], keys the render sets (the seed's `kind`,
-/// `ai`, `color`) win; with [`SeedKeys::FillMissing`], the old values win. Every other key
-/// (`parent`, `work_hours`, `ai_provider`, …) and every table the render lacks (child
-/// workspaces) is kept with its comments. An unparsable old file is left out.
+/// freshly rendered one. With [`SeedKeys::Win`], keys the render sets (the seed's `kind`, `ai`,
+/// `color`) win; with [`SeedKeys::FillMissing`], the old values win. Every other key (`parent`,
+/// `work_hours`, `ai_provider`, …) and every table the render lacks (child workspaces) is kept
+/// with its comments. An unparsable old file is left out.
 fn merge_old_workspaces(rendered: &str, old: &str, seed_keys: SeedKeys) -> String {
     let (Ok(mut new_doc), Ok(old_doc)) = (
         rendered.parse::<toml_edit::DocumentMut>(),
@@ -290,7 +290,7 @@ pub fn write_config_files(
 
 /// Headless `muster init [--force]`: like [`write_config_files`] with the default seed, but a
 /// forced rewrite keeps every workspace key already in the old `config.toml` (for example a
-/// hand-set `ai = false` and its comment); defaults fill only what is missing (t28c R1-2).
+/// hand-set `ai = false` and its comment); defaults fill only what is missing.
 pub fn write_default_config_files(
     paths: &MusterPaths,
     force: bool,
@@ -663,7 +663,7 @@ mod tests {
         );
     }
 
-    /// P-28: `--force` reports rewritten files as `rewrote`, not `created`.
+    /// `--force` reports rewritten files as `rewrote`, not `created`.
     #[test]
     fn p28_force_reports_rewritten_files_separately() {
         let tmp = tempfile::TempDir::new().unwrap();
@@ -697,7 +697,7 @@ mod tests {
         );
     }
 
-    /// P-29: `--force` keeps every `[workspaces.<slug>]` key the seed does not set (`parent`,
+    /// `--force` keeps every `[workspaces.<slug>]` key the seed does not set (`parent`,
     /// `work_hours`, `ai_provider`, and child workspaces), while the seed's own keys win.
     #[test]
     fn p29_force_keeps_workspace_parent_and_work_hours() {
@@ -750,7 +750,7 @@ mod tests {
         assert_eq!(fs::read_to_string(paths.config_file()).unwrap(), text);
     }
 
-    /// t28c R1-2: headless `--force` (default seed, nobody chose its values) keeps a hand-set
+    /// Headless `--force` (default seed, nobody chose its values) keeps a hand-set
     /// `ai = false` and its comment on a seed workspace; the wizard's chosen values still win.
     #[test]
     fn r1_2_headless_force_keeps_hand_set_seed_workspace_keys() {

@@ -639,7 +639,7 @@ fn attempt(
     if let Some(cut) = state.cutoff {
         windows = clip_after(&windows, cut);
     }
-    // A cap that is already used up is the real reason, whatever the free slots (P-40).
+    // A cap that is already used up is the real reason, whatever the free slots.
     let used = state.used.get(&ws.id).copied().unwrap_or(0);
     if used >= cap {
         return Err(UnplacedReason::CapReached {
@@ -689,7 +689,7 @@ fn attempt(
 }
 
 /// Longest free slot that could hold any block: gaps shorter than `quick_win_min` are unusable
-/// (Ex2), so they never become the breakdown hint's "max slot" (P-40). `0` = none.
+/// (Ex2), so they never become the breakdown hint's "max slot". `0` = none.
 fn max_usable_slot(free: &[Interval], config: &super::PlannerConfig) -> i64 {
     free.iter()
         .map(Interval::duration_min)
@@ -799,7 +799,7 @@ pub fn schedule_next_slot(
     );
     let free = subtract_busy(&windows, &busy);
     let grid = i64::from(input.config.grid_min.max(1));
-    // Never before a time-blocked open prerequisite ends (+ task buffer), as `plan` does (P-43).
+    // Never before a time-blocked open prerequisite ends (+ task buffer), as `plan` does.
     let by_id: HashMap<TaskId, &Task> = input.tasks.iter().map(|t| (t.id, t)).collect();
     let dep_nb = task
         .depends_on

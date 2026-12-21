@@ -154,7 +154,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             action: Some(FeedAction::Refresh { source, due }),
             ..
         } if daemon::connected(&paths) => ok(daemon::delegate_refresh(&paths, source, due)?),
-        // AI provider keys (ticket 22).
+        // AI provider keys.
         Commands::Auth {
             provider: Some(p),
             account,
@@ -300,7 +300,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             let config = bootstrap::load_config(&paths)?;
             if writes {
                 // Push flags edited in config.toml apply to this write, not only after the
-                // next sync (ticket 28 P-86). Read-only when nothing changed.
+                // next sync. Read-only when nothing changed.
                 if let Err(e) = muster_sync::engine::mirror_account_settings(
                     &config.config,
                     &store,
@@ -409,7 +409,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             };
             drop(store);
             // `plan --apply` with nothing to plan wrote nothing: no spurious `db_changed`
-            // for every TUI (ticket 28 P-49).
+            // for every TUI.
             if writes && (!is_plan || plan_wrote(&out)) {
                 // Instant refresh for open TUIs; returns at once when no daemon runs.
                 daemon::notify_changed(&paths);

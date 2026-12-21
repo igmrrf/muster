@@ -315,8 +315,8 @@ impl Model {
     }
 
     /// After navigation: when the viewed range leaves both the snapshot's window around now
-    /// (P-10) and the extra range loaded last, ask the DB worker for the viewed range plus
-    /// [`EVENT_VIEW_MARGIN_DAYS`] either side (t28a R1-5).
+    /// and the extra range loaded last, ask the DB worker for the viewed range plus
+    /// [`EVENT_VIEW_MARGIN_DAYS`] either side.
     pub(crate) fn calendar_event_view_cmds(&mut self) -> Vec<EffectCmd> {
         let Some((from, to)) = self.calendar_viewed_range() else {
             return Vec::new();
@@ -429,7 +429,7 @@ impl Model {
                 };
                 self.resize_selected(delta, now)
             }
-            // P-126: `h` / `l` move by day on the 3-day / Week grids, so `c` cycles the
+            // `h` / `l` move by day on the 3-day / Week grids, so `c` cycles the
             // overlapping blocks under the cursor slot (Today's timeline uses `h` / `l`).
             Action::CycleOverlap
                 if on_cal
@@ -445,7 +445,7 @@ impl Model {
                 }
                 Vec::new()
             }
-            // P-132: Month / Year have no time slots to cycle; say where `c` works instead of
+            // Month / Year have no time slots to cycle; say where `c` works instead of
             // falling through to the generic "registered for upcoming screen" toast.
             Action::CycleOverlap if on_cal => {
                 self.push_toast(
@@ -606,7 +606,7 @@ impl Model {
     }
 
     /// `m` / `+` / `-` on an event the user cannot edit (ICS, read-only calendar, someone
-    /// else's invite): refused at once with the store's Read-only wording (t28e R1-4, P-67).
+    /// else's invite): refused at once with the store's Read-only wording.
     fn refuse_read_only(&mut self, now: Instant) {
         self.push_toast(
             ToastLevel::Warn,
@@ -759,7 +759,7 @@ impl Model {
         match self.planner_next_slot(task.id, date) {
             Ok(block) => {
                 let slot = block.interval;
-                // P-43: an open prerequisite without a block cannot order this one; say so in
+                // An open prerequisite without a block cannot order this one; say so in
                 // the result toast (a separate toast would be replaced by it at once).
                 let unscheduled: Vec<String> = task
                     .depends_on
@@ -771,7 +771,7 @@ impl Model {
                 let warning = if unscheduled.is_empty() {
                     String::new()
                 } else {
-                    // Short enough that `u undo` survives an 80-column toast (R1-5).
+                    // Short enough that `u undo` survives an 80-column toast.
                     format!(" - needs {} first", unscheduled.join(", "))
                 };
                 let summary = format!(
@@ -822,7 +822,7 @@ impl Model {
         let hit = self.calendar.hit.borrow().clone();
         match ev.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                // A new press ends any drag whose release was lost (P-19).
+                // A new press ends any drag whose release was lost.
                 self.calendar.clear_drag();
                 if let Some((_, idx)) = hit.list_rows.iter().find(|(r, _)| contains(*r, x, y)) {
                     self.focus = FocusPane::Primary;

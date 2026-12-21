@@ -1,10 +1,10 @@
-//! Ticket 23 in the TUI: the **Brief overlay** (`b`), the Home `brief` and `digest` widgets
+//! AI summaries in the TUI: the **Brief overlay** (`b`), the Home `brief` and `digest` widgets
 //! (`r` regenerates), and the summary hooks the Shutdown / Weekly reviews call
 //! ([`Model::summary_open`] with [`SummaryKind::Standup`] / [`SummaryKind::Weekly`]).
 //!
 //! Flow: the DB worker loads a [`SummaryData`] snapshot for the kind's own period
 //! ([`SummaryDbOp::Gather`]). A valid cached AI output renders at once with zero requests.
-//! Otherwise the call goes through the ticket 22 pipeline ([`Model::ai_open_request`]: consent,
+//! Otherwise the call goes through the shared AI pipeline ([`Model::ai_open_request`]: consent,
 //! budget, `ctrl-p` preview) with the request's event window; once sent, the reply streams
 //! into the overlay (`esc` cancels). Unconfigured AI, an all-excluded context, consent
 //! declined, the budget soft stop, refusal, truncation, timeout, failure and cancel all show
@@ -126,7 +126,7 @@ pub enum SummaryDbOp {
         now: Timestamp,
         regenerate: bool,
         /// Zone of the summary period; `None` = the system zone (Home, `b`). The review
-        /// wizards pass `calendar.tz`, the zone of their own data (P-116).
+        /// wizards pass `calendar.tz`, the zone of their own data.
         tz: Option<jiff::tz::TimeZone>,
     },
     /// Read the cached Home rows (brief for today, latest digest).
@@ -540,7 +540,7 @@ impl Model {
         }
     }
 
-    /// `b`: jump to the Home brief (ticket 12) and open the Brief overlay over it (ticket 23).
+    /// `b`: jump to the Home brief and open the Brief overlay over it.
     pub(crate) fn summary_action(
         &mut self,
         action: Action,
@@ -609,7 +609,7 @@ impl Model {
             }
             KeyCode::Char('r') if !streaming => {
                 let kind = self.ai_summary.overlay.as_ref().map(|o| o.kind)?;
-                // Regenerating from a review wizard keeps the wizard's zone (P-116).
+                // Regenerating from a review wizard keeps the wizard's zone.
                 if self.screen == Screen::Review && self.review.wizard.is_some() {
                     let tz = self.calendar.tz.clone();
                     return Some(self.summary_open_in(kind, true, tz));
@@ -633,7 +633,7 @@ impl Model {
 
     /// Close the overlay. While it still shows "Preparing…" (snapshot gathered, AI data
     /// loading), the queued summary request is dropped too, so nothing is sent when the
-    /// `AiDbOp::Load` result arrives (R1-5).
+    /// `AiDbOp::Load` result arrives.
     fn summary_close(&mut self) {
         self.ai_summary.overlay = None;
         if self

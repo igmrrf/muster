@@ -1,7 +1,7 @@
-//! Ticket 25: the Review screen (`7` / `gr`) with the Shutdown and Weekly review wizards,
-//! driven through `Model::update` with the real DB worker on a temp SQLite file. The AI worker
-//! is never started: summary jobs are sent to a wiremock server by the test and the streamed
-//! deltas are fed back as `AiEvent`s.
+//! The Review screen (`7` / `gr`) with the Shutdown and Weekly review wizards, driven through
+//! `Model::update` with the real DB worker on a temp SQLite file. The AI worker is never
+//! started: summary jobs are sent to a wiremock server by the test and the streamed deltas are
+//! fed back as `AiEvent`s.
 //!
 //! - `gr` picker, `grs` / `grw`, `7`, palette entries; `R` keeps sync / refresh.
 //! - Every wizard mutation (done, tomorrow, defer, someday, delete with confirmation, keep,
@@ -728,7 +728,7 @@ fn shutdown_time_summary_template_and_tomorrow_planner() {
         .clone()
         .expect("summary kept on the step");
     assert!(captured.label.contains("AI not configured"));
-    // R1-1 regression: step 4 summarises the day being shut down (today), not yesterday.
+    // Regression: step 4 summarises the day being shut down (today), not yesterday.
     // Today's completion is listed, yesterday's is not, and the tracked time is the same
     // total step 3 shows (1h15m). With the `standup` kind this would read "Done yesterday:
     // Water plants" and "Time tracked: 0m".
@@ -1020,7 +1020,7 @@ async fn shutdown_summary_streams_copies_and_a_cache_hit_sends_nothing() {
         body.contains("Ship newsletter"),
         "personal data sent: {body}"
     );
-    // R1-1: the request describes today (the `daily` kind): today's completion and today's
+    // The request describes today (the `daily` kind): today's completion and today's
     // 75 tracked minutes, not yesterday's completion.
     assert!(
         body.contains(r#"\"kind\":\"daily\""#),
@@ -1074,8 +1074,8 @@ async fn finish_summary(m: &mut Model, db: &DbWorker, cmds: &[EffectCmd]) {
     press(m, code(KeyCode::Esc));
 }
 
-/// P-112: a change made in the same review after the summary step ran makes the captured
-/// daily summary stale; going back to the summary step regenerates it (a new request), and
+/// A change made in the same review after the summary step ran makes the captured daily
+/// summary stale; going back to the summary step regenerates it (a new request), and
 /// without a change the cached text is served (no request).
 #[tokio::test]
 async fn p112_review_summary_regenerates_after_a_change_in_the_same_review() {
@@ -1318,7 +1318,7 @@ fn snapshots_weekly_steps() {
 }
 
 // ---------------------------------------------------------------------------
-// Ticket 28 batch b
+// Polish regressions
 // ---------------------------------------------------------------------------
 
 /// Open Shutdown on the summary step (no AI: the template is captured on the step).
@@ -1335,7 +1335,7 @@ fn shutdown_summary_step(m: &mut Model, db: &DbWorker) {
     assert!(wizard(m).summary.is_some());
 }
 
-/// P-113: at 80x24 an overflowing summary step says so, and the long "AI not configured"
+/// At 80x24 an overflowing summary step says so, and the long "AI not configured"
 /// label takes one row.
 #[test]
 fn p113_summary_step_shows_an_overflow_marker_at_80x24() {
@@ -1364,7 +1364,7 @@ fn p113_summary_step_shows_an_overflow_marker_at_80x24() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-4: the label keeps its `(why …)` detail when it fits on two rows (120x40) and drops it
+/// The label keeps its `(why …)` detail when it fits on two rows (120x40) and drops it
 /// when it needs more (80x24, covered above).
 #[test]
 fn r1_4_summary_label_keeps_the_why_detail_on_two_rows() {
@@ -1376,7 +1376,7 @@ fn r1_4_summary_label_keeps_the_why_detail_on_two_rows() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-1: a captured summary whose line starts with more spaces than the row is wide renders
+/// A captured summary whose line starts with more spaces than the row is wide renders
 /// (it used to loop forever in `wrap_text`) at every size, and its words stay visible.
 #[test]
 fn r1_1_summary_line_with_a_huge_indent_renders_without_hanging() {
@@ -1408,7 +1408,7 @@ fn r1_1_summary_line_with_a_huge_indent_renders_without_hanging() {
     db.send(DbRequest::Shutdown);
 }
 
-/// P-116: `gg` / `G` inside a wizard move the wizard cursor, not the global list cursor.
+/// `gg` / `G` inside a wizard move the wizard cursor, not the global list cursor.
 #[test]
 fn p116_gg_and_capital_g_move_the_wizard_cursor() {
     let (_tmp, db, mut m) = open_world("p116g", false);
@@ -1427,7 +1427,7 @@ fn p116_gg_and_capital_g_move_the_wizard_cursor() {
     db.send(DbRequest::Shutdown);
 }
 
-/// P-116: the review's summary covers the review's day in `calendar.tz`, not the system zone.
+/// The review's summary covers the review's day in `calendar.tz`, not the system zone.
 #[test]
 fn p116_summary_gather_uses_the_calendar_zone() {
     let (_tmp, db, mut m) = open_world("p116tz", false);
@@ -1448,7 +1448,7 @@ fn p116_summary_gather_uses_the_calendar_zone() {
     db.send(DbRequest::Shutdown);
 }
 
-/// P-116 (`y` gap, not reproduced): the summary overlay is modal, so the step cannot be left
+/// `y` gap, not reproduced: the summary overlay is modal, so the step cannot be left
 /// mid-stream; `esc` cancels and the step captures the cancelled template, which `y` copies.
 #[tokio::test]
 async fn p116_summary_step_cannot_be_left_mid_stream_and_y_copies_the_capture() {

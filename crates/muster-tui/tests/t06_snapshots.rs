@@ -1,5 +1,5 @@
-//! Ticket 06 `insta` snapshots (`80x24`, `120x40`, `200x60` x Dark/Light on `rail`)
-//! for Tasks, Projects, Detail, and Quick-add modal, plus 100% ASCII verification (AC4).
+//! `insta` snapshots (`80x24`, `120x40`, `200x60` x Dark/Light on `rail`) for
+//! Tasks, Projects, Detail, and Quick-add modal, plus 100% ASCII verification.
 
 use std::time::Instant;
 

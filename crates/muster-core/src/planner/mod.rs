@@ -8,7 +8,7 @@
 //!
 //! [`validate_proposal`] re-checks every invariant (free slots, buffers, `work_hours`, daily
 //! focus cap, dependency order, no splitting / minimum block size) for any candidate schedule,
-//! so AI re-rolls (ticket 24) can be verified against the same rules.
+//! so AI re-rolls can be verified against the same rules.
 
 mod engine;
 mod validate;

@@ -98,8 +98,8 @@ fn new_widget_table(w: &WidgetConfig) -> Table {
     t
 }
 
-/// Give a new `[[page.widget]]` table the layout of its previous sibling (P-23): the same
-/// header prefix (blank line and indentation, comments excluded) and the same key indentation.
+/// Give a new `[[page.widget]]` table the layout of its previous sibling: the same header
+/// prefix (blank line and indentation, comments excluded) and the same key indentation.
 fn indent_like(table: &mut Table, sibling: &Table) {
     let indent_of = |raw: Option<&str>| -> String {
         let raw = raw.unwrap_or_default();
@@ -309,7 +309,7 @@ where
 mod tests {
     use super::*;
 
-    /// P-23 (verify): a widget added by the editor copies the indentation of the sibling
+    /// A widget added by the editor copies the indentation of the sibling
     /// `[[page.widget]]` tables (header and keys) in a hand-written, indented `home.toml`.
     #[test]
     fn p23_added_widget_table_copies_sibling_indentation() {

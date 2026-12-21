@@ -264,7 +264,7 @@ impl FileStore {
         let tmp = self
             .path
             .with_extension(format!("tmp{}", std::process::id()));
-        // Owner-only (0600) from creation, whatever the umask (ticket 28 P-61).
+        // Owner-only (0600) from creation, whatever the umask.
         let write = || -> std::io::Result<()> {
             use std::io::Write as _;
             use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
@@ -383,7 +383,7 @@ mod tests {
         assert!(s.get("k").unwrap().is_none());
     }
 
-    /// Ticket 28 P-61: the dev file store is owner-only (0600) whatever the umask, also when it
+    /// The dev file store is owner-only (0600) whatever the umask, also when it
     /// replaces a file that was created world-readable.
     #[test]
     fn p61_file_store_is_owner_only() {

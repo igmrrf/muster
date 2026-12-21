@@ -1,4 +1,4 @@
-//! Read-only ICS URL subscriptions (SPEC §8.2 "Also"; ticket 17).
+//! Read-only ICS URL subscriptions (SPEC §8.2 "Also").
 //!
 //! Each `[integrations.ics.accounts.<id>]` is one subscription. The feed is fetched with a
 //! conditional GET (`If-None-Match` with the last `ETag`) on its own cadence (default 60 min,
@@ -30,14 +30,14 @@ use crate::provider::{
 pub const PROVIDER: &str = "ics";
 /// Most instances expanded per recurring event.
 const MAX_INSTANCES: usize = 1000;
-/// Runaway recurrence scans one feed may make (ticket 28 P-77). A valid RRULE that never
-/// matches (`BYMONTH=2;BYMONTHDAY=30`) makes the `rrule` crate scan up to its own loop limit,
-/// about 21 ms per event in release. Expansion starts near the window, so ordinary series
-/// (however old) cost only the window and never count here, and neither do rules the crate
-/// gets wrong as written (mixed ordinal and plain `BYDAY`), which `muster_core` rewrites to a
-/// form the crate evaluates. After this many runaway scans, the feed's later rules that could
-/// also run away (any `BY*` part other than plain weekdays) are not expanded: each shows only
-/// its `DTSTART` instance, and only when that instance is inside the window, so such a series
+/// Runaway recurrence scans one feed may make. A valid RRULE that never matches
+/// (`BYMONTH=2;BYMONTHDAY=30`) makes the `rrule` crate scan up to its own loop limit, about
+/// 21 ms per event in release. Expansion starts near the window, so ordinary series (however
+/// old) cost only the window and never count here, and neither do rules the crate gets wrong
+/// as written (mixed ordinal and plain `BYDAY`), which `muster_core` rewrites to a form the
+/// crate evaluates. After this many runaway scans, the feed's later rules that could also run
+/// away (any `BY*` part other than plain weekdays) are not expanded: each shows only its
+/// `DTSTART` instance, and only when that instance is inside the window, so such a series
 /// that began before the window shows nothing. One warning is logged. Simple rules (`FREQ`,
 /// `INTERVAL`, `COUNT`, `UNTIL`, `WKST`, plain `BYDAY`) match every period and always expand.
 const MAX_RUNAWAY_SCANS: usize = 10;
@@ -928,7 +928,7 @@ END:VCALENDAR\r\n";
 
     #[test]
     fn overflowing_or_malformed_durations_are_rejected_not_panicking() {
-        // R1-2: these used to multiply/add unchecked (debug panic, release wrap).
+        // These used to multiply/add unchecked (debug panic, release wrap).
         for bad in [
             "P99999999999999999W",
             "P9223372036854775807D",
@@ -973,9 +973,9 @@ BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261219T090000Z\r\nDURATION:PT30M\r\nEND:VEVE
         assert_eq!(ids(&feed), ["ok"]);
     }
 
-    /// Ticket 28 P-77 (t28e R1-1): a busy feed of ordinary series, many of them anchored
-    /// years or centuries before the window, expands every series in full. Nothing counts as a
-    /// runaway scan, so no series is cut, whatever the machine load.
+    /// A busy feed of ordinary series, many of them anchored years or centuries before the
+    /// window, expands every series in full. Nothing counts as a runaway scan, so no series is
+    /// cut, whatever the machine load.
     #[test]
     fn p77_a_busy_feed_of_ordinary_series_expands_every_series() {
         let mut body = String::new();
@@ -1015,10 +1015,10 @@ BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261219T090000Z\r\nDURATION:PT30M\r\nEND:VEVE
         }
     }
 
-    /// Ticket 28 P-77: rules that never match (31 February/April/June/September/November) are
-    /// bounded by a count of runaway scans, not by time. Each costs one bounded `rrule` scan;
-    /// after the limit, later complex rules keep their first instance while simple rules (which
-    /// match every period) still expand. Ordinary series before and after are unaffected.
+    /// Rules that never match (31 February/April/June/September/November) are bounded by a
+    /// count of runaway scans, not by time. Each costs one bounded `rrule` scan; after the
+    /// limit, later complex rules keep their first instance while simple rules (which match
+    /// every period) still expand. Ordinary series before and after are unaffected.
     #[test]
     fn p77_never_matching_rrules_are_bounded_by_a_runaway_count() {
         let mut body = String::from(
@@ -1060,10 +1060,10 @@ BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261219T090000Z\r\nDURATION:PT30M\r\nEND:VEVE
         assert!(!simple_rule("FREQ=MONTHLY;BYDAY=-1FR") && !simple_rule("FREQ=YEARLY;BYMONTH=2"));
     }
 
-    /// t28e R2-1: RFC 5545 rules the `rrule` crate cannot evaluate as written (mixed ordinal
-    /// and plain `BYDAY`, such as `1MO,TU`) are expanded, so they never count toward the
-    /// runaway limit. With 15 of them first, every later complex series (including `COUNT`,
-    /// `UNTIL` and `BYSETPOS` ones that began years ago) expands exactly as it does alone.
+    /// RFC 5545 rules the `rrule` crate cannot evaluate as written (mixed ordinal and plain
+    /// `BYDAY`, such as `1MO,TU`) are expanded, so they never count toward the runaway
+    /// limit. With 15 of them first, every later complex series (including `COUNT`, `UNTIL`
+    /// and `BYSETPOS` ones that began years ago) expands exactly as it does alone.
     #[test]
     fn r2_1_mixed_byday_rules_do_not_cut_later_complex_series() {
         const LEGIT: [(&str, &str, &str); 12] = [
@@ -1169,14 +1169,14 @@ BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261219T090000Z\r\nDURATION:PT30M\r\nEND:VEVE
         }
         // 2026-11-01 .. 2027-06-01: the first Monday and every Tuesday of each month.
         assert_eq!(ids(&ev, "mixed-0@").len(), 7 + 30);
-        // R2-2: the first of Monday and Sunday in each week is the Monday. The re-anchored
+        // The first of Monday and Sunday in each week is the Monday. The re-anchored
         // partial first week (Wednesday to Sunday 1 November) is not in the window.
         assert_eq!(ids(&ev, "setposweekly@")[0], "setposweekly@20261102");
     }
 
     #[test]
     fn unterminated_nested_component_does_not_swallow_later_events() {
-        // R1-6: BEGIN:VALARM with no END:VALARM.
+        // BEGIN:VALARM with no END:VALARM.
         let feed = wrap(
             "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261219T090000Z\r\nBEGIN:VALARM\r\nTRIGGER:-PT5M\r\nEND:VEVENT\r\n\
 BEGIN:VEVENT\r\nUID:b\r\nDTSTART:20261220T090000Z\r\nSUMMARY:B\r\nEND:VEVENT\r\n\
@@ -1188,7 +1188,7 @@ BEGIN:VEVENT\r\nUID:c\r\nDTSTART:20261222T090000Z\r\nEND:VEVENT\r\n",
 
     #[test]
     fn utc_exdate_and_recurrence_id_match_the_series_zone() {
-        // R1-4: 20:00 New York daily; 01:00Z on Dec 23 is Dec 22 20:00 in New York.
+        // 20:00 New York daily; 01:00Z on Dec 23 is Dec 22 20:00 in New York.
         let feed = wrap(
             "BEGIN:VEVENT\r\nUID:eve\r\nDTSTART;TZID=America/New_York:20261221T200000\r\n\
 DURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=4\r\nEXDATE:20261223T010000Z\r\nEND:VEVENT\r\n\
@@ -1260,10 +1260,10 @@ DTSTART;TZID=America/New_York:20261223T210000\r\nDURATION:PT1H\r\nSUMMARY:moved\
         (names, values).prop_map(|(n, v)| format!("{n}{v}"))
     }
 
-    /// A whole, well-formed VEVENT whose `DURATION` is hostile (ticket 28 P-78): a valid
-    /// `DTSTART` (UTC, floating, date-only or zoned) and an optional valid RRULE, so the value
-    /// reaches `parse_duration`, `event_span` and recurrence expansion instead of being
-    /// dropped by the line parser first.
+    /// A whole, well-formed VEVENT whose `DURATION` is hostile: a valid `DTSTART` (UTC,
+    /// floating, date-only or zoned) and an optional valid RRULE, so the value reaches
+    /// `parse_duration`, `event_span` and recurrence expansion instead of being dropped by the
+    /// line parser first.
     fn hostile_duration_event() -> impl proptest::strategy::Strategy<Value = String> {
         use proptest::prelude::*;
         let start = prop::sample::select(vec![
@@ -1304,9 +1304,9 @@ DTSTART;TZID=America/New_York:20261223T210000\r\nDURATION:PT1H\r\nSUMMARY:moved\
     proptest::proptest! {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(512))]
 
-        /// Ticket 28 P-78: hostile `DURATION` values inside otherwise valid events never panic
-        /// (checked arithmetic in `parse_duration` / `event_span`), and every kept instance
-        /// ends at or after its start.
+        /// Hostile `DURATION` values inside otherwise valid events never panic (checked
+        /// arithmetic in `parse_duration` / `event_span`), and every kept instance ends at
+        /// or after its start.
         #[test]
         fn hostile_durations_in_valid_events_never_panic(
             events in proptest::collection::vec(hostile_duration_event(), 1..6),
@@ -1321,7 +1321,7 @@ DTSTART;TZID=America/New_York:20261223T210000\r\nDURATION:PT1H\r\nSUMMARY:moved\
             }
         }
 
-        /// R1-2: the parser never panics, on structured hostile feeds or arbitrary text.
+        /// The parser never panics, on structured hostile feeds or arbitrary text.
         #[test]
         fn parse_ics_never_panics_on_hostile_feeds(
             lines in proptest::collection::vec(line_strategy(), 0..40),

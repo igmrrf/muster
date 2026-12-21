@@ -1,7 +1,7 @@
-//! Ticket 23: the streaming summary features end to end against wiremock (AC1–AC3).
+//! The streaming summary features end to end against wiremock.
 //!
 //! - Every kind (brief, daily, standup, weekly, digest) streams progressively over SSE.
-//! - Request bodies are period-scoped (P-99: only the period's events are sent, whatever else
+//! - Request bodies are period-scoped (only the period's events are sent, whatever else
 //!   is in the store) and private: `ai = false` and other-provider-pinned workspaces never
 //!   reach the body; their `blocks_planner` events are anonymous `"Busy"` intervals.
 //! - Template fallbacks: unconfigured, all excluded, refusal, truncation, timeout, cancel,
@@ -417,7 +417,7 @@ async fn every_kind_streams_progressively_with_a_private_period_scoped_body() {
                 assert!(!body.contains("Water plants"), "digest sends no tasks");
                 assert!(!body.contains("Gym session"), "digest sends no events");
                 assert!(!body.contains("Busy"));
-                // R1-6: feeds are not workspace data; no workspace names are sent.
+                // Feeds are not workspace data; no workspace names are sent.
                 assert!(body.contains("\\\"workspaces\\\":[]"), "{body}");
             }
             _ => {

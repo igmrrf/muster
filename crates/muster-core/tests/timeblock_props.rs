@@ -1,4 +1,4 @@
-//! Property tests for side-by-side overlap columns and free-slot search (ticket 09, V1).
+//! Property tests for side-by-side overlap columns and free-slot search.
 
 use jiff::Timestamp;
 use muster_core::timeblock::{Interval, layout_overlap_columns, merge_intervals, subtract_busy};

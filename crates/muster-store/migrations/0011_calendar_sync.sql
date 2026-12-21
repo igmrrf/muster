@@ -1,5 +1,4 @@
--- 0011: Google Calendar two-way sync, time blocks and read-only ICS subscriptions (SPEC §8.2;
--- ticket 17).
+-- 0011: Google Calendar two-way sync, time blocks and read-only ICS subscriptions (SPEC §8.2).
 --
 -- * `calendars` gains the owning sync account, the remote access role and the per-calendar
 --   `visible` (shown on Calendar / Today) and `blocks_planner` (busy for free-slot search) flags.

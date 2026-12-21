@@ -232,7 +232,7 @@ impl Compiler<'_> {
                 ExtMatch::Any => "t.external_ref_json IS NOT NULL".to_owned(),
                 ExtMatch::None => "t.external_ref_json IS NULL".to_owned(),
                 ExtMatch::Provider(p) => {
-                    // `jira` and `atlassian` match each other (ticket 28 P-102).
+                    // `jira` and `atlassian` match each other.
                     let ids: Vec<String> = muster_core::query::ext_provider_ids(p)
                         .into_iter()
                         .map(|id| self.bind(id))

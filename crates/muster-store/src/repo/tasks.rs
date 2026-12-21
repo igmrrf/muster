@@ -102,7 +102,7 @@ pub(crate) const TASK_SELECT_COLS: &str = "
 ";
 
 // `prepare_cached`: `list` calls these once per task, so a snapshot of 10k tasks would otherwise
-// compile 20k statements on every TUI snapshot load (ticket 26 cold-start budget).
+// compile 20k statements on every TUI snapshot load (cold-start budget).
 fn load_task_tags(conn: &Connection, task_id: &str) -> Result<Vec<TagId>, StoreError> {
     let mut stmt = conn
         .prepare_cached("SELECT tag_id FROM task_tags WHERE task_id = ?1 ORDER BY tag_id ASC;")?;
@@ -1110,9 +1110,9 @@ impl TasksRepo {
             now,
         )?;
 
-        // Linked External task whose account pushes status: queue the push (ticket 16).
+        // Linked External task whose account pushes status: queue the push.
         crate::repo::sync::SyncRepo::on_task_updated(batch, &existing, &next)?;
-        // Task time block in a workspace bound to a calendar account: queue its push (ticket 17).
+        // Task time block in a workspace bound to a calendar account: queue its push.
         crate::repo::calendar_sync::on_task_written(batch, Some(&existing), &next)?;
 
         Ok(next)

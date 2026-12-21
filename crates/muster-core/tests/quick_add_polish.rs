@@ -1,5 +1,5 @@
-//! Ticket 28 batch a: quick-add date polish (P-01 dotted numerics, P-02 time-first value with
-//! leftover date words, P-03 month-only values, P-04 prose weekday words).
+//! Quick-add date polish (dotted numerics, time-first value with leftover date words, month-only
+//! values, prose weekday words).
 
 use jiff::ZonedDateTime;
 use jiff::civil::Date;
@@ -23,7 +23,7 @@ fn due_date(p: &ParsedQuickAdd) -> Option<Date> {
     p.due_at.as_ref().map(ZonedDateTime::date)
 }
 
-// P-01 -----------------------------------------------------------------------
+// Dotted numerics ---------------------------------------------------------------
 
 #[test]
 fn p01_dotted_decimals_are_not_times_or_dates() {
@@ -39,7 +39,7 @@ fn p01_dotted_decimals_are_not_times_or_dates() {
     }
 }
 
-// P-02 -----------------------------------------------------------------------
+// Time-first value with leftover date words -------------------------------------
 
 #[test]
 fn p02_time_first_value_with_leftover_date_words_warns() {
@@ -70,7 +70,7 @@ fn p02_ordinary_title_words_after_a_time_do_not_warn() {
     }
 }
 
-// P-03 -----------------------------------------------------------------------
+// Month-only values -------------------------------------------------------------
 
 #[test]
 fn p03_month_only_values_roll_forward_to_the_next_occurrence() {
@@ -85,12 +85,12 @@ fn p03_month_only_values_roll_forward_to_the_next_occurrence() {
         assert!(!p.due_has_time, "{value}");
         assert!(!p.has_ambiguity, "{value}");
     }
-    // Since ticket 27 the same path is reachable time-first.
+    // The same path is reachable time-first.
     let p = parse("Task due:9am june");
     assert_eq!(p.due_at, Some(ref_zoned(2027, 6, 1, 9, 0)));
 }
 
-/// t28 R1-2: a bare month equal to the current month rolls almost a year out, so it warns;
+/// A bare month equal to the current month rolls almost a year out, so it warns;
 /// other months, an explicit day and the 1st of the month itself do not.
 #[test]
 fn p03_current_month_rolling_to_next_year_warns() {
@@ -154,10 +154,10 @@ fn p03_invalid_day_number_after_a_month_warns() {
     assert!(p.warnings.is_empty());
 }
 
-// P-04 (verify, won't-fix) -------------------------------------------------------
+// Prose weekday words (won't-fix) -----------------------------------------------
 
-/// P-04 reproduced: a prose word that is also a weekday alias at the end of the title becomes
-/// a due date. Kept as specified (SPEC §6.1 lists bare `mon`–`sun` at the start or end of the
+/// Reproduced: a prose word that is also a weekday alias at the end of the title becomes a
+/// due date. Kept as specified (SPEC §6.1 lists bare `mon`–`sun` at the start or end of the
 /// title as conservative bare dates; the preview shows the date chip before saving). This
 /// pins the accepted behaviour and the two ways to keep the word: any `due:` value, or a word
 /// order that puts it mid-title.

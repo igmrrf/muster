@@ -1,4 +1,4 @@
-//! Ticket 23 AC4: `muster summary --daily|--weekly|--standup --ai|--no-ai --provider --model
+//! `muster summary --daily|--weekly|--standup --ai|--no-ai --provider --model
 //! --preview --copy --json` end to end as a real process: cleared environment (one fake key in
 //! a custom env var), sandboxed XDG dirs, the dev file secret store, and a loopback SSE server
 //! standing in for a custom OpenAI-compatible provider. Never the Keychain or a real endpoint.
@@ -303,7 +303,7 @@ fn copy_emits_osc52_on_stderr() {
     assert_eq!(v["copy_via"], "OSC 52");
     assert!(stderr.contains("\x1b]52;c;"));
     assert!(server.bodies().is_empty());
-    // R1-2: --preview has nothing to copy, so --copy is rejected and the clipboard untouched.
+    // --preview has nothing to copy, so --copy is rejected and the clipboard untouched.
     let out = sb.run(&["summary", "--daily", "--preview", "--copy"]);
     assert_eq!(out.status.code(), Some(1), "usage error");
     let stderr = String::from_utf8_lossy(&out.stderr);

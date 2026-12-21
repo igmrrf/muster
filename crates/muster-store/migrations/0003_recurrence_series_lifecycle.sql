@@ -1,4 +1,4 @@
--- Ticket 08: recurrence series lifecycle & daily rollover (SPEC §6.7, ADR-0003).
+-- Recurrence series lifecycle & daily rollover (SPEC §6.7, ADR-0003).
 -- Executed transactionally by the PRAGMA user_version migration runner.
 
 -- Occurrence date represented by the series' single open instance (drives `fixed` scheduling

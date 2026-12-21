@@ -1,5 +1,5 @@
 //! `muster summary [--daily|--weekly|--standup] [--ai|--no-ai] [--provider <id>] [--model <id>]
-//! [--preview] [--copy] [--json]` (SPEC §10.1, §14; ticket 23).
+//! [--preview] [--copy] [--json]` (SPEC §10.1, §14).
 //!
 //! - Default: AI when a provider resolves, otherwise the deterministic template, silently.
 //! - `--ai`: AI required; an unconfigured provider is an error (exit `1`).

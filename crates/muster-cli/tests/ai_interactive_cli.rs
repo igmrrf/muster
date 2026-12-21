@@ -1,9 +1,9 @@
-//! Ticket 24 V2: `muster add --ai` and `muster plan --ai` as real processes with a cleared
-//! environment, sandboxed XDG dirs and a loopback server standing in for a custom
-//! `openai_compat` provider (`auth = "none"`, so no key is ever involved). The server logs every
-//! request body; tests check `--preview` sends nothing, consent / `ai = false` refusals send
-//! nothing, `--provider` / `--model` overrides, `--json`, and that an invalid AI plan falls
-//! back to the deterministic proposal without writing anything (even with `--apply`).
+//! `muster add --ai` and `muster plan --ai` as real processes with a cleared environment,
+//! sandboxed XDG dirs and a loopback server standing in for a custom `openai_compat` provider
+//! (`auth = "none"`, so no key is ever involved). The server logs every request body; tests
+//! check `--preview` sends nothing, consent / `ai = false` refusals send nothing, `--provider` /
+//! `--model` overrides, `--json`, and that an invalid AI plan falls back to the deterministic
+//! proposal without writing anything (even with `--apply`).
 
 use std::collections::VecDeque;
 use std::fs;
@@ -392,9 +392,9 @@ fn plan_ai_preview_revised_and_invalid_fallback_without_writes() {
     );
 }
 
-/// R1-1 / R1-3 / R1-4: `add --ai` fails closed on a workspace pinned to another provider or one
-/// that does not exist, and a reply naming a workspace that was not offered (`ai = false` acme)
-/// is filed in the checked target instead.
+/// `add --ai` fails closed on a workspace pinned to another provider or one that does not
+/// exist, and a reply naming a workspace that was not offered (`ai = false` acme) is filed in
+/// the checked target instead.
 #[test]
 fn add_ai_fails_closed_on_pinned_or_unknown_workspace_and_ignores_unoffered_reply_names() {
     let server = Server::start();
@@ -450,7 +450,7 @@ fn add_ai_fails_closed_on_pinned_or_unknown_workspace_and_ignores_unoffered_repl
     assert!(!bodies[0].contains("SIDEPIN") && !bodies[0].contains("SideCo"));
 }
 
-/// P-108: the reply names another eligible workspace, but the user typed `@fixpin`: the
+/// The reply names another eligible workspace, but the user typed `@fixpin`: the
 /// capture stays in `@fixpin`.
 #[test]
 fn add_ai_keeps_the_explicit_workspace_over_the_reply() {

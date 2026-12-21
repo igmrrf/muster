@@ -1,6 +1,6 @@
-//! Ticket 11 `insta` snapshots: the 4-step first-run onboarding wizard at `80x24`, `120x40`,
-//! `200x60` x Dark (`dusk`) / Light on the default `rail` preset, plus `mr`-taken, `--no-shell`,
-//! and ASCII-icon variants.
+//! `insta` snapshots: the 4-step first-run onboarding wizard at `80x24`, `120x40`, `200x60` x
+//! Dark (`dusk`) / Light on the default `rail` preset, plus `mr`-taken, `--no-shell`, and
+//! ASCII-icon variants.
 
 use std::path::PathBuf;
 

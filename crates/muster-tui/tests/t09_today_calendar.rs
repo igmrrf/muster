@@ -1,12 +1,12 @@
-//! Ticket 09: Today view, local Calendar views & time-block manipulation.
+//! Today view, local Calendar views & time-block manipulation.
 //!
-//! - V3 state tests: view cycling, period navigation, Month/Year drill-down, `gd`, `a`/`m`/`+`/`-`,
+//! - State tests: view cycling, period navigation, Month/Year drill-down, `gd`, `a`/`m`/`+`/`-`,
 //!   `S` next free slot, injectable `o` opener (no browser is ever launched), mouse
 //!   click/scroll/drag, AuditLog undo through the real DB worker.
-//! - AC1 numbers: buckets, overlaps, dimming, capacity bar against seeded data.
+//! - Numbers: buckets, overlaps, dimming, capacity bar against seeded data.
 //! - Negative cases: empty day, all-day events, events spanning midnight, DST 23 h / 25 h days,
 //!   display in the configured zone (America/New_York here), not UTC.
-//! - V4 `insta` snapshots: Today + 3-day / Week / Month / Year at 80x24, 120x40, 200x60 x
+//! - `insta` snapshots: Today + 3-day / Week / Month / Year at 80x24, 120x40, 200x60 x
 //!   Dark (`dusk`) / Light on `rail`, plus `bento` / `cockpit` preset variants.
 
 use std::time::{Duration, Instant};
@@ -267,7 +267,7 @@ fn event_id(m: &Model, title: &str) -> BlockRef {
 }
 
 // ---------------------------------------------------------------------------
-// AC1: buckets, overlaps, dimming, capacity numbers
+// Buckets, overlaps, dimming, capacity numbers
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -419,7 +419,7 @@ fn dst_days_and_empty_day_render_without_panic() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: view cycling, navigation, drill-down, gd
+// View cycling, navigation, drill-down, gd
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -524,7 +524,7 @@ fn ac2_gd_jumps_to_date_and_today_day_navigation() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3: a / m / + / - / S
+// A / m / + / - / S
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -675,7 +675,7 @@ fn s_schedules_selected_task_at_next_free_slot() {
 }
 
 // ---------------------------------------------------------------------------
-// AC4: `o` opener injection, mouse
+// `o` opener injection, mouse
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -882,7 +882,7 @@ fn ac4_mouse_anywhere_never_panics_in_any_view() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3 persistence + undo through the real DB worker
+// Persistence + undo through the real DB worker
 // ---------------------------------------------------------------------------
 
 fn drain(model: &mut Model, db: &DbWorker, cmds: Vec<EffectCmd>) {
@@ -981,7 +981,7 @@ fn ascii_icons_render_only_ascii_in_today_and_calendar() {
 }
 
 // ---------------------------------------------------------------------------
-// V4 / AC5 snapshots
+// Snapshots
 // ---------------------------------------------------------------------------
 
 fn today_view(theme: &str) -> Model {
@@ -1099,8 +1099,8 @@ fn three_day_window_stays_put_while_cursor_moves_across_its_columns() {
     assert_eq!(window(&m)[0], date(2026, 12, 16));
 }
 
-/// P-19 (t09 R2-1): a drag whose release was lost must not survive the next mouse-down.
-/// Down+Drag on Standup with no Up, then Down+Drag+Up on an empty slot: no `SetTimeBlock`.
+/// A drag whose release was lost must not survive the next mouse-down. Down+Drag on
+/// Standup with no Up, then Down+Drag+Up on an empty slot: no `SetTimeBlock`.
 #[test]
 fn p19_stale_drag_is_cleared_by_a_new_mouse_down() {
     let mut m = calendar_at(CalendarView::ThreeDay, DAY, 9 * 60);

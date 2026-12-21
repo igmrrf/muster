@@ -1,4 +1,4 @@
-//! Comprehensive integration tests for `muster-store` covering AC1–AC5.
+//! Comprehensive integration tests for `muster-store`.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};

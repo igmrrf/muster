@@ -1,5 +1,5 @@
-//! Ticket 20: migration 0015 on a populated v11 database (existing Atlassian accounts / sites
-//! and time entries survive; the same site can be registered by two accounts) and the registry
+//! Migration 0015 on a populated v11 database (existing Atlassian accounts / sites and time
+//! entries survive; the same site can be registered by two accounts) and the registry
 //! / widget-cache / reconcile queries.
 
 use jiff::Timestamp;

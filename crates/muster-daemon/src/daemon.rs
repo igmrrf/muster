@@ -96,7 +96,7 @@ pub struct DaemonOptions {
     pub on_ready: Option<ReadyCallback>,
     /// Shut down when the parent process is no longer this pid (it exited and the daemon was
     /// re-parented). Set by `muster daemon start` when `MUSTER_EXIT_WITH_PARENT=1`, so a daemon
-    /// started by a test harness never outlives it, even when the harness is SIGKILLed (P-128).
+    /// started by a test harness never outlives it, even when the harness is SIGKILLed.
     pub exit_with_parent: Option<u32>,
 }
 
@@ -495,7 +495,7 @@ pub fn run(opts: DaemonOptions) -> Result<DaemonExit, DaemonError> {
     server.shutdown();
     // Close SQLite (checkpoints WAL) once no request can still use it. A background AI run
     // still in flight is closed as interrupted first, so the next lease holder retries it at
-    // once (P-130).
+    // once.
     if let Ok(mut core) = shared.core.lock() {
         if let Some(c) = core.as_mut() {
             let _ = c.scheduler.abandon_ai(&c.store);

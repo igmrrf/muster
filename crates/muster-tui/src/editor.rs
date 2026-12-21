@@ -224,7 +224,7 @@ pub struct ShellShortcutResult {
 }
 
 /// Execute a configured shell shortcut command (`!1`–`!9`) with `MR_TASK_ID` and `MR_TASK_URL`
-/// exported in the child process environment (SPEC §11 #16, AC3).
+/// exported in the child process environment (SPEC §11 #16).
 pub fn run_shell_shortcut(slot: u8, command: &str, task: &Task) -> Result<ShellShortcutResult> {
     let task_id_env = task.display_id.get().to_string();
     let task_url_env = task

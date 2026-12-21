@@ -1,4 +1,4 @@
-//! Ticket 08: `rrule` adapter + rollover property tests (§6.7, AC3, AC5).
+//! `rrule` adapter + rollover property tests (§6.7).
 //!
 //! Every property cross-checks the `rrule`-backed adapter against an independent `jiff`
 //! calendar computation, across DST transitions (America/New_York, Europe/London,
@@ -271,7 +271,7 @@ fn all_quick_add_patterns_evaluate() {
     }
 }
 
-/// AC3 reference: `every:month on last` and `every:month on 1st mon` across the 2026
+/// Reference: `every:month on last` and `every:month on 1st mon` across the 2026
 /// America/New_York DST transitions (8 Mar, 1 Nov).
 #[test]
 fn reference_previews_across_new_york_dst() {

@@ -1,21 +1,21 @@
-//! AI features built on the core (ticket 22) session: prompts, JSON schemas and result
-//! validation (SPEC §10.1).
+//! AI features built on the core session: prompts, JSON schemas and result validation (SPEC
+//! §10.1).
 //!
-//! Summaries (ticket 23): [`summary`], [`template`], [`gather`] and [`run`].
+//! Summaries: [`summary`], [`template`], [`gather`] and [`run`].
 //!
-//! Interactive features (ticket 24): [`parse`] (NL Quick-add fallback), [`plan`] (planner
-//! re-roll), [`breakdown`] (subtask suggestions) and [`ask`] (Ask Muster). Every feature still
-//! goes through [`crate::session::prepare`]: the privacy guard decides which workspaces may be
-//! sent, and the feature only adds its question (built from the prepared scope) and decodes the
+//! Interactive features: [`parse`] (NL Quick-add fallback), [`plan`] (planner re-roll),
+//! [`breakdown`] (subtask suggestions) and [`ask`] (Ask Muster). Every feature still goes
+//! through [`crate::session::prepare`]: the privacy guard decides which workspaces may be sent,
+//! and the feature only adds its question (built from the prepared scope) and decodes the
 //! reply. Nothing here touches the database.
 
-// Ticket 23: streaming summaries (brief, daily / standup, weekly, digest).
+// Streaming summaries (brief, daily / standup, weekly, digest).
 pub mod gather;
 pub mod run;
 pub mod summary;
 pub mod template;
 
-// Ticket 24: interactive features.
+// Interactive features.
 pub mod ask;
 pub mod breakdown;
 pub mod parse;

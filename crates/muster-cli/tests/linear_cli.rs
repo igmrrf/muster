@@ -1,10 +1,10 @@
-//! Ticket 19 CLI tests (V2): `muster auth linear [account]` reads the API key from stdin,
-//! verifies it with `viewer { id name }` against a local fake Linear GraphQL endpoint (raw
-//! `Authorization: <KEY>` header) and stores it only in the dev file secret store; a rejected
-//! key stores nothing; `muster sync linear` then pulls with the stored key; bad `status_map`
-//! config is rejected. Real processes, sandboxed XDG dirs; never the Keychain or a real endpoint.
-//! (The CLI crate may not depend on tokio, so the fake server is a plain std listener; the
-//! wiremock coverage of `verify_key` lives in `muster-sync`.)
+//! CLI tests: `muster auth linear [account]` reads the API key from stdin, verifies it with
+//! `viewer { id name }` against a local fake Linear GraphQL endpoint (raw `Authorization: <KEY>`
+//! header) and stores it only in the dev file secret store; a rejected key stores nothing;
+//! `muster sync linear` then pulls with the stored key; bad `status_map` config is rejected. Real
+//! processes, sandboxed XDG dirs; never the Keychain or a real endpoint. (The CLI crate may not
+//! depend on tokio, so the fake server is a plain std listener; the wiremock coverage of
+//! `verify_key` lives in `muster-sync`.)
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};

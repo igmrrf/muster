@@ -13,7 +13,7 @@
 //! - **Stale someday:** `someday` tasks whose status has been `someday` for
 //!   [`STALE_SOMEDAY_DAYS`]+ days ([`status_since`]).
 //! - **Waiting age:** whole days since the task entered `waiting` ([`status_since`]). Other
-//!   edits and an undo do not reset either age (P-114). When no status audit row survives and
+//!   edits and an undo do not reset either age. When no status audit row survives and
 //!   the task is older than the 90-day audit retention, the age is the lower bound `90d+`
 //!   ([`AgedTask::at_least`]).
 //! - **Project health:** active (non-archived) projects; a project with zero open tasks in
@@ -403,7 +403,7 @@ fn age_days(since: Timestamp, now: Timestamp) -> i64 {
 /// [`crate::audit::UNDO_BATCH_PREFIX`]) reverting the change right before it cancels that
 /// change: the task kept its status through both, so the search continues before them. With no
 /// such row (the status was set on creation, or the rows were pruned) the task's `created_at`
-/// is used. Unlike `updated_at`, an unrelated edit or an undo does not reset it (P-114).
+/// is used. Unlike `updated_at`, an unrelated edit or an undo does not reset it.
 pub fn status_since(conn: &Connection, task: &Task) -> Result<Timestamp, StoreError> {
     Ok(status_row_since(conn, task)?.unwrap_or(task.created_at))
 }
@@ -637,8 +637,8 @@ fn weekly_stats_from(
     })
 }
 
-/// Load everything the Weekly review shows for the week window `[from, to)` (the caller
-/// passes the window ticket 23 uses for the weekly summary).
+/// Load everything the Weekly review shows for the week window `[from, to)` (the caller passes the
+/// window the weekly AI summary uses).
 pub fn weekly_review(
     conn: &Connection,
     context: Context,

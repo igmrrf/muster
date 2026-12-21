@@ -11,8 +11,8 @@
 //! Status rules: a remote status that did not change since the last pull never clobbers local
 //! GTD moves; a remote `todo` never demotes local `next` / `someday`, nor `in_progress` /
 //! `waiting` unless the remote itself moved back from a state mapped to `in_progress` /
-//! `waiting` (remote change wins, ticket 28 P-103); open remote states never move a task back into Inbox, and an untriaged Inbox item
-//! only leaves Inbox when it is closed remotely.
+//! `waiting` (remote change wins); open remote states never move a task back into Inbox, and an
+//! untriaged Inbox item only leaves Inbox when it is closed remotely.
 //!
 //! A remote status change that a pending local push holds back is **deferred**, not dropped:
 //! `remote_status` keeps the last-synced value (so the change is still "new" on a later pull)
@@ -152,10 +152,10 @@ pub fn merge(local: &Task, remote: &RemoteItem, ctx: MergeContext) -> Merged {
 /// [`status_target`] for a remote state that changed from one that mapped to `previous`
 /// (`None` = unknown, or the remote state did not change).
 ///
-/// Remote change wins (ticket 28 P-103): when the remote moved from a state that mapped to
-/// `in_progress` / `waiting` back to a `todo` state (In Progress → To Do), a local
-/// `in_progress` / `waiting` is demoted to `todo`. Local-only `next` / `someday` moves, unchanged
-/// remote states and moves within the todo family (Backlog → To Do) stay protected.
+/// Remote change wins: when the remote moved from a state that mapped to `in_progress` /
+/// `waiting` back to a `todo` state (In Progress → To Do), a local `in_progress` / `waiting` is
+/// demoted to `todo`. Local-only `next` / `someday` moves, unchanged remote states and moves
+/// within the todo family (Backlog → To Do) stay protected.
 #[must_use]
 pub fn status_target_after(
     local: TaskStatus,
@@ -381,7 +381,7 @@ mod tests {
         );
     }
 
-    /// Ticket 28 P-103: remote change wins for a real In Progress → To Do move.
+    /// Remote change wins for a real In Progress → To Do move.
     #[test]
     fn p103_remote_move_back_to_todo_demotes_in_progress_and_waiting() {
         for s in [TaskStatus::InProgress, TaskStatus::Waiting] {

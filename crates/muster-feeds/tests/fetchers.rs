@@ -1,4 +1,4 @@
-//! V1: every fetcher against recorded-shape wiremock fixtures (no live network): 200 parse,
+//! Every fetcher against recorded-shape wiremock fixtures (no live network): 200 parse,
 //! conditional GET 304, retry/backoff on 5xx, the 50-item cap, and per-host spacing.
 
 use std::time::{Duration, Instant};

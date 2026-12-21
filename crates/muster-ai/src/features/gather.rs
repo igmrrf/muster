@@ -1,4 +1,4 @@
-//! Load a [`SummaryData`] snapshot from SQLite for a kind's own period (SPEC §10.1; P-99: each
+//! Load a [`SummaryData`] snapshot from SQLite for a kind's own period (SPEC §10.1: each
 //! feature loads the events of its period, never whatever range a screen last displayed).
 
 use std::collections::{BTreeMap, HashMap};

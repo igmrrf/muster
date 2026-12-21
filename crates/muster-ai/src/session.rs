@@ -186,8 +186,8 @@ pub fn prepare(input: &PrepareInput<'_>, prompt: Prompt) -> Result<Prepared, Pre
         return Err(PrepareError::BudgetPaused);
     }
     let mut limits = input.limits;
-    // P-95 (user decision): plan assist keeps hidden-calendar events, since the planner counts
-    // them as busy; every other feature masks them (`Busy` when they block time).
+    // Plan assist keeps hidden-calendar events, since the planner counts them as
+    // busy; every other feature masks them (`Busy` when they block time).
     limits.include_hidden_events |= input.feature == Feature::Plan;
     let payload = privacy::build_payload(&scope, input.tasks, input.events, limits);
     let request = ChatRequest {

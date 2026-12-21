@@ -1,7 +1,7 @@
-//! Ticket 25 store tests: the read queries behind the Shutdown and Weekly review wizards
-//! (incomplete today, stale rolled, today's time + focus total, tomorrow preview with events,
-//! inbox count, waiting with age, stale someday, project health with the zero-`next` flag,
-//! weekly stats by workspace / project / category and the completion streak), all scoped to a
+//! Store tests: the read queries behind the Shutdown and Weekly review wizards (incomplete
+//! today, stale rolled, today's time + focus total, tomorrow preview with events, inbox
+//! count, waiting with age, stale someday, project health with the zero-`next` flag, weekly
+//! stats by workspace / project / category and the completion streak), all scoped to a
 //! workspace context.
 
 use std::collections::HashSet;
@@ -46,7 +46,7 @@ fn days_before(n: i64) -> Timestamp {
         .unwrap()
 }
 
-/// Week window ticket 23 uses: Monday 00:00 to next Monday 00:00.
+/// Week window the weekly AI summary uses: Monday 00:00 to next Monday 00:00.
 fn week() -> (Timestamp, Timestamp) {
     (at(date(2026, 12, 14), 0, 0), at(date(2026, 12, 21), 0, 0))
 }

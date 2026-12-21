@@ -33,11 +33,11 @@ jobs:
       - name: Test workspace
         run: cargo test --workspace
 
-      # The P-38 termios check spawns script(1) with a pty, so `cargo test` skips it by default.
+      # The termios check spawns script(1) with a pty, so `cargo test` skips it by default.
       - name: Probe termios regression (pty)
         run: cargo test -p muster-tui --lib -- --ignored --exact feeds::images::tests::p38_probe_restores_termios_on_a_silent_pty
 
-      # The P-120 hang-up check runs the TUI in a pty under script(1), so it is ignored by default.
+      # The hang-up check runs the TUI in a pty under script(1), so it is ignored by default.
       - name: TTY hang-up exit (pty)
         run: cargo test -p muster-cli --test p120_tty_hangup -- --ignored
 

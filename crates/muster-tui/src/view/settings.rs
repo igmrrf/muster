@@ -165,7 +165,7 @@ fn render_appearance(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         model.theme.muted_style(),
     )));
     let g = model.glyphs;
-    // P-22: the legend wraps between entries instead of being cut at 80 columns.
+    // The legend wraps between entries instead of being cut at 80 columns.
     let legend: Vec<String> = [
         (g.status(TaskStatus::Inbox, false), "inbox"),
         (g.status(TaskStatus::Todo, false), "todo"),
@@ -260,7 +260,7 @@ fn render_workspaces(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         || "none (top level)".to_owned(),
         |p| model.workspace_name(p),
     );
-    // `inherit (…)` shows the resolved value: a child inherits from its parent (P-26).
+    // `inherit (…)` shows the resolved value: a child inherits from its parent.
     let resolved = ws
         .resolve_settings_in(&model.workspaces)
         .unwrap_or_else(|_| ws.resolve_settings(None));

@@ -27,7 +27,7 @@ use crate::term_backend::AnchoredBackend;
 use crate::theme::ColorCapability;
 use crate::view;
 
-/// A TUI screen on backend `B`, with complex grapheme clusters anchored (t28a R3-O1).
+/// A TUI screen on backend `B`, with complex grapheme clusters anchored.
 type ScreenTerminal<B> = Terminal<AnchoredBackend<B>>;
 
 /// The TUI terminal: crossterm on stdout.
@@ -48,7 +48,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     model.init_home(paths.home_file(), paths.config_file(), now);
     model.set_workspace_trash_file(Some(paths.state_dir.join("workspace-config-trash.toml")));
     let mut motion = MotionEngine::new(config.config.ui.animations);
-    // P-31: stray fd 2 writes (macOS NSLog on notification post) go to a log file while the
+    // Stray fd 2 writes (macOS NSLog on notification post) go to a log file while the
     // alternate screen is up instead of corrupting the rendered screen.
     crate::stderr_redirect::configure_sink(Some(
         &paths
@@ -65,7 +65,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     ));
     feeds.send(FeedRequest::LoadCache);
 
-    // AI requests (ticket 22): real process env and the configured secret store.
+    // AI requests: real process env and the configured secret store.
     let ai_worker = crate::ai_worker::AiWorker::spawn();
     model.ai.env = std::sync::Arc::new(muster_ai::ProcessEnv);
     model.ai.secrets = muster_sync::default_store();
@@ -91,7 +91,7 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     }
     let db = DbWorker::spawn_path(paths.db_file())?;
     db.send(DbRequest::LoadSnapshot);
-    // Daemon socket subscription + scheduler lease participation (ticket 15).
+    // Daemon socket subscription + scheduler lease participation.
     let link = DaemonLink::spawn(paths.clone(), config.clone());
     // Scheduled work (feed refresh, reminder polling) waits for the link's first lease report so
     // a second TUI never polls during startup.
@@ -100,9 +100,9 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
     // Inline reader images: one graphics-capability query (Kitty / Sixel / iTerm2) before the
     // event loop reads stdin; skipped in tmux / non-ttys, short timeout. It runs inside crossterm
     // raw mode (pristine termios saved first, restored by `leave_terminal`), and replies that
-    // arrive after the timeout are dropped from the key stream by the reply filter. R1T-1: it
-    // runs on the alternate screen, which is cleared before the first paint, so a terminal that
-    // prints the query instead of answering it (Terminal.app) leaves nothing in the shell.
+    // arrive after the timeout are dropped from the key stream by the reply filter. It runs on
+    // the alternate screen, which is cleared before the first paint, so a terminal that prints
+    // the query instead of answering it (Terminal.app) leaves nothing in the shell.
     let started = with_panic_hook_installed(install_panic_hook, || {
         start_screen(
             enter_terminal,
@@ -122,8 +122,8 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
         crate::feeds::images::ProbeReplyFilter::new(probe.queried, Instant::now());
     model.set_image_picker(probe.picker);
 
-    // t28c R1-5: a hung-up terminal (closed window, `screen -X quit`) leaves crossterm spinning
-    // on end-of-file reads, so exit from a watcher thread like the default SIGHUP action would.
+    // A hung-up terminal (closed window, `screen -X quit`) leaves crossterm spinning on
+    // end-of-file reads, so exit from a watcher thread like the default SIGHUP action would.
     #[cfg(unix)]
     let _ = crate::tty_watch::spawn_exit_on_hangup(Some(paths.logs_dir()));
     let fx = Fx {
@@ -183,7 +183,7 @@ fn run_event_loop(
             let cmds = model.update(Message::Widget(resp), now);
             handle_effects(terminal, model, motion, fx, cmds)?;
         }
-        // Feed worker results (cache, refresh, article, comments; ticket 14).
+        // Feed worker results (cache, refresh, article, comments).
         for resp in feeds.drain() {
             if crate::daemon_link::is_feed_write(&resp) {
                 link.send(LinkCmd::NotifyChanged);
@@ -191,7 +191,7 @@ fn run_event_loop(
             let cmds = model.update(Message::Feed(resp), now);
             handle_effects(terminal, model, motion, fx, cmds)?;
         }
-        // AI request progress (ticket 22).
+        // AI request progress.
         for ev in fx.ai.drain() {
             let cmds = model.update(Message::Ai(ev), now);
             handle_effects(terminal, model, motion, fx, cmds)?;
@@ -396,8 +396,8 @@ fn reenter_terminal(terminal: &mut Tui) -> Result<()> {
     resume_screen(terminal)
 }
 
-/// Enter the alternate screen on `backend`, wrapped in the anchored backend (t28a R3-O1), and
-/// divert stderr while the screen is up (P-31). Raw mode is the caller's (it needs a real tty).
+/// Enter the alternate screen on `backend`, wrapped in the anchored backend, and divert stderr
+/// while the screen is up. Raw mode is the caller's (it needs a real tty).
 fn open_screen<B>(mut backend: B, viewport: Viewport) -> Result<ScreenTerminal<B>>
 where
     B: Backend + Write,
@@ -435,7 +435,7 @@ where
     Ok(())
 }
 
-/// Re-enter the alternate screen after `$EDITOR` / `ctrl-z` and divert stderr again (P-31).
+/// Re-enter the alternate screen after `$EDITOR` / `ctrl-z` and divert stderr again.
 fn resume_screen<B>(terminal: &mut ScreenTerminal<B>) -> Result<()>
 where
     B: Backend + Write,
@@ -481,8 +481,8 @@ fn install_panic_hook() {
 type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
 
 /// The TUI panic hook: restore the terminal, then run the previous hook (prints the message).
-/// A panic that a `catch_unwind_guarded` call will stop (P-20) leaves the terminal and the
-/// screen alone, so the TUI keeps running in raw mode on the alternate screen.
+/// A panic that a `catch_unwind_guarded` call will stop leaves the terminal and the screen
+/// alone, so the TUI keeps running in raw mode on the alternate screen.
 fn panic_hook(restore: impl Fn() + Send + Sync + 'static, prev: PanicHook) -> PanicHook {
     Box::new(move |info| {
         if muster_core::panic_guard::is_guarded() {
@@ -494,12 +494,12 @@ fn panic_hook(restore: impl Fn() + Send + Sync + 'static, prev: PanicHook) -> Pa
     })
 }
 
-/// Take over the terminal and run the startup graphics `probe` (R1T-1): enter the alternate
-/// screen first, so whatever the probe writes (a terminal that does not understand the Kitty
-/// query prints its payload, e.g. Terminal.app's `Gi=31,…;AAAA`) lands on the alternate screen,
-/// never in the shell's scrollback; then `redraw` clears it before the first paint. A failed
-/// clear is only logged: the first draw then fails the same way and exits through the normal
-/// restore path.
+/// Take over the terminal and run the startup graphics `probe`: enter the alternate screen
+/// first, so whatever the probe writes (a terminal that does not understand the Kitty query
+/// prints its payload, e.g. Terminal.app's `Gi=31,…;AAAA`) lands on the alternate screen, never
+/// in the shell's scrollback; then `redraw` clears it before the first paint. A failed clear is
+/// only logged: the first draw then fails the same way and exits through the normal restore
+/// path.
 fn start_screen<T, P>(
     enter: impl FnOnce() -> Result<T>,
     probe: impl FnOnce() -> P,
@@ -513,8 +513,8 @@ fn start_screen<T, P>(
     Ok((screen, probed))
 }
 
-/// Install the panic hook before the terminal is taken over and the graphics probe runs (P-39):
-/// a panic while the probe holds raw mode or the alternate screen must already restore the
+/// Install the panic hook before the terminal is taken over and the graphics probe runs: a
+/// panic while the probe holds raw mode or the alternate screen must already restore the
 /// terminal.
 fn with_panic_hook_installed<P>(install: impl FnOnce(), probe: impl FnOnce() -> P) -> P {
     install();
@@ -528,7 +528,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     /// Every test in this binary that swaps the process-global panic hook holds this lock, so
-    /// two swaps never interleave and lose the default hook (R1-7).
+    /// two swaps never interleave and lose the default hook.
     static HOOK_SWAP: Mutex<()> = Mutex::new(());
 
     /// Tests that open a screen (which diverts the process-global fd 2) hold this lock.
@@ -540,7 +540,7 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// P-20: a caught (guarded) panic does not tear the terminal down; an uncaught one does.
+    /// A caught (guarded) panic does not tear the terminal down; an uncaught one does.
     #[test]
     fn p20_guarded_panic_skips_terminal_restore() {
         let _lock = HOOK_SWAP
@@ -558,7 +558,7 @@ mod tests {
                     r.fetch_add(1, Ordering::SeqCst);
                 }
             },
-            // Another test thread panicking meanwhile keeps its message (R1-7).
+            // Another test thread panicking meanwhile keeps its message.
             Box::new(move |info| {
                 if std::thread::current().id() == me {
                     p.fetch_add(1, Ordering::SeqCst);
@@ -589,7 +589,7 @@ mod tests {
         assert_eq!(previous.load(Ordering::SeqCst), 1);
     }
 
-    /// P-39: the hook is installed before the probe can enter raw mode.
+    /// The hook is installed before the probe can enter raw mode.
     #[test]
     fn p39_panic_hook_is_installed_before_the_probe() {
         let order = std::cell::RefCell::new(Vec::new());
@@ -675,10 +675,10 @@ mod tests {
         }
     }
 
-    /// t28c R1-1 (P-31): the runtime's screen lifecycle diverts fd 2 while the alternate screen
-    /// is up (open and resume) and points it back before leaving (close). This is the only
-    /// test in this binary that swaps fd 2 (other screen tests wait on [`SCREEN`]); it checks
-    /// with `contains`, so a stray write from another test cannot make it fail.
+    /// The runtime's screen lifecycle diverts fd 2 while the alternate screen is up (open and
+    /// resume) and points it back before leaving (close). This is the only test in this
+    /// binary that swaps fd 2 (other screen tests wait on [`SCREEN`]); it checks with
+    /// `contains`, so a stray write from another test cannot make it fail.
     #[cfg(unix)]
     #[test]
     fn r1_1_screen_lifecycle_diverts_fd2_only_while_the_screen_is_up() {
@@ -749,9 +749,9 @@ mod tests {
         );
     }
 
-    /// R1T-1: the startup graphics probe writes only while the alternate screen is up, and the
-    /// screen is cleared after it, before the first paint, so a terminal that prints the Kitty
-    /// query (Terminal.app) leaves nothing in the shell's scrollback.
+    /// The startup graphics probe writes only while the alternate screen is up, and the screen
+    /// is cleared after it, before the first paint, so a terminal that prints the Kitty query
+    /// (Terminal.app) leaves nothing in the shell's scrollback.
     #[test]
     fn r1t_1_graphics_probe_writes_only_inside_the_cleared_alternate_screen() {
         let _lock = screen_lock();
@@ -790,8 +790,8 @@ mod tests {
         );
     }
 
-    /// t28c R1-1 (t28a R3-O1): the runtime's terminal draws through the anchored backend, so
-    /// text after a Devanagari conjunct starts with an explicit cursor move.
+    /// The runtime's terminal draws through the anchored backend, so text
+    /// after a Devanagari conjunct starts with an explicit cursor move.
     #[test]
     fn r1_1_runtime_terminal_anchors_text_after_a_devanagari_cluster() {
         let _lock = screen_lock();

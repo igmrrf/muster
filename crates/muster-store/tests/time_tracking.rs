@@ -1,4 +1,4 @@
-//! Ticket 10 store tests: single active timer, focus sessions with pause accounting, manual
+//! Time-tracking store tests: single active timer, focus sessions with pause accounting, manual
 //! `TimeEntry` CRUD, weekly aggregation, CSV export and the 0004 migration.
 
 use jiff::Timestamp;
@@ -594,7 +594,7 @@ fn undo_of_an_auto_stopping_start_restores_the_previous_timer() {
     );
 }
 
-/// Review R1-2: undoing a `space` timer start that ended a focus session must not leave an
+/// Regression: undoing a `space` timer start that ended a focus session must not leave an
 /// orphan running `source = focus` entry without its session; redo ends the session again.
 #[test]
 fn undo_of_timer_start_that_ended_focus_restores_the_session() {

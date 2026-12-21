@@ -1,4 +1,4 @@
-//! Worklog pushes for time entries on linked External tasks (SPEC §9.3; ticket 20).
+//! Worklog pushes for time entries on linked External tasks (SPEC §9.3).
 //!
 //! When a timer stops on a task mirrored from a Jira (`atlassian`) account with
 //! `push_worklogs = true` (other providers have no worklogs and are never queued), the stop

@@ -188,11 +188,11 @@ pub enum PaletteCommand {
     OpenHelp,
     RefreshNow,
     QuitPrompt,
-    /// Weekly time report overlay (ticket 10).
+    /// Weekly time report overlay.
     OpenTimeReport,
-    /// Export the current week's time entries as CSV (ticket 10).
+    /// Export the current week's time entries as CSV.
     ExportTimeCsv,
-    // Ticket 07: saved views / smart lists, layouts, and global FTS5 search.
+    // Saved views / smart lists, layouts, and global FTS5 search.
     ApplyView(SavedViewId),
     ClearView,
     SetLayout(TaskLayout),
@@ -202,7 +202,7 @@ pub enum PaletteCommand {
     DeleteActiveView,
     StartSearch,
     OpenSearchHit(Box<SearchHit>),
-    /// Start the Shutdown / Weekly review wizard (ticket 25).
+    /// Start the Shutdown / Weekly review wizard.
     StartReview(crate::review::ReviewKind),
 }
 
@@ -334,13 +334,13 @@ pub enum EffectCmd {
     Notify(Vec<muster_daemon::Notification>),
     /// Run a macOS Shortcut via `shortcuts run <name>` (optional Focus/DND toggle).
     RunMacShortcut(String),
-    /// Async Home widget work (weather, command, system, pinned files; ticket 12).
+    /// Async Home widget work (weather, command, system, pinned files).
     Widget(crate::home::worker::WidgetRequest),
-    /// Feeds reader / news widget work (refresh, article, comments, flags, mutes; ticket 14).
+    /// Feeds reader / news widget work (refresh, article, comments, flags, mutes).
     Feed(crate::feeds::worker::FeedRequest),
-    /// Daemon link command (notify_changed / delegated refresh; ticket 15).
+    /// Daemon link command (notify_changed / delegated refresh).
     Daemon(crate::daemon_link::LinkCmd),
-    /// Send a prepared AI request (ticket 22).
+    /// Send a prepared AI request.
     Ai(crate::ai_worker::AiJob),
 }
 
@@ -366,13 +366,13 @@ pub enum Message {
     /// Mouse input: Today & Calendar timelines (click / drag / resize / wheel, §12.3), plus
     /// best-effort Board click / drag and list wheel scroll on the other screens.
     Mouse(MouseEvent),
-    /// Result of async Home widget work (ticket 12).
+    /// Result of async Home widget work.
     Widget(crate::home::worker::WidgetResponse),
-    /// Result of feed worker work (ticket 14).
+    /// Result of feed worker work.
     Feed(crate::feeds::worker::FeedResponse),
-    /// Daemon socket / scheduler lease event (ticket 15).
+    /// Daemon socket / scheduler lease event.
     Daemon(crate::daemon_link::LinkEvent),
-    /// AI request progress (ticket 22).
+    /// AI request progress.
     Ai(crate::ai_worker::AiEvent),
 }
 
@@ -408,7 +408,7 @@ pub struct Model {
     pub visual_selected: HashSet<TaskId>,
     pub detail: Option<DetailState>,
     pub last_yanked: Option<String>,
-    /// Query filter, saved views, layouts, triage, and search state (Ticket 07).
+    /// Query filter, saved views, layouts, triage, and search state.
     pub views: TaskViewState,
 
     // Session undo / redo stacks (unlimited within session, backed by AuditLog)
@@ -427,26 +427,26 @@ pub struct Model {
     pub recurrence_series: HashMap<SeriesId, muster_core::RecurrenceSeries>,
     /// Local date the daily rollover job last ran for (§6.7). Set only when the job succeeded.
     pub last_rollover_date: Option<jiff::civil::Date>,
-    /// Rollover run sent and not answered yet, and when a failed run may be retried (P-17).
+    /// Rollover run sent and not answered yet, and when a failed run may be retried.
     pub rollover_pending: crate::recurrence_ui::RolloverPending,
     pub running_timer: Option<TimeEntry>,
     pub data_version: i64,
     pub sync_status: String,
-    /// Sync pill, toast tracker and Settings → Sync panel state (ticket 16).
+    /// Sync pill, toast tracker and Settings → Sync panel state.
     pub sync: crate::sync_ui::SyncUiState,
-    /// AI dialog, consent / usage data and Settings → AI panel state (ticket 22).
+    /// AI dialog, consent / usage data and Settings → AI panel state.
     pub ai: crate::ai_ui::AiUiState,
-    /// Ticket 23: Brief overlay, summary streams and the Home summary cache.
+    /// Brief overlay, summary streams and the Home summary cache.
     pub ai_summary: crate::ai_summary_ui::SummaryUiState,
-    /// Interactive AI: parse, plan re-roll, breakdown and Ask Muster state (ticket 24).
+    /// Interactive AI: parse, plan re-roll, breakdown and Ask Muster state.
     pub interactive: crate::ai_interactive_ui::InteractiveUi,
-    /// Focus mode, time tracking, and reminder polling state (ticket 10).
+    /// Focus mode, time tracking, and reminder polling state.
     pub time: crate::focus::TimeUiState,
 
     pub toasts: Vec<Toast>,
     next_toast_id: u64,
     pub clock_label: String,
-    /// Wall-clock minute `clock_label` was computed for (P-12: refreshed on the tick).
+    /// Wall-clock minute `clock_label` was computed for (refreshed on the tick).
     pub clock_minute: i64,
     /// Optional fixed timestamp for deterministic relative-date rendering in snapshot tests.
     pub reference_now: Option<Timestamp>,
@@ -459,16 +459,16 @@ pub struct Model {
     /// Today timeline + local Calendar state and data (§6.3, §8.1).
     pub calendar: crate::calendar_state::CalendarUi,
 
-    /// Home grid, widget runtime, Layout Editor and Settings state (ticket 12).
+    /// Home grid, widget runtime, Layout Editor and Settings state.
     pub home: crate::home::HomeUiState,
 
-    /// Feeds reader and Home news widget state (ticket 14).
+    /// Feeds reader and Home news widget state.
     pub feeds: crate::feeds::FeedsUiState,
-    /// Planner Proposal mode state (ticket 21).
+    /// Planner Proposal mode state.
     pub planner: crate::planner_ui::PlannerUi,
-    /// Daemon connection and scheduler lease state (ticket 15).
+    /// Daemon connection and scheduler lease state.
     pub daemon: crate::daemon_link::DaemonUiState,
-    /// Review screen: picker and Shutdown / Weekly wizards (ticket 25).
+    /// Review screen: picker and Shutdown / Weekly wizards.
     pub review: crate::review::ReviewUi,
 }
 
@@ -550,7 +550,7 @@ impl Model {
             review: crate::review::ReviewUi::default(),
         };
 
-        // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4, AC2).
+        // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4).
         let warnings: Vec<String> = model
             .keymap
             .warnings()
@@ -1076,7 +1076,7 @@ impl Model {
             DbResponse::SnapshotLoaded(snap) => {
                 self.apply_snapshot(snap);
                 self.reattach_after_launch(now);
-                // Another process may have refreshed feeds (ticket 15): re-read the news cache.
+                // Another process may have refreshed feeds: re-read the news cache.
                 self.feed_cache_reload().into_iter().collect()
             }
             DbResponse::MutationApplied {
@@ -1210,16 +1210,16 @@ impl Model {
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
         // Keep the summary text on an open review step before an overlay key closes it.
         self.review_observe_summary();
-        // An open AI dialog (consent / preview / streaming) is modal above everything (ticket 22).
+        // An open AI dialog (consent / preview / streaming) is modal above everything.
         if let Some(cmds) = self.ai_pre_key(key, now) {
             return cmds;
         }
-        // Breakdown / Ask Muster modals, `ctrl-a` in Quick-add, `?` in the palette (ticket 24).
-        // Runs before the summary hook so an open Ask / Breakdown modal keeps every key.
+        // Breakdown / Ask Muster modals, `ctrl-a` in Quick-add, `?` in the palette. Runs
+        // before the summary hook so an open Ask / Breakdown modal keeps every key.
         if let Some(cmds) = self.ai_interactive_pre_key(key, now) {
             return cmds;
         }
-        // The summary overlay (Brief, ticket 23) is modal too; Home `r` on brief / digest.
+        // The summary overlay (Brief) is modal too; Home `r` on brief / digest.
         if matches!(self.overlay, Overlay::None)
             && let Some(cmds) = self.summary_pre_key(key)
         {
@@ -1232,22 +1232,22 @@ impl Model {
             return self.handle_overlay_key(key, now);
         }
 
-        // Planner Proposal mode is modal (ticket 21).
+        // Planner Proposal mode is modal.
         if let Some(cmds) = self.proposal_pre_key(key, now) {
             return cmds;
         }
 
-        // Layout Editor modal and Settings screen keys (ticket 12).
+        // Layout Editor modal and Settings screen keys.
         if let Some(cmds) = self.home_pre_key(key, now) {
             return cmds;
         }
 
-        // Feeds reader panes / pickers and Home news-widget rows (ticket 14).
+        // Feeds reader panes / pickers and Home news-widget rows.
         if let Some(cmds) = self.feeds_pre_key(key, now) {
             return cmds;
         }
 
-        // Full-screen Focus view (ticket 10) captures keys below the modal layer.
+        // Full-screen Focus view captures keys below the modal layer.
         if self.time.focus_mode {
             self.pending_prefix = None;
             return self.handle_focus_key(key, now);
@@ -1268,7 +1268,7 @@ impl Model {
             return Vec::new();
         }
 
-        // Review screen picker and Shutdown / Weekly wizards (ticket 25).
+        // Review screen picker and Shutdown / Weekly wizards.
         if let Some(cmds) = self.review_pre_key(key, now) {
             return cmds;
         }
@@ -1398,7 +1398,7 @@ impl Model {
             return cmds;
         }
         if matches!(action, Action::AiBreakdown) {
-            // `B` on the selected task (ticket 24).
+            // `B` on the selected task.
             return match self.selected_task().map(|t| t.id) {
                 Some(id) => self.ai_breakdown_task(id, now),
                 None => Vec::new(),
@@ -1570,9 +1570,9 @@ impl Model {
                     EffectCmd::Db(DbRequest::LoadSnapshot),
                     EffectCmd::TriggerMotion(MotionEvent::ToastAppear),
                 ];
-                // Forward manual refreshes to a connected daemon (ticket 15).
+                // Forward manual refreshes to a connected daemon.
                 cmds.extend(self.daemon_refresh_effects(now));
-                // `R` also syncs integrations now (immediate outbox flush; ticket 16).
+                // `R` also syncs integrations now (immediate outbox flush).
                 if action == Action::RefreshNow {
                     cmds.push(self.request_sync(false));
                 }
@@ -3276,7 +3276,7 @@ impl Model {
         });
 
         items.extend(self.view_palette_items());
-        // Ticket 25: Shutdown / Weekly review wizards.
+        // Shutdown / Weekly review wizards.
         for kind in crate::review::ReviewKind::ALL {
             items.push(PaletteItem {
                 label: kind.title().to_owned(),
@@ -3326,8 +3326,8 @@ fn filter_contexts(workspaces: &[Workspace], query: &str) -> Vec<Context> {
 }
 
 impl Model {
-    /// Why the Move prompt (`@workspace +project`) must not run (P-15): an unknown workspace,
-    /// or a project name that does not exist in a target task's (new) workspace. Moving with an
+    /// Why the Move prompt (`@workspace +project`) must not run: an unknown workspace, or a
+    /// project name that does not exist in a target task's (new) workspace. Moving with an
     /// unknown project would silently clear the task's project.
     fn move_prompt_refusal(
         &self,
@@ -3366,7 +3366,7 @@ fn clock_label_at(ts: Timestamp) -> String {
 }
 
 impl Model {
-    /// Refresh the header clock when the wall-clock minute changes (P-12). The redraw also
+    /// Refresh the header clock when the wall-clock minute changes. The redraw also
     /// refreshes relative due labels across local midnight.
     fn clock_tick(&mut self) {
         let ts = self.now_timestamp();

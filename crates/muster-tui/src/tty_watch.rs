@@ -1,4 +1,4 @@
-//! Exit when the terminal goes away (t28c R1-5).
+//! Exit when the terminal goes away.
 //!
 //! When a terminal window, `screen` session or ssh connection closes, the pty is hung up. The
 //! kernel sends `SIGHUP` only to the session leader; under `screen` that is a `login` process, so
@@ -26,8 +26,8 @@ pub const HANGUP_EXIT_CODE: i32 = 129;
 pub const HANGUP_LOG_MESSAGE: &str = "terminal hung up; exiting";
 
 /// The runtime's hang-up handler: write [`HANGUP_LOG_MESSAGE`] to the log file in `logs_dir`
-/// synchronously (P-120: the non-blocking tracing appender would drop it at `process::exit`),
-/// then call `exit` with [`HANGUP_EXIT_CODE`].
+/// synchronously (the non-blocking tracing appender would drop it at `process::exit`), then
+/// call `exit` with [`HANGUP_EXIT_CODE`].
 pub fn hangup_handler<E>(logs_dir: Option<PathBuf>, exit: E) -> impl FnOnce() + Send + 'static
 where
     E: FnOnce(i32) + Send + 'static,
@@ -45,9 +45,9 @@ where
     }
 }
 
-/// What `run_tui` starts (P-120): watch the TUI's terminal and, on a hang-up, log to
-/// `logs_dir` and exit the process with [`HANGUP_EXIT_CODE`]. `None` when there is no terminal
-/// to watch or the thread cannot start.
+/// What `run_tui` starts: watch the TUI's terminal and, on a hang-up, log to `logs_dir` and
+/// exit the process with [`HANGUP_EXIT_CODE`]. `None` when there is no terminal to watch or
+/// the thread cannot start.
 pub fn spawn_exit_on_hangup(logs_dir: Option<PathBuf>) -> Option<()> {
     spawn(hangup_handler(logs_dir, |code| std::process::exit(code)))
 }
@@ -133,7 +133,7 @@ mod tests {
         assert!(hung_up(r.as_fd()));
     }
 
-    /// P-120: the runtime handler writes "terminal hung up; exiting" to the log file before it
+    /// The runtime handler writes "terminal hung up; exiting" to the log file before it
     /// exits (the non-blocking tracing appender would drop it at `process::exit`), and exits
     /// with 129.
     #[test]

@@ -123,8 +123,8 @@ const PROBE_RETRY_PAUSE: std::time::Duration = std::time::Duration::from_millis(
 
 /// Exclusive non-blocking lock that retries briefly on `WouldBlock`: [`probe`] (`muster daemon
 /// status` / `stop`) takes a shared lock for an instant, and a start racing it must not report
-/// a spurious "already running" (ticket 28 P-52). A real holder keeps the lock, so the last
-/// attempt still answers `WouldBlock`, about 50 ms later.
+/// a spurious "already running". A real holder keeps the lock, so the last attempt still
+/// answers `WouldBlock`, about 50 ms later.
 fn try_lock_past_probes(file: &File) -> Result<(), TryLockError> {
     let mut attempt = 1;
     loop {
@@ -320,8 +320,8 @@ mod tests {
         assert!(tui.is_held());
     }
 
-    /// Ticket 28 P-52: `probe` (`muster daemon status` / `stop`) briefly holds a shared lock; an
-    /// exclusive acquire racing it retries instead of reporting a spurious "already running".
+    /// `probe` (`muster daemon status` / `stop`) briefly holds a shared lock; an exclusive
+    /// acquire racing it retries instead of reporting a spurious "already running".
     #[test]
     fn p52_a_probe_holding_the_shared_lock_does_not_fail_an_acquire() {
         let dir = tempfile::tempdir().unwrap();

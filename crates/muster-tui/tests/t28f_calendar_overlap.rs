@@ -1,9 +1,9 @@
-//! Ticket 28 batch f:
+//! Calendar overlap cycling and footer hints:
 //!
-//! - P-126: in the Calendar 3-day and Week views, `c` cycles the overlapping blocks under the
+//! - In the Calendar 3-day and Week views, `c` cycles the overlapping blocks under the
 //!   cursor slot (`h` / `l` move by day there), and the footer shows `c next n/m` while more
 //!   than one block shares the slot.
-//! - P-127: at 80 columns the period line keeps whole hints: the `m move` / `+/- resize` hints
+//! - At 80 columns the period line keeps whole hints: the `m move` / `+/- resize` hints
 //!   (also in the selected-block footer) are left out when they do not fit, instead of being
 //!   cut mid-word.
 //!

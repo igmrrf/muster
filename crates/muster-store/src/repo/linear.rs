@@ -1,4 +1,4 @@
-//! Linear sync cache (`linear_issues`, `linear_team_states`; migration 0014, ticket 19).
+//! Linear sync cache (`linear_issues`, `linear_team_states`; migration 0014).
 //!
 //! The Linear provider writes every issue a pull sees (keyed by account + stable issue UUID) so
 //! the Home `linear` widget renders from SQLite without a network call, and a status push knows

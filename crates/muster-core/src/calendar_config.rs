@@ -1,5 +1,5 @@
-//! Typed settings of calendar sync accounts (SPEC §8.2; ticket 17), read from the provider
-//! extras of `[integrations.google.accounts.<id>]` and `[integrations.ics.accounts.<id>]`.
+//! Typed settings of calendar sync accounts (SPEC §8.2), read from the provider extras of
+//! `[integrations.google.accounts.<id>]` and `[integrations.ics.accounts.<id>]`.
 //!
 //! ```toml
 //! [integrations.google]

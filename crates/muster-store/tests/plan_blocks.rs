@@ -1,4 +1,4 @@
-//! Ticket 21: atomic planner block writes, undo/redo, stale-proposal rollback, and Google
+//! Atomic planner block writes, undo/redo, stale-proposal rollback, and Google
 //! calendar outbox enqueueing (only for workspaces with a linked Google calendar).
 
 use jiff::Timestamp;

@@ -1,5 +1,5 @@
-//! Notification scheduler tests with a mock notifier and fake clock (ticket 10 AC4).
-//! No real desktop notifications are ever posted: only `RecordingNotifier` is used.
+//! Notification scheduler tests with a mock notifier and fake clock. No real
+//! desktop notifications are ever posted: only `RecordingNotifier` is used.
 
 use jiff::civil::date;
 use jiff::tz::TimeZone;

@@ -1,4 +1,4 @@
-//! Planner invariants (SPEC §6.6, AC1/AC2): `validate_proposal` rejection table, negative cases
+//! Planner invariants (SPEC §6.6): `validate_proposal` rejection table, negative cases
 //! (empty pool, opaque all-day, excluded statuses, DST days), `S` placement, and `proptest`
 //! properties (no overlaps, no work-hours / cap / buffer violations, topological order, no
 //! splitting) over randomly generated days.
@@ -305,7 +305,7 @@ fn validator_rejection_table() {
         assert!(has(&v, &pred), "{name}: expected violation, got {v:?}");
     }
 
-    // P-41: task buffer between two proposed blocks (task_buffer_min > 0).
+    // Task buffer between two proposed blocks (task_buffer_min > 0).
     let mut buffered = table_fixture();
     buffered.cfg.task_buffer_min = 20;
     let v = buffered.violations(
@@ -570,7 +570,7 @@ fn schedule_next_slot_bypasses_cap_and_respects_now_and_buffers() {
     );
 }
 
-/// P-40: gaps shorter than `quick_win_min` are unusable, so they never count as the "max slot"
+/// Gaps shorter than `quick_win_min` are unusable, so they never count as the "max slot"
 /// of the breakdown hint (the day reports `no free slot`), and a cap already used up wins.
 #[test]
 fn p40_breakdown_hint_ignores_unusable_gaps_and_cap_reached_wins() {
@@ -612,7 +612,7 @@ fn p40_breakdown_hint_ignores_unusable_gaps_and_cap_reached_wins() {
     );
 }
 
-/// P-43: `S` never places a dependent before its time-blocked open prerequisite ends.
+/// `S` never places a dependent before its time-blocked open prerequisite ends.
 #[test]
 fn p43_s_starts_after_a_blocked_prerequisite() {
     let acme = ws("acme", WorkspaceKind::Company);
@@ -709,7 +709,7 @@ struct GenTask {
     scheduled: Option<u8>,
     due: Option<(u8, bool, u16)>,
     dep: Option<usize>,
-    /// P-41: `defer_until` as `(day offset, minute)`.
+    /// `defer_until` as `(day offset, minute)`.
     defer: Option<(u8, u16)>,
 }
 
@@ -717,19 +717,19 @@ struct GenTask {
 struct GenDay {
     tasks: Vec<GenTask>,
     /// `(day offset, start minute, length, personal workspace, kind)`; kind 0 = opaque timed,
-    /// 1 = opaque all-day, 2 = transparent, 3 = cancelled (P-41).
+    /// 1 = opaque all-day, 2 = transparent, 3 = cancelled.
     events: Vec<(u8, u16, u16, bool, u8)>,
     existing: Vec<(u16, u16)>,
     now_min: u16,
     week: bool,
     buffer: u32,
-    /// P-41: random event buffer, random daily caps (acme, personal) and a DST start date.
+    /// Random event buffer, random daily caps (acme, personal) and a DST start date.
     event_buffer: u32,
     caps: (Option<u16>, Option<u16>),
     start: u8,
 }
 
-/// Plan start dates: a plain week, the US spring-forward week and the fall-back week (P-41).
+/// Plan start dates: a plain week, the US spring-forward week and the fall-back week.
 const STARTS: [Date; 3] = [MON, date(2027, 3, 8), date(2026, 10, 26)];
 
 fn gen_task() -> impl Strategy<Value = GenTask> {
@@ -947,9 +947,9 @@ proptest! {
     }
 }
 
-/// P-41: work hours, caps, buffers, `defer_until` and all-day events checked from the raw
-/// fixture data (wall-clock arithmetic only, no planner or validator helpers), so a bug in a
-/// helper shared by the engine and `validate_proposal` cannot pass both.
+/// Work hours, caps, buffers, `defer_until` and all-day events checked from the raw fixture
+/// data (wall-clock arithmetic only, no planner or validator helpers), so a bug in a helper
+/// shared by the engine and `validate_proposal` cannot pass both.
 fn independent_checks(f: &Fixture, p: &Proposal) -> Result<(), String> {
     let tz = &f.tz;
     let local = |ts: Timestamp| ts.to_zoned_datetime(tz.clone()).datetime();

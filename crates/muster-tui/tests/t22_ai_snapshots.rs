@@ -1,8 +1,8 @@
-//! Ticket 22 `insta` snapshots and journeys: Settings → AI, the consent dialog, the `ctrl-p`
-//! payload preview, the budget soft stop and the running dialog with its scope pill, at
-//! `80x24`, `120x40`, `200x60` x Dark (`dusk`) / Light on the default `rail` preset; plus the
-//! consent → preview → send → usage journey driven through `Model::update` (fake env, in-memory
-//! secrets, no network: the worker is never started here).
+//! `insta` snapshots and journeys: Settings → AI, the consent dialog, the `ctrl-p` payload
+//! preview, the budget soft stop and the running dialog with its scope pill, at `80x24`,
+//! `120x40`, `200x60` x Dark (`dusk`) / Light on the default `rail` preset; plus the consent →
+//! preview → send → usage journey driven through `Model::update` (fake env, in-memory secrets,
+//! no network: the worker is never started here).
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -757,7 +757,7 @@ fn settings_tab_loads_on_visit_and_db_ops_persist() {
     assert_eq!(AiRepo::consents(store.connection()).unwrap().len(), 1);
 }
 
-/// P-90 (b): the optimistic in-session grant merges the consented ids into the provider's
+/// The optimistic in-session grant merges the consented ids into the provider's
 /// earlier grant (as the store does) instead of replacing it with the narrower list.
 #[test]
 fn p90_optimistic_grant_merges_with_the_earlier_grant() {
@@ -786,7 +786,7 @@ fn p90_optimistic_grant_merges_with_the_earlier_grant() {
     assert!(grant.workspace_ids.len() >= 2, "{grant:?}");
 }
 
-/// P-92: scrolling the preview stops at its last line; it never scrolls into blank rows, and
+/// Scrolling the preview stops at its last line; it never scrolls into blank rows, and
 /// `k` moves up at once after holding `j` (no hidden overshoot to work off).
 #[test]
 fn p92_preview_scroll_is_clamped_to_the_last_line() {
@@ -822,7 +822,7 @@ fn p92_preview_scroll_is_clamped_to_the_last_line() {
     assert_eq!(scroll(&m), max - 1, "k moves up at once");
 }
 
-/// P-98: the Settings > AI body starts one column in from the border, like the Sync tab.
+/// The Settings > AI body starts one column in from the border, like the Sync tab.
 #[test]
 fn p98_ai_tab_body_has_a_one_column_inset() {
     let m = state("dusk", State::Settings);

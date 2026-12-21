@@ -430,9 +430,9 @@ mod tests {
             .unwrap();
     }
 
-    /// R2-3 (a): a hand edit saved just before one of Muster's own writes is merged into that
-    /// write, and still applied afterwards. The edit keeps the file's length and modification
-    /// time, so a check by size and time (the old one) would have marked it as seen.
+    /// A hand edit saved just before one of Muster's own writes is merged into that write,
+    /// and still applied afterwards. The edit keeps the file's length and modification time,
+    /// so a check by size and time (the old one) would have marked it as seen.
     #[test]
     fn hand_edit_under_muster_write_is_still_applied() {
         let dir = tempfile::tempdir().unwrap();
@@ -473,8 +473,8 @@ mod tests {
         assert!(cmds.is_empty());
     }
 
-    /// R2-3 (b): a second hand edit to the same table, saved while the first is applied, is
-    /// not overwritten by the mirror of the first; it is applied next, then mirrored.
+    /// A second hand edit to the same table, saved while the first is applied, is not
+    /// overwritten by the mirror of the first; it is applied next, then mirrored.
     #[test]
     fn second_edit_during_apply_is_not_overwritten_by_the_mirror() {
         let dir = tempfile::tempdir().unwrap();
@@ -532,7 +532,7 @@ mod tests {
         assert!(cmds.is_empty());
     }
 
-    /// R2-1 in the TUI: case-variant duplicate tables keep AI off, and the warning is the toast
+    /// In the TUI: case-variant duplicate tables keep AI off, and the warning is the toast
     /// on screen after the file is applied (not hidden by the "Applied" confirmation).
     #[test]
     fn duplicate_tables_keep_ai_off_and_the_warning_stays_on_screen() {

@@ -114,8 +114,8 @@ impl KeyStroke {
         {
             modifiers.remove(KeyModifiers::SHIFT);
         }
-        // crossterm reports shift-tab as `BackTab` + `SHIFT`; the shift is implied by the code
-        // (P-11), so the stroke matches the `shift-tab` binding (`KeyStroke::key(BackTab)`).
+        // crossterm reports shift-tab as `BackTab` + `SHIFT`; the shift is implied by the code, so
+        // the stroke matches the `shift-tab` binding (`KeyStroke::key(BackTab)`).
         if event.code == KeyCode::BackTab {
             modifiers.remove(KeyModifiers::SHIFT);
         }
@@ -343,7 +343,7 @@ pub enum Action {
     MoveBlock,
     ResizeBlockGrow,
     ResizeBlockShrink,
-    /// Select the next block among overlapping blocks under the Calendar cursor (P-126).
+    /// Select the next block among overlapping blocks under the Calendar cursor.
     CycleOverlap,
     // Home
     PrevHomePage,
@@ -1930,7 +1930,7 @@ mod tests {
         KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
     }
 
-    /// P-11: crossterm reports shift-tab as `BackTab` + `SHIFT`; it must match `shift-tab`.
+    /// Crossterm reports shift-tab as `BackTab` + `SHIFT`; it must match `shift-tab`.
     #[test]
     fn p11_backtab_with_shift_matches_shift_tab_binding() {
         let real = KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT);

@@ -1,5 +1,5 @@
-//! Ticket 26 P-131 (user report): the Task Detail description editor soft-wraps long lines by
-//! word instead of scrolling one long line sideways.
+//! User report: the Task Detail description editor soft-wraps long lines by word instead of
+//! scrolling one long line sideways.
 //!
 //! - The editor wraps at every pane width (render-only: the saved value has no soft breaks).
 //! - Cursor movement (left/right/up/down, home/end) works across wrapped rows.

@@ -1,7 +1,7 @@
-//! Ticket 14 V1: reader-side library code against wiremock fixtures (no live network): lazy
-//! readability extraction (HTML article, non-HTML, 404, timeout, unparsable), the SQLite
-//! readability cache (7-day TTL vs saved-forever, injected clock), the Lobsters comment-tree
-//! client, and HN comment-tree reuse through the shared discussion API.
+//! Reader-side library code against wiremock fixtures (no live network): lazy readability
+//! extraction (HTML article, non-HTML, 404, timeout, unparsable), the SQLite readability
+//! cache (7-day TTL vs saved-forever, injected clock), the Lobsters comment-tree client, and
+//! HN comment-tree reuse through the shared discussion API.
 
 use std::time::Duration;
 

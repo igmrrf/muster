@@ -1,4 +1,4 @@
--- 0014: Linear work sync cache (SPEC §9.2; ticket 19).
+-- 0014: Linear work sync cache (SPEC §9.2).
 --
 -- * `linear_issues` mirrors the issues the last pulls saw for each Linear account, keyed by the
 --   stable issue UUID (the `ENG-123` identifier changes when an issue moves teams). It feeds the

@@ -1,4 +1,4 @@
-//! AI credentials and diagnostics (SPEC §10, §14; ticket 22):
+//! AI credentials and diagnostics (SPEC §10, §14):
 //!
 //! - `muster auth ai` lists every provider's credential source (env / Keychain / none) and
 //!   the resolved provider / model per feature.
@@ -7,7 +7,8 @@
 //!   stores it in the Keychain as `ai_<id>_api_key`.
 //! - `muster doctor` gets an `ai` section: credentials, routing and this month's budget,
 //!   without inference calls and without reading env values (presence only).
-//! - [`preview_output`] renders the `--preview` inspector for the AI commands of tickets 23/24.
+//! - [`preview_output`] renders the `--preview` inspector for the AI summary and
+//!   interactive commands.
 //!
 //! Synchronous: network work runs inside `muster_ai::session::verify_blocking`.
 
@@ -410,7 +411,8 @@ fn budget_check(paths: &MusterPaths, ai: &AiConfig) -> Check {
     }
 }
 
-/// `--preview` inspector output for an AI command (tickets 23/24 call this before sending).
+/// `--preview` inspector output for an AI command (summaries and interactive features call this
+/// before sending).
 #[must_use]
 pub fn preview_output(prepared: &Prepared) -> Output {
     let mut lines = vec![prepared.pill()];

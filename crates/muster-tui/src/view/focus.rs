@@ -1,5 +1,5 @@
 //! Full-screen Focus / Pomodoro view (`f`) with a `tui-big-text` countdown, plus the manual
-//! time-entry list and weekly time report overlays (SPEC §11 #1–#2; ticket 10).
+//! time-entry list and weekly time report overlays (SPEC §11 #1–#2).
 
 use muster_core::config::IconSet;
 use muster_store::{FocusKind, TimeBucket};

@@ -1,7 +1,7 @@
-//! Ticket 07 `insta` snapshots for Board, Tree, Inbox, Triage, and Inbox-zero
-//! (`80x24`, `120x40`, `200x60` x Dark `dusk` / Light on `rail`), plus pure `Model` state tests
-//! for layout switching, Board `H`/`L`, Tree folds, Triage actions, the live `/` filter, palette
-//! search, and best-effort mouse handling (AC3–AC5).
+//! `insta` snapshots for Board, Tree, Inbox, Triage, and Inbox-zero (`80x24`, `120x40`, `200x60`
+//! x Dark `dusk` / Light on `rail`), plus pure `Model` state tests for layout switching, Board
+//! `H`/`L`, Tree folds, Triage actions, the live `/` filter, palette search, and best-effort
+//! mouse handling.
 
 use std::time::Instant;
 
@@ -320,7 +320,7 @@ fn ascii_icons_render_zero_non_ascii_in_new_views() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3: layouts, Board moves, Tree folds
+// Layouts, Board moves, Tree folds
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -464,7 +464,7 @@ fn tree_shows_three_levels_by_default_and_folds_with_za_zo_zc() {
 }
 
 // ---------------------------------------------------------------------------
-// AC4: Inbox + Triage
+// Inbox + Triage
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -523,7 +523,7 @@ fn triage_actions_target_current_card_and_exit_with_esc() {
 }
 
 // ---------------------------------------------------------------------------
-// AC1/AC2 in the TUI: live `/` filter, inline errors, palette search & views
+// Queries in the TUI: live `/` filter, inline errors, palette search & views
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -544,7 +544,7 @@ fn live_filter_updates_per_keystroke_and_malformed_query_shows_inline_error() {
         panic!("prompt closed")
     };
     assert!(p.hint.starts_with("Error: "), "hint: {}", p.hint);
-    // R1-5: the list falls back to the filter from before `/` (empty here),
+    // The list falls back to the filter from before `/` (empty here),
     // not the half-typed `status:in_progress -@personal` prefix.
     assert_ne!(all, 3);
     assert_eq!(

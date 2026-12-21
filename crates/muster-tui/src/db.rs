@@ -49,13 +49,13 @@ pub struct StoreSnapshot {
     pub saved_views: Vec<SavedView>,
     /// Events and recent time entries for Today / Calendar (§6.3, §8.1).
     pub calendar: CalendarData,
-    /// Sync accounts, open outbox ops and conflicts (status pill, Settings → Sync; ticket 16).
+    /// Sync accounts, open outbox ops and conflicts (status pill, Settings → Sync).
     pub sync: muster_store::SyncHealth,
-    /// GitHub widget cache (ticket 18).
+    /// GitHub widget cache.
     pub github: muster_store::GithubCache,
-    /// Linear widget cache (ticket 19).
+    /// Linear widget cache.
     pub linear: muster_store::LinearCache,
-    /// Home `jira` widget cache (ticket 20).
+    /// Home `jira` widget cache.
     pub jira: crate::home::jira::JiraCache,
 }
 
@@ -197,11 +197,11 @@ pub enum DbRequest {
         today: Date,
         urgency_config: UrgencyConfig,
     },
-    /// Focus mode / time tracking / notification requests (ticket 10).
+    /// Focus mode / time tracking / notification requests.
     Time(crate::time_db::TimeRequest),
-    /// Settings → Workspaces CRUD (ticket 12).
+    /// Settings → Workspaces CRUD.
     Workspace(crate::home::workspace_db::WorkspaceOp),
-    /// `a` on a feed item: `Read: <title>` + link + `#reading` (ticket 14).
+    /// `a` on a feed item: `Read: <title>` + link + `#reading`.
     CreateReadingTask(crate::feeds::task_db::ReadingTaskRequest),
     /// Global FTS5 search over tasks, events, and feed items (palette `/`).
     GlobalSearch { seq: u64, text: String },
@@ -234,24 +234,24 @@ pub enum DbRequest {
         summary: String,
         urgency_config: UrgencyConfig,
     },
-    /// Accept a planner proposal: write every block in one undoable batch (ticket 21).
+    /// Accept a planner proposal: write every block in one undoable batch.
     ApplyProposal {
         blocks: Vec<muster_store::PlannedBlock>,
         summary: String,
         urgency_config: UrgencyConfig,
     },
-    /// Settings → Sync panel action: retry / retry all / discard / resolve (ticket 16).
+    /// Settings → Sync panel action: retry / retry all / discard / resolve.
     Sync(crate::sync_ui::SyncPanelOp),
-    /// AI usage / consent load and writes (ticket 22).
+    /// AI usage / consent load and writes.
     Ai(crate::ai_ui::AiDbOp),
-    /// AI summary snapshot / cache reads and writes (ticket 23).
+    /// AI summary snapshot / cache reads and writes.
     AiSummary(crate::ai_summary_ui::SummaryDbOp),
-    /// Interactive AI data loads and Breakdown subtask creation (ticket 24).
+    /// Interactive AI data loads and Breakdown subtask creation.
     AiInteractive(crate::ai_interactive_ui::InteractiveDbOp),
-    /// Shutdown / Weekly review data load (ticket 25; read-only).
+    /// Shutdown / Weekly review data load (read-only).
     Review(crate::review::db::ReviewDbOp),
     /// Also load events overlapping `[from, to)` into this and every later snapshot (the
-    /// viewed Calendar / Today range when it lies outside the window around now; t28a R1-5).
+    /// viewed Calendar / Today range when it lies outside the window around now).
     /// Answers with a fresh [`DbResponse::SnapshotLoaded`].
     SetEventView { from: Timestamp, to: Timestamp },
     /// Gracefully stop the worker thread.
@@ -289,20 +289,20 @@ pub enum DbResponse {
         snapshot: StoreSnapshot,
         rolled: usize,
     },
-    /// Focus mode / time tracking / notification responses (ticket 10).
+    /// Focus mode / time tracking / notification responses.
     Time(crate::time_db::TimeResponse),
     /// Results for a [`DbRequest::GlobalSearch`].
     SearchResults {
         seq: u64,
         hits: Vec<SearchHit>,
     },
-    /// AI usage / consent rows after an [`DbRequest::Ai`] op (ticket 22).
+    /// AI usage / consent rows after an [`DbRequest::Ai`] op.
     Ai(crate::ai_ui::AiDbResult),
-    /// Result of a [`DbRequest::AiSummary`] op (ticket 23).
+    /// Result of a [`DbRequest::AiSummary`] op.
     AiSummary(crate::ai_summary_ui::SummaryDbResult),
-    /// Data loaded for an interactive AI call (ticket 24).
+    /// Data loaded for an interactive AI call.
     AiInteractive(crate::ai_interactive_ui::InteractiveLoaded),
-    /// Data for an open review wizard (ticket 25).
+    /// Data for an open review wizard.
     Review(crate::review::db::ReviewDbResult),
     /// A Settings → Sync action was persisted (`flush` = ask for an immediate sync).
     SyncPanel {
@@ -1473,7 +1473,7 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-/// Events of the window around now (P-10) plus the viewed range set with
+/// Events of the window around now plus the viewed range set with
 /// [`DbRequest::SetEventView`], each event once, ordered by start.
 fn load_snapshot_events(store: &Store) -> Result<Vec<muster_core::Event>> {
     let conn = store.connection();

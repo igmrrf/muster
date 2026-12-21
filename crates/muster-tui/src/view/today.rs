@@ -288,7 +288,7 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
             let title = model.display_text(&task.title);
             let fixed = 2 + 2 + prio.chars().count() + meta.chars().count() + 1;
             let room = width.saturating_sub(fixed);
-            // Measured in cells per grapheme cluster (t28a R3-O1).
+            // Measured in cells per grapheme cluster.
             let t = if room > 1 {
                 super::fit::ellipsize_with(&title, room, "~")
             } else {

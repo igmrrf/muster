@@ -18,7 +18,7 @@ use crate::tasks_state::{GroupBy, format_estimate, format_relative_due};
 use crate::view::Breakpoint;
 
 pub fn render_active_screen(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
-    // Planner Proposal mode replaces the Today / Calendar content (ticket 21).
+    // Planner Proposal mode replaces the Today / Calendar content.
     if model.proposal_active() && matches!(model.screen, Screen::Today | Screen::Calendar) {
         super::proposal::render_proposal(frame, model, area, bp);
         return;
@@ -567,7 +567,7 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
     );
 }
 
-/// Detail `Due:` value (P-13): the local date, plus the local time only for a timed due, then
+/// Detail `Due:` value: the local date, plus the local time only for a timed due, then
 /// the relative label when it adds something (beyond a week it is the same date).
 fn detail_due_label(task: &Task, ts: jiff::Timestamp, now: jiff::Timestamp) -> String {
     let local = crate::tasks_state::ts_to_local_zoned(ts);
@@ -584,7 +584,7 @@ fn detail_due_label(task: &Task, ts: jiff::Timestamp, now: jiff::Timestamp) -> S
     out
 }
 
-/// Detail-pane planned vs actual line (ticket 10); shown once time is tracked on the task.
+/// Detail-pane planned vs actual line; shown once time is tracked on the task.
 fn tracked_detail_line(model: &Model, task: &Task) -> Option<Line<'static>> {
     let running = model
         .running_timer
@@ -727,7 +727,7 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
             let title = model.display_text(&task.title);
             let ws_slug = model.workspace_slug(task.workspace_id);
             let due_info = format_relative_due(task, now);
-            // Planned vs actual (ticket 10): `~45m`, or `30m/~45m` once time is tracked.
+            // Planned vs actual: `~45m`, or `30m/~45m` once time is tracked.
             let est_str = model.planned_actual_label(task);
             let ext_tag = task
                 .external_ref
@@ -981,7 +981,7 @@ fn external_provider_badge(provider: &str) -> &'static str {
     match provider.to_ascii_lowercase().as_str() {
         "github" => "GH",
         "linear" => "LN",
-        // Jira issues are stored under the `atlassian` provider id (ticket 28 P-104).
+        // Jira issues are stored under the `atlassian` provider id.
         "jira" | "atlassian" => "JR",
         _ => "EXT",
     }
@@ -1016,7 +1016,7 @@ pub(crate) fn priority_style(model: &Model, priority: Priority) -> ratatui::styl
 
 #[cfg(test)]
 mod badge_tests {
-    /// Ticket 28 P-104: Jira tasks carry the provider id `atlassian` and get the `JR` badge.
+    /// Jira tasks carry the provider id `atlassian` and get the `JR` badge.
     #[test]
     fn p104_atlassian_tasks_get_the_jira_badge() {
         assert_eq!(super::external_provider_badge("atlassian"), "JR");

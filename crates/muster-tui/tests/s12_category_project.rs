@@ -183,7 +183,7 @@ fn render(model: &Model, width: u16, height: u16) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// `c` (A-AC1)
+// `c`
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -352,7 +352,7 @@ fn c_multi_select_creates_once_and_assigns_every_target() {
 }
 
 // ---------------------------------------------------------------------------
-// Detail Category row (A-AC2)
+// Detail Category row
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -392,7 +392,7 @@ fn detail_category_row_creates_after_confirm_and_clears_on_blank() {
 }
 
 // ---------------------------------------------------------------------------
-// Detail Project / Workspace rows (A-AC3, A-AC4)
+// Detail Project / Workspace rows
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -562,7 +562,7 @@ fn workspace_row_keeps_the_move_prompt_and_never_creates() {
 }
 
 // ---------------------------------------------------------------------------
-// Snapshots of the confirm prompt (A-AC6)
+// Snapshots of the confirm prompt
 // ---------------------------------------------------------------------------
 
 fn fixture(theme: &str, w: u16, h: u16) -> Model {

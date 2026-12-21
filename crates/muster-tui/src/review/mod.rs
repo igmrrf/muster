@@ -1,5 +1,5 @@
-//! Ticket 25: the Review screen (`7` / `gr`) with the **Shutdown** and **Weekly** review
-//! wizards (SPEC §3.2, §6.7, §11 #4, §12.4).
+//! The Review screen (`7` / `gr`) with the **Shutdown** and **Weekly** review wizards (SPEC
+//! §3.2, §6.7, §11 #4, §12.4).
 //!
 //! `gr` (and the screen with no wizard open) shows a picker: `s` starts the Shutdown review,
 //! `w` the Weekly review, so `grs` / `grw` open them directly. The palette has "Shutdown
@@ -9,10 +9,10 @@
 //! `ctrl-r` shows at once. Every mutation goes through the existing task / time-entry
 //! requests, so each is one audited batch on the session undo stack.
 //!
-//! The summary steps call [`Model::summary_open`] (ticket 23) with
-//! [`SummaryKind::Daily`] / [`SummaryKind::Weekly`]: cache, template fallback, consent,
-//! privacy guard and the period-scoped events all come from there. The last overlay text is
-//! kept on the step so `y` copies it after the overlay closes.
+//! The summary steps call [`Model::summary_open`] with [`SummaryKind::Daily`] /
+//! [`SummaryKind::Weekly`]: cache, template fallback, consent, privacy guard and the
+//! period-scoped events all come from there. The last overlay text is kept on the step so
+//! `y` copies it after the overlay closes.
 
 pub mod db;
 mod shutdown;
@@ -107,7 +107,7 @@ impl ReviewKind {
 /// Number of steps in each wizard.
 pub const STEP_COUNT: usize = 5;
 
-/// A summary captured from the ticket 23 overlay (kept after it closes, for `y`).
+/// A summary captured from the summary overlay (kept after it closes, for `y`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapturedSummary {
     pub label: String,
@@ -136,7 +136,7 @@ pub struct Wizard {
     pub summary: Option<CapturedSummary>,
     /// Data changed after the summary was captured (a mutation, undo / redo or another
     /// process): the next visit to the summary step regenerates it instead of serving the
-    /// cached text (P-112).
+    /// cached text.
     pub summary_stale: bool,
 }
 
@@ -247,7 +247,7 @@ impl Model {
 
     /// `gr`: the Review screen with the picker (an open wizard is closed).
     pub(crate) fn review_action(&mut self, action: Action) -> Option<Vec<EffectCmd>> {
-        // `gg` / `G` inside a wizard move its cursor, not the global list cursor (P-116).
+        // `gg` / `G` inside a wizard move its cursor, not the global list cursor.
         if matches!(action, Action::GoTop | Action::MoveBottom)
             && self.screen == Screen::Review
             && let Some(w) = self.review.wizard.as_mut()
@@ -290,7 +290,7 @@ impl Model {
     pub(crate) fn review_after_snapshot(&mut self) {
         if let Some(w) = self.review.wizard.as_mut() {
             w.stale = true;
-            // P-112: a summary captured before this change no longer describes the data.
+            // A summary captured before this change no longer describes the data.
             if w.summary.is_some() {
                 w.summary_stale = true;
             }
@@ -298,7 +298,7 @@ impl Model {
     }
 
     /// Open the summary overlay for the wizard's summary step: a stale captured summary is
-    /// dropped and regenerated (P-112), otherwise `regenerate` decides.
+    /// dropped and regenerated, otherwise `regenerate` decides.
     fn review_open_summary(&mut self, regenerate: bool) -> Vec<EffectCmd> {
         let Some(w) = self.review.wizard.as_mut() else {
             return Vec::new();
@@ -308,7 +308,7 @@ impl Model {
         if regenerate {
             w.summary = None;
         }
-        // The summary period uses the review's zone (t28 P-113 batch b).
+        // The summary period uses the review's zone.
         self.summary_open_in(kind, regenerate, self.calendar.tz.clone())
     }
 
@@ -427,7 +427,7 @@ impl Model {
                 return Some(Vec::new());
             }
             KeyCode::Char('G') => {
-                // Last row of the step (P-116; `gg` arrives as `Action::GoTop`).
+                // Last row of the step (`gg` arrives as `Action::GoTop`).
                 return self.review_action(Action::MoveBottom);
             }
             _ => {}
@@ -469,7 +469,7 @@ impl Model {
     }
 
     /// Move `delta` steps; past the last step the wizard finishes. Entering the summary step
-    /// opens the ticket 23 summary overlay.
+    /// opens the summary overlay.
     fn review_step(&mut self, delta: isize, now: Instant) -> Vec<EffectCmd> {
         let Some(w) = self.review.wizard.as_mut() else {
             return Vec::new();

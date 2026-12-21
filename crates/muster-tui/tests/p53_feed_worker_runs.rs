@@ -1,7 +1,7 @@
-//! Ticket 28 P-53 (review R1-4): the TUI feed worker marks a scheduled (`Due`) refresh in
-//! `scheduler_runs` while it runs and finishes the row afterwards, so a daemon that takes the
-//! scheduler lease meanwhile waits for it; a manual refresh (`r` / `R`) writes no row. Worker
-//! against a temp SQLite and a local wiremock server (no live network).
+//! The TUI feed worker marks a scheduled (`Due`) refresh in `scheduler_runs` while it runs
+//! and finishes the row afterwards, so a daemon that takes the scheduler lease meanwhile
+//! waits for it; a manual refresh (`r` / `R`) writes no row. Worker against a temp SQLite and
+//! a local wiremock server (no live network).
 
 use std::path::Path;
 use std::time::{Duration, Instant};

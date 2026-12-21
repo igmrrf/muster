@@ -1,4 +1,4 @@
-//! V2 end-to-end library tests against a temp SQLite DB and a local wiremock server: refresh with
+//! End-to-end library tests against a temp SQLite DB and a local wiremock server: refresh with
 //! cross-source canonical dedupe, conditional GET, per-source failure isolation, mutes, retention,
 //! `feeds.toml` sync/export (comment-preserving) and OPML round-trip.
 
@@ -636,10 +636,10 @@ fn opml_parse_import_export_round_trip_and_invalid_documents() {
     ));
 }
 
-/// Regression (review R1-1): `feed export` includes watched releases and enabled arXiv URLs, so
-/// re-importing our own export must recognise them instead of duplicating them into `[[custom]]`
-/// (which made `sync_config` hit `UNIQUE(feed_sources.url)`). A hand-written duplicate is a typed
-/// `Config` error and leaves SQLite untouched.
+/// Regression: `feed export` includes watched releases and enabled arXiv URLs, so re-importing
+/// our own export must recognise them instead of duplicating them into `[[custom]]` (which made
+/// `sync_config` hit `UNIQUE(feed_sources.url)`). A hand-written duplicate is a typed `Config`
+/// error and leaves SQLite untouched.
 #[test]
 fn opml_reimport_of_own_export_with_releases_and_arxiv_is_a_no_op() {
     let mut cfg = config("http://127.0.0.1:9");
@@ -696,9 +696,9 @@ fn outline(url: &str) -> muster_feeds::OpmlOutline {
     }
 }
 
-/// Regression (review R1-2): a quiet feed that answers `304 Not Modified` for 30+ days keeps its
-/// items. Each 304 re-marks what the last `200` saw as seen, so retention (last-seen > 30 days)
-/// never prunes items that are still in the feed, and read state survives the next `200`.
+/// Regression: a quiet feed that answers `304 Not Modified` for 30+ days keeps its items. Each
+/// 304 re-marks what the last `200` saw as seen, so retention (last-seen > 30 days) never
+/// prunes items that are still in the feed, and read state survives the next `200`.
 #[test]
 fn thirty_days_of_304s_do_not_prune_items_still_in_the_feed() {
     let fx = Fixtures::new();
@@ -738,9 +738,9 @@ fn thirty_days_of_304s_do_not_prune_items_still_in_the_feed() {
     assert!(left.iter().all(|i| i.read), "read state kept");
 }
 
-/// Regression (review R3-3): a refresh where every poll fails (offline) must not prune. Nothing
-/// was confirmed as still listed, and the user is about to fall back on the cache, so the CLI's
-/// "cached items were kept" is true. The next refresh that reaches a source prunes as usual.
+/// Regression: a refresh where every poll fails (offline) must not prune. Nothing was confirmed
+/// as still listed, and the user is about to fall back on the cache, so the CLI's "cached items
+/// were kept" is true. The next refresh that reaches a source prunes as usual.
 #[test]
 fn all_failed_refresh_does_not_prune_the_cache() {
     let fx = Fixtures::new();

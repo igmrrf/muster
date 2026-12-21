@@ -1,9 +1,9 @@
 //! Optional macOS Focus / Do Not Disturb toggle: runs `<program> run <name>` (the Shortcuts CLI)
-//! for the `[focus]` `dnd_on_shortcut` / `dnd_off_shortcut` settings (ticket 10).
+//! for the `[focus]` `dnd_on_shortcut` / `dnd_off_shortcut` settings.
 //!
 //! The child process is spawned synchronously on the calling thread, so it has started before
 //! any later quit. A helper thread reaps it, and [`ShortcutRunner::wait_pending`] lets the
-//! runtime wait (bounded) for outstanding runs before the process exits (review R1-1).
+//! runtime wait (bounded) for outstanding runs before the process exits.
 
 use std::process::{Command, Stdio};
 use std::sync::Mutex;

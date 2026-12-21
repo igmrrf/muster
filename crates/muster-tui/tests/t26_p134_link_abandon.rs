@@ -1,6 +1,5 @@
-//! Ticket 26 P-134: the TUI's scheduler link closes an in-flight background AI run as
-//! interrupted when the lease leaves the TUI, through both `abandon_background_ai` calls in
-//! `daemon_link.rs`:
+//! The TUI's scheduler link closes an in-flight background AI run as interrupted when the
+//! lease leaves the TUI, through both `abandon_background_ai` calls in `daemon_link.rs`:
 //!
 //! - the link shuts down (the TUI quits) while the request is in flight;
 //! - a daemon starts and the TUI yields the lease to it.

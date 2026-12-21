@@ -1,5 +1,4 @@
-//! A ratatui backend wrapper that keeps complex grapheme clusters from shifting a row (t28a
-//! R3-O1, t28b R2-2).
+//! A ratatui backend wrapper that keeps complex grapheme clusters from shifting a row.
 //!
 //! ratatui measures each grapheme cluster with `unicode-width` and prints the next cell without
 //! moving the cursor when it is the cell right after the previous one. Terminals do not agree on
@@ -47,8 +46,8 @@ fn is_complex(cell: &Cell) -> bool {
 /// Cells `cell` covers on screen. A producer that puts an escape sequence in a symbol (an
 /// inline image: the Kitty transmit sequence plus its placeholder) forces the cell's width, as
 /// the text width of such a symbol counts every byte of the payload; ratatui honours the forced
-/// width, and so must the blanking below (ticket 26: it wrote thousands of spaces, which
-/// wrapped and scrolled the screen).
+/// width, and so must the blanking below (it once wrote thousands of spaces, which wrapped and
+/// scrolled the screen).
 fn covered_width(cell: &Cell) -> usize {
     match cell.diff_option {
         CellDiffOption::ForcedWidth(w) => usize::from(w.get()),
@@ -175,9 +174,9 @@ mod tests {
         String::from_utf8(bytes).unwrap()
     }
 
-    /// t28a R3-O1: after a Devanagari conjunct (ratatui: 3 cells; Rex draws 2, tmux 1) the
-    /// following text is placed with an explicit cursor move, and the cells the cluster covers
-    /// are blanked first, so no glyph of the previous frame survives next to it.
+    /// After a Devanagari conjunct (ratatui: 3 cells; Rex draws 2, tmux 1) the following text
+    /// is placed with an explicit cursor move, and the cells the cluster covers are blanked
+    /// first, so no glyph of the previous frame survives next to it.
     #[test]
     fn r3_o1_text_after_a_complex_cluster_is_anchored_and_its_cells_blanked() {
         let out = output("Купить йогурт", "ab\u{928}\u{94d}\u{926}\u{940}cd");
@@ -196,9 +195,9 @@ mod tests {
         );
     }
 
-    /// Ticket 26 (terminal QA, Rex): an inline-image cell carries the Kitty transmit escape
-    /// sequence in its symbol, with a forced width of one cell (ratatui-image). Its text width
-    /// is thousands of "cells", and blanking that many cells wrote a screenful of spaces that
+    /// Terminal QA, Rex: an inline-image cell carries the Kitty transmit escape sequence in
+    /// its symbol, with a forced width of one cell (ratatui-image). Its text width is
+    /// thousands of "cells", and blanking that many cells wrote a screenful of spaces that
     /// wrapped and scrolled the terminal, so the reader showed a blank screen with text holes
     /// the first time an article image was drawn. The cell must cover only its forced width.
     #[test]

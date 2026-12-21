@@ -270,10 +270,10 @@ pub fn encode_line<T: Serialize>(msg: &T) -> String {
 
 /// Result of setting a socket timeout, with EINVAL treated as success: macOS (BSD)
 /// `setsockopt` fails with EINVAL once the peer has shut the connection down, even when its
-/// last reply is still buffered (P-121: the daemon answers `stop`, then closes). A closed
-/// socket never blocks, so the following read returns the buffered data, then end-of-file,
-/// and a write fails with a broken pipe. The server uses it too (P-135): a client may write
-/// its request and close before `serve_client` sets the timeouts.
+/// last reply is still buffered (the daemon answers `stop`, then closes). A closed socket
+/// never blocks, so the following read returns the buffered data, then end-of-file, and a
+/// write fails with a broken pipe. The server uses it too: a client may write its request
+/// and close before `serve_client` sets the timeouts.
 pub(crate) fn set_timeout_unless_closed(result: io::Result<()>) -> io::Result<()> {
     match result {
         Err(e) if e.raw_os_error() == Some(EINVAL) => Ok(()),
@@ -443,9 +443,9 @@ mod tests {
         }
     }
 
-    /// P-121 (daemon_ipc flake: `Io(EINVAL)` from `request(Stop)`): the daemon answers `stop`
-    /// and closes the connection while shutting down. When that happens before the client sets
-    /// its read timeout, macOS `setsockopt(SO_RCVTIMEO)` fails with EINVAL although the reply
+    /// Regression for a `daemon_ipc` flake (`Io(EINVAL)` from `request(Stop)`): the daemon answers
+    /// `stop` and closes the connection while shutting down. When that happens before the client
+    /// sets its read timeout, macOS `setsockopt(SO_RCVTIMEO)` fails with EINVAL although the reply
     /// is already buffered. The client must still read the buffered reply.
     #[test]
     fn p121_reply_buffered_before_the_peer_closed_is_still_read() {

@@ -1,7 +1,7 @@
-//! GitHub provider tests against `wiremock` and a temp SQLite store (ticket 18 V1, V2):
-//! dedupe, routing into Inbox, labels / milestones, CI badges, conditional `304` pulls, the
-//! status map with GTD preservation, remote close / not planned / deletion / reassignment and
-//! reassign-back, read-safe push (issues close, PRs never), explicit comments, notifications,
+//! GitHub provider tests against `wiremock` and a temp SQLite store: dedupe, routing into
+//! Inbox, labels / milestones, CI badges, conditional `304` pulls, the status map with GTD
+//! preservation, remote close / not planned / deletion / reassignment and reassign-back,
+//! read-safe push (issues close, PRs never), explicit comments, notifications,
 //! mentions-as-tasks, rate limits and the `muster auth github` sign-in paths. No live network.
 
 use std::sync::Arc;
@@ -729,9 +729,9 @@ async fn push_status_closes_and_reopens_issues_but_never_prs() {
     );
 }
 
-/// R2-1: a remote close seen while a local open-state status push is pending must not be lost.
-/// The pull defers it (`remote_status` and the cursor are kept), the push for the open-state
-/// move writes nothing, and the next incremental pull re-delivers the close, which then wins.
+/// A remote close seen while a local open-state status push is pending must not be lost. The
+/// pull defers it (`remote_status` and the cursor are kept), the push for the open-state move
+/// writes nothing, and the next incremental pull re-delivers the close, which then wins.
 #[tokio::test]
 async fn remote_close_seen_behind_a_pending_start_is_applied_after_the_push() {
     let o = Opts {
@@ -880,7 +880,7 @@ fn remote_status_of(store: &Store, node: &str) -> Option<String> {
     one(store, node).external_ref.unwrap().remote_status
 }
 
-/// R3-1: close in Muster, push, reopen remotely, pull: the task reopens (incremental and full).
+/// Close in Muster, push, reopen remotely, pull: the task reopens (incremental and full).
 #[tokio::test]
 async fn issue_closed_from_muster_then_reopened_remotely_reopens_the_task() {
     let o = Opts {
@@ -949,7 +949,7 @@ async fn issue_closed_from_muster_then_reopened_remotely_reopens_the_task() {
     );
 }
 
-/// R3-1 (full pulls): a done task whose recorded remote state is still `open` (closed in Muster
+/// Full pulls: a done task whose recorded remote state is still `open` (closed in Muster
 /// without a recorded push, e.g. `push_status = false` or a pre-fix database) is looked up on
 /// full pulls, so its real state is recorded and a later remote reopen is detected.
 #[tokio::test]
@@ -1607,10 +1607,10 @@ fn sign_in_reads_pat_for_named_accounts_and_rejects_bad_tokens() {
     assert_eq!(err, SignInError::NoToken);
 }
 
-/// Ticket 28 P-80 (a, b): an incremental pull where one query changed (200) and the others did
-/// not (304) keeps the reasons the 304 queries last reported. PR 7 stays `authored` (its CI
-/// badge and the failing-CI count survive), and PR 8, still in the unchanged review query, is
-/// not looked up over GraphQL. Only I_1, which no query returns any more, is resolved.
+/// An incremental pull where one query changed (200) and the others did not (304) keeps the
+/// reasons the 304 queries last reported. PR 7 stays `authored` (its CI badge and the
+/// failing-CI count survive), and PR 8, still in the unchanged review query, is not looked up
+/// over GraphQL. Only I_1, which no query returns any more, is resolved.
 #[tokio::test]
 async fn p80_mixed_304_and_200_pull_keeps_reasons_and_skips_known_lookups() {
     let server = MockServer::start().await;
@@ -1691,9 +1691,9 @@ async fn p80_mixed_304_and_200_pull_keeps_reasons_and_skips_known_lookups() {
     );
 }
 
-/// Ticket 28 P-80 (c): a query whose first page is full (more results on later pages) stores
-/// no `ETag`, so the next pull fetches every page again instead of answering `304` for
-/// page 1 while later pages changed.
+/// A query whose first page is full (more results on later pages) stores no `ETag`, so
+/// the next pull fetches every page again instead of answering `304` for page 1 while
+/// later pages changed.
 #[tokio::test]
 async fn p80_a_multi_page_query_is_never_answered_from_a_page_one_etag() {
     let server = MockServer::start().await;
@@ -1752,9 +1752,9 @@ async fn p80_a_multi_page_query_is_never_answered_from_a_page_one_etag() {
     );
 }
 
-/// Ticket 28 P-81: a done linked task whose issue GitHub can no longer resolve (`nodes`
-/// returns null: deleted, transferred, not visible) is marked `deleted` on the first full pull
-/// and never looked up again.
+/// A done linked task whose issue GitHub can no longer resolve (`nodes` returns null: deleted,
+/// transferred, not visible) is marked `deleted` on the first full pull and never looked up
+/// again.
 #[tokio::test]
 async fn p81_closed_items_github_cannot_resolve_are_looked_up_once() {
     let server = MockServer::start().await;
@@ -1800,9 +1800,9 @@ async fn p81_closed_items_github_cannot_resolve_are_looked_up_once() {
     );
 }
 
-/// t28e R1-3 (P-81): only a `NOT_FOUND` error for that node marks a closed item gone. A null
-/// node GitHub withholds (`FORBIDDEN`, e.g. SAML SSO not yet authorised for the token) is
-/// looked up again on the next full pull, so a later reopen is still seen.
+/// Only a `NOT_FOUND` error for that node marks a closed item gone. A null node GitHub
+/// withholds (`FORBIDDEN`, e.g. SAML SSO not yet authorised for the token) is looked up
+/// again on the next full pull, so a later reopen is still seen.
 #[tokio::test]
 async fn r1_3_a_forbidden_node_is_not_marked_gone() {
     let server = MockServer::start().await;
@@ -1841,9 +1841,9 @@ async fn r1_3_a_forbidden_node_is_not_marked_gone() {
     assert_eq!(remote_status_of(&e.store, "I_1").as_deref(), Some("open"));
 }
 
-/// t28e R1-6 (P-80): a cursor written before P-80 has ETags but no ids. The first incremental
-/// pull asks every query without `If-None-Match` (a `304` could not say which items it
-/// covers), so a mixed change keeps every reason; the next pull is conditional again.
+/// A cursor written before ids were cached has ETags but no ids. The first incremental pull asks
+/// every query without `If-None-Match` (a `304` could not say which items it covers),
+/// so a mixed change keeps every reason; the next pull is conditional again.
 #[tokio::test]
 async fn r1_6_a_cursor_without_ids_is_asked_unconditionally_once() {
     let server = MockServer::start().await;

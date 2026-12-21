@@ -1,4 +1,4 @@
-//! `muster auth linear [account]` (SPEC §9.2, §14; ticket 19).
+//! `muster auth linear [account]` (SPEC §9.2, §14).
 //!
 //! Reads a Linear personal API key from stdin (hidden on a terminal; pipe it in for scripts),
 //! verifies it with `viewer { id name }` (header `Authorization: <KEY>`, no `Bearer`) and stores

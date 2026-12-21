@@ -19,8 +19,8 @@ pub const ENTITY_EVENT: &str = "event";
 
 /// SQL condition on events alias `e`: false for a mirror row shadowed by another account's
 /// copy of the same event (same provider, same remote calendar id, same remote event id), so a
-/// calendar shared by two signed-in accounts shows each event once (ticket 28 P-70). A visible
-/// copy wins over a hidden one; otherwise the copy with the smaller local calendar id.
+/// calendar shared by two signed-in accounts shows each event once. A visible copy wins over a
+/// hidden one; otherwise the copy with the smaller local calendar id.
 pub(crate) const NOT_SHADOWED_MIRROR_SQL: &str = "NOT EXISTS (
     SELECT 1 FROM events d
     JOIN calendars dc ON dc.id = d.calendar_id

@@ -1,7 +1,7 @@
-//! Ticket 18 CLI tests: `muster auth github [account]` (gh reuse through a sandbox `MUSTER_GH`
-//! shim, PAT on stdin, rejected tokens) and `muster comment`, run as real processes against
-//! sandboxed XDG dirs, the dev file secret store and a loopback HTTP server. The real `gh`, the
-//! Keychain and real endpoints are never touched.
+//! CLI tests: `muster auth github [account]` (gh reuse through a sandbox `MUSTER_GH` shim, PAT
+//! on stdin, rejected tokens) and `muster comment`, run as real processes against sandboxed XDG
+//! dirs, the dev file secret store and a loopback HTTP server. The real `gh`, the Keychain and
+//! real endpoints are never touched.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -317,7 +317,7 @@ fn sync_status_shows_skipped_github_side_data() {
     assert!(skipped["message"].as_str().unwrap().contains("HTTP 403"));
 }
 
-/// R2-2: inline `muster sync` shows stored skips only for accounts whose pull completed this
+/// Inline `muster sync` shows stored skips only for accounts whose pull completed this
 /// run (an aborted pull records none), and with their age.
 #[test]
 fn inline_sync_omits_stale_skips_when_the_pull_aborts() {
@@ -348,8 +348,8 @@ fn inline_sync_omits_stale_skips_when_the_pull_aborts() {
     assert!(!text.contains("ghp-fixture-revoked-0000"));
 }
 
-/// Ticket 28 P-83: a comment is refused when it is queued if the task's provider cannot post
-/// comments (here a task mirrored from a Google Calendar account), or its account is not
+/// A comment is refused when it is queued if the task's provider cannot post comments
+/// (here a task mirrored from a Google Calendar account), or its account is not
 /// configured, instead of failing later at push time. Nothing is queued.
 #[test]
 fn comment_is_refused_for_providers_without_comments() {

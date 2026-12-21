@@ -1,7 +1,7 @@
-//! Ticket 28 P-120: `run_tui` starts the tty hang-up watcher. The real `muster` TUI runs in a
-//! pty under `script(1)` with `SIGHUP` ignored (as when the kernel signals only another session
-//! leader, e.g. under GNU screen). Killing `script` hangs the pty up; the TUI must log
-//! "terminal hung up; exiting" and exit on its own.
+//! `run_tui` starts the tty hang-up watcher. The real `muster` TUI runs in a pty under
+//! `script(1)` with `SIGHUP` ignored (as when the kernel signals only another session leader,
+//! e.g. under GNU screen). Killing `script` hangs the pty up; the TUI must log "terminal hung
+//! up; exiting" and exit on its own.
 //!
 //! `#[ignore]`d: it needs `script` and a pty. CI runs it in its own step
 //! (`.github/workflows/ci.yml`, "TTY hang-up exit (pty)"); locally:

@@ -14,7 +14,7 @@
 //!   informational USD estimates.
 //! - [`session`]: one call end to end (prepare → preview → send → usage row).
 //! - [`features`]: the features built on a session: per-feature prompts, schemas and reply
-//!   validation (ticket 23: summaries, brief, digest; ticket 24: parse, plan, breakdown, ask).
+//!   validation (summaries, brief, digest; parse, plan, breakdown, ask).
 
 pub mod budget;
 pub mod consent;

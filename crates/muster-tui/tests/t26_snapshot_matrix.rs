@@ -1,12 +1,12 @@
-//! Ticket 26 AC2: the v1 `insta` snapshot matrix.
+//! The v1 `insta` snapshot matrix.
 //!
 //! - `rail_matrix_covers_every_v1_screen`: every v1 screen (Home, Today, Inbox, Tasks,
 //!   Projects, Feeds, Calendar, Settings, Focus, Proposal, Onboarding, Reviews) keeps its
 //!   accepted snapshots at `80x24`, `120x40`, `200x60` x Dark (`dusk`) / Light on the default
-//!   `rail` preset. The snapshots live in the ticket test files listed in [`RAIL_MATRIX`]; this
+//!   `rail` preset. The snapshots live in the feature test files listed in [`RAIL_MATRIX`]; this
 //!   guard fails when one is deleted or renamed.
 //! - `no_orphaned_snapshots`: every `.snap` file under `tests/snapshots` still has a producing
-//!   test (t26 R1-2), so deleting a test cannot leave its accepted snapshot behind as false
+//!   test, so deleting a test cannot leave its accepted snapshot behind as false
 //!   coverage.
 //! - `bento` / `cockpit` smoke snapshots of every v1 screen at `120x40` (dusk), rendered from
 //!   one shared fixture.
@@ -133,7 +133,7 @@ fn snapshot_is_produced(src: &str, name: &str) -> bool {
     })
 }
 
-/// t26 R1-2: an accepted `.snap` whose producing test was deleted would still satisfy the
+/// An accepted `.snap` whose producing test was deleted would still satisfy the
 /// matrix guard above; flag it (and snapshots whose test file is gone).
 #[test]
 fn no_orphaned_snapshots() {

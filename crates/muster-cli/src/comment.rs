@@ -1,6 +1,6 @@
 //! `muster comment <id> <text>`: queue an explicit comment on the remote item a synced task
-//! mirrors (GitHub issue or PR, Linear issue, Jira issue; ticket 18, moved out of the GitHub
-//! sign-in module by ticket 28 P-83). Provider-neutral: the task's own provider posts it.
+//! mirrors (GitHub issue or PR, Linear issue, Jira issue; moved out of the GitHub sign-in
+//! module). Provider-neutral: the task's own provider posts it.
 
 use jiff::Timestamp;
 use muster_core::MusterPaths;
@@ -12,8 +12,8 @@ use crate::error::CliError;
 use crate::output::Output;
 
 /// `muster comment <id> <text>`: queue the comment, after checking that the task's account is
-/// configured and its provider can post comments (ticket 28 P-83). A comment the provider
-/// cannot post is refused now, with exit `1`, instead of failing at push time.
+/// configured and its provider can post comments. A comment the provider cannot post is
+/// refused now, with exit `1`, instead of failing at push time.
 pub fn comment(paths: &MusterPaths, id: &str, text: &str) -> Result<Output, CliError> {
     let body = text.trim();
     if body.is_empty() {

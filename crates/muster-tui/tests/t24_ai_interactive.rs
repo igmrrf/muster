@@ -1,6 +1,6 @@
-//! Ticket 24: interactive AI in the TUI, driven through `Model::update` with the real DB worker
-//! on a temp SQLite file (the AI worker is never started: replies are injected as
-//! `AiEvent`s, so nothing touches the network).
+//! Interactive AI in the TUI, driven through `Model::update` with the real DB worker on a temp
+//! SQLite file (the AI worker is never started: replies are injected as `AiEvent`s, so nothing
+//! touches the network).
 //!
 //! - `ctrl-a` in Quick-add fills the preview chips, saves only on `enter`, never runs on plain
 //!   `enter`, and is refused with zero requests when the context / `@workspace` has `ai = false`.
@@ -206,7 +206,7 @@ fn seed(path: &PathBuf) {
                 input.description = format!("{title} notes");
                 TasksRepo::create(b, input)?;
             }
-            // Events: one in Monday's span, one months away (P-99), one in an ai = false
+            // Events: one in Monday's span, one months away, one in an ai = false
             // workspace (Busy).
             for (title, ws, start) in [
                 ("IN-SPAN-EVENT", personal.id, at(MON, 12, 0)),
@@ -307,11 +307,11 @@ fn all_tables(path: &PathBuf) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// AC1: ctrl-a Parse with AI
+// Ctrl-a Parse with AI
 // ---------------------------------------------------------------------------
 
-/// Rebase onto ticket 23: an interactive call never replaces a pending ticket 22 / 23 request
-/// (summary or `ai_open`), whichever started first, and sends nothing meanwhile.
+/// An interactive call never replaces a pending AI request (summary or
+/// `ai_open`), whichever started first, and sends nothing meanwhile.
 #[test]
 fn interactive_call_yields_to_a_pending_shared_ai_request() {
     let (_tmp, db, mut m) = open_world("yield");
@@ -493,7 +493,7 @@ fn personal_context(m: &mut Model) {
     m.active_context = Context::Workspace(personal);
 }
 
-/// R1-1: under a single-workspace context, text aimed at a workspace pinned to another
+/// Under a single-workspace context, text aimed at a workspace pinned to another
 /// provider (outside both the included and the excluded list) is never sent.
 #[test]
 fn ctrl_a_declines_a_workspace_pinned_to_another_provider_under_a_single_context() {
@@ -533,7 +533,7 @@ fn ctrl_a_declines_a_workspace_pinned_to_another_provider_under_a_single_context
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-1 (fail closed at prepare time): an `ai = true`, unpinned workspace outside the active
+/// Fail closed at prepare time: an `ai = true`, unpinned workspace outside the active
 /// context is not in the call's scope, so the capture is declined after the load, unsent.
 #[test]
 fn ctrl_a_declines_a_target_outside_the_active_context_after_prepare() {
@@ -572,7 +572,7 @@ fn ctrl_a_declines_a_target_outside_the_active_context_after_prepare() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-4: a reply naming a workspace that was not offered (here `ai = false` acme) falls back to
+/// A reply naming a workspace that was not offered (here `ai = false` acme) falls back to
 /// the checked target; an unknown project is dropped.
 #[test]
 fn ctrl_a_reply_outside_the_catalog_falls_back_to_the_target() {
@@ -597,7 +597,7 @@ fn ctrl_a_reply_outside_the_catalog_falls_back_to_the_target() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-2: without a routable Parse provider the `AI off` indicator stays hidden (AI is silent),
+/// Without a routable Parse provider the `AI off` indicator stays hidden (AI is silent),
 /// while `ctrl-a` still refuses an `ai = false` target without a request.
 #[test]
 fn ai_off_indicator_needs_a_routable_parse_provider() {
@@ -656,7 +656,7 @@ fn ctrl_a_model_failure_keeps_the_text() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: Proposal `r`
+// Proposal `r`
 // ---------------------------------------------------------------------------
 
 fn enter_proposal(m: &mut Model) {
@@ -728,7 +728,7 @@ fn reroll_invalid_plan_keeps_deterministic_proposal_and_db_is_unchanged() {
             "{name}: excluded title leaked"
         );
         assert!(body.contains("Busy"), "{name}: acme block masked as Busy");
-        // P-99: the plan payload carries the span's events, not whatever the UI loaded.
+        // The plan payload carries the span's events, not whatever the UI loaded.
         assert!(
             m.calendar
                 .data
@@ -842,7 +842,7 @@ fn reroll_valid_plan_replaces_ghosts_and_enter_applies_it() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3: B breakdown
+// B breakdown
 // ---------------------------------------------------------------------------
 
 fn select_task(m: &mut Model, title: &str) {
@@ -952,7 +952,7 @@ fn breakdown_declines_ai_off_task_without_request_and_esc_creates_nothing() {
 }
 
 // ---------------------------------------------------------------------------
-// AC4: Ask Muster
+// Ask Muster
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -1057,7 +1057,7 @@ fn ask_esc_closes_and_forgets_and_ai_off_context_declines() {
 }
 
 // ---------------------------------------------------------------------------
-// Fix-2: Ask FTS hits only from eligible workspaces; hidden calendars (Ask drops, plan keeps)
+// Ask FTS hits only from eligible workspaces; hidden calendars (Ask drops, plan keeps)
 // ---------------------------------------------------------------------------
 
 /// `seed()` plus `side` (pinned to `ollama`) and question-matching items: an `ai = false`
@@ -1211,7 +1211,7 @@ async fn send_job(server: &wiremock::MockServer, cmds: &[EffectCmd], stream: boo
     String::from_utf8_lossy(&reqs[0].body).into_owned()
 }
 
-/// R3-1: an `ai = false` or pinned event / task that matches the question never reaches the
+/// An `ai = false` or pinned event / task that matches the question never reaches the
 /// request body, not even as a Busy slot; an eligible out-of-window FTS hit still does. The
 /// user decision on hidden calendars: Ask drops their events (window and FTS hits).
 #[tokio::test]
@@ -1278,7 +1278,7 @@ async fn plan_reroll_keeps_hidden_calendar_events() {
 }
 
 // ---------------------------------------------------------------------------
-// AC5: snapshots
+// Snapshots
 // ---------------------------------------------------------------------------
 
 fn render(m: &Model, w: u16, h: u16) -> String {
@@ -1519,7 +1519,7 @@ fn palette_question_mark_shows_the_ask_row() {
     assert!(s.contains("Ask Muster: what is due"), "{s}");
 }
 
-/// P-42: `x` on a validated AI re-roll removes the block but keeps the AI layout (no
+/// `x` on a validated AI re-roll removes the block but keeps the AI layout (no
 /// deterministic re-plan over it).
 #[test]
 fn p42_x_after_ai_reroll_keeps_the_ai_layout() {

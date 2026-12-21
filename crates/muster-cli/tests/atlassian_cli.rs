@@ -1,8 +1,8 @@
-//! Ticket 20 CLI tests (V2): `muster auth atlassian` / `muster auth jira` per auth mode against
-//! a local fake Atlassian (tenant_info discovery, `/myself` verification, the 3LO loopback flow
-//! with the fake browser and `accessible-resources`), then `muster sync atlassian`, the
-//! explicit `muster worklog` action and the help / man page. Real processes, sandboxed XDG
-//! dirs, the dev file secret store; never the Keychain, a real browser or a real endpoint.
+//! CLI tests: `muster auth atlassian` / `muster auth jira` per auth mode against a local fake
+//! Atlassian (tenant_info discovery, `/myself` verification, the 3LO loopback flow with the
+//! fake browser and `accessible-resources`), then `muster sync atlassian`, the explicit
+//! `muster worklog` action and the help / man page. Real processes, sandboxed XDG dirs, the
+//! dev file secret store; never the Keychain, a real browser or a real endpoint.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};

@@ -587,7 +587,7 @@ mod tests {
 
     #[tokio::test]
     async fn idle_loopback_connection_does_not_stall_the_redirect() {
-        // R1-5: an idle (preconnect) socket is dropped after the per-connection read timeout.
+        // An idle (preconnect) socket is dropped after the per-connection read timeout.
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let waiter = tokio::spawn(async move {

@@ -1,5 +1,5 @@
 //! `[sync]` and `[integrations.<provider>.accounts.<id>]` sections of `config.toml` (SPEC §9,
-//! §9.4, ticket 16).
+//! §9.4).
 //!
 //! Credentials never live here: tokens are stored in the macOS Keychain under service `"muster"`
 //! keyed `<provider>_<account>_token`. Validation rejects secret-looking keys (`token`,

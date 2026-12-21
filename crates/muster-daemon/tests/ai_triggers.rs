@@ -1,7 +1,7 @@
-//! Ticket 23 AC4: `ai.brief_on_launch` and `ai.digest_auto` stay off by default (zero AI
-//! requests, no credential reads) and, when explicitly enabled, generate in the background
-//! once per window, cache the reply and post "Daily Brief ready". Recording notifier and a
-//! local wiremock provider only.
+//! `ai.brief_on_launch` and `ai.digest_auto` stay off by default (zero AI requests, no
+//! credential reads) and, when explicitly enabled, generate in the background once per
+//! window, cache the reply and post "Daily Brief ready". Recording notifier and a local
+//! wiremock provider only.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -242,7 +242,7 @@ fn daily_briefs(notifier: &RecordingNotifier) -> usize {
         .count()
 }
 
-/// R1-1: a daemon left running overnight does not generate (or announce) the brief at local
+/// A daemon left running overnight does not generate (or announce) the brief at local
 /// midnight; it does so on the first tick at or after the 06:00 morning boundary, once.
 #[test]
 fn overnight_daemon_waits_for_the_morning_boundary() {
@@ -302,7 +302,7 @@ fn overnight_daemon_waits_for_the_morning_boundary() {
     assert_eq!(daily_briefs(&notifier), 2);
 }
 
-/// R1-1: a launch at 09:00 generates the brief once; a later launch the same day (another
+/// A launch at 09:00 generates the brief once; a later launch the same day (another
 /// lease holder) does not repeat it.
 #[test]
 fn launch_at_nine_fires_once() {
@@ -341,7 +341,7 @@ fn launch_at_nine_fires_once() {
     assert_eq!(requests(&rt, &server), 2);
 }
 
-/// R1-7: the provider call runs off the scheduler tick (and so off the daemon's core lock):
+/// The provider call runs off the scheduler tick (and so off the daemon's core lock):
 /// while a slow fixture provider is in flight, the lock is free for IPC and the next tick
 /// still fires reminders. The reply is recorded by a later tick.
 #[test]
@@ -444,7 +444,7 @@ fn slow_provider_does_not_hold_the_core_lock_or_stall_reminders() {
     assert_eq!(requests(&rt, &server), 1);
 }
 
-/// P-106: the daemon stopped mid-call (the claimed brief run stays `running`, no finish). A
+/// The daemon stopped mid-call (the claimed brief run stays `running`, no finish). A
 /// restart the same day within the call timeout does not double-send; once the run is stale
 /// it is closed as interrupted and the day's brief is generated.
 #[test]
@@ -503,7 +503,7 @@ fn interrupted_brief_run_is_closed_and_retried_the_same_day() {
     assert_eq!(requests(&rt, &server), 1);
 }
 
-/// P-130: a lease hand-over while the brief request is in flight closes the claimed run as
+/// A lease hand-over while the brief request is in flight closes the claimed run as
 /// interrupted at once, so the new holder generates the day's brief on its next tick instead
 /// of after the 15-minute stale rule. The abandoned reply is dropped, not cached twice.
 #[test]
@@ -564,10 +564,10 @@ fn usage_rows(store: &Store) -> i64 {
         .unwrap()
 }
 
-/// Ticket 26 P-133: the request abandoned at a lease hand-over still reaches the provider, so
-/// its token usage is recorded once it ends (the reply itself is not cached and its run stays
-/// closed as interrupted). The monthly budget then counts both the abandoned request and the
-/// new holder's retry.
+/// The request abandoned at a lease hand-over still reaches the provider, so its token usage
+/// is recorded once it ends (the reply itself is not cached and its run stays closed as
+/// interrupted). The monthly budget then counts both the abandoned request and the new
+/// holder's retry.
 #[test]
 fn p133_abandoned_request_usage_is_recorded_once_it_ends() {
     let rt = tokio::runtime::Runtime::new().unwrap();
@@ -645,9 +645,9 @@ fn brief_run(store: &Store) -> Option<(Option<String>, Option<String>)> {
         .ok()
 }
 
-/// Ticket 26 P-134: stopping the daemon while its background brief request is in flight closes
-/// the claimed run as interrupted (the `abandon_ai` call in the daemon's shutdown path), so the
-/// next lease holder retries it at once instead of after the 15-minute stale rule.
+/// Stopping the daemon while its background brief request is in flight closes the claimed run
+/// as interrupted (the `abandon_ai` call in the daemon's shutdown path), so the next lease
+/// holder retries it at once instead of after the 15-minute stale rule.
 #[test]
 fn p134_daemon_stop_with_a_slow_ai_reply_closes_the_run_as_interrupted() {
     use muster_daemon::daemon::{self, DaemonOptions};

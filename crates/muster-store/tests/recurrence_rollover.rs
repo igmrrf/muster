@@ -1,4 +1,4 @@
-//! Ticket 08 store tests on a real temp-file SQLite DB: single-open-instance invariant,
+//! Recurrence store tests on a real temp-file SQLite DB: single-open-instance invariant,
 //! `fixed`/`after_completion` generation, EXDATE on skip/delete, "this and following" split,
 //! undo, and daily rollover idempotency (§6.7, ADR-0003).
 
@@ -60,7 +60,7 @@ fn create_recurring(
 #[test]
 fn migration_version_three_applies_with_gap() {
     let (_dir, store) = open_store();
-    // v3 is registered; later tickets' migrations (e.g. v4) may follow it.
+    // v3 is registered; later migrations (e.g. v4) may follow it.
     // LATEST_VERSION is the highest registered version, so it is >= 3.
     assert_eq!(
         muster_store::migrations::MIGRATIONS
@@ -577,8 +577,8 @@ fn series_count(store: &Store) -> i64 {
         .unwrap()
 }
 
-/// Review R1-1 regression: changing or clearing Repeat on a completed instance must neither
-/// rewrite that historical row nor deactivate the live series (which would orphan its open
+/// Regression: changing or clearing Repeat on a completed instance must neither rewrite
+/// that historical row nor deactivate the live series (which would orphan its open
 /// instance and silently end the recurrence).
 #[test]
 fn set_rule_on_completed_instance_is_rejected_and_live_series_continues() {
@@ -702,7 +702,7 @@ fn set_rule_on_completed_instance_is_rejected_and_live_series_continues() {
         .unwrap();
 }
 
-/// Re-submitting the series' current rule on its open instance does not split it (R1-2).
+/// Re-submitting the series' current rule on its open instance does not split it.
 #[test]
 fn set_rule_with_unchanged_rule_is_a_no_op() {
     let (_dir, mut store) = open_store();

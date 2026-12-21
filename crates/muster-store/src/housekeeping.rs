@@ -1,5 +1,5 @@
 //! Background housekeeping queries: 30-day Trash purge, 90-day AuditLog pruning,
-//! and cached urgency recomputation (§5.2, §5.5, §5.6, AC4).
+//! and cached urgency recomputation (§5.2, §5.5, §5.6).
 
 use std::collections::HashMap;
 

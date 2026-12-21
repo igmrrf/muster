@@ -1,6 +1,6 @@
-//! `muster add --ai` and `muster plan --ai` (SPEC §10.1, §14; ticket 24).
+//! `muster add --ai` and `muster plan --ai` (SPEC §10.1, §14).
 //!
-//! Both reuse ticket 22's [`muster_ai::session::prepare`] (routing, privacy scope, budget,
+//! Both reuse the shared [`muster_ai::session::prepare`] (routing, privacy scope, budget,
 //! consent) and then add the feature question. `--preview` prints the exact redacted request
 //! and sends nothing. Otherwise the call runs on the AI crate's private blocking runtime
 //! (this crate never builds one), the usage row is logged, and the reply is validated:
@@ -216,7 +216,7 @@ pub fn add(
     })?;
     // Only names that were offered: the task is never filed outside the checked target's
     // eligible set (an unknown workspace falls back to the target, an unknown project is dropped).
-    // P-108: an explicit `@workspace` in the input stays where the user put it.
+    // An explicit `@workspace` in the input stays where the user put it.
     let explicit = parsed
         .spans
         .iter()

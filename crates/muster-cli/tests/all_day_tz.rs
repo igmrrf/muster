@@ -1,6 +1,6 @@
-//! Ticket 17 fix R1-1: provider all-day events (Google `start.date`, ICS `VALUE=DATE`) are
-//! stored at UTC midnight and must show on their own civil day in every time zone. `muster cal`
-//! and `muster today` read them as date-only (the planner's rule), never via local time.
+//! Provider all-day events (Google `start.date`, ICS `VALUE=DATE`) are stored at UTC midnight
+//! and must show on their own civil day in every time zone. `muster cal` and `muster today`
+//! read them as date-only (the planner's rule), never via local time.
 
 use std::fs;
 use std::path::{Path, PathBuf};

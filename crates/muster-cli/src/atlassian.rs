@@ -1,5 +1,5 @@
 //! `muster auth atlassian [account]` (alias `muster auth jira`) and `muster worklog <id>`
-//! (SPEC §9.3, §14; ticket 20).
+//! (SPEC §9.3, §14).
 //!
 //! Sign-in per auth mode:
 //!

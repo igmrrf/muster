@@ -1,6 +1,5 @@
-//! Ticket 28 batch c fix-1 (R1-1): VS16 emoji and Devanagari text drawn through the full
-//! `view::render` path (the `normalize_emoji` pass and grapheme-aware fitting), not only the
-//! helpers' unit tests.
+//! VS16 emoji and Devanagari text drawn through the full `view::render` path (the
+//! `normalize_emoji` pass and grapheme-aware fitting), not only the helpers' unit tests.
 
 use std::time::Instant;
 

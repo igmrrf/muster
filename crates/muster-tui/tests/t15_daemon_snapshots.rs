@@ -1,6 +1,6 @@
-//! Ticket 15 `insta` snapshots: the header sync indicator once the TUI is connected to
-//! `muster daemon` (`daemon` instead of `local`) at `80x24`, `120x40`, `200x60` x Dark (`dusk`) /
-//! Light on the default `rail` preset.
+//! `insta` snapshots: the header sync indicator once the TUI is connected to `muster daemon`
+//! (`daemon` instead of `local`) at `80x24`, `120x40`, `200x60` x Dark (`dusk`) / Light on the
+//! default `rail` preset.
 
 use std::time::Instant;
 

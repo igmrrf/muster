@@ -72,7 +72,7 @@ impl UrgencyBreakdown {
     }
 }
 
-/// Compute normalized `due_proximity` in `[0.0, 1.0]` (§5.5, AC4).
+/// Compute normalized `due_proximity` in `[0.0, 1.0]` (§5.5).
 ///
 /// - `None` -> `0.0`
 /// - `due_at <= now` (overdue) -> `1.0`
@@ -92,7 +92,7 @@ pub fn due_proximity(due_at: Option<Timestamp>, now: Timestamp) -> f64 {
 
 /// The instant a task's due date is measured against for `due_proximity`: the due time, or
 /// for a date-only due (stored at local midnight) approximately the end of that day, so it
-/// scores as fully due only once it is about to be overdue (SPEC §6.1, P-05).
+/// scores as fully due only once it is about to be overdue (SPEC §6.1).
 ///
 /// The end of the day is the stored midnight plus a fixed 24 hours, since this module has no
 /// time zone. On a DST-change day (23 or 25 local hours) it is therefore up to one hour off
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(due_proximity(Some(thirty_days), now), 0.0);
     }
 
-    /// P-05: a date-only due is measured against the end of its day, so a task due today
+    /// A date-only due is measured against the end of its day, so a task due today
     /// scored at 09:00 is not yet fully due; a timed due at the same instant still is.
     #[test]
     fn p05_date_only_due_is_measured_against_the_end_of_its_day() {
@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(b.due_proximity, cfg.due_proximity);
     }
 
-    /// t28 R1-4 (characterisation): the date-only end of day is a fixed 24 h after the stored
+    /// Characterisation: the date-only end of day is a fixed 24 h after the stored
     /// midnight, even across a DST change; the doc comment states the bounded error.
     #[test]
     fn p05_date_only_end_of_day_is_a_fixed_24_hours() {

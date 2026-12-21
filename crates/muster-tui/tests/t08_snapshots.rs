@@ -1,4 +1,4 @@
-//! Ticket 08 `insta` snapshots (`80x24`, `120x40`, `200x60` x Dark `dusk` / Light on `rail`):
+//! `insta` snapshots (`80x24`, `120x40`, `200x60` x Dark `dusk` / Light on `rail`):
 //! `↻ rolled n×` badges in task rows, recurring Detail "Repeat" + next-5 preview with the
 //! rollover flag, Quick-add `every:month on last` preview, the "this instance / this and
 //! following" scope prompt, and the Detail "Repeat" editor; plus ASCII-mode verification.
@@ -270,7 +270,7 @@ snapshot_set!(repeat_prompt_view:
     t08_repeat_prompt_200x60_light => ("light", 200, 60),
 );
 
-/// P-14: quick-add with a `defer:` token shows the `[defer:<date>]` chip.
+/// Quick-add with a `defer:` token shows the `[defer:<date>]` chip.
 fn quick_add_defer_view(theme: &str, icons: IconSet) -> Model {
     let mut m = fixture(theme, icons);
     let now = Instant::now();
@@ -359,8 +359,8 @@ fn rollover_runs_once_per_local_day_from_tick() {
     assert!(!format!("{second:?}").contains("RunDailyRollover"));
 }
 
-/// Review R1-1 regression: Detail "Repeat" is refused on a completed recurring instance (a
-/// toast explains why, no `SetRecurrence` request is sent), but still opens on an open one.
+/// Regression: Detail "Repeat" is refused on a completed recurring instance (a toast
+/// explains why, no `SetRecurrence` request is sent), but still opens on an open one.
 #[test]
 fn detail_repeat_is_refused_on_completed_instance() {
     let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
@@ -394,9 +394,9 @@ fn detail_repeat_is_refused_on_completed_instance() {
     );
 }
 
-// ---- Ticket 28 batch b regressions -------------------------------------------------------
+// ---- Polish regressions -----------------------------------------------------------------
 
-/// P-12: the header clock follows the (fake) clock on the tick, not only the launch time.
+/// The header clock follows the (fake) clock on the tick, not only the launch time.
 #[test]
 fn p12_header_clock_refreshes_on_tick_when_the_minute_changes() {
     let mut m = fixture("dusk", IconSet::Unicode);
@@ -423,7 +423,7 @@ fn p12_header_clock_refreshes_on_tick_when_the_minute_changes() {
     assert!(!m.dirty);
 }
 
-/// P-13: the Detail `Due:` row shows the local date (no raw UTC instant).
+/// The Detail `Due:` row shows the local date (no raw UTC instant).
 #[test]
 fn p13_detail_due_row_shows_local_date_not_utc_instant() {
     let m = detail_view("dusk", IconSet::Unicode);
@@ -438,7 +438,7 @@ fn p13_detail_due_row_shows_local_date_not_utc_instant() {
     assert!(!due.contains('('), "{due}");
 }
 
-/// P-13: a timed due also shows the local time.
+/// A timed due also shows the local time.
 #[test]
 fn p13_detail_due_row_shows_local_time_for_timed_due() {
     let mut m = detail_view("dusk", IconSet::Unicode);
@@ -456,7 +456,7 @@ fn p13_detail_due_row_shows_local_time_for_timed_due() {
     assert!(out.contains("Due:       Wed 16 Dec 2026 14:30"), "{out}");
 }
 
-/// P-14: the quick-add preview shows a `[defer:<date>]` chip.
+/// The quick-add preview shows a `[defer:<date>]` chip.
 #[test]
 fn p14_quick_add_preview_shows_defer_chip() {
     let mut m = fixture("dusk", IconSet::Unicode);
@@ -469,7 +469,7 @@ fn p14_quick_add_preview_shows_defer_chip() {
     assert!(out.contains("[defer:2026-12-21]"), "{out}");
 }
 
-/// P-16: the Detail `Next 5:` line wraps with a hanging indent, never back to column 0.
+/// The Detail `Next 5:` line wraps with a hanging indent, never back to column 0.
 #[test]
 fn p16_detail_next5_wraps_with_hanging_indent() {
     let m = detail_view("dusk", IconSet::Unicode);
@@ -487,7 +487,7 @@ fn p16_detail_next5_wraps_with_hanging_indent() {
     );
 }
 
-/// P-17: a failed rollover run is retried (the date is only recorded on success).
+/// A failed rollover run is retried (the date is only recorded on success).
 #[test]
 fn p17_failed_rollover_is_retried_and_date_set_only_on_success() {
     let mut m = fixture("dusk", IconSet::Unicode);
@@ -527,7 +527,7 @@ fn p17_failed_rollover_is_retried_and_date_set_only_on_success() {
     assert!(!format!("{done:?}").contains("RunDailyRollover"));
 }
 
-/// P-17: an overdue Fixed instance previews only dates that completion today can produce.
+/// An overdue Fixed instance previews only dates that completion today can produce.
 #[test]
 fn p17_fixed_preview_of_overdue_instance_starts_after_today() {
     let mut m = fixture("dusk", IconSet::Unicode);
@@ -554,7 +554,7 @@ fn p17_fixed_preview_of_overdue_instance_starts_after_today() {
     assert_eq!(dates.len(), 5);
 }
 
-/// P-18: submitting the Repeat editor unchanged sends nothing and says `Repeat unchanged`.
+/// Submitting the Repeat editor unchanged sends nothing and says `Repeat unchanged`.
 #[test]
 fn p18_unchanged_repeat_submit_is_a_no_op_with_unchanged_toast() {
     let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);

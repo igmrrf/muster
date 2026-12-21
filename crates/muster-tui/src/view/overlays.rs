@@ -75,7 +75,7 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         .border_style(model.theme.border_style(true))
         .title(Span::styled(mode_label, model.theme.accent_style()))
         .style(model.theme.surface_style());
-    // `ctrl-a` Parse with AI state / `AI off` privacy indicator (ticket 24).
+    // `ctrl-a` Parse with AI state / `AI off` privacy indicator.
     if let Some(badge) = ai_interactive::quick_add_badge(model, state) {
         block = block.title_top(badge);
     }
@@ -166,7 +166,7 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
             ));
         }
         if let Some(defer) = &parsed.defer_until {
-            // P-14: show the deferral the parse found before Enter.
+            // Show the deferral the parse found before Enter.
             chips.push(Span::styled(
                 format!("[defer:{}] ", defer.date()),
                 model.theme.muted_style(),
@@ -742,7 +742,7 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         w,
         3,
     );
-    // Sit above a bottom mode bar (Proposal mode) instead of covering its key hints (P-46).
+    // Sit above a bottom mode bar (Proposal mode) instead of covering its key hints.
     if model.proposal_active()
         && let Some(bar) = model.calendar.hit.borrow().mode_bar
         && bar.intersects(rect)
@@ -751,7 +751,7 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         rect.y = bar.y - 3;
     }
     // Sit above the Home layout editor's 2-row footer (key hints + `Cannot move` / `No room`
-    // message) instead of covering it (P-22, t12 R2-3).
+    // message) instead of covering it.
     if model.home.editor.is_some() && rect.y >= area.y + 3 {
         rect.y -= 3;
     }
@@ -770,7 +770,7 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         .style(model.theme.surface_style());
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
-    // P-22: a message longer than the toast ends with `…` instead of being cut mid-word.
+    // A message longer than the toast ends with `…` instead of being cut mid-word.
     let message = super::fit::ellipsize(&toast.message, usize::from(inner.width));
     frame.render_widget(Paragraph::new(message).style(style), inner);
 }

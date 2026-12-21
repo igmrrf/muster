@@ -32,7 +32,7 @@ pub struct TimeBlocksRepo;
 
 impl TimeBlocksRepo {
     /// All events ordered by `start_at ASC` (local stores are small; views filter in memory).
-    /// A calendar shared by two accounts contributes each event once (ticket 28 P-70).
+    /// A calendar shared by two accounts contributes each event once.
     pub fn list_events(conn: &Connection) -> Result<Vec<Event>, StoreError> {
         let sql = format!(
             "SELECT {EVENT_SELECT_COLS} FROM events e WHERE {} ORDER BY e.start_at ASC;",
@@ -48,8 +48,8 @@ impl TimeBlocksRepo {
     }
 
     /// Events overlapping the half-open window `[from, to)`, ordered by `start_at ASC`
-    /// (the TUI snapshot loads a bounded window instead of every event row, P-10). A calendar
-    /// shared by two accounts contributes each event once, as in [`Self::list_events`] (P-70).
+    /// (the TUI snapshot loads a bounded window instead of every event row). A calendar
+    /// shared by two accounts contributes each event once, as in [`Self::list_events`].
     pub fn list_events_between(
         conn: &Connection,
         from: Timestamp,

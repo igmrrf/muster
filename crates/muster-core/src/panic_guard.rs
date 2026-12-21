@@ -2,7 +2,7 @@
 //!
 //! A process panic hook runs before `catch_unwind` stops the unwind. Code that guards a call with
 //! [`catch_unwind_guarded`] marks the current thread, so a hook (the TUI's terminal restore) can
-//! tell a panic that will be caught from one that ends the program (P-20).
+//! tell a panic that will be caught from one that ends the program.
 
 use std::cell::Cell;
 use std::panic::UnwindSafe;
@@ -43,7 +43,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     /// Every test in this binary that swaps the process-global panic hook holds this lock, so
-    /// two swaps never interleave and lose the default hook (R1-7).
+    /// two swaps never interleave and lose the default hook.
     static HOOK_SWAP: Mutex<()> = Mutex::new(());
 
     /// Runs `f` with a hook that is silent for this thread's panics and forwards every other

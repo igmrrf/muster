@@ -473,8 +473,8 @@ fn has_file_ext(word: &str) -> bool {
 /// A word that continues a path: for a rooted run, any word with a separator; for a bare
 /// relative run, a bare relative path ([`is_bare_relative`]) or any other word with a separator
 /// and a letter ([`is_loose_path_word`]), so the spaced tail of `Projects/Acme Corp/notes` is
-/// redacted too (t28 R2-2), while a known prose pair (`and/or`, `w/o`, `n/a`) or a number pair
-/// (`1/2`, `24/7`) does not pull the prose before it into the run (t28 R1-6).
+/// redacted too, while a known prose pair (`and/or`, `w/o`, `n/a`) or a number pair (`1/2`,
+/// `24/7`) does not pull the prose before it into the run.
 fn is_path_word(word: &str, rooted: bool) -> bool {
     if rooted {
         word.contains(SEPARATORS)
@@ -523,8 +523,8 @@ fn is_loose_path_word(word: &str) -> bool {
 
 /// Whether a bare relative path ([`is_bare_relative`]) or another loose path word
 /// ([`is_loose_path_word`]) follows in `after` before the next line break or clause end, so a
-/// one-separator head such as `docs/Acme` in `docs/Acme Corp/plan.md` (t28 R2-2) or
-/// `docs/Acme Corp/plan` (P-119) starts the run instead of leaking.
+/// one-separator head such as `docs/Acme` in `docs/Acme Corp/plan.md` or
+/// `docs/Acme Corp/plan` starts the run instead of leaking.
 fn bare_relative_ahead(after: &str) -> bool {
     let line = after.split(['\n', '\r']).next().unwrap_or_default();
     for word in line.split_whitespace() {
@@ -734,7 +734,7 @@ mod tests {
         );
     }
 
-    /// R1-1 regression: multi-byte text right after an ASCII letter used to panic on a byte
+    /// Regression: multi-byte text right after an ASCII letter used to panic on a byte
     /// slice (`byte index 3 is not a char boundary`).
     #[test]
     fn redact_text_never_panics_on_non_ascii() {
@@ -800,7 +800,7 @@ mod tests {
         assert_eq!(s, "[path]");
     }
 
-    /// P-88: an unrooted `a/b/c` word without a file extension is redacted as one word; the
+    /// An unrooted `a/b/c` word without a file extension is redacted as one word; the
     /// prose after it survives.
     #[test]
     fn p88_bare_slash_words_do_not_wipe_the_title() {
@@ -825,7 +825,7 @@ mod tests {
                 "Check example.com/docs/page before the call with Bob",
                 "Check [path] before the call with Bob",
             ),
-            // t28 R1-6: a later one-separator word (`and/or`, `w/o`) does not pull the prose
+            // A later one-separator word (`and/or`, `w/o`) does not pull the prose
             // before it into the run; a later bare path still does.
             (
                 "Mon/Wed/Fri gym with Sam and/or Bob",
@@ -833,7 +833,7 @@ mod tests {
             ),
             ("Mon/Wed/Fri gym w/o Sam", "[path] gym w/o Sam"),
             ("docs/a/b then src/c/d.rs", "[path]"),
-            // t28 R2-2: a later one-separator word that is not a prose pair continues an open
+            // A later one-separator word that is not a prose pair continues an open
             // bare run, so the tail of a spaced path is not left in clear text.
             ("Projects/Clients/Acme Corp/notes", "[path]"),
             (
@@ -860,7 +860,7 @@ mod tests {
             redact_text("Users/someone/My Secret Folder/x.txt, then ship"),
             "[path], then ship"
         );
-        // t28 R2-2: a one-separator head followed by a bare path in the same clause starts the
+        // A one-separator head followed by a bare path in the same clause starts the
         // run, so the head folder (`docs/Acme`) does not leak.
         for (title, want) in [
             ("docs/Acme Corp/plan.md", "[path]"),
@@ -875,7 +875,7 @@ mod tests {
         }
     }
 
-    /// P-119: a one-separator head followed by another loose path word in the same clause
+    /// A one-separator head followed by another loose path word in the same clause
     /// (`docs/Acme Corp/plan`, no root, no file extension) starts the run, so neither half
     /// stays in clear text. A spaced last segment with no separator after it
     /// (`Projects/Clients/Acme Corp notes`) cannot be told from prose: that limit is
@@ -907,7 +907,7 @@ mod tests {
         assert_eq!(redact_text("~/Projects/Clients/Acme Corp notes"), "[path]");
     }
 
-    /// P-87: clause punctuation inside a folder name, and brackets inside a bracketed path.
+    /// Clause punctuation inside a folder name, and brackets inside a bracketed path.
     #[test]
     fn p87_path_runs_cross_clause_punctuation_and_nested_brackets() {
         assert_eq!(

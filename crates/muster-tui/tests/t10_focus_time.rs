@@ -1,5 +1,5 @@
-//! Ticket 10 headless E2E: Focus mode, timer-aware quit, re-attach on relaunch, single active
-//! timer, manual time-entry CRUD, weekly report + CSV export, and reminder polling.
+//! Headless E2E: Focus mode, timer-aware quit, re-attach on relaunch, single active timer,
+//! manual time-entry CRUD, weekly report + CSV export, and reminder polling.
 //!
 //! Drives `Model::update` + a real `DbWorker` on a temp SQLite file. Notification and macOS
 //! Shortcut effects are only asserted, never executed (no real notifications are posted).
@@ -518,7 +518,7 @@ fn tick_polls_reminders_and_emits_notify_effect() {
 }
 
 // ---------------------------------------------------------------------------
-// Review-1 regressions (R1-1 .. R1-4). Shortcut effects are only asserted, never executed.
+// Regressions. Shortcut effects are only asserted, never executed.
 // ---------------------------------------------------------------------------
 
 /// Like [`send`], but returns every effect, including follow-ups from DB responses.
@@ -578,7 +578,7 @@ fn task_id_of(model: &Model, title: &str) -> muster_core::TaskId {
     model.tasks.iter().find(|t| t.title == title).unwrap().id
 }
 
-/// R1-1: `q` then `s` on a running work session runs the DND "off" shortcut before quitting.
+/// `q` then `s` on a running work session runs the DND "off" shortcut before quitting.
 #[test]
 fn quit_prompt_stop_runs_dnd_off_shortcut() {
     let dir = tempfile::tempdir().unwrap();
@@ -614,7 +614,7 @@ fn quit_prompt_stop_runs_dnd_off_shortcut() {
     );
 }
 
-/// R1-1: a relaunch that re-attaches to a work session still turns DND off when it stops.
+/// A relaunch that re-attaches to a work session still turns DND off when it stops.
 #[test]
 fn reattached_session_stop_runs_dnd_off_shortcut() {
     let dir = tempfile::tempdir().unwrap();
@@ -632,7 +632,7 @@ fn reattached_session_stop_runs_dnd_off_shortcut() {
     assert_eq!(shortcut_count(&cmds, "Focus Off"), 1, "{cmds:?}");
 }
 
-/// R1-1: `space` on another task ends the work session and turns DND off (exactly once).
+/// `space` on another task ends the work session and turns DND off (exactly once).
 #[test]
 fn space_on_other_task_ending_focus_runs_dnd_off_shortcut() {
     let dir = tempfile::tempdir().unwrap();
@@ -660,7 +660,7 @@ fn space_on_other_task_ending_focus_runs_dnd_off_shortcut() {
     assert_eq!(shortcut_count(&cmds, "Focus Off"), 0, "{cmds:?}");
 }
 
-/// R1-4: `f` on task B while A's focus session runs auto-stops A and starts B.
+/// `f` on task B while A's focus session runs auto-stops A and starts B.
 #[test]
 fn f_on_another_task_switches_the_focus_session() {
     let dir = tempfile::tempdir().unwrap();
@@ -707,7 +707,7 @@ fn f_on_another_task_switches_the_focus_session() {
     assert_eq!(running_count(&path), 1);
 }
 
-/// R1-2: undoing a `space` that ended a focus session restores the session; no orphan
+/// Undoing a `space` that ended a focus session restores the session; no orphan
 /// running focus entry without a session.
 #[test]
 fn undo_of_space_that_ended_focus_leaves_no_orphan_timer() {
@@ -744,7 +744,7 @@ fn undo_of_space_that_ended_focus_leaves_no_orphan_timer() {
     );
 }
 
-/// R1-3: a task whose `space` timer was auto-stopped returns to todo, so the next `space`
+/// A task whose `space` timer was auto-stopped returns to todo, so the next `space`
 /// restarts its timer in one press.
 #[test]
 fn auto_stopped_space_task_restarts_with_one_press() {
@@ -774,7 +774,7 @@ fn auto_stopped_space_task_restarts_with_one_press() {
     assert_eq!(running_count(&path), 1);
 }
 
-/// R1-1 follow-up: undo that restores a work session turns DND back on (once); a start from
+/// Follow-up: undo that restores a work session turns DND back on (once); a start from
 /// this UI never requests "on" twice.
 #[test]
 fn undo_restoring_work_session_turns_dnd_back_on() {
@@ -795,7 +795,7 @@ fn undo_restoring_work_session_turns_dnd_back_on() {
     assert_eq!(shortcut_count(&cmds, "Focus Off"), 0, "{cmds:?}");
 }
 
-/// P-32: `f` on another task during an active work session switches the session without
+/// `f` on another task during an active work session switches the session without
 /// running the DND "on" shortcut a second time (and without an "off" in between).
 #[test]
 fn p32_switching_focus_runs_the_dnd_on_shortcut_once() {

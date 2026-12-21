@@ -469,7 +469,7 @@ impl SeriesRepo {
 
     /// Restore `task_id` from Trash. Only a task that will be open after the restore can clash
     /// with the series' single open instance, so only an open task is detached; a restored
-    /// completed or cancelled instance keeps its series lineage (P-07).
+    /// completed or cancelled instance keeps its series lineage.
     pub fn restore_instance(batch: &mut BatchTx<'_>, task_id: TaskId) -> Result<Task, StoreError> {
         let task = TasksRepo::get(batch.tx(), task_id)?.ok_or_else(|| not_found_task(task_id))?;
         if task.status.is_open() {

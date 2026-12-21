@@ -1,6 +1,6 @@
 //! Integration tests for the daemon process loop, NDJSON socket IPC, flock leases, and the
-//! shared scheduler (ticket 15, V1). Everything runs in temp dirs with fake clocks, a recording
-//! notifier and a fake feed refresher: no network, no launchd, no real user directories.
+//! shared scheduler. Everything runs in temp dirs with fake clocks, a recording notifier
+//! and a fake feed refresher: no network, no launchd, no real user directories.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
@@ -929,8 +929,8 @@ fn sock_dir(paths: &MusterPaths) -> std::path::PathBuf {
     paths.socket_file().parent().unwrap().to_path_buf()
 }
 
-/// Ticket 28 P-53: a scheduled feed refresh that a TUI feed worker started (its `running` row
-/// in `scheduler_runs`) holds the daemon's feed job back until it finishes, so a source is not
+/// A scheduled feed refresh that a TUI feed worker started (its `running` row in
+/// `scheduler_runs`) holds the daemon's feed job back until it finishes, so a source is not
 /// fetched twice when the daemon takes the lease mid-refresh.
 #[test]
 fn p53_daemon_feed_job_waits_for_an_in_flight_tui_refresh() {

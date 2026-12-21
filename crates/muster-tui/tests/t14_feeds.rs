@@ -1,4 +1,4 @@
-//! Ticket 14: Feeds reader screen (`6`), Home news widgets, readability cache, comment trees.
+//! Feeds reader screen (`6`), Home news widgets, readability cache, comment trees.
 //!
 //! Headless `Model::update` tests (reader panes, lazy article loads, comment picker, `s` / `a` /
 //! `m` / `o` / `t`), worker tests against a temp SQLite and wiremock (cache hit without network,
@@ -307,7 +307,7 @@ fn press(m: &mut Model, ev: KeyEvent) -> Vec<EffectCmd> {
 }
 
 // ---------------------------------------------------------------------------
-// AC1 / AC4: Home news widgets from the cache
+// Home news widgets from the cache
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -515,7 +515,7 @@ fn ac1_home_news_widget_keys_act_on_the_selected_row() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2 / AC3: reader screen
+// Reader screen
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -1239,7 +1239,7 @@ fn v1_reading_task_has_title_link_and_reading_tag() {
 }
 
 // ---------------------------------------------------------------------------
-// AC5: snapshots
+// Snapshots
 // ---------------------------------------------------------------------------
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (200, 60)];
@@ -1394,7 +1394,7 @@ fn snapshot_home_news_page() {
 }
 
 // ---------------------------------------------------------------------------
-// Fix cycle 1: inline images (R1-1), mute-aware counts (R1-2), unconfigured widgets offline (R1-4)
+// Inline images, mute-aware counts, unconfigured widgets offline
 // ---------------------------------------------------------------------------
 
 const DEMO_PNG: &str = "https://blog.example/demo.png";

@@ -32,12 +32,12 @@ pub const DAY_MINUTES: i64 = 24 * 60;
 /// How far back time entries are loaded for focus totals and the Year heatmap.
 pub const TIME_ENTRY_LOOKBACK_DAYS: i64 = 400;
 
-/// Events are loaded into the snapshot for this many days either side of now (P-10). It
-/// covers the Google sync window (−30 to +180 days) and the Year view with room to spare.
+/// Events are loaded into the snapshot for this many days either side of now. It covers
+/// the Google sync window (−30 to +180 days) and the Year view with room to spare.
 pub const EVENT_WINDOW_DAYS: i64 = 400;
 
-/// Days loaded either side of a viewed range that lies outside the window around now (t28a
-/// R1-5). Navigating within the margin needs no reload.
+/// Days loaded either side of a viewed range that lies outside the window around now. Navigating
+/// within the margin needs no reload.
 pub const EVENT_VIEW_MARGIN_DAYS: i64 = 120;
 
 /// Calendar slice of the store snapshot.
@@ -46,7 +46,7 @@ pub struct CalendarData {
     pub events: Vec<Event>,
     pub time_entries: Vec<TimeEntry>,
     /// Events that cannot be moved or resized: ICS, read-only calendars, other people's
-    /// invites (ticket 28 P-67).
+    /// invites.
     pub read_only_events: std::collections::HashSet<EventId>,
 }
 
@@ -113,7 +113,7 @@ pub struct TimelineBlock {
     pub lane: LaneSlot,
     /// Block is currently being moved / resized (ghost).
     pub ghost: bool,
-    /// Event the user cannot move or resize (ticket 28 P-67).
+    /// Event the user cannot move or resize.
     pub read_only: bool,
 }
 
@@ -214,7 +214,7 @@ pub struct HitMap {
     pub blocks: Vec<(Rect, BlockRef)>,
     pub cells: Vec<(Rect, Date)>,
     pub list_rows: Vec<(Rect, usize)>,
-    /// Bottom mode bar (Proposal mode) that toasts must not cover (P-46).
+    /// Bottom mode bar (Proposal mode) that toasts must not cover.
     pub mode_bar: Option<Rect>,
 }
 
@@ -263,7 +263,7 @@ pub struct CalendarUi {
     pub pending_new: Option<(Interval, Date)>,
     pub hit: RefCell<HitMap>,
     /// Extra event range requested from the DB worker for a viewed period outside the window
-    /// around now (`[from, to)` local dates; t28a R1-5).
+    /// around now (`[from, to)` local dates).
     pub event_view: Option<(Date, Date)>,
 }
 

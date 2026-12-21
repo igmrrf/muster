@@ -1,5 +1,4 @@
-//! Ticket 28 batch a: TUI-side regressions for the snapshot event window (P-10) and Ask's
-//! FTS5 eligibility filter (P-110, P-111).
+//! TUI-side regressions for the snapshot event window and Ask's FTS5 eligibility filter.
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -45,9 +44,9 @@ fn event(title: &str, ws: WorkspaceId, visible: bool) -> Event {
     }
 }
 
-/// P-110: 40 excluded task hits ahead of one eligible hit no longer push the eligible one
-/// past the cap. P-111: the filter alone drops excluded task and event hits (and hidden
-/// events), before any request guard runs.
+/// 40 excluded task hits ahead of one eligible hit no longer push the eligible one past
+/// the cap. The filter alone drops excluded task and event hits (and hidden events),
+/// before any request guard runs.
 #[test]
 fn p110_p111_ask_hits_are_filtered_by_eligibility_before_the_cap() {
     let personal = WorkspaceId::new();
@@ -77,7 +76,7 @@ fn p110_p111_ask_hits_are_filtered_by_eligibility_before_the_cap() {
     );
 }
 
-/// P-10: the snapshot loads events of a bounded window around now, not every event row.
+/// The snapshot loads events of a bounded window around now, not every event row.
 #[test]
 fn p10_snapshot_loads_only_events_near_now() {
     let dir = std::env::temp_dir().join(format!(
@@ -133,7 +132,7 @@ fn p10_snapshot_loads_only_events_near_now() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// P-115: editing a focus time entry (Shutdown step 3 or the time-entries overlay) keeps its
+/// Editing a focus time entry (Shutdown step 3 or the time-entries overlay) keeps its
 /// `focus` source; the edit changes the times and the note only.
 #[test]
 fn p115_editing_a_focus_entry_keeps_its_source() {
@@ -195,7 +194,7 @@ fn p115_editing_a_focus_entry_keeps_its_source() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// P-07 through the Trash restore path: a completed recurring instance restored while its
+/// Through the Trash restore path: a completed recurring instance restored while its
 /// series has another open instance keeps its `series_id` (history keeps its lineage).
 #[test]
 fn p07_trash_restore_of_a_done_instance_keeps_the_series_link() {
@@ -264,7 +263,7 @@ fn p07_trash_restore_of_a_done_instance_keeps_the_series_link() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// P-06: the live `/` filter folds diacritics like FTS5 search: `cafe` finds "café menu" and
+/// The live `/` filter folds diacritics like FTS5 search: `cafe` finds "café menu" and
 /// `café` finds "Cafe hours", per keystroke, with the prompt's match count to match.
 #[test]
 fn p06_live_filter_folds_diacritics() {
@@ -310,7 +309,7 @@ fn p06_live_filter_folds_diacritics() {
         t.sort();
         t
     };
-    // Review-2 R2-1: Cyrillic й and и stay distinct, as in FTS5 search.
+    // Cyrillic й and и stay distinct, as in FTS5 search.
     for (typed, want) in [
         ("cafe", vec!["Cafe hours", "café menu"]),
         ("café", vec!["Cafe hours", "café menu"]),

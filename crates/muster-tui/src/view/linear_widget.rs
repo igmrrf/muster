@@ -1,5 +1,5 @@
-//! Home `linear` widget (SPEC §7.2; ticket 19): my Linear issues grouped by workflow state for
-//! the current cycle, rendered only from the SQLite cache the Linear sync fills
+//! Home `linear` widget (SPEC §7.2): my Linear issues grouped by workflow state for the
+//! current cycle, rendered only from the SQLite cache the Linear sync fills
 //! (`linear_issues`); never a network call. When none of my open issues is in a running cycle
 //! (teams without cycles), the widget lists every open issue assigned to me instead.
 

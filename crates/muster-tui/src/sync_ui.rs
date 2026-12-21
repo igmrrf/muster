@@ -1,5 +1,5 @@
-//! Sync surfaces in the TUI (SPEC §9.4; ticket 16): the status-bar pill, the single
-//! healthy → error toast, and the **Settings → Sync** recovery panel (`,` → Sync).
+//! Sync surfaces in the TUI (SPEC §9.4): the status-bar pill, the single healthy → error
+//! toast, and the **Settings → Sync** recovery panel (`,` → Sync).
 //!
 //! Health comes from SQLite with every snapshot ([`muster_store::SyncRepo::health`]), so the
 //! pill and panel reflect writes made by the daemon, another TUI or `muster sync` alike. Panel

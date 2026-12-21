@@ -1,4 +1,4 @@
-//! Ticket 18: GitHub Home widgets (`github_inbox`, `github_notifications`, `repo_pulse`).
+//! GitHub Home widgets (`github_inbox`, `github_notifications`, `repo_pulse`).
 //!
 //! The widgets render only from the SQLite GitHub cache: a DB-worker test loads a seeded cache
 //! through the real snapshot path, and `insta` snapshots cover the populated page at
@@ -310,7 +310,7 @@ fn snapshot_github_widget_states() {
     );
 }
 
-/// Ticket 28 P-82: Repo Pulse metric columns line up across repos whose counts have different
+/// Repo Pulse metric columns line up across repos whose counts have different
 /// widths (`★ 119 (-1)  issues 13` against `★ 44 (+4)  issues 5`).
 #[test]
 fn p82_repo_pulse_metric_columns_are_aligned() {
