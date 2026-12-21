@@ -12,7 +12,7 @@ use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
 use muster_core::{
     PREVIEW_COUNT, ParsedQuickAdd, QuickAddContext, RRuleRecurrence, RecurrenceMode, Task, TaskId,
-    WorkspaceId, describe_rrule, instance_date, normalize_rrule, parse_quick_add,
+    WorkspaceId, instance_date, normalize_rrule, parse_quick_add,
 };
 use muster_store::SeriesEditScope;
 
@@ -35,14 +35,7 @@ pub struct SeriesScopeState {
     pub pending_create_project: Option<(WorkspaceId, String)>,
 }
 
-/// Format a recurrence rule as a quick-add style token (`every:<desc>` / `every!:<desc>`),
-/// stripping any leading `"every "` from `describe_rrule` so `every weekday` becomes
-/// `every:weekday` rather than `every:every weekday`.
-fn format_recurrence_token(mode: RecurrenceMode, rrule: &str) -> String {
-    let desc = describe_rrule(rrule);
-    let rest = desc.strip_prefix("every ").unwrap_or(&desc);
-    format!("{}{rest}", mode.token_prefix())
-}
+use muster_core::recurrence_token_label as format_recurrence_token;
 
 /// A parsed Detail "Repeat" input: `None` clears the recurrence.
 pub type RecurrenceInput = Option<(String, RecurrenceMode)>;

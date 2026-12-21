@@ -7,7 +7,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭ Projects (1) - enter/l to open ──────────────────────────────────────────────────────────────────────────────────────╮
 │ ● Acme                                                                                                               │
-│  > +Payments API  [░░░░░░░░░░░░] 0/2 (0%)                                                                            │
+│  > +Payments API  2 open  [░░░░░░░░░░░░] 0/2 done (0%)                                                               │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
@@ -43,12 +43,12 @@ expression: "muster_tui :: snapshot :: styled(out)"
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
 -- styles (cells) --
- 4006 fg #dce0e8 bg #111318 -
+ 3993 fg #dce0e8 bg #111318 -
   360 fg #7aa2f7 bg #111318 bold
   197 fg #363c4a bg #111318 -
-  106 fg #808898 bg #111318 -
+  119 fg #808898 bg #111318 -
    72 fg #dce0e8 bg #1a1d26 -
    32 fg #808898 bg #1a1d26 -
    17 fg #dce0e8 bg #1a1d26 bold
    10 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 9abc12d67f6132e3 --
+-- style runs (row, columns, style) hash d07172211b0a1115 --

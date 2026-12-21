@@ -722,13 +722,14 @@ impl Model {
         }
     }
 
-    /// Whether the active `/` filter or saved view explicitly queries `status:`.
+    /// Whether the active `/` filter or saved view constrains status or completion
+    /// (`status:` / `st:` / `completed:`), judged on the parsed query, not the raw text.
     fn has_explicit_status_filter(&self) -> bool {
-        (self.views.filter_error.is_none() && self.text_filter.contains("status:"))
+        (self.views.filter_error.is_none() && self.views.filter_query.constrains_status())
             || (self.screen == Screen::Tasks
-                && self
-                    .active_view()
-                    .is_some_and(|v| v.query.contains("status:")))
+                && self.active_view().is_some_and(|v| {
+                    muster_core::parse_query(&v.query).is_ok_and(|q| q.constrains_status())
+                }))
     }
 
     /// Tasks visible under the active [`Context`], trash toggle, project filter, and text filter.
@@ -1071,12 +1072,14 @@ impl Model {
             }
             Message::Key(key) => {
                 let cmds = self.handle_key(key, now);
+                self.drop_stale_entries_backdrop();
                 let mut cmds = self.intercept_series_edits(cmds);
                 cmds.extend(self.calendar_event_view_cmds());
                 cmds
             }
             Message::Mouse(ev) => {
                 let cmds = self.handle_mouse(ev, now);
+                self.drop_stale_entries_backdrop();
                 let mut cmds = self.intercept_series_edits(cmds);
                 cmds.extend(self.calendar_event_view_cmds());
                 cmds

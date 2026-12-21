@@ -729,6 +729,21 @@ impl Model {
         }
     }
 
+    /// Forget the time-entry list kept behind an add/edit prompt once that prompt is gone
+    /// (cancelled with `esc`, submitted, or replaced), so a stale list never resurfaces.
+    pub(crate) fn drop_stale_entries_backdrop(&mut self) {
+        let prompt_open = matches!(
+            &self.overlay,
+            Overlay::InlinePrompt(p) if matches!(
+                p.kind,
+                InlinePromptKind::AddTimeEntry | InlinePromptKind::EditTimeEntry(_)
+            )
+        );
+        if !prompt_open {
+            self.time.entries_backdrop = None;
+        }
+    }
+
     /// Open the time-entry list for `task_id` (`T` in the Detail pane).
     pub(crate) fn open_time_entries(&mut self, task_id: TaskId) -> Vec<EffectCmd> {
         self.time.entries_backdrop = None;
@@ -892,6 +907,15 @@ impl Model {
             return Vec::new();
         };
         let backdrop_entries = self.time.entries_backdrop.take();
+        // The list behind the prompt holds the edited entry; the prompt itself replaced the
+        // list overlay, so `self.overlay` cannot be used to look up the entry's source.
+        let edited_source = match prompt.kind {
+            InlinePromptKind::EditTimeEntry(id) => backdrop_entries
+                .as_ref()
+                .and_then(|s| s.entries.iter().find(|e| e.id == id))
+                .map(|e| e.source),
+            _ => None,
+        };
         let reopen = |m: &mut Self| {
             m.overlay = Overlay::TimeEntries(
                 backdrop_entries
@@ -910,22 +934,14 @@ impl Model {
             }
         };
         let req = match prompt.kind {
-            InlinePromptKind::EditTimeEntry(id) => {
-                let source = match &self.overlay {
-                    Overlay::TimeEntries(s) => {
-                        s.entries.iter().find(|e| e.id == id).map(|e| e.source)
-                    }
-                    _ => None,
-                };
-                TimeRequest::UpdateEntry(TimeEntry {
-                    id,
-                    task_id,
-                    start,
-                    end: Some(end),
-                    source: source.unwrap_or(TimeEntrySource::Manual),
-                    note,
-                })
-            }
+            InlinePromptKind::EditTimeEntry(id) => TimeRequest::UpdateEntry(TimeEntry {
+                id,
+                task_id,
+                start,
+                end: Some(end),
+                source: edited_source.unwrap_or(TimeEntrySource::Manual),
+                note,
+            }),
             _ => TimeRequest::CreateEntry(TimeEntry {
                 id: TimeEntryId::new(),
                 task_id,

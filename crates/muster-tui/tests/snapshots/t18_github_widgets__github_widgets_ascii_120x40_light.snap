@@ -8,10 +8,10 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  2 Today              | > GitHub Inbox ----------------------------------------  GitHub Notifications ------------------
  3 Inbox              | 2 reviews | 1 assigned | 1 failing CI | 1 mention        3 unread in 2 repos                    
  4 Tasks              | review   example/lib#8 PR *  Add streaming parser        acme/web (2)                           
- 5 Calendar           | review   acme/api#3 PR ok  Bump TLS backend                - Login redirect loops on Safari  me…
- 6 Feeds              | assigned acme/web#1 issue  Login redirect loops on Saf…    - Cache invalidation for feeds  CI   
+ 5 Calendar           | review   acme/api#3 PR ok  Bump TLS backend                - Login redirect loops on Safari  me~
+ 6 Feeds              | assigned acme/web#1 issue  Login redirect loops on Saf~    - Cache invalidation for feeds  CI   
  7 Review             | CI       acme/web#7 PR x  Cache invalidation for feeds   example/lib (1)                        
- , Settings           | mention  acme/docs#4 issue  Document the sync outbox       - Add streaming parser  review reque…
+ , Settings           | mention  acme/docs#4 issue  Document the sync outbox       - Add streaming parser  review reque~
                       |                                                                                                 
  WORKSPACES           |                                                                                                 
 ----------------------|                                                                                                 

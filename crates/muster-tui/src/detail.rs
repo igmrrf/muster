@@ -135,7 +135,7 @@ fn description_editor(text: &str) -> TextArea<'static> {
 
 /// Format an [`AuditLogRecord`] as a human-readable activity line without raw JSON dumps.
 #[must_use]
-pub fn format_activity_line(rec: &AuditLogRecord) -> String {
+pub fn format_activity_line(rec: &AuditLogRecord, ellipsis: &str) -> String {
     let ts = crate::tasks_state::ts_to_local_zoned(rec.entry.timestamp)
         .strftime("%-d %b %H:%M")
         .to_string();
@@ -143,9 +143,9 @@ pub fn format_activity_line(rec: &AuditLogRecord) -> String {
         AUDIT_FIELD_CREATE => "created".to_owned(),
         AUDIT_FIELD_DELETE => "deleted".to_owned(),
         field => {
-            let new_val = format_audit_value(rec.entry.new_value.as_deref());
+            let new_val = format_audit_value(rec.entry.new_value.as_deref(), ellipsis);
             if let Some(old_raw) = rec.entry.old_value.as_deref() {
-                let old_val = format_audit_value(Some(old_raw));
+                let old_val = format_audit_value(Some(old_raw), ellipsis);
                 format!("{field}: {old_val} -> {new_val}")
             } else {
                 format!("{field}: {new_val}")
@@ -155,7 +155,7 @@ pub fn format_activity_line(rec: &AuditLogRecord) -> String {
     format!("{ts}  {summary}")
 }
 
-fn format_audit_value(raw: Option<&str>) -> String {
+fn format_audit_value(raw: Option<&str>, ellipsis: &str) -> String {
     let Some(s) = raw else {
         return "-".to_owned();
     };
@@ -175,16 +175,16 @@ fn format_audit_value(raw: Option<&str>) -> String {
         Ok(serde_json::Value::Object(_)) => "{...}".to_owned(),
         Err(_) => s.to_owned(),
     };
-    truncate_chars(&rendered, 28)
+    truncate_chars(&rendered, 28, ellipsis)
 }
 
-fn truncate_chars(s: &str, max_chars: usize) -> String {
+fn truncate_chars(s: &str, max_chars: usize, ellipsis: &str) -> String {
     if s.chars().count() <= max_chars {
         return s.to_owned();
     }
     let keep = max_chars.saturating_sub(1);
     let mut out: String = s.chars().take(keep).collect();
-    out.push('…');
+    out.push_str(ellipsis);
     out
 }
 

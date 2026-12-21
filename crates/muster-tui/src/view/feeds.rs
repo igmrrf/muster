@@ -23,7 +23,7 @@ use crate::model::Model;
 use crate::view::Breakpoint;
 use crate::view::screens::panel_block;
 
-fn truncate(s: &str, max: usize) -> String {
+fn truncate(model: &Model, s: &str, max: usize) -> String {
     if max == 0 {
         return String::new();
     }
@@ -40,7 +40,7 @@ fn truncate(s: &str, max: usize) -> String {
         out.push(c);
         w += cw;
     }
-    out.push('…');
+    out.push_str(model.glyphs.ellipsis());
     out
 }
 
@@ -62,7 +62,7 @@ fn fit_meta_spans(
     let sep = model.glyphs.sep_dot();
 
     let mut left = Vec::new();
-    let badges = v.badge_line();
+    let badges = v.badge_line_with(sep);
     if !badges.is_empty() {
         left.push(Span::styled(badges, t.info_style()));
     }
@@ -99,7 +99,7 @@ fn fit_meta_spans(
     }
     let avail = max.saturating_sub(indent_w);
     if left.is_empty() {
-        out.extend(clip_spans(right_plain, avail));
+        out.extend(clip_spans(model, right_plain, avail));
         return out;
     }
 
@@ -110,7 +110,7 @@ fn fit_meta_spans(
     let right_w: usize = right_with_sep.iter().map(Span::width).sum();
 
     if avail > right_w + 1 {
-        let clipped_left = clip_spans(left, avail - right_w);
+        let clipped_left = clip_spans(model, left, avail - right_w);
         if !clipped_left.is_empty() {
             out.extend(clipped_left);
             out.extend(right_with_sep);
@@ -118,11 +118,11 @@ fn fit_meta_spans(
         }
     }
 
-    out.extend(clip_spans(right_plain, avail));
+    out.extend(clip_spans(model, right_plain, avail));
     out
 }
 
-fn clip_spans(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
+fn clip_spans(model: &Model, spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
     let mut out = Vec::new();
     let mut used = 0;
     for s in spans {
@@ -133,7 +133,7 @@ fn clip_spans(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
         } else {
             let room = max.saturating_sub(used);
             if room > 1 {
-                out.push(Span::styled(truncate(&s.content, room), s.style));
+                out.push(Span::styled(truncate(model, &s.content, room), s.style));
             }
             break;
         }
@@ -174,26 +174,29 @@ fn item_lines(
     };
     let title = model.display_text(&v.item.title);
     if compact {
-        let badge = v.badge_line();
+        let badge = v.badge_line_with(model.glyphs.sep_dot());
         let title_w = w.saturating_sub(2).saturating_sub(if badge.is_empty() {
             0
         } else {
             (Span::raw(badge.as_str()).width() + 2).min(w / 3)
         });
-        let mut spans = vec![dot, Span::styled(truncate(&title, title_w), title_style)];
+        let mut spans = vec![
+            dot,
+            Span::styled(truncate(model, &title, title_w), title_style),
+        ];
         let used: usize = spans.iter().map(Span::width).sum();
         if !badge.is_empty() && w > used + 3 {
             spans.push(Span::styled(
-                format!("  {}", truncate(&badge, w - used - 2)),
+                format!("  {}", truncate(model, &badge, w - used - 2)),
                 t.info_style(),
             ));
         }
-        return vec![Line::from(clip_spans(spans, w))];
+        return vec![Line::from(clip_spans(model, spans, w))];
     }
     vec![
         Line::from(vec![
             dot,
-            Span::styled(truncate(&title, w.saturating_sub(2)), title_style),
+            Span::styled(truncate(model, &title, w.saturating_sub(2)), title_style),
         ]),
         Line::from(fit_meta_spans(model, v, Some(Span::raw("  ")), w)),
     ]
@@ -392,7 +395,10 @@ pub fn render_feeds(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Break
                 } else {
                     model.theme.base_style()
                 };
-                Line::from(Span::styled(format!(" {}  {} ", i + 1, d.label()), style))
+                Line::from(Span::styled(
+                    format!(" {}  {} ", i + 1, d.label_with(model.glyphs.sep_dot())),
+                    style,
+                ))
             })
             .collect();
         popup(
@@ -441,7 +447,11 @@ fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     }
     spans.push(Span::styled(hints, t.muted_style()));
     frame.render_widget(
-        Paragraph::new(Line::from(clip_spans(spans, usize::from(area.width)))),
+        Paragraph::new(Line::from(clip_spans(
+            model,
+            spans,
+            usize::from(area.width),
+        ))),
         area,
     );
 }
@@ -501,7 +511,7 @@ fn render_sources(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             .map(|n| n.to_string())
             .unwrap_or_default();
         let label_w = w.saturating_sub(count.len() + 1);
-        let label = truncate(s.label(), label_w);
+        let label = truncate(model, s.label(), label_w);
         let pad = w.saturating_sub(Span::raw(label.as_str()).width() + count.len());
         let style = if i == f.source_idx {
             if focused {
@@ -548,7 +558,11 @@ fn render_source_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         ),
     ]);
     frame.render_widget(
-        Paragraph::new(Line::from(clip_spans(line.spans, usize::from(area.width)))),
+        Paragraph::new(Line::from(clip_spans(
+            model,
+            line.spans,
+            usize::from(area.width),
+        ))),
         area,
     );
 }
@@ -735,7 +749,11 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 
 fn item_header(model: &Model, v: &FeedItemView, width: u16) -> Line<'static> {
     Line::from(Span::styled(
-        truncate(&model.display_text(&v.item.title), usize::from(width)),
+        truncate(
+            model,
+            &model.display_text(&v.item.title),
+            usize::from(width),
+        ),
         model.theme.accent_style().add_modifier(Modifier::BOLD),
     ))
 }
@@ -780,7 +798,7 @@ fn render_mute_picker(
     let t = &model.theme;
     let width = usize::from(area.width.saturating_sub(8).min(60));
     let mut lines = vec![Line::from(Span::styled(
-        truncate(&p.item_title, width),
+        truncate(model, &p.item_title, width),
         t.muted_style(),
     ))];
     lines.push(Line::default());
@@ -830,7 +848,7 @@ fn render_mute_picker(
         lines.push(Line::from(vec![
             Span::styled(if sel { "> " } else { "  " }, t.accent_style()),
             Span::styled(format!("{:<8}", kind.as_str()), style),
-            Span::styled(truncate(&shown, width.saturating_sub(10)), style),
+            Span::styled(truncate(model, &shown, width.saturating_sub(10)), style),
         ]));
     }
     popup(

@@ -726,9 +726,10 @@ impl Model {
                 self.push_toast(
                     ToastLevel::Info,
                     format!(
-                        "{} · {} · {ws}{link}",
+                        "{} {sep} {} {sep} {ws}{link}",
                         self.display_text(&block.title),
-                        self.block_label(block.interval)
+                        self.block_label(block.interval),
+                        sep = self.glyphs.sep_dot(),
                     ),
                     now,
                 );

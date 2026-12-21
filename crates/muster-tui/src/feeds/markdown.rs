@@ -188,7 +188,8 @@ pub fn render_markdown_with_images(
         if in_code {
             let mut s: String = raw.replace('\t', "    ");
             if width(&s) + 2 > w {
-                s = s.chars().take(w.saturating_sub(3)).collect::<String>() + "…";
+                s = s.chars().take(w.saturating_sub(3)).collect::<String>()
+                    + model.glyphs.ellipsis();
             }
             out.push(Line::from(vec![
                 Span::styled("  ", muted),
@@ -366,7 +367,11 @@ pub fn render_thread(
         }
         if !meta.is_empty() {
             header.push(Span::styled(
-                format!(" {} {}", model.glyphs.sep_dot(), meta.join(" · ")),
+                format!(
+                    " {} {}",
+                    model.glyphs.sep_dot(),
+                    meta.join(&format!(" {} ", model.glyphs.sep_dot()))
+                ),
                 muted,
             ));
         }

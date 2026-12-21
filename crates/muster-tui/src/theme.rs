@@ -189,15 +189,36 @@ impl Theme {
             if let Some(surf) = color_to_rgb(self.tokens.surface) {
                 bgs.push(surf);
             }
-            if let Some((r, g, b)) = adjust_contrast_if_needed(rgb, &bgs, 3.1) {
-                Color::Rgb(r, g, b)
-            } else {
-                base
+            // Quantizing to the 256-colour palette can pull a colour that just passed back
+            // under 3:1, so raise the target until the quantized colour itself passes.
+            let mut target = 3.1;
+            loop {
+                let candidate = adjust_contrast_if_needed(rgb, &bgs, target)
+                    .map_or(base, |(r, g, b)| Color::Rgb(r, g, b));
+                let adapted = self.capability.adapt(candidate);
+                let passes = self.capability != ColorCapability::Ansi256
+                    || self.ansi256_contrast_ok(adapted, 3.0);
+                if passes || target >= 21.0 {
+                    return adapted;
+                }
+                target += 0.25;
             }
         } else {
             base
         };
         self.capability.adapt(adjusted)
+    }
+
+    /// Whether `fg` reaches `min_ratio` against both the theme background and surface, measured
+    /// on the colours an xterm-compatible terminal actually draws for 256-colour indexes.
+    fn ansi256_contrast_ok(&self, fg: Color, min_ratio: f64) -> bool {
+        let Some(fg) = xterm256_rgb(fg) else {
+            return true;
+        };
+        [self.tokens.bg, self.tokens.surface]
+            .into_iter()
+            .filter_map(xterm256_rgb)
+            .all(|bg| rgb_contrast(fg, bg) >= min_ratio)
     }
 
     /// Base canvas style (`fg = text, bg = bg`).
@@ -692,6 +713,23 @@ fn indexed_to_ansi16(idx: u8) -> Color {
     }
 }
 
+/// RGB an xterm-compatible terminal draws for `color`: the 6x6x6 cube uses the levels
+/// 0, 95, 135, 175, 215, 255 and the grey ramp `8 + 10n`; other colours use [`color_to_rgb`].
+fn xterm256_rgb(color: Color) -> Option<(u8, u8, u8)> {
+    const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+    match color {
+        Color::Indexed(idx @ 16..=231) => {
+            let n = usize::from(idx - 16);
+            Some((LEVELS[n / 36], LEVELS[(n % 36) / 6], LEVELS[n % 6]))
+        }
+        Color::Indexed(idx @ 232..=255) => {
+            let v = 8 + (idx - 232) * 10;
+            Some((v, v, v))
+        }
+        other => color_to_rgb(other),
+    }
+}
+
 fn color_to_rgb(color: Color) -> Option<(u8, u8, u8)> {
     match color {
         Color::Rgb(r, g, b) => Some((r, g, b)),
@@ -922,6 +960,38 @@ danger = "red"
                 let resolved = theme.resolve_color(Some(hex), theme.tokens.accent);
                 let bg_ratio = wcag_contrast(resolved, theme.tokens.bg);
                 let surface_ratio = wcag_contrast(resolved, theme.tokens.surface);
+                assert!(
+                    bg_ratio >= 3.0 && surface_ratio >= 3.0,
+                    "theme={name} ws={hex} resolved={resolved:?} bg_ratio={bg_ratio:.2} surface_ratio={surface_ratio:.2}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn workspace_colors_meet_3_to_1_contrast_in_every_ansi256_theme() {
+        let ws_colors = [
+            "#7aa2f7", "#e0af68", "#9ece6a", "#bb9af7", "#f7768e", "#2ac3de",
+        ];
+        // Measure what the terminal draws (xterm palette), not the pre-quantization RGB.
+        let rgb = |c: Color| xterm256_rgb(c).unwrap_or_else(|| panic!("no rgb for {c:?}"));
+        for name in BUILTIN_THEMES {
+            let theme = Theme::builtin(name, ColorCapability::Ansi256);
+            let (Some(bg), Some(surface)) = (
+                xterm256_rgb(theme.tokens.bg),
+                xterm256_rgb(theme.tokens.surface),
+            ) else {
+                continue;
+            };
+            for hex in ws_colors {
+                let resolved = theme.resolve_color(Some(hex), theme.tokens.accent);
+                assert!(
+                    matches!(resolved, Color::Indexed(_)),
+                    "{name} {hex}: {resolved:?}"
+                );
+                let fg = rgb(resolved);
+                let bg_ratio = rgb_contrast(fg, bg);
+                let surface_ratio = rgb_contrast(fg, surface);
                 assert!(
                     bg_ratio >= 3.0 && surface_ratio >= 3.0,
                     "theme={name} ws={hex} resolved={resolved:?} bg_ratio={bg_ratio:.2} surface_ratio={surface_ratio:.2}"

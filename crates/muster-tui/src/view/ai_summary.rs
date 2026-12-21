@@ -180,7 +180,11 @@ fn cached(model: &Model, kind: SummaryKind) -> Option<(String, String, Vec<Strin
         Vec::new()
     };
     Some((
-        format!("{} · {at}", ai_label(&provider, &hit.row.model)),
+        format!(
+            "{} {} {at}",
+            ai_label(&provider, &hit.row.model),
+            model.glyphs.sep_dot()
+        ),
         hit.row.body.clone(),
         footer,
     ))
@@ -198,7 +202,7 @@ pub fn brief_widget_lines(model: &Model) -> Option<Vec<Line<'static>>> {
         )));
     }
     out.push(Line::from(Span::styled(
-        format!("{label} · r regenerate"),
+        format!("{label} {} r regenerate", model.glyphs.sep_dot()),
         model.theme.muted_style(),
     )));
     Some(out)
@@ -271,7 +275,7 @@ pub fn render_digest_widget(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     if let Some((label, text, _)) = cached(model, SummaryKind::Digest) {
         lines.extend(text_lines(model, &text));
         lines.push(Line::from(Span::styled(
-            format!("{label} · r regenerate"),
+            format!("{label} {} r regenerate", model.glyphs.sep_dot()),
             muted,
         )));
     } else {
@@ -297,7 +301,7 @@ pub fn render_digest_widget(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             }
         }
         lines.push(Line::from(Span::styled(
-            "Template · r for an AI digest",
+            format!("Template {} r for an AI digest", model.glyphs.sep_dot()),
             model.theme.warn_style(),
         )));
     }
@@ -319,7 +323,18 @@ pub fn digest_summary(model: &Model) -> String {
         .flat_map(|(_, items)| items.first())
         .next()
         .map_or_else(
-            || "no unread items · r for an AI digest".to_owned(),
-            |first| format!("top: {} · r for AI", model.display_text(first)),
+            || {
+                format!(
+                    "no unread items {} r for an AI digest",
+                    model.glyphs.sep_dot()
+                )
+            },
+            |first| {
+                format!(
+                    "top: {} {} r for AI",
+                    model.display_text(first),
+                    model.glyphs.sep_dot()
+                )
+            },
         )
 }

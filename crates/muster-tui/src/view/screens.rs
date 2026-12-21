@@ -224,11 +224,15 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     !t.is_deleted() && !t.is_deferred_at(now) && t.project_id == Some(proj.id)
                 })
                 .collect();
-            let total = proj_tasks.len();
+            // `open` matches what the drill-down (Tasks filtered to this project) lists:
+            // non-deleted, not snoozed, open status. Progress is done / (open + done);
+            // cancelled tasks are neither work left nor work finished.
+            let open = proj_tasks.iter().filter(|t| t.status.is_open()).count();
             let done = proj_tasks
                 .iter()
                 .filter(|t| t.status == TaskStatus::Done)
                 .count();
+            let total = open + done;
             let pct = (done * 100).checked_div(total).unwrap_or(0);
             let bar_width = 12usize;
             let filled = (done * bar_width).checked_div(total).unwrap_or(0);
@@ -246,7 +250,7 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     row_style,
                 ),
                 Span::styled(
-                    format!("  {bar} {done}/{total} ({pct}%)"),
+                    format!("  {open} open  {bar} {done}/{total} done ({pct}%)"),
                     model.theme.muted_style(),
                 ),
             ]));
@@ -695,7 +699,7 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             ),
         ]));
         for rec in detail.audit_records.iter().rev().take(6) {
-            let formatted = crate::detail::format_activity_line(rec);
+            let formatted = crate::detail::format_activity_line(rec, model.glyphs.ellipsis());
             lines.push(Line::from(Span::styled(
                 format!("  {formatted}"),
                 model.theme.muted_style(),

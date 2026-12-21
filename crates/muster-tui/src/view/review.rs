@@ -117,7 +117,7 @@ fn render_picker(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     ];
     for (i, kind) in ReviewKind::ALL.iter().enumerate() {
         let selected = i == model.review.picker;
-        let marker = if selected { "▸ " } else { "  " };
+        let marker = cursor(model, selected);
         let style = if selected {
             model.theme.selected_style()
         } else {
@@ -344,8 +344,17 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
 /// Body lines plus the index of the cursor's line.
 type Body = (Vec<Line<'static>>, Option<usize>);
 
-fn truncate(s: &str, max: usize) -> String {
-    super::fit::ellipsize(s, max)
+/// Row cursor (`▸ `, or `> ` in ASCII icon mode) or two spaces.
+fn cursor(model: &Model, on: bool) -> &'static str {
+    match (on, model.glyphs.icon_set) {
+        (false, _) => "  ",
+        (true, muster_core::config::IconSet::Ascii) => "> ",
+        (true, _) => "▸ ",
+    }
+}
+
+fn truncate(model: &Model, s: &str, max: usize) -> String {
+    super::fit::ellipsize_with(s, max, model.glyphs.ellipsis())
 }
 
 fn task_row(
@@ -361,17 +370,14 @@ fn task_row(
     let room = usize::from(width)
         .saturating_sub(2 + 2 + id.len() + extra_len + 1)
         .max(8);
-    let title = truncate(&model.display_text(&task.title), room);
+    let title = truncate(model, &model.display_text(&task.title), room);
     let title_style = if selected {
         model.theme.selected_style()
     } else {
         model.theme.base_style()
     };
     let mut spans = vec![
-        Span::styled(
-            if selected { "▸ " } else { "  " },
-            model.theme.accent_style(),
-        ),
+        Span::styled(cursor(model, selected), model.theme.accent_style()),
         Span::styled(
             format!("{glyph} "),
             status_color_style(model, task.status, false),
@@ -450,8 +456,8 @@ fn summary_lines(model: &Model, w: &Wizard, width: u16) -> Body {
             // only the short label is shown (the overlay shows the full reason).
             let full = wrap_text(&s.label, width);
             let label_rows = match s.label.split_once(" (") {
-                Some((short, _)) if full.len() > 2 => vec![truncate(short, width)],
-                _ if full.len() > 2 => vec![truncate(&s.label, width)],
+                Some((short, _)) if full.len() > 2 => vec![truncate(model, short, width)],
+                _ if full.len() > 2 => vec![truncate(model, &s.label, width)],
                 _ => full,
             };
             for row in label_rows {
@@ -566,7 +572,10 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                     format_tracked(d.tracked_secs),
                     model.theme.accent_style().add_modifier(Modifier::BOLD),
                 ),
-                Span::styled("  ·  focus ", model.theme.muted_style()),
+                Span::styled(
+                    format!("  {}  focus ", model.glyphs.sep_dot()),
+                    model.theme.muted_style(),
+                ),
                 Span::styled(format_tracked(d.focus_secs), model.theme.ok_style()),
             ]));
             if d.entries.is_empty() {
@@ -587,10 +596,7 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                 };
                 let room = usize::from(width).saturating_sub(40).max(8);
                 lines.push(Line::from(vec![
-                    Span::styled(
-                        if i == cur { "▸ " } else { "  " },
-                        model.theme.accent_style(),
-                    ),
+                    Span::styled(cursor(model, i == cur), model.theme.accent_style()),
                     Span::styled(
                         format!("{}-{end} ", hm(model, e.entry.start)),
                         model.theme.muted_style(),
@@ -604,7 +610,7 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                         model.theme.muted_style(),
                     ),
                     Span::styled(
-                        truncate(&model.display_text(&e.task_title), room),
+                        truncate(model, &model.display_text(&e.task_title), room),
                         if i == cur {
                             model.theme.selected_style()
                         } else {
@@ -630,7 +636,11 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
         _ => {
             lines.push(muted(
                 model,
-                format!("Tomorrow · {}", d.tomorrow.strftime("%A %d %b")),
+                format!(
+                    "Tomorrow {} {}",
+                    model.glyphs.sep_dot(),
+                    d.tomorrow.strftime("%A %d %b")
+                ),
             ));
             lines.push(heading(
                 model,
@@ -649,13 +659,11 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                     format!("{}-{}", hm(model, e.start), hm(model, e.end))
                 };
                 lines.push(Line::from(vec![
-                    Span::styled(
-                        if i == cur { "▸ " } else { "  " },
-                        model.theme.accent_style(),
-                    ),
+                    Span::styled(cursor(model, i == cur), model.theme.accent_style()),
                     Span::styled(format!("{when} "), model.theme.info_style()),
                     Span::styled(
                         truncate(
+                            model,
                             &model.display_text(&e.title),
                             usize::from(width).saturating_sub(16).max(8),
                         ),
@@ -704,7 +712,7 @@ fn bucket_lines(
             Span::styled(
                 format!(
                     "  {:<label_w$}",
-                    truncate(&model.display_text(&b.label), label_w)
+                    truncate(model, &model.display_text(&b.label), label_w)
                 ),
                 model.theme.base_style(),
             ),
@@ -815,6 +823,7 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                     cursor_line = Some(lines.len());
                 }
                 let name = truncate(
+                    model,
                     &format!(
                         "{} / {}",
                         model.display_text(&p.workspace),
@@ -823,10 +832,7 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                     name_w,
                 );
                 let mut spans = vec![
-                    Span::styled(
-                        if i == cur { "▸ " } else { "  " },
-                        model.theme.accent_style(),
-                    ),
+                    Span::styled(cursor(model, i == cur), model.theme.accent_style()),
                     Span::styled(
                         format!("{name:<name_w$}"),
                         if i == cur {
@@ -857,12 +863,18 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                     s.completed.to_string(),
                     model.theme.ok_style().add_modifier(Modifier::BOLD),
                 ),
-                Span::styled("  ·  streak ", model.theme.muted_style()),
+                Span::styled(
+                    format!("  {}  streak ", model.glyphs.sep_dot()),
+                    model.theme.muted_style(),
+                ),
                 Span::styled(
                     format!("{} day(s)", s.streak_days),
                     model.theme.accent_style(),
                 ),
-                Span::styled("  ·  tracked ", model.theme.muted_style()),
+                Span::styled(
+                    format!("  {}  tracked ", model.glyphs.sep_dot()),
+                    model.theme.muted_style(),
+                ),
                 Span::styled(format_tracked(s.total_secs), model.theme.accent_style()),
             ]));
             lines.extend(bucket_lines(model, "By workspace", &s.by_workspace, width));

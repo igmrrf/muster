@@ -65,6 +65,21 @@ impl Query {
         self.expr.is_none()
     }
 
+    /// Return `true` when any predicate constrains task status or completion (`status:` /
+    /// `st:` or `completed:`), so callers can stop hiding done / cancelled tasks by default.
+    #[must_use]
+    pub fn constrains_status(&self) -> bool {
+        fn walk(expr: &Expr) -> bool {
+            match expr {
+                Expr::And(items) | Expr::Or(items) => items.iter().any(walk),
+                Expr::Not(inner) => walk(inner),
+                Expr::Pred(Predicate::Status(_) | Predicate::Date(DateField::Completed, _)) => true,
+                Expr::Pred(_) => false,
+            }
+        }
+        self.expr.as_ref().is_some_and(walk)
+    }
+
     /// Combine two queries with a logical `and` (either side may be empty).
     #[must_use]
     pub fn and(self, other: Self) -> Self {

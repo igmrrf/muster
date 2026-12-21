@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use muster_core::config::{NotificationsConfig, NotifierBackend};
 use thiserror::Error;
-use tracing::info;
+use tracing::{info, warn};
 
 /// Category of a Muster notification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -174,17 +174,40 @@ pub fn notifier_from_config(cfg: &NotificationsConfig) -> Box<dyn Notifier> {
 }
 
 fn notifier_from_env(env_val: Option<&str>, cfg: &NotificationsConfig) -> Box<dyn Notifier> {
+    match notifier_choice(env_val, cfg) {
+        NotifierChoice::Noop => Box::new(NoopNotifier),
+        NotifierChoice::Stderr => Box::new(StderrNotifier),
+        NotifierChoice::Log => Box::new(LogNotifier),
+        NotifierChoice::Desktop => Box::new(DesktopNotifier),
+    }
+}
+
+/// Which backend [`notifier_from_env`] builds; split out so tests can check the selection
+/// without posting a notification or writing to standard error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NotifierChoice {
+    Noop,
+    Stderr,
+    Log,
+    Desktop,
+}
+
+fn notifier_choice(env_val: Option<&str>, cfg: &NotificationsConfig) -> NotifierChoice {
     if let Some(val) = env_val {
         match val.trim().to_ascii_lowercase().as_str() {
-            "none" | "off" => return Box::new(NoopNotifier),
-            "stderr" => return Box::new(StderrNotifier),
-            "log" => return Box::new(LogNotifier),
-            _ => {}
+            "none" | "off" => return NotifierChoice::Noop,
+            "stderr" => return NotifierChoice::Stderr,
+            "log" => return NotifierChoice::Log,
+            "" => {}
+            other => warn!(
+                value = other,
+                "unknown {NOTIFIER_ENV} value (expected none, off, stderr or log); using [notifications].backend"
+            ),
         }
     }
     match cfg.backend {
-        NotifierBackend::Desktop => Box::new(DesktopNotifier),
-        NotifierBackend::Log => Box::new(LogNotifier),
+        NotifierBackend::Desktop => NotifierChoice::Desktop,
+        NotifierBackend::Log => NotifierChoice::Log,
     }
 }
 
@@ -235,14 +258,30 @@ mod tests {
             backend: NotifierBackend::Desktop,
             ..NotificationsConfig::default()
         };
-        let n = Notification {
-            kind: NotificationKind::MissedSummary,
-            title: "4 missed reminders".to_owned(),
-            body: "Test".to_owned(),
-        };
-        for mode in ["none", "NONE", "off", "stderr", "log"] {
-            let notifier = notifier_from_env(Some(mode), &cfg);
-            notifier.notify(&n).unwrap();
+        // Checks the selection only: nothing is posted and nothing is written to stderr.
+        for (mode, want) in [
+            ("none", NotifierChoice::Noop),
+            ("NONE", NotifierChoice::Noop),
+            (" off ", NotifierChoice::Noop),
+            ("stderr", NotifierChoice::Stderr),
+            ("log", NotifierChoice::Log),
+        ] {
+            assert_eq!(notifier_choice(Some(mode), &cfg), want, "{mode:?}");
         }
+        // Unset, empty or unknown values fall back to the configured backend.
+        assert_eq!(notifier_choice(None, &cfg), NotifierChoice::Desktop);
+        assert_eq!(notifier_choice(Some(""), &cfg), NotifierChoice::Desktop);
+        assert_eq!(
+            notifier_choice(Some("bogus"), &cfg),
+            NotifierChoice::Desktop
+        );
+        let log_cfg = NotificationsConfig {
+            backend: NotifierBackend::Log,
+            ..NotificationsConfig::default()
+        };
+        assert_eq!(
+            notifier_choice(Some("bogus"), &log_cfg),
+            NotifierChoice::Log
+        );
     }
 }

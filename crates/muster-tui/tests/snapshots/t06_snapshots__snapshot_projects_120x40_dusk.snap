@@ -6,10 +6,10 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Projects (2) - enter/l to open                                                                  
  2 Today              │ ● Acme Corp                                                                                     
- 3 Inbox              │  > +Payments API  [░░░░░░░░░░░░] 0/3 (0%)                                                       
+ 3 Inbox              │  > +Payments API  3 open  [░░░░░░░░░░░░] 0/3 done (0%)                                          
  4 Tasks              │                                                                                                 
  5 Calendar           │ ● Personal                                                                                      
- 6 Feeds              │    +Home Admin  [████████████] 1/1 (100%)                                                       
+ 6 Feeds              │    +Home Admin  0 open  [████████████] 1/1 done (100%)                                          
  7 Review             │                                                                                                 
  , Settings           │                                                                                                 
                       │                                                                                                 
@@ -43,10 +43,10 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 4066 fg #dce0e8 bg #1a1d26 -
+ 4040 fg #dce0e8 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
   204 fg #dce0e8 bg #111318 -
-   71 fg #808898 bg #1a1d26 -
+   97 fg #808898 bg #1a1d26 -
    64 fg #808898 bg #111318 -
    58 fg #7aa2f7 bg #1a1d26 bold
    44 fg #363c4a bg #1a1d26 -
@@ -56,4 +56,4 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash ec18a43d5180f753 --
+-- style runs (row, columns, style) hash 335871ee44ca405f --

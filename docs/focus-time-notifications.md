@@ -163,6 +163,12 @@ lines never land on the screen. Standard error goes back to the terminal when th
 suspends (`ctrl-z`), opens `$EDITOR`, or panics, so error messages stay visible.
 
 Automated tests use a recording mock notifier and a fake clock. They never post real
-notifications or run `shortcuts`. Development builds (`--features dev-fixtures`) also accept
-`MUSTER_NOTIFIER=stderr`, a fake backend that posts nothing and writes one such line to
-standard error per notification.
+notifications or run `shortcuts`. Release and development builds honour the
+`MUSTER_NOTIFIER` environment variable, which overrides `[notifications].backend`:
+
+- `none` or `off` posts nothing. Use it for sandboxed or scripted runs.
+- `log` writes each notification to the log file instead of the desktop.
+- `stderr` is a fake backend that posts nothing and writes one such line to standard error
+  per notification.
+
+An unknown value logs a warning and falls back to `[notifications].backend`.

@@ -135,10 +135,29 @@ pub fn fit_lines(lines: Vec<Line<'static>>, max: usize) -> Vec<Line<'static>> {
     lines.into_iter().map(|l| fit_line(l, max)).collect()
 }
 
+/// [`fit_lines`] choosing `~` in ASCII icon mode and `…` otherwise.
+#[must_use]
+pub fn fit_lines_for(lines: Vec<Line<'static>>, max: usize, ascii: bool) -> Vec<Line<'static>> {
+    lines
+        .into_iter()
+        .map(|l| fit_line_for(l, max, ascii))
+        .collect()
+}
+
 /// Greedy wrap of short items (e.g. a legend) into lines of at most `max` cells, joined by
 /// `sep`; a single item wider than `max` is ellipsized.
 #[must_use]
 pub fn wrap_items(items: &[String], sep: &str, max: usize) -> Vec<String> {
+    wrap_items_with(items, sep, max, ELLIPSIS)
+}
+
+/// [`wrap_items`] choosing `~` in ASCII icon mode and `…` otherwise.
+#[must_use]
+pub fn wrap_items_for(items: &[String], sep: &str, max: usize, ascii: bool) -> Vec<String> {
+    wrap_items_with(items, sep, max, if ascii { "~" } else { ELLIPSIS })
+}
+
+fn wrap_items_with(items: &[String], sep: &str, max: usize, marker: &str) -> Vec<String> {
     let mut rows: Vec<String> = Vec::new();
     let mut row = String::new();
     for item in items {
@@ -157,7 +176,9 @@ pub fn wrap_items(items: &[String], sep: &str, max: usize) -> Vec<String> {
     if !row.is_empty() {
         rows.push(row);
     }
-    rows.into_iter().map(|r| ellipsize(&r, max)).collect()
+    rows.into_iter()
+        .map(|r| ellipsize_with(&r, max, marker))
+        .collect()
 }
 
 #[cfg(test)]
