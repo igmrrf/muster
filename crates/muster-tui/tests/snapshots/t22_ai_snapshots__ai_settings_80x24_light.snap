@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout   Sync  ▸AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces   Home layout   Sync  ▸AI                        
  3 ◇ │                                                                          
  4 ☑ │ Provider auto → anthropic / claude-opus-5-5                              
  5 ▦ │ AI on  always preview off                                                
@@ -23,16 +23,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │                                                                          
      │                                                                          
      │                                                                          
-     │ t test request  + / - budget 1M  p always preview  r refresh             
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │3 open · 3 inbox                                ctrl-k cmd  ? help  q quit
+     │3 open · 3 inbox        t test request  +/- budget 1M  h/l [ ] tab  ? help
 -- styles (cells) --
-  851 fg #181c24 bg #f8f9fb -
-  263 fg #181c24 bg #eceff4 -
-  195 fg #646e80 bg #f8f9fb -
+  827 fg #181c24 bg #f8f9fb -
+  336 fg #181c24 bg #eceff4 -
+  215 fg #646e80 bg #f8f9fb -
   172 fg #c4cad6 bg #f8f9fb -
-  144 fg #646e80 bg #eceff4 -
-   80 fg #2563eb bg #f8f9fb bold
+   84 fg #2563eb bg #f8f9fb bold
+   71 fg #646e80 bg #eceff4 -
    68 fg #646e80 bg #f8f9fb bold
    59 fg #b46e0c bg #f8f9fb bold
    50 fg #22863a bg #f8f9fb -
@@ -40,4 +40,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    12 fg #2563eb bg #eceff4 bold
     8 fg #f8f9fb bg #2563eb bold
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash 6cf771771785cfe1 --
+-- style runs (row, columns, style) hash fcfac090162d3c39 --

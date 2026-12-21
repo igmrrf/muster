@@ -4,7 +4,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
 ---
  MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ SETTINGS ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│▸Appearance   Workspaces   Home layout   Sync   AI    h/l or [ ] switch tab                                           │
+│▸Appearance   Workspaces   Home layout   Sync   AI                                                                    │
 │                                                                                                                      │
 │▸UI preset    [cockpit]  rail / bento / cockpit                                                                       │
 │ Theme        [dusk]  dusk, light, catppuccin, tokyo-night, ...                                                       │
@@ -38,17 +38,17 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
-│ j/k select  enter/space cycle (live, saved to config.toml)                                                           │
+│ Changes apply live and are saved to config.toml                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
+ j/k select  enter/space cycle  h/l [ ] tab  1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
  3765 fg #dce0e8 bg #111318 -
-  409 fg #808898 bg #111318 -
-  356 fg #7aa2f7 bg #111318 bold
+  392 fg #808898 bg #111318 -
+  373 fg #7aa2f7 bg #111318 bold
   120 fg #808898 bg #1a1d26 -
    89 fg #dce0e8 bg #1a1d26 -
    40 fg #111318 bg #7aa2f7 bold
    14 fg #dce0e8 bg #1a1d26 bold
     7 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 140d9a12f7c2eaf9 --
+-- style runs (row, columns, style) hash 1ff6cee3ea28c036 --

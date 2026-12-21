@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster  [rail]           │ Settings                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Settings                                                                                                                                                                    
- 2 Today                  │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l or [ ] switch tab                                                                                                  
+ 2 Today                  │ Appearance   Workspaces   Home layout  ▸Sync   AI                                                                                                                           
  3 Inbox                  │                                                                                                                                                                             
  4 Tasks                  │ Accounts (2)                                                                                                                                                                
  5 Calendar               │ ● google/work  auth ok  last sync 30s ago                                                                                                                                   
@@ -59,25 +59,25 @@ expression: "muster_tui :: snapshot :: styled(out)"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                                                                                                           
+                          │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │1 open · 0 inbox · ⚠ 2 sync errors                                                                                                                 ctrl-k cmd  ? help  q quit
+                          │1 open · 0 inbox · ⚠ 2 sync errors                                 r retry  R retry all  d discard  enter inspect  1 local  2 remote  h/l [ ] tab  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10296 fg #181c24 bg #eceff4 -
-  505 fg #181c24 bg #f8f9fb -
-  474 fg #646e80 bg #eceff4 -
+10385 fg #181c24 bg #eceff4 -
+  425 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
-   66 fg #646e80 bg #f8f9fb -
+  385 fg #646e80 bg #eceff4 -
+  129 fg #646e80 bg #f8f9fb -
    52 fg #c4cad6 bg #eceff4 -
    38 fg #646e80 bg #eceff4 bold
+   34 fg #2563eb bg #f8f9fb bold
    31 fg #2563eb bg #eceff4 bold
    29 fg #181c24 bg #eceff4 bold
    27 fg #b46e0c bg #eceff4 -
    18 fg #22863a bg #eceff4 -
-   17 fg #2563eb bg #f8f9fb bold
    15 fg #cc2936 bg #f8f9fb -
    11 fg #cc2936 bg #eceff4 -
     7 fg #181c24 bg #f8f9fb bold
     6 fg #f8f9fb bg #2563eb bold
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash b49297dee7b4db4a --
+-- style runs (row, columns, style) hash 8bf0e3979e540b02 --

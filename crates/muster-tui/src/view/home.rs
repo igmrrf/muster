@@ -197,17 +197,15 @@ fn render_page_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             model.theme.warn_style(),
         ));
     }
-    let hint = if model.home.editor.is_some() {
-        " LAYOUT EDITOR".to_owned()
+    // Mode label only: the page keys are in the bottom hint line (one hint line per screen).
+    if model.home.editor.is_some() {
+        spans.push(Span::styled(" LAYOUT EDITOR", model.theme.muted_style()));
     } else if model.home.expanded {
-        format!(" {} expanded - enter/esc collapse", g.sep_dot())
-    } else {
-        format!(
-            " {} [ ] pages  tab focus  enter open  e edit  / search",
-            g.sep_dot()
-        )
-    };
-    spans.push(Span::styled(hint, model.theme.muted_style()));
+        spans.push(Span::styled(
+            format!(" {} expanded", g.sep_dot()),
+            model.theme.muted_style(),
+        ));
+    }
     let line = super::fit::fit_line_for(
         Line::from(spans),
         usize::from(area.width),
@@ -1392,7 +1390,7 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let Some(ed) = &model.home.editor else {
         return;
     };
-    let footer_h = 2u16.min(area.height);
+    let footer_h = 1u16.min(area.height);
     let (grid_area, footer) = (
         Rect::new(area.x, area.y, area.width, area.height - footer_h),
         Rect::new(
@@ -1486,29 +1484,6 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             inner,
         );
     }
-    // A shorter hint row when the full one does not fit (80 columns), then `…` if needed.
-    // Omit the footer hints while the entry hint toast is visible so they aren't shown twice.
-    const HINTS: &str = " hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit";
-    const SHORT_HINTS: &str = " hjkl move  HJKL size  tab next  a add  # del  esc save";
-    let hint_toast_visible = model
-        .toasts
-        .last()
-        .is_some_and(|t| t.message.starts_with("Layout editor:"));
-    let hints = if hint_toast_visible {
-        ""
-    } else if usize::from(footer.width) >= 6 + super::fit::display_width(HINTS) {
-        HINTS
-    } else {
-        SHORT_HINTS
-    };
-    let mut foot = vec![super::fit::fit_line_for(
-        Line::from(vec![
-            Span::styled(" EDIT ", model.theme.reversed_accent_style()),
-            Span::styled(hints, model.theme.muted_style()),
-        ]),
-        usize::from(footer.width),
-        model.glyphs.icon_set == IconSet::Ascii,
-    )];
     let msg = ed.message.clone().unwrap_or_else(|| {
         ed.widgets.get(ed.selected).map_or_else(
             || "No widgets on this page.".to_owned(),
@@ -1522,20 +1497,29 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             },
         )
     });
-    foot.push(Line::from(Span::styled(
-        format!(" {msg}"),
-        if ed
-            .message
-            .as_deref()
-            .is_some_and(|m| m.starts_with("Cannot"))
-        {
-            model.theme.warn_style()
-        } else {
-            model.theme.base_style()
-        },
-    )));
+    // Badge and status only: the editor keys are in the bottom hint line.
+    let foot = Line::from(vec![
+        Span::styled(" EDIT ", model.theme.reversed_accent_style()),
+        Span::styled(
+            format!(" {msg}"),
+            if ed
+                .message
+                .as_deref()
+                .is_some_and(|m| m.starts_with("Cannot"))
+            {
+                model.theme.warn_style()
+            } else {
+                model.theme.base_style()
+            },
+        ),
+    ]);
     frame.render_widget(
-        Paragraph::new(foot).style(model.theme.surface_style()),
+        Paragraph::new(super::fit::fit_line_for(
+            foot,
+            usize::from(footer.width),
+            model.glyphs.icon_set == IconSet::Ascii,
+        ))
+        .style(model.theme.surface_style()),
         footer,
     );
 

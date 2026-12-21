@@ -110,7 +110,7 @@ pub fn render_today(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Break
     );
 }
 
-/// Capacity bar (or move-mode hint) for the Today footer. When the full capacity text does not
+/// Capacity bar (or move-mode status) for the Today footer. When the full capacity text does not
 /// fit in `width` columns, a compact form is used instead of clipping mid-word.
 #[must_use]
 pub fn today_footer_line(model: &Model, width: u16) -> Line<'static> {
@@ -123,16 +123,8 @@ pub fn today_footer_line(model: &Model, width: u16) -> Line<'static> {
         return Line::from(vec![
             Span::styled(" MOVE ", theme.reversed_accent_style()),
             Span::styled(
-                format!(
-                    " {:02}:{:02}-{:02}:{:02}  hjkl 15m/day {} +/- resize {} enter save {} esc cancel",
-                    s / 60,
-                    s % 60,
-                    e / 60,
-                    e % 60,
-                    model.glyphs.sep_dot(),
-                    model.glyphs.sep_dot(),
-                    model.glyphs.sep_dot()
-                ),
+                // Keys are in the bottom hint line.
+                format!(" {:02}:{:02}-{:02}:{:02}", s / 60, s % 60, e / 60, e % 60,),
                 theme.base_style(),
             ),
         ]);

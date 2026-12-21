@@ -39,23 +39,23 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │                                                                                                 
                       │Selected #3 Patch KYB timeout bug                                                                
                       │  Tue 15 10:40-11:40 · 1h high                                                                   
-                      │ PROPOSAL  Day · 2 blocks · 1h15m  j/k · enter accept · x reject · w week · r AI · esc           
+                      │ PROPOSAL  Day · 2 blocks · 1h15m                                                                
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │4 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │4 open · 0 inbox     j/k select  enter accept  x reject  w week  r AI  esc cancel  ? help  q quit
 -- styles (cells) --
- 3543 fg #dce0e8 bg #1a1d26 -
-  322 fg #dce0e8 bg #111318 -
+ 3595 fg #dce0e8 bg #1a1d26 -
+  272 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  209 fg #808898 bg #1a1d26 -
+  157 fg #808898 bg #1a1d26 -
   145 fg #7aa2f7 bg #1a1d26 -
+  105 fg #808898 bg #111318 -
    80 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
    58 fg #111318 bg #7aa2f7 bold
    44 fg #363c4a bg #1a1d26 -
    41 fg #7aa2f7 bg #1a1d26 bold+italic
    25 fg #808898 bg #1a1d26 bold
-   14 fg #7aa2f7 bg #111318 bold
+   22 fg #7aa2f7 bg #111318 bold
    11 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     4 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash 7f8c36d6eb2e1310 --
+-- style runs (row, columns, style) hash ac055b712e00a965 --

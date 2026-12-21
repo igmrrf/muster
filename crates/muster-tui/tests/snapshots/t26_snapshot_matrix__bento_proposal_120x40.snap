@@ -40,21 +40,21 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │23:00                                                              │ │                                                │
 │23:30                                                              │ │                                                │
 ╰───────────────────────────────────────────────────────────────────╯ ╰────────────────────────────────────────────────╯
- PROPOSAL  Day · 3 blocks · 2h40m  j/k select · enter accept · x reject · w week · r AI · esc cancel                    
-4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+ PROPOSAL  Day · 3 blocks · 2h40m                                                                                       
+4 open · 1 inbox        j/k select  enter accept  x reject  w week  r AI  esc cancel  @ ctx  ctrl-k cmd  ? help  q quit 
 -- styles (cells) --
  3539 fg #dce0e8 bg #111318 -
   349 fg #363c4a bg #111318 -
   269 fg #7aa2f7 bg #111318 bold
   161 fg #808898 bg #111318 -
-   98 fg #808898 bg #1a1d26 -
-   92 fg #dce0e8 bg #1a1d26 -
+   95 fg #dce0e8 bg #1a1d26 -
    84 fg #7aa2f7 bg #111318 -
    82 fg #7aa2f7 bg #111318 bold+italic
+   82 fg #808898 bg #1a1d26 -
    55 fg #111318 bg #7aa2f7 bold
-   34 fg #7aa2f7 bg #1a1d26 bold
+   47 fg #7aa2f7 bg #1a1d26 bold
    21 fg #8ac492 bg #111318 -
     9 fg #808898 bg #111318 bold
     5 fg #eb6f80 bg #111318 -
     2 fg #7aa2f7 bg #7aa2f7 bold+italic
--- style runs (row, columns, style) hash 7a7f0054856c120a --
+-- style runs (row, columns, style) hash 51633d685663e32a --

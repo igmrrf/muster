@@ -40,18 +40,18 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                  ││                                              ││                                                  │
 │                  ││                                              ││                                                  │
 ╰──────────────────╯╰──────────────────────────────────────────────╯╰──────────────────────────────────────────────────╯
- enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane                                    
-4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+                                                                                                                        
+4 open · 1 inbox        enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab/h/l pane  ? help 
 -- styles (cells) --
- 3515 fg #dce0e8 bg #111318 -
+ 3598 fg #dce0e8 bg #111318 -
   472 fg #363c4a bg #111318 -
-  353 fg #808898 bg #111318 -
+  270 fg #808898 bg #111318 -
   253 fg #7aa2f7 bg #111318 bold
-   72 fg #dce0e8 bg #1a1d26 -
+   85 fg #808898 bg #1a1d26 -
    40 fg #dce0e8 bg #111318 bold
-   32 fg #808898 bg #1a1d26 -
    26 fg #dce0e8 bg #1a1d26 bold
+   20 fg #7aa2f7 bg #1a1d26 bold
    18 fg #74b2e8 bg #111318 -
-   10 fg #7aa2f7 bg #1a1d26 bold
     9 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash bd363d1e53ae21f9 --
+    9 fg #dce0e8 bg #1a1d26 -
+-- style runs (row, columns, style) hash 40b4cd6eeac7d963 --

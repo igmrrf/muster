@@ -45,9 +45,9 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 -- styles (cells) --
  3669 fg #dce0e8 bg #111318 -
   285 fg #363c4a bg #111318 -
-  272 fg #7aa2f7 bg #111318 bold
+  271 fg #7aa2f7 bg #111318 bold
   138 fg #808898 bg #1a1d26 -
-  122 fg #808898 bg #111318 -
+  123 fg #808898 bg #111318 -
    96 fg #dce0e8 bg #1a1d26 -
    58 fg #808898 bg #111318 bold
    50 fg #111318 bg #7aa2f7 bold
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     7 fg #dce0e8 bg #1a1d26 bold
     5 fg #38bdf8 bg #111318 -
     5 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash 6dfd929d5ee19bbb --
+-- style runs (row, columns, style) hash d1225a60cba20514 --

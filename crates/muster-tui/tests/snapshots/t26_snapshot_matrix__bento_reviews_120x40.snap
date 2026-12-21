@@ -14,8 +14,8 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │  [w] Weekly review                                                                                                   │
 │      Inbox, waiting & someday, projects, stats, summary                                                              │
 │                                                                                                                      │
-│s shutdown  w weekly  j/k move  enter start  b daily brief                                                            │
-│Also grs / grw, or ctrl-k "Shutdown review" / "Weekly review".                                                        │
+│                                                                                                                      │
+│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
@@ -41,16 +41,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-4 open · 1 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
+4 open · 1 inbox          s shutdown  w weekly  j/k move  enter start  b daily brief  @ ctx  ctrl-k cmd  ? help  q quit 
 -- styles (cells) --
- 3759 fg #dce0e8 bg #111318 -
-  376 fg #7aa2f7 bg #111318 bold
-  303 fg #808898 bg #111318 -
+ 3881 fg #dce0e8 bg #111318 -
+  365 fg #7aa2f7 bg #111318 bold
   197 fg #363c4a bg #111318 -
-   72 fg #dce0e8 bg #1a1d26 -
-   32 fg #808898 bg #1a1d26 -
+  192 fg #808898 bg #111318 -
+   83 fg #808898 bg #1a1d26 -
    26 fg #dce0e8 bg #111318 bold
+   20 fg #7aa2f7 bg #1a1d26 bold
    15 fg #dce0e8 bg #1a1d26 bold
+   11 fg #dce0e8 bg #1a1d26 -
    10 fg #111318 bg #7aa2f7 bold
-   10 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 7b436e5bc0af2a7d --
+-- style runs (row, columns, style) hash 2a91c4ad99052bbe --

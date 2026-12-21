@@ -13,8 +13,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  7 ◈ │  [w] Weekly review                                                       
  , ⚙ │      Inbox, waiting & someday, projects, stats, summary                  
      │                                                                          
-     │s shutdown  w weekly  j/k move  enter start  b daily brief                
-     │Also grs / grw, or ctrl-k "Shutdown review" / "Weekly review".            
+     │                                                                          
+     │                                                                          
      │                                                                          
      │                                                                          
      │                                                                          
@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
+     │13 open · 2 inbox      s shutdown  w weekly  j/k move  enter start  ? help
 -- styles (cells) --
- 1257 fg #181c24 bg #eceff4 -
-  260 fg #646e80 bg #eceff4 -
+ 1379 fg #181c24 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-   70 fg #181c24 bg #f8f9fb -
-   63 fg #646e80 bg #f8f9fb -
-   33 fg #2563eb bg #eceff4 bold
+  149 fg #646e80 bg #eceff4 -
+   85 fg #646e80 bg #f8f9fb -
+   45 fg #181c24 bg #f8f9fb -
    26 fg #181c24 bg #f8f9fb bold
+   22 fg #2563eb bg #eceff4 bold
+   18 fg #2563eb bg #f8f9fb bold
    15 fg #181c24 bg #eceff4 bold
-   15 fg #2563eb bg #f8f9fb bold
     5 fg #c4cad6 bg #eceff4 -
     4 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash da0c19d3a18ea9b6 --
+-- style runs (row, columns, style) hash 6d942d23d9206a31 --

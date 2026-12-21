@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled({\n    let mut l = m.clone(); l.theme 
 ---
  M   │ Feeds                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ All sources  8 items · Ranked  · h/l panes  tab cycle                    
+ 1 ⌂ │ All sources  8 items · Ranked                                            
  2 ☀ │ Comments · HN ───────────────────────────────────────────────────────────
  3 ◇ │ On-device AI inference on a laptop                                       
  4 ☑ │ HN · 3 comments                                                          
@@ -23,17 +23,17 @@ expression: "muster_tui::snapshot::styled({\n    let mut l = m.clone(); l.theme 
      │                                                                          
      │                                                                          
      │                                                                          
-     │ enter read  c comments  s save  a task  m mute  o open  r refresh        
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox      enter read  c comments  s save  tab/h/l pane  ? help
 -- styles (cells) --
  1126 fg #181c24 bg #eceff4 -
-  211 fg #181c24 bg #f8f9fb -
+  274 fg #181c24 bg #f8f9fb -
   172 fg #c4cad6 bg #f8f9fb -
-  170 fg #646e80 bg #f8f9fb -
   141 fg #2563eb bg #eceff4 bold
+  100 fg #646e80 bg #f8f9fb -
    64 fg #646e80 bg #eceff4 -
+   21 fg #2563eb bg #f8f9fb bold
    17 fg #f8f9fb bg #2563eb bold
-   14 fg #2563eb bg #f8f9fb bold
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash 065f0b694aa7fc22 --
+-- style runs (row, columns, style) hash e4db874195395e20 --

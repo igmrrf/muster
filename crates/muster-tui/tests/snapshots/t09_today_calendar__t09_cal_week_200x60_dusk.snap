@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Calendar · Week                                                                                                                                                             
- 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                                                                                                        
+ 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026                                                                                                                                                
  3 Inbox                  │      │Mon 14 ⚑1             │Tue 15                │Wed 16                │Thu 17 ⚑1             │Fri 18                │Sat 19                │Sun 20                      
  4 Tasks                  │allday│                      │▇▇ Release freeze     │                      │▇▇ Team offsite       │                      │                      │                            
  5 Calendar               │00:00 │                      │                      │▇▇ Deploy window      │                      │                      │                      │                            
@@ -59,23 +59,23 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │ Standup Tue 15 Dec 09:00-09:30 · o join · m move · +/- resize · u undo                                                                                                      
+                          │ Standup Tue 15 Dec 09:00-09:30                                                                                                                                              
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │6 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+                          │6 open · 0 inbox                                                          o join  m move  +/- resize  u undo  v Month  [ ] period  T today  a add  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10174 fg #dce0e8 bg #1a1d26 -
-  574 fg #808898 bg #1a1d26 -
-  470 fg #dce0e8 bg #111318 -
+10253 fg #dce0e8 bg #1a1d26 -
+  495 fg #808898 bg #1a1d26 -
   406 fg #363c4a bg #111318 -
-   63 fg #808898 bg #111318 -
+  397 fg #dce0e8 bg #111318 -
+  124 fg #808898 bg #111318 -
    58 fg #7aa2f7 bg #1a1d26 bold
    53 fg #808898 bg #1a1d26 bold
    52 fg #363c4a bg #1a1d26 -
    47 fg #38bdf8 bg #1a1d26 -
    33 fg #111318 bg #7aa2f7 bold
+   29 fg #7aa2f7 bg #111318 bold
    21 fg #7aa2f7 bg #1a1d26 -
-   17 fg #7aa2f7 bg #111318 bold
    14 fg #dce0e8 bg #1a1d26 bold
    11 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash 424c370864310eac --
+-- style runs (row, columns, style) hash 19c4b54c96c84158 --

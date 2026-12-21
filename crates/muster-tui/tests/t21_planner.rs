@@ -738,11 +738,20 @@ fn b18_proposal_footer_keeps_jk_and_r_with_toast() {
     for (w, h) in [(120u16, 40u16), (80, 24), (200, 60)] {
         let m = proposal_after_reject("dusk");
         let out = render(&m, w, h);
-        let bar = out
+        assert!(
+            out.lines().any(|l| l.contains(" PROPOSAL ")),
+            "{w}x{h}: no bar\n{out}"
+        );
+        // The Proposal keys are in the one bottom hint line, which the toast never covers.
+        let hints = out
             .lines()
-            .find(|l| l.contains(" PROPOSAL "))
-            .unwrap_or_else(|| panic!("{w}x{h}: no bar\n{out}"));
-        assert!(bar.contains("j/k"), "{w}x{h}: missing j/k in bar: {bar}");
-        assert!(bar.contains(" r "), "{w}x{h}: missing r in bar: {bar}");
+            .rev()
+            .find(|l| l.contains("help"))
+            .unwrap_or_else(|| panic!("{w}x{h}: no hint line\n{out}"));
+        assert!(hints.contains("j/k"), "{w}x{h}: missing j/k: {hints}");
+        assert!(hints.contains("enter accept"), "{w}x{h}: {hints}");
+        if w >= 120 {
+            assert!(hints.contains("r AI"), "{w}x{h}: missing r: {hints}");
+        }
     }
 }

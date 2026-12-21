@@ -430,16 +430,11 @@ fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     } else {
         None
     };
-    let hints = if area.width >= 90 {
-        "enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane"
-    } else {
-        "enter read  c comments  s save  a task  m mute  o open  r refresh"
-    };
+    // Status only: the reader keys are in the bottom hint line (one hint line per screen).
     let mut spans = vec![Span::raw(" ")];
     if let Some(s) = status {
         spans.push(s);
     }
-    spans.push(Span::styled(hints, t.muted_style()));
     frame.render_widget(
         Paragraph::new(Line::from(clip_spans(spans, usize::from(area.width)))),
         area,
@@ -539,11 +534,8 @@ fn render_source_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let line = Line::from(vec![
         Span::styled(format!(" {} ", src.label()), t.reversed_accent_style()),
         Span::styled(
-            format!(
-                " {count} {noun} {} {sort}  {} h/l panes  tab cycle",
-                model.glyphs.sep_dot(),
-                model.glyphs.sep_dot()
-            ),
+            // Pane keys are in the bottom hint line (one hint line per screen).
+            format!(" {count} {noun} {} {sort}", model.glyphs.sep_dot()),
             t.muted_style(),
         ),
     ]);

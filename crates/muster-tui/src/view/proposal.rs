@@ -709,9 +709,9 @@ fn render_drawer(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, ar
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), area);
 }
 
-/// Proposal bar: mode badge, totals, and key hints (compact form when narrow).
+/// Proposal bar: mode badge and totals (the keys are in the bottom hint line).
 #[must_use]
-pub fn proposal_bar(model: &Model, state: &ProposalState, width: u16) -> Line<'static> {
+pub fn proposal_bar(model: &Model, state: &ProposalState, _width: u16) -> Line<'static> {
     let theme = &model.theme;
     let sep = model.glyphs.sep_dot();
     let n = state.proposal.blocks.len();
@@ -721,27 +721,8 @@ pub fn proposal_bar(model: &Model, state: &ProposalState, width: u16) -> Line<'s
         if n == 1 { "" } else { "s" },
         format_duration_min(state.proposal.total_min())
     );
-    let toggle = if state.mode == ProposalSpanMode::Day {
-        "week"
-    } else {
-        "day"
-    };
-    let full = format!(
-        " j/k select {sep} enter accept {sep} x reject {sep} w {toggle} {sep} r AI {sep} esc cancel"
-    );
-    let medium =
-        format!(" j/k {sep} enter accept {sep} x reject {sep} w {toggle} {sep} r AI {sep} esc");
-    let compact = format!(" j/k {sep} enter {sep} x {sep} w {toggle} {sep} r AI {sep} esc");
-    let badge = " PROPOSAL ";
-    let used = badge.chars().count() + totals.chars().count();
-    let minimal = format!(" j/k {sep} enter {sep} x {sep} w {sep} r {sep} esc");
-    let hints = [full, medium, compact]
-        .into_iter()
-        .find(|h| used + h.chars().count() <= usize::from(width))
-        .unwrap_or(minimal);
     Line::from(vec![
-        Span::styled(badge, theme.reversed_accent_style()),
+        Span::styled(" PROPOSAL ", theme.reversed_accent_style()),
         Span::styled(totals, theme.accent_style()),
-        Span::styled(hints, theme.muted_style()),
     ])
 }

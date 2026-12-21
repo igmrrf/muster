@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 80, 24))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit  / search      
+ 1 ⌂ │ ▸Home   News                                                             
  2 ☀ │ ▸ Daily Brief ───────────────────────────────────────────────────────────
  3 ◇ │ Good morning · Monday 15 December                                        
  4 ☑ │ Meetings   0 today                                                       
@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 80, 24))"
      │──────────────────────────────────────────────────────────────────────────
      │ Feed loading cached items...                                             
      │──────────────────────────────────────────────────────────────────────────
-     │4 open · 1 inbox                                ctrl-k cmd  ? help  q quit
+     │4 open · 1 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
 -- styles (cells) --
   621 fg #181c24 bg #eceff4 -
   468 fg #c4cad6 bg #f8f9fb -
-  324 fg #181c24 bg #f8f9fb -
-  230 fg #646e80 bg #f8f9fb -
+  347 fg #181c24 bg #f8f9fb -
+  201 fg #646e80 bg #f8f9fb -
   101 fg #2563eb bg #eceff4 bold
    87 fg #646e80 bg #eceff4 -
    40 fg #646e80 bg #f8f9fb bold
    21 fg #22863a bg #eceff4 -
-   13 fg #2563eb bg #f8f9fb bold
+   19 fg #2563eb bg #f8f9fb bold
    10 fg #f8f9fb bg #2563eb bold
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash d7b150d9a3bc21f6 --
+-- style runs (row, columns, style) hash bec391e73b14f5a9 --

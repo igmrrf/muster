@@ -75,26 +75,13 @@ fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 }
 
 fn render_key_hint_row(frame: &mut Frame<'_>, model: &Model, area: Rect) {
-    let hints = Line::from(vec![
-        Span::styled(" 1-7", model.theme.accent_style()),
-        Span::styled(" screens  ", model.theme.muted_style()),
-        Span::styled(",", model.theme.accent_style()),
-        Span::styled(" settings  ", model.theme.muted_style()),
-        Span::styled("@", model.theme.accent_style()),
-        Span::styled(" context  ", model.theme.muted_style()),
-        Span::styled("ctrl-k", model.theme.accent_style()),
-        Span::styled(" palette  ", model.theme.muted_style()),
-        Span::styled("ctrl-s", model.theme.accent_style()),
-        Span::styled(" scramble  ", model.theme.muted_style()),
-        Span::styled(
-            super::global_key_label(model, crate::keymap::Action::OpenHelp)
-                .unwrap_or_else(|| "?".to_owned()),
-            model.theme.accent_style(),
-        ),
-        Span::styled(" help  ", model.theme.muted_style()),
-        Span::styled("q/Q", model.theme.accent_style()),
-        Span::styled(" quit", model.theme.muted_style()),
-    ]);
+    // The one hint row: the screen's keys merged with the global keys.
+    let hints = super::hints::frame_hint_line(
+        model,
+        super::hints::GlobalSet::Cockpit,
+        usize::from(area.width),
+        true,
+    );
     frame.render_widget(Paragraph::new(hints).style(model.theme.base_style()), area);
 }
 

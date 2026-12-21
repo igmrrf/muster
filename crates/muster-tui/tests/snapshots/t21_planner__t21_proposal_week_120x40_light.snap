@@ -39,24 +39,24 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │                                                                                                 
                       │Selected #1 Fix webhook retry                                                                    
                       │  Mon 14 09:40-10:25 · 45m high                                                                  
-                      │ PROPOSAL  Week · 5 blocks · 7h10m  j/k · enter accept · x reject · w day · r AI · esc           
+                      │ PROPOSAL  Week · 5 blocks · 7h10m                                                               
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │5 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │5 open · 0 inbox  j/k select  enter accept  x reject  w day  r AI  esc cancel  ctrl-k cmd  ? help
 -- styles (cells) --
- 3503 fg #181c24 bg #eceff4 -
-  352 fg #646e80 bg #eceff4 -
-  273 fg #181c24 bg #f8f9fb -
+ 3554 fg #181c24 bg #eceff4 -
+  301 fg #646e80 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
+  220 fg #181c24 bg #f8f9fb -
+  103 fg #646e80 bg #f8f9fb -
    89 fg #2563eb bg #eceff4 bold
    66 fg #2563eb bg #eceff4 bold+italic
-   63 fg #646e80 bg #f8f9fb -
    61 fg #646e80 bg #eceff4 bold
    44 fg #c4cad6 bg #eceff4 -
    38 fg #2563eb bg #eceff4 -
+   27 fg #2563eb bg #f8f9fb bold
    22 fg #f8f9fb bg #2563eb bold
    21 fg #22863a bg #eceff4 -
-   14 fg #2563eb bg #f8f9fb bold
    11 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #2563eb bold+italic
--- style runs (row, columns, style) hash beed247dc085367b --
+-- style runs (row, columns, style) hash a87b9f2494b0108e --

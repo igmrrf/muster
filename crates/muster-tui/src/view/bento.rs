@@ -74,33 +74,25 @@ fn render_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 }
 
 fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
+    // One hint line: the screen's keys merged with the global keys, right of the status.
+    let status = status_bar_line(model);
+    // Keep at least two spaces between the status and the hints (plus a right margin).
+    let room = usize::from(area.width).saturating_sub(status.width() + 3);
+    let hints = super::hints::frame_hint_line(model, super::hints::GlobalSet::Bento, room, false);
     let cols = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Min(10), Constraint::Length(34)])
+        .constraints([
+            Constraint::Min(0),
+            Constraint::Length(u16::try_from(hints.width() + 1).unwrap_or(u16::MAX)),
+        ])
         .split(area);
 
     frame.render_widget(
-        Paragraph::new(status_bar_line(model)).style(model.theme.surface_style()),
+        Paragraph::new(status).style(model.theme.surface_style()),
         cols[0],
     );
-    let hints = Line::from(vec![
-        Span::styled(" @", model.theme.accent_style()),
-        Span::styled(" ctx ", model.theme.muted_style()),
-        Span::styled("ctrl-k", model.theme.accent_style()),
-        Span::styled(" cmd ", model.theme.muted_style()),
-        Span::styled(
-            super::global_key_label(model, crate::keymap::Action::OpenHelp)
-                .unwrap_or_else(|| "?".to_owned()),
-            model.theme.accent_style(),
-        ),
-        Span::styled(" help ", model.theme.muted_style()),
-        Span::styled("q", model.theme.accent_style()),
-        Span::styled(" quit ", model.theme.muted_style()),
-    ]);
     frame.render_widget(
-        Paragraph::new(hints)
-            .alignment(ratatui::layout::Alignment::Right)
-            .style(model.theme.surface_style()),
+        Paragraph::new(hints).style(model.theme.surface_style()),
         cols[1],
     );
 }

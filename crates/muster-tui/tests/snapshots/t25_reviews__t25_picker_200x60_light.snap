@@ -13,8 +13,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  7 Review                 │  [w] Weekly review                                                                                                                                                          
  , Settings               │      Inbox, waiting & someday, projects, stats, summary                                                                                                                     
                           │                                                                                                                                                                             
- WORKSPACES               │s shutdown  w weekly  j/k move  enter start  b daily brief                                                                                                                   
-──────────────────────────│Also grs / grw, or ctrl-k "Shutdown review" / "Weekly review".                                                                                                               
+ WORKSPACES               │                                                                                                                                                                             
+──────────────────────────│                                                                                                                                                                             
  ◉ All                    │                                                                                                                                                                             
  ● Acme                   │                                                                                                                                                                             
  ● Personal               │                                                                                                                                                                             
@@ -61,19 +61,19 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │13 open · 2 inbox                                                                                                                                  ctrl-k cmd  ? help  q quit
+                          │13 open · 2 inbox                                                                      s shutdown  w weekly  j/k move  enter start  b daily brief  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10770 fg #181c24 bg #eceff4 -
+10892 fg #181c24 bg #eceff4 -
   406 fg #c4cad6 bg #f8f9fb -
-  334 fg #181c24 bg #f8f9fb -
-  251 fg #646e80 bg #eceff4 -
-   63 fg #646e80 bg #f8f9fb -
+  274 fg #181c24 bg #f8f9fb -
+  140 fg #646e80 bg #eceff4 -
+  112 fg #646e80 bg #f8f9fb -
    52 fg #c4cad6 bg #eceff4 -
-   34 fg #2563eb bg #eceff4 bold
    33 fg #181c24 bg #f8f9fb bold
    27 fg #181c24 bg #eceff4 bold
-   15 fg #2563eb bg #f8f9fb bold
+   26 fg #2563eb bg #f8f9fb bold
+   23 fg #2563eb bg #eceff4 bold
    11 fg #646e80 bg #eceff4 bold
     2 fg #2563eb bg #eceff4 -
     2 fg blue bg #eceff4 -
--- style runs (row, columns, style) hash 36331e22dc4608fc --
+-- style runs (row, columns, style) hash 23063ce88bc780ef --

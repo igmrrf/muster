@@ -39,21 +39,21 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │P plan tomorrow  n finish  N back                                                                
+                      │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
+                      │13 open · 2 inbox                   P plan tomorrow  n finish  N back  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3801 fg #dce0e8 bg #1a1d26 -
+ 3836 fg #dce0e8 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
-  222 fg #dce0e8 bg #111318 -
+  187 fg #dce0e8 bg #111318 -
   141 fg #363c4a bg #1a1d26 -
-  127 fg #808898 bg #1a1d26 -
-   63 fg #808898 bg #111318 -
-   39 fg #7aa2f7 bg #1a1d26 bold
+   95 fg #808898 bg #111318 -
+   95 fg #808898 bg #1a1d26 -
    37 fg #8ac492 bg #1a1d26 -
+   36 fg #7aa2f7 bg #1a1d26 bold
    32 fg #74b2e8 bg #1a1d26 bold
    24 fg #74b2e8 bg #1a1d26 -
-   15 fg #7aa2f7 bg #111318 bold
+   18 fg #7aa2f7 bg #111318 bold
    15 fg #dce0e8 bg #111318 bold
    12 fg #111318 bg #7aa2f7 bold
    12 fg #dce0e8 bg #1a1d26 bold
@@ -61,4 +61,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    11 fg #ecb866 bg #1a1d26 -
     2 fg #3e64cb bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash b355c70aae51398e --
+-- style runs (row, columns, style) hash f6b97635dcde7b7d --

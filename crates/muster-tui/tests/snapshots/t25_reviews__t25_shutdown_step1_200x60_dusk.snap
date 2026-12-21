@@ -59,25 +59,25 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │x done  > tomorrow  zt/zw/zm/zd defer  ss someday  u undo  n next  esc picker                                                                                                
+                          │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │13 open · 2 inbox                                                                                                                                  ctrl-k cmd  ? help  q quit
+                          │13 open · 2 inbox                                                   x done  > tomorrow  zt/zw/zm/zd defer  ss someday  u undo  n next  esc picker  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10499 fg #dce0e8 bg #1a1d26 -
+10578 fg #dce0e8 bg #1a1d26 -
   406 fg #363c4a bg #111318 -
-  382 fg #dce0e8 bg #111318 -
-  234 fg #808898 bg #1a1d26 -
+  303 fg #dce0e8 bg #111318 -
   225 fg #363c4a bg #1a1d26 -
-   63 fg #808898 bg #111318 -
-   58 fg #7aa2f7 bg #1a1d26 bold
+  175 fg #808898 bg #1a1d26 -
+  122 fg #808898 bg #111318 -
+   38 fg #7aa2f7 bg #1a1d26 bold
+   35 fg #7aa2f7 bg #111318 bold
    26 fg #74b2e8 bg #1a1d26 -
    24 fg #dce0e8 bg #1a1d26 bold
    23 fg #dce0e8 bg #111318 bold
-   15 fg #7aa2f7 bg #111318 bold
    12 fg #ecb866 bg #1a1d26 -
    11 fg #808898 bg #1a1d26 bold
     9 fg #111318 bg #7aa2f7 bold
     9 fg #eb6f80 bg #1a1d26 -
     2 fg #3e64cb bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 004d4faec4e73511 --
+-- style runs (row, columns, style) hash 5c0c5cd4401a2685 --
