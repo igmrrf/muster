@@ -6,10 +6,10 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Projects (2)                                                             
  2 ☀ │ ● Acme Corp                                                              
- 3 ◇ │  > +Payments API  [░░░░░░░░░░░░] 0/3 (0%)                                
+ 3 ◇ │  > +Payments API  3 open  [░░░░░░░░░░░░] 0/3 done (0%)                   
  4 ☑ │                                                                          
  5 ▦ │ ● Personal                                                               
- 6 ▤ │    +Home Admin  [████████████] 1/1 (100%)                                
+ 6 ▤ │    +Home Admin  0 open  [████████████] 1/1 done (100%)                   
  7 ◈ │                                                                          
  , ⚙ │                                                                          
      │                                                                          
@@ -27,13 +27,13 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                  enter/l open  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1440 fg #dce0e8 bg #1a1d26 -
+ 1414 fg #dce0e8 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-   84 fg #808898 bg #1a1d26 -
+  110 fg #808898 bg #1a1d26 -
    71 fg #808898 bg #111318 -
    68 fg #dce0e8 bg #111318 -
    39 fg #7aa2f7 bg #1a1d26 bold
    24 fg #7aa2f7 bg #111318 bold
    17 fg #dce0e8 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 66b7a397e419b9c2 --
+-- style runs (row, columns, style) hash a26e34695b649fde --

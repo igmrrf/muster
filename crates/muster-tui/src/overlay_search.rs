@@ -147,6 +147,7 @@ mod tests {
             key: "due:task-42:1797408000".to_owned(),
             kind: "due".to_owned(),
             fired_at: Timestamp::from_second(1_797_408_000).unwrap(),
+            title: None,
         }];
         model.overlay = Overlay::Notifications(NotificationsState::default());
         draw(&model);

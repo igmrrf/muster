@@ -6,10 +6,10 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Projects (2)                                                                                                                                                                
  2 Today                  │ ● Acme Corp                                                                                                                                                                 
- 3 Inbox                  │  > +Payments API  [░░░░░░░░░░░░] 0/3 (0%)                                                                                                                                   
+ 3 Inbox                  │  > +Payments API  3 open  [░░░░░░░░░░░░] 0/3 done (0%)                                                                                                                      
  4 Tasks                  │                                                                                                                                                                             
  5 Calendar               │ ● Personal                                                                                                                                                                  
- 6 Feeds                  │    +Home Admin  [████████████] 1/1 (100%)                                                                                                                                   
+ 6 Feeds                  │    +Home Admin  0 open  [████████████] 1/1 done (100%)                                                                                                                      
  7 Review                 │                                                                                                                                                                             
  , Settings               │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -63,11 +63,11 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │3 open · 0 inbox                                                                                                                     enter/l open  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10952 fg #dce0e8 bg #1a1d26 -
+10926 fg #dce0e8 bg #1a1d26 -
   406 fg #363c4a bg #111318 -
   342 fg #dce0e8 bg #111318 -
+   97 fg #808898 bg #1a1d26 -
    71 fg #808898 bg #111318 -
-   71 fg #808898 bg #1a1d26 -
    52 fg #363c4a bg #1a1d26 -
    40 fg #7aa2f7 bg #1a1d26 bold
    24 fg #7aa2f7 bg #111318 bold
@@ -76,4 +76,4 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 319389530580888f --
+-- style runs (row, columns, style) hash 19aff0789fe1c2c3 --
