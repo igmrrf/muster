@@ -75,9 +75,32 @@ pub enum InlinePromptKind {
     NewTimeBlock,
     /// `gd` jump to date on Today / Calendar (§6.3).
     JumpToDate,
+    /// Detail "Project" row: a project name in the task's workspace (`@ws +proj` still moves).
+    SetProject,
+    /// Confirm-to-create a category typed in `c` / the detail Category row that does not exist.
+    ConfirmCreateCategory {
+        name: String,
+        suggestion: Option<String>,
+    },
+    /// Confirm-to-create a project typed on the detail Project row that does not exist in
+    /// `workspace_id` (the task's workspace, or the `@ws` typed with it).
+    ConfirmCreateProject {
+        workspace_id: muster_core::WorkspaceId,
+        name: String,
+        suggestion: Option<String>,
+    },
 }
 
 impl InlinePromptKind {
+    /// Whether this prompt is a y / n confirm-to-create step rather than a text input.
+    #[must_use]
+    pub const fn is_confirm_create(&self) -> bool {
+        matches!(
+            self,
+            Self::ConfirmCreateCategory { .. } | Self::ConfirmCreateProject { .. }
+        )
+    }
+
     #[must_use]
     pub const fn title(&self) -> &'static str {
         match self {
@@ -100,6 +123,9 @@ impl InlinePromptKind {
             Self::RenameView => "Rename view",
             Self::NewTimeBlock => "New block - title (t: prefix = task, https:// link = meeting)",
             Self::JumpToDate => "Jump to date (gd) - YYYY-MM-DD, today, tomorrow, +3d",
+            Self::SetProject => "Set Project - name or empty to clear",
+            Self::ConfirmCreateCategory { .. } => "New category",
+            Self::ConfirmCreateProject { .. } => "New project",
         }
     }
 }

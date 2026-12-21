@@ -359,11 +359,15 @@ impl OnboardingState {
         out
     }
 
-    /// Categories known to the first-task parser: existing DB categories plus the seeded
-    /// defaults (`Store::open` always seeds them, so they exist when the task is created).
+    /// Categories known to the first-task parser: the existing DB's categories, or on a fresh
+    /// install the seeded defaults `Store::open` creates with the database. A seeded category
+    /// deleted from an existing database is not seeded back, so it stays unknown.
     #[must_use]
     pub fn parser_categories(&self) -> Vec<Category> {
         let mut out = self.env.existing.categories.clone();
+        if self.env.existing.db_exists {
+            return out;
+        }
         for seed in &SEEDED_CATEGORIES {
             if !out.iter().any(|c| c.name.eq_ignore_ascii_case(seed.name)) {
                 out.push(Category {

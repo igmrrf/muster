@@ -257,6 +257,40 @@ fn ac1_default_personal_workspace_and_8_categories_seed_idempotently() {
     assert_eq!(CategoriesRepo::list(store.connection()).unwrap().len(), 8);
 }
 
+/// A seeded category the user deleted or renamed is not seeded again on the next open.
+#[test]
+fn deleted_or_renamed_seeded_category_stays_gone_after_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("muster.db");
+    {
+        let mut store = Store::open(&path).unwrap();
+        let cats = CategoriesRepo::list(store.connection()).unwrap();
+        let finance = cats.iter().find(|c| c.name == "Finance").unwrap().id;
+        let mut health = cats.iter().find(|c| c.name == "Health").unwrap().clone();
+        health.name = "Wellbeing".to_owned();
+        store
+            .batch(AuditActor::User, base_now(), |tx| {
+                CategoriesRepo::delete(tx, finance)?;
+                CategoriesRepo::update(tx, &health)
+            })
+            .unwrap();
+    }
+    let mut store = Store::open(&path).unwrap();
+    let report = store.seed_defaults(base_now()).unwrap();
+    assert_eq!(report.inserted_categories, 0);
+    let names: Vec<String> = CategoriesRepo::list(store.connection())
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(names.len(), 7, "{names:?}");
+    assert!(
+        !names.iter().any(|n| n == "Finance" || n == "Health"),
+        "{names:?}"
+    );
+    assert!(names.iter().any(|n| n == "Wellbeing"));
+}
+
 #[test]
 fn ac2_task_mutations_write_audit_logs_and_failed_tx_rolls_back_both() {
     let mut store = Store::open_in_memory().unwrap();

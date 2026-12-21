@@ -145,6 +145,101 @@ _arguments "${_arguments_options[@]}" : \
 '--help[Print help]' \
 && ret=0
 ;;
+(category)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_muster__subcmd__category_commands" \
+"*::: :->category" \
+&& ret=0
+
+    case $state in
+    (category)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-category-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+'--color=[Colour\: #rrggbb or a named colour (red, green, yellow, blue, magenta, cyan, gray, ...)]:COLOR:_default' \
+'--icon=[Icon glyph shown before the name]:GLYPH:_default' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':name -- Category name (a leading `^` is ignored):_default' \
+&& ret=0
+;;
+(rename)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':old -- Current name (any case):_default' \
+':new -- New name:_default' \
+&& ret=0
+;;
+(rm)
+_arguments "${_arguments_options[@]}" : \
+'--yes[Delete even when tasks use it (they become uncategorised)]' \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':name -- Category name (any case):_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__category__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-category-help-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(rename)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(rm)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
 (cal)
 _arguments "${_arguments_options[@]}" : \
 '--week[Show the full week (Monday-Sunday)]' \
@@ -542,6 +637,38 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
+(category)
+_arguments "${_arguments_options[@]}" : \
+":: :_muster__subcmd__help__subcmd__category_commands" \
+"*::: :->category" \
+&& ret=0
+
+    case $state in
+    (category)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:muster-help-category-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(rename)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(rm)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
 (cal)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -685,6 +812,7 @@ _muster_commands() {
 'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
 'plan:Run the deterministic planner and print the proposal (--ai\: validated AI re-roll); --apply writes it as time blocks' \
 'summary:Daily, weekly, or standup summary\: AI when a provider is configured, else the template' \
+'category:Manage task categories (\`^name\`)\: list (default), add, rename, rm' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
 'sync:Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to \`muster daemon\` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network), an outbox op failed or a push ended in a 409/412 conflict' \
@@ -713,6 +841,73 @@ _muster__subcmd__auth_commands() {
 _muster__subcmd__cal_commands() {
     local commands; commands=()
     _describe -t commands 'muster cal commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category_commands] )) ||
+_muster__subcmd__category_commands() {
+    local commands; commands=(
+'list:List categories with their open task counts' \
+'add:Create a category (fails when the name exists in any case)' \
+'rename:Rename a category (tasks keep it)' \
+'rm:Delete a category; its tasks are kept without a category' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'muster category commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__add_commands] )) ||
+_muster__subcmd__category__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category add commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__help_commands] )) ||
+_muster__subcmd__category__subcmd__help_commands() {
+    local commands; commands=(
+'list:List categories with their open task counts' \
+'add:Create a category (fails when the name exists in any case)' \
+'rename:Rename a category (tasks keep it)' \
+'rm:Delete a category; its tasks are kept without a category' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'muster category help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__help__subcmd__add_commands] )) ||
+_muster__subcmd__category__subcmd__help__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category help add commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__help__subcmd__help_commands] )) ||
+_muster__subcmd__category__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category help help commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__help__subcmd__list_commands] )) ||
+_muster__subcmd__category__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category help list commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__help__subcmd__rename_commands] )) ||
+_muster__subcmd__category__subcmd__help__subcmd__rename_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category help rename commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__help__subcmd__rm_commands] )) ||
+_muster__subcmd__category__subcmd__help__subcmd__rm_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category help rm commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__list_commands] )) ||
+_muster__subcmd__category__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category list commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__rename_commands] )) ||
+_muster__subcmd__category__subcmd__rename_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category rename commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__category__subcmd__rm_commands] )) ||
+_muster__subcmd__category__subcmd__rm_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster category rm commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__comment_commands] )) ||
 _muster__subcmd__comment_commands() {
@@ -947,6 +1142,7 @@ _muster__subcmd__help_commands() {
 'edit:Edit a task in \$VISUAL / \$EDITOR with YAML front-matter' \
 'plan:Run the deterministic planner and print the proposal (--ai\: validated AI re-roll); --apply writes it as time blocks' \
 'summary:Daily, weekly, or standup summary\: AI when a provider is configured, else the template' \
+'category:Manage task categories (\`^name\`)\: list (default), add, rename, rm' \
 'cal:Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week' \
 'feed:Print cached feed headlines (no network); \`feed refresh\` fetches, other subcommands manage feeds.toml / OPML' \
 'sync:Force external provider sync (pull + immediate outbox flush) or inspect sync health. Delegated to \`muster daemon\` over IPC when it is running, otherwise run inline. Exit 3 when an account ends in an error state (auth expired/missing, rate-limited, network), an outbox op failed or a push ended in a 409/412 conflict' \
@@ -975,6 +1171,36 @@ _muster__subcmd__help__subcmd__auth_commands() {
 _muster__subcmd__help__subcmd__cal_commands() {
     local commands; commands=()
     _describe -t commands 'muster help cal commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__category_commands] )) ||
+_muster__subcmd__help__subcmd__category_commands() {
+    local commands; commands=(
+'list:List categories with their open task counts' \
+'add:Create a category (fails when the name exists in any case)' \
+'rename:Rename a category (tasks keep it)' \
+'rm:Delete a category; its tasks are kept without a category' \
+    )
+    _describe -t commands 'muster help category commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__category__subcmd__add_commands] )) ||
+_muster__subcmd__help__subcmd__category__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help category add commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__category__subcmd__list_commands] )) ||
+_muster__subcmd__help__subcmd__category__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help category list commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__category__subcmd__rename_commands] )) ||
+_muster__subcmd__help__subcmd__category__subcmd__rename_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help category rename commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__help__subcmd__category__subcmd__rm_commands] )) ||
+_muster__subcmd__help__subcmd__category__subcmd__rm_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help category rm commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__help__subcmd__comment_commands] )) ||
 _muster__subcmd__help__subcmd__comment_commands() {

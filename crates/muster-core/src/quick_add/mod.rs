@@ -1174,8 +1174,10 @@ fn find_known_project<'a>(
         .find(|p| p.name.eq_ignore_ascii_case(name) && project_matches_workspace(p, workspace))
 }
 
-/// Return the closest fuzzy match using Levenshtein distance within an adaptive threshold.
-fn closest_match(query: &str, candidates: &[&str]) -> Option<String> {
+/// Return the closest fuzzy match using Levenshtein distance within an adaptive threshold
+/// (also offered by the TUI's confirm-to-create prompts for categories and projects).
+#[must_use]
+pub fn closest_match(query: &str, candidates: &[&str]) -> Option<String> {
     let q = query.to_ascii_lowercase();
     let max_dist = (q.chars().count() / 3).clamp(1, 3);
     let mut best: Option<(usize, &str)> = None;

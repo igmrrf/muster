@@ -1,0 +1,59 @@
+---
+source: crates/muster-tui/tests/s12_category_project.rs
+expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
+---
+ Muster  [rail]       │ Inbox                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
+ 1 Home               │ Inbox (2) - T triage                                                                            
+ 2 Today              │  ◇ Sync notes                                                                                   
+ 3 Inbox (2)          │    @personal · #1 · inbox                                                                       
+ 4 Tasks              │  ◇ Paint shelf                                                                                  
+ 5 Calendar           │    @personal · #2 · inbox                                                                       
+ 6 Feeds              │                                                                                                 
+ 7 Review             │                                                                                                 
+ , Settings           │                                                                                                 
+                      │                                                                                                 
+ WORKSPACES           │                                                                                                 
+──────────────────────│                                                                                                 
+ ◉ All                │                                                                                                 
+ ● Personal           │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │     ╭ New project ─────────────────────────────────────────────────╮                            
+                      │     │Create project 'Home Office' in @personal?                    │                            
+                      │     │                                                              │                            
+                      │     │[y/Enter] create  [n/Esc] cancel                              │                            
+                      │     │                                                              │                            
+                      │     ╰──────────────────────────────────────────────────────────────╯                            
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
+                      │2 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 3899 fg #181c24 bg #eceff4 -
+  234 fg #c4cad6 bg #f8f9fb -
+  189 fg #181c24 bg #f8f9fb -
+  139 fg #2563eb bg #eceff4 bold
+  107 fg #646e80 bg #eceff4 -
+   64 fg #646e80 bg #f8f9fb -
+   44 fg #c4cad6 bg #eceff4 -
+   42 fg #b46e0c bg #eceff4 -
+   33 fg #646e80 bg #eceff4 bold
+   26 fg #181c24 bg #eceff4 bold
+   14 fg #2563eb bg #f8f9fb bold
+    7 fg #181c24 bg #f8f9fb bold
+    2 fg #2563eb bg #eceff4 -
+-- style runs (row, columns, style) hash 9f11518ac0bbc451 --

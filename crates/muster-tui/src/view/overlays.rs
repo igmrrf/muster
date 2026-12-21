@@ -323,6 +323,10 @@ fn render_inline_prompt(
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
 
+    if let Some(lines) = crate::entity_prompt::confirm_lines(model, &state.kind) {
+        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
+        return;
+    }
     let lines = vec![
         Line::from(vec![
             Span::styled("> ", model.theme.accent_style()),

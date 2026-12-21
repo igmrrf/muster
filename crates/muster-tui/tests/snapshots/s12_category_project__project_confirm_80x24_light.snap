@@ -1,0 +1,42 @@
+---
+source: crates/muster-tui/tests/s12_category_project.rs
+expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
+---
+ M   │ Inbox                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
+─────│──────────────────────────────────────────────────────────────────────────
+ 1 ⌂ │ Inbox (2) - T triage                                                     
+ 2 ☀ │  ◇ Sync notes                                                            
+ 3 ◇ │    @personal · #1 · inbox                                                
+ 4 ☑ │  ◇ Paint shelf                                                           
+ 5 ▦ │    @personal · #2 · inbox                                                
+ 6 ▤ │                                                                          
+ 7 ◈ │                                                                          
+ , ⚙ │  ╭ New project ─────────────────────────────────────────────────╮        
+     │  │Create project 'Home Office' in @personal?                    │        
+     │  │                                                              │        
+     │  │[y/Enter] create  [n/Esc] cancel                              │        
+     │  │                                                              │        
+     │  ╰──────────────────────────────────────────────────────────────╯        
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │                                                                          
+     │──────────────────────────────────────────────────────────────────────────
+     │2 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+-- styles (cells) --
+ 1248 fg #181c24 bg #eceff4 -
+  172 fg #c4cad6 bg #f8f9fb -
+  138 fg #2563eb bg #eceff4 bold
+  116 fg #646e80 bg #eceff4 -
+   84 fg #181c24 bg #f8f9fb -
+   64 fg #646e80 bg #f8f9fb -
+   42 fg #b46e0c bg #eceff4 -
+   22 fg #646e80 bg #eceff4 bold
+   14 fg #2563eb bg #f8f9fb bold
+   11 fg #181c24 bg #eceff4 bold
+    5 fg #c4cad6 bg #eceff4 -
+    4 fg #f8f9fb bg #2563eb bold
+-- style runs (row, columns, style) hash 1efee8a2a84ff7d5 --

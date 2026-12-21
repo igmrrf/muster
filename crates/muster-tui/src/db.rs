@@ -125,6 +125,22 @@ pub enum DbRequest {
         tag_names: Vec<String>,
         urgency_config: UrgencyConfig,
     },
+    /// Create category `name` (confirmed in the `c` / detail Category prompt) and assign it to
+    /// `task_ids` in one undoable batch. An existing name (any case) is reused, never duplicated.
+    CreateCategoryAndAssign {
+        task_ids: Vec<TaskId>,
+        name: String,
+        urgency_config: UrgencyConfig,
+    },
+    /// Create project `name` in `workspace_id` (confirmed on the detail Project row) and file
+    /// `task_ids` under it in that workspace, in one undoable batch. An existing project with
+    /// the same slug or name (any case) in the workspace is reused.
+    CreateProjectAndAssign {
+        task_ids: Vec<TaskId>,
+        workspace_id: WorkspaceId,
+        name: String,
+        urgency_config: UrgencyConfig,
+    },
     /// Soft-delete one or more tasks (move to Trash).
     SoftDeleteTasks {
         task_ids: Vec<TaskId>,
@@ -465,6 +481,23 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             urgency_config,
         } => Some(
             set_task_tags(store, task_ids, tag_names, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::CreateCategoryAndAssign {
+            task_ids,
+            name,
+            urgency_config,
+        } => Some(
+            create_category_and_assign(store, &task_ids, &name, &urgency_config)
+                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+        ),
+        DbRequest::CreateProjectAndAssign {
+            task_ids,
+            workspace_id,
+            name,
+            urgency_config,
+        } => Some(
+            create_project_and_assign(store, &task_ids, workspace_id, &name, &urgency_config)
                 .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
         DbRequest::SoftDeleteTasks {
@@ -1167,6 +1200,120 @@ fn toggle_in_progress(
     })
 }
 
+/// A new category named `name` (trimmed) placed after every `existing` one; no colour or icon.
+/// Shared by the TUI confirm-to-create prompt and `muster category add`.
+#[must_use]
+pub fn new_category(name: &str, existing: &[Category]) -> Category {
+    let last = existing.iter().map(|c| c.position).fold(0.0_f64, f64::max);
+    Category {
+        id: CategoryId::new(),
+        name: name.trim().to_owned(),
+        color: None,
+        icon: None,
+        position: last + DEFAULT_STEP,
+    }
+}
+
+fn create_category_and_assign(
+    store: &mut Store,
+    task_ids: &[TaskId],
+    name: &str,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let name = name.trim();
+    if name.is_empty() {
+        anyhow::bail!("category name must not be empty");
+    }
+    let ((category, created, assigned), undo_token) =
+        store.batch(AuditActor::User, now, |batch| {
+            let (category, created) = match CategoriesRepo::get_by_name(batch.tx(), name)? {
+                Some(existing) => (existing, false),
+                None => {
+                    let existing = CategoriesRepo::list(batch.tx())?;
+                    (
+                        CategoriesRepo::create(batch, &new_category(name, &existing))?,
+                        true,
+                    )
+                }
+            };
+            let mut assigned = 0_usize;
+            for id in task_ids {
+                if let Some(mut task) = TasksRepo::get(batch.tx(), *id)? {
+                    task.category_id = Some(category.id);
+                    TasksRepo::update(batch, &task)?;
+                    assigned += 1;
+                }
+            }
+            Ok((category, created, assigned))
+        })?;
+    let verb = if created { "Created" } else { "Set" };
+    let summary = format!("{verb} category ^{} - {assigned} task(s)", category.name);
+    mutation_response(store, now, urgency_config, undo_token, summary)
+}
+
+fn create_project_and_assign(
+    store: &mut Store,
+    task_ids: &[TaskId],
+    workspace_id: WorkspaceId,
+    name: &str,
+    urgency_config: &UrgencyConfig,
+) -> Result<DbResponse> {
+    let now = Timestamp::now();
+    let name = name.trim();
+    let slug = slugify(name);
+    if slug.is_empty() {
+        anyhow::bail!("project name needs a letter or digit");
+    }
+    let ((project, created, assigned), undo_token) =
+        store.batch(AuditActor::User, now, |batch| {
+            let existing = match ProjectsRepo::get_by_slug(batch.tx(), workspace_id, &slug)? {
+                Some(p) => Some(p),
+                None => ProjectsRepo::list_by_workspace(batch.tx(), workspace_id, true)?
+                    .into_iter()
+                    .find(|p| p.name.eq_ignore_ascii_case(name)),
+            };
+            let (project, created) = match existing {
+                // Naming an archived project brings it back rather than hiding the task in it.
+                Some(mut p) if p.archived => {
+                    p.archived = false;
+                    p.updated_at = now;
+                    (ProjectsRepo::update(batch, &p)?, false)
+                }
+                Some(p) => (p, false),
+                None => {
+                    let p = Project {
+                        id: ProjectId::new(),
+                        workspace_id,
+                        name: name.to_owned(),
+                        slug: slug.clone(),
+                        description: String::new(),
+                        color: None,
+                        icon: None,
+                        archived: false,
+                        position: DEFAULT_STEP,
+                        created_at: now,
+                        updated_at: now,
+                    };
+                    (ProjectsRepo::create(batch, &p)?, true)
+                }
+            };
+            let mut assigned = 0_usize;
+            for id in task_ids {
+                if let Some(mut task) = TasksRepo::get(batch.tx(), *id)? {
+                    task.workspace_id = workspace_id;
+                    task.project_id = Some(project.id);
+                    TasksRepo::update(batch, &task)?;
+                    assigned += 1;
+                }
+            }
+            Ok((project, created, assigned))
+        })?;
+    let verb = if created { "Created" } else { "Set" };
+    let summary = format!("{verb} project +{} - {assigned} task(s)", project.name);
+    mutation_response(store, now, urgency_config, undo_token, summary)
+}
+
 fn set_task_tags(
     store: &mut Store,
     task_ids: Vec<TaskId>,
@@ -1417,7 +1564,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     })
 }
 
-fn slugify(raw: &str) -> String {
+pub(crate) fn slugify(raw: &str) -> String {
     let mut out = String::new();
     let mut prev_dash = false;
     for ch in raw.trim().chars() {

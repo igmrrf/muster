@@ -54,7 +54,7 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `>` / `<` | Push due date ±1 day |
 | `t` | Edit tags (auto-creates new tags) |
 | `m` | Move workspace / project (`@ws +project`; an unknown workspace or project is refused with a warning, nothing moves) |
-| `c` | Set category |
+| `c` | Set category: a known name (any case) is assigned, blank clears. An unknown name asks `Create category 'X'?`: `y` / `enter` creates it and assigns it (one undoable change), `s` uses the suggested close match, `n` / `esc` cancels and nothing is created. Works on a visual selection too |
 | `p0`–`p4` | Set priority (none to urgent) |
 | `st` / `sn` / `sp` / `sw` / `ss` / `sc` | Set status: todo / next / in-progress / waiting / someday / cancelled |
 | `zt` / `zw` / `zm` / `zd` | Snooze: tomorrow / next week / next month / custom date |
@@ -115,6 +115,9 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `j` / `k` (or `↓` / `↑`) | Navigate editable fields (Title, Status, Priority, Workspace, Project, Category, Due, Scheduled, Estimate, Tags, Repeat, Description, Subtasks, Dependencies, Activity) |
 | `enter` *(on Repeat)* | Set / change / clear the recurrence (`every:…`, `every!:…`, raw `FREQ=…`, blank clears) with a live next-5-dates preview |
 | `enter` / `e` / `space` | Edit or cycle focused field (enters `tui-textarea-2` on Description) |
+| `enter` *(on Category)* | Same prompt as `c`: an unknown name asks to create it |
+| `enter` *(on Project)* | Project name in the task's workspace (prefilled with the current one). Blank clears the project and keeps the workspace. An unknown name asks `Create project 'X' in @ws?` (`y` / `enter` creates it with a slug like quick-add `+project`, `s` uses the suggestion, `n` / `esc` cancels). `@ws +project` moves the task to that workspace first; an unknown workspace is refused and nothing is created |
+| `enter` *(on Workspace)* | Move prompt, as `m`: a bare name is a workspace; an unknown workspace or project is refused |
 | `ctrl-s` / `esc` *(while editing description)* | Save description to SQLite and exit editor |
 | `←` `→` `↑` `↓` / `home` / `end` *(while editing description)* | Move the cursor. Long lines soft-wrap at word boundaries to the pane width: `↑` / `↓` move by wrapped row, `home` / `end` go to the start / end of the paragraph. Wrapping is display-only: the saved text keeps your line breaks and adds none |
 | `a` | Create subtask under this task |
