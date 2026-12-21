@@ -186,18 +186,24 @@ pub fn render_notifications(
         }
     }
 
+    *state.search_lines.borrow_mut() = lines
+        .iter()
+        .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+        .collect();
     let max_scroll = lines
         .len()
         .saturating_sub(usize::from(chunks[0].height.max(1)));
     let scroll = u16::try_from(state.scroll.min(max_scroll)).unwrap_or(u16::MAX);
     frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), chunks[0]);
-    frame.render_widget(
-        Paragraph::new(Line::from(Span::styled(
-            "j/k scroll · R sync & refresh · Esc close",
+    let footer = if state.search.is_visible() {
+        state.search.render_bar(&model.theme)
+    } else {
+        Line::from(Span::styled(
+            "j/k scroll · / search · R sync & refresh · Esc close",
             model.theme.muted_style(),
-        ))),
-        chunks[1],
-    );
+        ))
+    };
+    frame.render_widget(Paragraph::new(footer), chunks[1]);
 }
 
 #[cfg(test)]

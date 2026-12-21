@@ -425,7 +425,7 @@ impl Model {
             .filter(|s| s.active)
             .map(|s| format!("{}{}", s.mode.token_prefix(), s.rrule))
             .unwrap_or_default();
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind: InlinePromptKind::SetRecurrence,
             target_ids: vec![tid],
             input: initial,

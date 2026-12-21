@@ -469,7 +469,7 @@ impl Model {
             cmds.extend(self.open_jump_prompt());
             return cmds;
         }
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind: InlinePromptKind::JumpToDate,
             target_ids: Vec::new(),
             input: String::new(),
@@ -512,7 +512,7 @@ impl Model {
             return Vec::new();
         };
         self.calendar.pending_new = Some((block, date));
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind: InlinePromptKind::NewTimeBlock,
             target_ids: Vec::new(),
             input: String::new(),

@@ -14,6 +14,7 @@ pub mod focus;
 pub mod github_widgets;
 pub mod hints;
 pub mod home;
+pub mod input_line;
 pub mod jira_widget;
 pub mod linear_widget;
 pub mod notifications;

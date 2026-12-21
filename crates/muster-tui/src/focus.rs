@@ -66,6 +66,8 @@ pub struct TimeEntriesState {
     pub entries: Vec<TimeEntry>,
     pub selected: usize,
     pub loaded: bool,
+    /// `/` in-list search (B6).
+    pub search: crate::pane_search::PaneSearch,
 }
 
 impl TimeEntriesState {
@@ -76,6 +78,7 @@ impl TimeEntriesState {
             entries: Vec::new(),
             selected: 0,
             loaded: false,
+            search: crate::pane_search::PaneSearch::default(),
         }
     }
 }
@@ -798,7 +801,7 @@ impl Model {
                 KeyCode::Char('a') => {
                     let tid = state.task_id;
                     self.time.entries_backdrop = Some(state.clone());
-                    self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    self.open_inline_prompt(InlinePromptState {
                         kind: InlinePromptKind::AddTimeEntry,
                         target_ids: vec![tid],
                         input: String::new(),
@@ -820,7 +823,7 @@ impl Model {
                         return Vec::new();
                     }
                     self.time.entries_backdrop = Some(state.clone());
-                    self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    self.open_inline_prompt(InlinePromptState {
                         kind: InlinePromptKind::EditTimeEntry(entry.id),
                         target_ids: vec![entry.task_id],
                         input: time_entry_prompt_text(&entry, now_ts),

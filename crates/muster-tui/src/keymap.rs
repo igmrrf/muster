@@ -409,6 +409,29 @@ pub struct HelpEntry {
     pub description: &'static str,
 }
 
+/// Fixed keys inside the command palette (B6). The typed query is the palette's in-pane
+/// filter (no separate `/` search and no `n` / `N`: it is a text input); a leading `/`
+/// switches to global FTS search.
+fn palette_help_section() -> HelpSection {
+    let entry = |key: &str, description: &'static str| HelpEntry {
+        key: key.to_owned(),
+        description,
+    };
+    HelpSection {
+        title: "Command Palette".to_owned(),
+        entries: vec![
+            entry("type", "Filter results (the query is the in-pane search)"),
+            entry("/words", "Global FTS search: tasks, events, feed items"),
+            entry("?question", "Ask Muster (enter sends)"),
+            entry("Down / ctrl-n", "Next result"),
+            entry("Up / ctrl-p", "Previous result"),
+            entry("ctrl-u", "Clear the query"),
+            entry("Enter", "Run the selected result"),
+            entry("Esc", "Close the palette"),
+        ],
+    }
+}
+
 /// Result of feeding a single [`KeyEvent`] into the keymap resolver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DispatchOutcome {
@@ -872,6 +895,8 @@ impl Keymap {
                 });
             }
         }
+
+        sections.push(palette_help_section());
 
         // 3. Remaining screen sections (so Settings, Feeds, etc. are always discoverable).
         for (scope, title) in [

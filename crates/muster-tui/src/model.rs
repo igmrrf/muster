@@ -331,6 +331,10 @@ pub(crate) fn help_search_lines(keymap: &Keymap, screen: Screen) -> Vec<String> 
 #[derive(Debug, Clone, Default)]
 pub struct NotificationsState {
     pub scroll: usize,
+    /// `/` in-modal search (B6) over the rendered lines.
+    pub search: crate::pane_search::PaneSearch,
+    /// Plain text of the lines drawn last frame, the `/` search's items.
+    pub search_lines: std::cell::RefCell<Vec<String>>,
 }
 
 /// Active global overlay (modal precedence layer).
@@ -1357,14 +1361,9 @@ impl Model {
     }
 
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
-        let was_inline_prompt = matches!(self.overlay, Overlay::InlinePrompt(_));
         let cmds = self.handle_key_inner(key, now);
-        if !was_inline_prompt {
-            self.inline_prompt_select_all = matches!(
-                &self.overlay,
-                Overlay::InlinePrompt(p) if !p.input.is_empty()
-            );
-        } else if !matches!(self.overlay, Overlay::InlinePrompt(_)) {
+        // The select-all state is set by `open_inline_prompt`; drop it once no prompt is open.
+        if !matches!(self.overlay, Overlay::InlinePrompt(_)) {
             self.inline_prompt_select_all = false;
         }
         cmds
@@ -1651,7 +1650,7 @@ impl Model {
                 if self.screen == Screen::Home {
                     return self.run_palette_command(PaletteCommand::StartSearch, now);
                 }
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::FilterTasks,
                     target_ids: Vec::new(),
                     input: self.text_filter.clone(),
@@ -1941,7 +1940,7 @@ impl Model {
                 let Some(task) = self.selected_task() else {
                     return Vec::new();
                 };
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTitle,
                     target_ids: vec![task.id],
                     input: task.title.clone(),
@@ -1966,7 +1965,7 @@ impl Model {
                     .and_then(|t| t.due_at)
                     .map(|ts| ts_to_local_zoned(ts).date().to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetDue,
                     target_ids: ids,
                     input: initial,
@@ -1985,7 +1984,7 @@ impl Model {
                     .and_then(|t| t.scheduled_for)
                     .map(|d| d.to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetScheduled,
                     target_ids: ids,
                     input: initial,
@@ -2005,7 +2004,7 @@ impl Model {
                     .selected_task()
                     .map(|t| self.tag_names_for(t).join(", "))
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTags,
                     target_ids: ids,
                     input: initial,
@@ -2030,7 +2029,7 @@ impl Model {
                         }
                     })
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::MoveWorkspaceProject,
                     target_ids: ids,
                     input: initial,
@@ -2051,7 +2050,7 @@ impl Model {
                     .unwrap_or_default();
                 let available: Vec<&str> =
                     self.categories.iter().map(|c| c.name.as_str()).collect();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetCategory,
                     target_ids: ids,
                     input: initial,
@@ -2068,7 +2067,7 @@ impl Model {
                 if ids.is_empty() {
                     return Vec::new();
                 }
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SnoozeCustom,
                     target_ids: ids,
                     input: String::new(),
@@ -2418,7 +2417,7 @@ impl Model {
                 }
             }
             KeyCode::Char('a') => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::AddSubtask,
                     target_ids: vec![tid],
                     input: String::new(),
@@ -2446,7 +2445,7 @@ impl Model {
         };
         match field {
             DetailField::Title => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTitle,
                     target_ids: vec![tid],
                     input: task.title,
@@ -2500,7 +2499,7 @@ impl Model {
                 } else {
                     format!("@{ws}")
                 };
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::MoveWorkspaceProject,
                     target_ids: vec![tid],
                     input: initial,
@@ -2514,7 +2513,7 @@ impl Model {
                     .category_id
                     .map(|cid| self.category_name(cid))
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetCategory,
                     target_ids: vec![tid],
                     input: initial,
@@ -2528,7 +2527,7 @@ impl Model {
                     .due_at
                     .map(|ts| ts_to_local_zoned(ts).date().to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetDue,
                     target_ids: vec![tid],
                     input: initial,
@@ -2542,7 +2541,7 @@ impl Model {
                     .scheduled_for
                     .map(|d| d.to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetScheduled,
                     target_ids: vec![tid],
                     input: initial,
@@ -2553,7 +2552,7 @@ impl Model {
             }
             DetailField::Estimate => {
                 let initial = task.estimate_min.map(|m| m.to_string()).unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetEstimate,
                     target_ids: vec![tid],
                     input: initial,
@@ -2564,7 +2563,7 @@ impl Model {
             }
             DetailField::Tags => {
                 let initial = self.tag_names_for(&task).join(", ");
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTags,
                     target_ids: vec![tid],
                     input: initial,
@@ -2581,7 +2580,7 @@ impl Model {
                 Vec::new()
             }
             DetailField::Subtasks => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::AddSubtask,
                     target_ids: vec![tid],
                     input: String::new(),
@@ -2591,7 +2590,7 @@ impl Model {
                 Vec::new()
             }
             DetailField::Dependencies => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::AddDependency,
                     target_ids: vec![tid],
                     input: String::new(),
@@ -2615,6 +2614,9 @@ impl Model {
         }
         if matches!(self.overlay, Overlay::SeriesScope(_)) {
             return self.handle_series_scope_key(key, now);
+        }
+        if let Some(cmds) = self.overlay_search_key(key) {
+            return cmds;
         }
         if matches!(
             self.overlay,
@@ -2791,7 +2793,7 @@ impl Model {
                 }
                 _ => Vec::new(),
             },
-            Overlay::CommandPalette(state) => match key.code {
+            Overlay::CommandPalette(state) => match crate::overlay_search::palette_nav_code(key) {
                 KeyCode::Esc => {
                     self.overlay = Overlay::None;
                     self.dirty = true;
@@ -3131,6 +3133,13 @@ impl Model {
                 if prompt.kind == InlinePromptKind::FilterTasks && self.views.filter_error.is_some()
                 {
                     // Malformed query: keep the prompt open with the inline error.
+                    self.overlay = Overlay::InlinePrompt(prompt);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                if let Some(err) = self.inline_prompt_error(&prompt) {
+                    // B21: validate before closing; keep the input and show the error inline.
+                    prompt.hint = format!("Error: {err}");
                     self.overlay = Overlay::InlinePrompt(prompt);
                     self.dirty = true;
                     return Vec::new();

@@ -207,6 +207,16 @@ pub fn widget_key(w: &WidgetConfig) -> String {
     )
 }
 
+/// Text the reader's item `/` search matches against.
+fn item_search_text(v: &FeedItemView) -> String {
+    format!(
+        "{} {} {}",
+        v.item.title,
+        v.domain.as_deref().unwrap_or(""),
+        v.badge_line()
+    )
+}
+
 fn plain(key: KeyEvent) -> bool {
     key.modifiers.is_empty() || key.modifiers == KeyModifiers::SHIFT
 }
@@ -263,6 +273,7 @@ impl Model {
         self.feeds.sources = sources;
         self.feeds.list = list;
         self.feeds.widget_views = views;
+        self.refresh_feed_searches();
         let max = self.focused_news_rows().len().saturating_sub(1);
         self.feeds.widget_cursor = self.feeds.widget_cursor.min(max);
         self.dirty = true;
@@ -788,6 +799,20 @@ impl Model {
         cmds
     }
 
+    /// B6: re-run both reader searches against the rebuilt source and item lists (refresh,
+    /// source switch, mute) so their match indices always point into the current lists.
+    fn refresh_feed_searches(&mut self) {
+        let FeedsUiState {
+            source_search,
+            item_search,
+            sources,
+            list,
+            ..
+        } = &mut self.feeds;
+        source_search.refresh_matches(sources.iter().map(ReaderSource::label));
+        item_search.refresh_matches(list.iter().map(item_search_text));
+    }
+
     fn select_source(&mut self, idx: usize) {
         let max = self.feeds.sources.len().saturating_sub(1);
         let idx = idx.min(max);
@@ -797,6 +822,8 @@ impl Model {
             self.feeds.item_idx = 0;
             self.feeds.list.clear();
             self.feeds.comments = None;
+            // The item query and its indices belonged to the previous source's list.
+            self.feeds.item_search.clear();
             self.refresh_feed_views();
             self.feeds.item_idx = 0;
             self.feeds.preview_scroll = 0;
@@ -872,6 +899,7 @@ impl Model {
                 sources,
                 ..
             } = &mut self.feeds;
+            source_search.refresh_matches(sources.iter().map(ReaderSource::label));
             if let SearchKeyOutcome::Consumed { jump_to } =
                 source_search.handle_key(key, || sources.iter().map(ReaderSource::label))
             {
@@ -885,17 +913,11 @@ impl Model {
             let FeedsUiState {
                 item_search, list, ..
             } = &mut self.feeds;
-            if let SearchKeyOutcome::Consumed { jump_to } = item_search.handle_key(key, || {
-                list.iter().map(|v| {
-                    format!(
-                        "{} {} {}",
-                        v.item.title,
-                        v.domain.as_deref().unwrap_or(""),
-                        v.badge_line()
-                    )
-                })
-            }) {
-                if let Some(idx) = jump_to {
+            item_search.refresh_matches(list.iter().map(item_search_text));
+            if let SearchKeyOutcome::Consumed { jump_to } =
+                item_search.handle_key(key, || list.iter().map(item_search_text))
+            {
+                if let Some(idx) = jump_to.filter(|i| *i < self.feeds.list.len()) {
                     self.feeds.item_idx = idx;
                 }
                 self.dirty = true;
@@ -1031,6 +1053,13 @@ impl Model {
             KeyCode::Char('j') if p.cursor < 2 => p.cursor += 1,
             KeyCode::Char('k') if p.cursor < 2 => p.cursor = p.cursor.saturating_sub(1),
             KeyCode::Enter => return self.apply_mute_row(now),
+            KeyCode::Char('u')
+                if p.cursor == 2
+                    && key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                p.keyword.clear();
+            }
             KeyCode::Backspace if p.cursor == 2 => {
                 p.keyword.pop();
             }
@@ -1170,6 +1199,140 @@ mod tests {
         assert!(
             model.feeds.selected().unwrap().item.read,
             "pressing Enter with Preview pane focused should mark the item read"
+        );
+    }
+
+    fn cache_with(titles: &[&str]) -> NewsCache {
+        let ts: Timestamp = "2025-12-15T09:00:00Z".parse().unwrap();
+        NewsCache {
+            items: titles
+                .iter()
+                .enumerate()
+                .map(|(i, title)| FeedItemRecord {
+                    id: format!("item-{i}"),
+                    canonical_url: format!("https://example.com/{i}"),
+                    title: (*title).to_owned(),
+                    author: None,
+                    published_at: Some(ts),
+                    fetched_at: ts,
+                    summary: None,
+                    tags: vec![],
+                    read: false,
+                    saved: false,
+                    sources: vec![FeedItemSourceRecord {
+                        source_id: "src-1".to_owned(),
+                        source_key: "hn:top".to_owned(),
+                        source_name: "HN".to_owned(),
+                        fetcher: "hn".to_owned(),
+                        external_id: Some(i.to_string()),
+                        score: Some(100),
+                        comments_count: Some(1),
+                        discussion_url: None,
+                        seen_at: ts,
+                        position: Some(i as i64 + 1),
+                    }],
+                })
+                .collect(),
+            sources: vec![],
+            mutes: vec![],
+        }
+    }
+
+    fn press(model: &mut Model, code: KeyCode, now: Instant) {
+        model.update(Message::Key(KeyEvent::new(code, KeyModifiers::NONE)), now);
+    }
+
+    /// AC-S1: a feed refresh that changes the item list recomputes the item search, so its
+    /// matches (and `n`) never point past the end of the new list.
+    #[test]
+    fn b6_item_search_recomputed_when_list_refreshes() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let titles: Vec<String> = (0..12)
+            .map(|i| {
+                if i % 5 == 4 {
+                    format!("needle story {i}")
+                } else {
+                    format!("plain story {i}")
+                }
+            })
+            .collect();
+        let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
+        model.apply_feed_response(FeedResponse::Cache(Ok(Box::new(cache_with(&refs)))), now);
+        model.screen = Screen::Feeds;
+        model.feeds.pane = ReaderPane::Items;
+        assert_eq!(model.feeds.list.len(), 12);
+
+        press(&mut model, KeyCode::Char('/'), now);
+        for c in "needle".chars() {
+            press(&mut model, KeyCode::Char(c), now);
+        }
+        press(&mut model, KeyCode::Enter, now);
+        assert_eq!(model.feeds.item_search.matches.len(), 2);
+
+        // Refresh: a shorter list with one needle.
+        model.apply_feed_response(
+            FeedResponse::Cache(Ok(Box::new(cache_with(&[
+                "plain a",
+                "needle fresh",
+                "plain b",
+            ])))),
+            now,
+        );
+        let len = model.feeds.list.len();
+        assert_eq!(len, 3);
+        assert_eq!(model.feeds.item_search.matches.len(), 1);
+        assert!(model.feeds.item_search.matches.iter().all(|m| *m < len));
+        press(&mut model, KeyCode::Char('n'), now);
+        assert!(model.feeds.item_idx < len);
+        assert!(
+            model
+                .feeds
+                .selected()
+                .unwrap()
+                .item
+                .title
+                .contains("needle"),
+            "n should land on the refreshed match"
+        );
+    }
+
+    /// AC-S5: `ctrl-u` clears the mute picker's keyword input.
+    #[test]
+    fn b21_mute_keyword_ctrl_u_clears() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.screen = Screen::Feeds;
+        model.feeds.mute = Some(MutePicker {
+            item_title: "Item".to_owned(),
+            source: None,
+            domain: None,
+            keyword: "crypto".to_owned(),
+            cursor: 2,
+            applied: None,
+        });
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert_eq!(
+            model.feeds.mute.as_ref().map(|p| p.keyword.as_str()),
+            Some("")
+        );
+        press(&mut model, KeyCode::Char('a'), now);
+        assert_eq!(
+            model.feeds.mute.as_ref().map(|p| p.keyword.as_str()),
+            Some("a")
         );
     }
 }

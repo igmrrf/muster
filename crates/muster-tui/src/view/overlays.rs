@@ -468,12 +468,22 @@ fn render_command_palette(frame: &mut Frame<'_>, model: &Model, area: Rect, stat
         ])
         .split(inner);
 
+    // B21: a query wider than the field scrolls so its end and the cursor stay visible.
+    let [prompt_area, query_area] = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(2), Constraint::Min(1)])
+        .areas(chunks[0]);
     frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled("> ", model.theme.accent_style()),
+        Paragraph::new(Span::styled("> ", model.theme.accent_style())),
+        prompt_area,
+    );
+    crate::view::input_line::render_scrolled(
+        frame,
+        Line::from(vec![
             Span::styled(state.query.clone(), model.theme.base_style()),
-        ])),
-        chunks[0],
+            Span::styled("_", model.theme.reversed_accent_style()),
+        ]),
+        query_area,
     );
     frame.render_widget(
         Paragraph::new(model.glyphs.h_rule().repeat(chunks[1].width as usize))
