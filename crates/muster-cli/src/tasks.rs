@@ -82,6 +82,16 @@ pub fn parse_against_store(store: &Store, text: &str) -> Result<ParsedQuickAdd, 
             parsed.unresolved.project = Some(muster_core::UnresolvedEntity { name, suggestion });
         }
     }
+    // With no categories at all the parser cannot flag an unknown `^category`.
+    if let Some(name) = parsed.category.clone()
+        && parsed.unresolved.category.is_none()
+        && !cats.iter().any(|c| c.name.eq_ignore_ascii_case(&name))
+    {
+        parsed.unresolved.category = Some(muster_core::UnresolvedEntity {
+            name,
+            suggestion: None,
+        });
+    }
     // Fill in closest matches the parser could not suggest.
     if let Some(u) = parsed.unresolved.workspace.as_mut()
         && u.suggestion.is_none()

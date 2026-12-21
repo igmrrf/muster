@@ -17,12 +17,13 @@ pub struct SeedReport {
     pub personal_workspace_id: WorkspaceId,
     /// Whether the `Personal` workspace was created by this call.
     pub created_personal_workspace: bool,
-    /// Number of default categories inserted by this call (`0` on subsequent calls).
+    /// Number of default categories inserted by this call (`0` unless it created Personal).
     pub inserted_categories: usize,
 }
 
-/// Seed the default `Personal` workspace and the 8 default categories (`Technical`, `Research`,
-/// `Reviews`, `Meetings`, `Admin`, `Errand`, `Health`, `Finance`) idempotently.
+/// Seed the default `Personal` workspace and, together with it, the 8 default categories
+/// (`Technical`, `Research`, `Reviews`, `Meetings`, `Admin`, `Errand`, `Health`, `Finance`)
+/// idempotently. Categories are only inserted when this call creates the Personal workspace.
 pub fn seed_defaults(conn: &mut Connection, now: Timestamp) -> Result<SeedReport, StoreError> {
     // IMMEDIATE: take the write lock up front (waiting via busy_timeout) so concurrent opens by
     // the daemon, TUIs and CLI never hit a read-to-write upgrade SQLITE_BUSY.
@@ -61,8 +62,16 @@ pub fn seed_defaults(conn: &mut Connection, now: Timestamp) -> Result<SeedReport
         }
     };
 
+    // Categories are seeded with the Personal workspace only, i.e. on a fresh database: a
+    // seeded category the user deleted or renamed (`muster category rm` / `rename`) must not
+    // come back on the next open.
     let mut inserted_categories = 0usize;
-    for (idx, seed) in SEEDED_CATEGORIES.iter().enumerate() {
+    let seeds: &[_] = if created_personal_workspace {
+        &SEEDED_CATEGORIES
+    } else {
+        &[]
+    };
+    for (idx, seed) in seeds.iter().enumerate() {
         let id = CategoryId::new();
         let position = ((idx + 1) as f64) * DEFAULT_STEP;
         let changed = tx.execute(

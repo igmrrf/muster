@@ -212,6 +212,19 @@ impl QuickAddState {
                             });
                         }
                     }
+                    // Same for `^category`: with every category deleted the parser has no
+                    // catalog to flag it against, and the task would save uncategorised.
+                    if let Some(cat_name) = &parsed.category
+                        && parsed.unresolved.category.is_none()
+                        && !categories
+                            .iter()
+                            .any(|c| c.name.eq_ignore_ascii_case(cat_name))
+                    {
+                        parsed.unresolved.category = Some(muster_core::UnresolvedEntity {
+                            name: cat_name.clone(),
+                            suggestion: None,
+                        });
+                    }
                     self.parsed = Some(parsed);
                     self.parse_error = None;
                 }

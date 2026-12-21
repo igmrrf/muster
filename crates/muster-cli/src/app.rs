@@ -20,8 +20,8 @@ use crate::error::{CliError, ErrorKind};
 use crate::output::Output;
 use crate::summary::Period;
 use crate::{
-    Cli, Commands, DaemonAction, FeedAction, ShellTarget, build_cli, daemon, doctor, feed, launch,
-    summary, tasks,
+    CategoryAction, Cli, Commands, DaemonAction, FeedAction, ShellTarget, build_cli, daemon,
+    doctor, feed, launch, summary, tasks,
 };
 
 /// Parse `args` and run; returns the process exit code. All printing happens here.
@@ -333,6 +333,18 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
                 Commands::Worklog { id } => crate::atlassian::worklog(&mut store, &id)?,
                 Commands::Edit { id } => tasks::edit(&mut store, &id, urgency)?,
                 Commands::Cal { week } => tasks::cal(&store, week)?,
+                Commands::Category { action } => match action.unwrap_or(CategoryAction::List) {
+                    CategoryAction::List => crate::category::list(&store)?,
+                    CategoryAction::Add { name, color, icon } => {
+                        crate::category::add(&mut store, &name, color, icon)?
+                    }
+                    CategoryAction::Rename { old, new } => {
+                        crate::category::rename(&mut store, &old, &new)?
+                    }
+                    CategoryAction::Rm { name, yes } => {
+                        crate::category::rm(&mut store, &name, yes)?
+                    }
+                },
                 Commands::Plan {
                     day, week, apply, ..
                 } => crate::plan::run(&mut store, &config.config, day.as_deref(), week, apply)?,
@@ -421,6 +433,7 @@ fn is_write(cmd: &Commands) -> bool {
             true
         }
         Commands::Worklog { .. } => true,
+        Commands::Category { action } => !matches!(action, None | Some(CategoryAction::List)),
         Commands::Feed { action, .. } => matches!(
             action,
             Some(

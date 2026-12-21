@@ -25,6 +25,9 @@ _muster() {
             muster,cal)
                 cmd="muster__subcmd__cal"
                 ;;
+            muster,category)
+                cmd="muster__subcmd__category"
+                ;;
             muster,comment)
                 cmd="muster__subcmd__comment"
                 ;;
@@ -81,6 +84,36 @@ _muster() {
                 ;;
             muster,worklog)
                 cmd="muster__subcmd__worklog"
+                ;;
+            muster__subcmd__category,add)
+                cmd="muster__subcmd__category__subcmd__add"
+                ;;
+            muster__subcmd__category,help)
+                cmd="muster__subcmd__category__subcmd__help"
+                ;;
+            muster__subcmd__category,list)
+                cmd="muster__subcmd__category__subcmd__list"
+                ;;
+            muster__subcmd__category,rename)
+                cmd="muster__subcmd__category__subcmd__rename"
+                ;;
+            muster__subcmd__category,rm)
+                cmd="muster__subcmd__category__subcmd__rm"
+                ;;
+            muster__subcmd__category__subcmd__help,add)
+                cmd="muster__subcmd__category__subcmd__help__subcmd__add"
+                ;;
+            muster__subcmd__category__subcmd__help,help)
+                cmd="muster__subcmd__category__subcmd__help__subcmd__help"
+                ;;
+            muster__subcmd__category__subcmd__help,list)
+                cmd="muster__subcmd__category__subcmd__help__subcmd__list"
+                ;;
+            muster__subcmd__category__subcmd__help,rename)
+                cmd="muster__subcmd__category__subcmd__help__subcmd__rename"
+                ;;
+            muster__subcmd__category__subcmd__help,rm)
+                cmd="muster__subcmd__category__subcmd__help__subcmd__rm"
                 ;;
             muster__subcmd__daemon,help)
                 cmd="muster__subcmd__daemon__subcmd__help"
@@ -181,6 +214,9 @@ _muster() {
             muster__subcmd__help,cal)
                 cmd="muster__subcmd__help__subcmd__cal"
                 ;;
+            muster__subcmd__help,category)
+                cmd="muster__subcmd__help__subcmd__category"
+                ;;
             muster__subcmd__help,comment)
                 cmd="muster__subcmd__help__subcmd__comment"
                 ;;
@@ -238,6 +274,18 @@ _muster() {
             muster__subcmd__help,worklog)
                 cmd="muster__subcmd__help__subcmd__worklog"
                 ;;
+            muster__subcmd__help__subcmd__category,add)
+                cmd="muster__subcmd__help__subcmd__category__subcmd__add"
+                ;;
+            muster__subcmd__help__subcmd__category,list)
+                cmd="muster__subcmd__help__subcmd__category__subcmd__list"
+                ;;
+            muster__subcmd__help__subcmd__category,rename)
+                cmd="muster__subcmd__help__subcmd__category__subcmd__rename"
+                ;;
+            muster__subcmd__help__subcmd__category,rm)
+                cmd="muster__subcmd__help__subcmd__category__subcmd__rm"
+                ;;
             muster__subcmd__help__subcmd__daemon,install)
                 cmd="muster__subcmd__help__subcmd__daemon__subcmd__install"
                 ;;
@@ -284,7 +332,7 @@ _muster() {
 
     case "${cmd}" in
         muster)
-            opts="-h -V --no-color --json --help --version launch add ls today next done start stop edit plan summary cal feed sync daemon auth comment worklog doctor init completions help"
+            opts="-h -V --no-color --json --help --version launch add ls today next done start stop edit plan summary category cal feed sync daemon auth comment worklog doctor init completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -356,6 +404,168 @@ _muster() {
         muster__subcmd__cal)
             opts="-h --week --no-color --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category)
+            opts="-h --no-color --json --help list add rename rm help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__add)
+            opts="-h --color --icon --no-color --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --color)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --icon)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__help)
+            opts="list add rename rm help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__help__subcmd__add)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__help__subcmd__help)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__help__subcmd__list)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__help__subcmd__rename)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__help__subcmd__rm)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__list)
+            opts="-h --no-color --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__rename)
+            opts="-h --no-color --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__category__subcmd__rm)
+            opts="-h --yes --no-color --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
@@ -894,7 +1104,7 @@ _muster() {
             return 0
             ;;
         muster__subcmd__help)
-            opts="launch add ls today next done start stop edit plan summary cal feed sync daemon auth comment worklog doctor init completions help"
+            opts="launch add ls today next done start stop edit plan summary category cal feed sync daemon auth comment worklog doctor init completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -938,6 +1148,76 @@ _muster() {
         muster__subcmd__help__subcmd__cal)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__help__subcmd__category)
+            opts="list add rename rm"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__help__subcmd__category__subcmd__add)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__help__subcmd__category__subcmd__list)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__help__subcmd__category__subcmd__rename)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        muster__subcmd__help__subcmd__category__subcmd__rm)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi

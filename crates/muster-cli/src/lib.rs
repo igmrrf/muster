@@ -12,6 +12,7 @@ pub mod ai_interactive;
 pub mod app;
 pub mod atlassian;
 pub mod bootstrap;
+pub mod category;
 pub mod comment;
 pub mod daemon;
 pub mod doctor;
@@ -194,6 +195,16 @@ pub enum Commands {
         copy: bool,
     },
 
+    /// Manage task categories (`^name`): list (default), add, rename, rm.
+    #[command(
+        after_help = "Category names are unique ignoring case. `rm` deletes a category used by tasks only with --yes; those tasks are kept without a category. Every change is written to the audit log (actor `user`); there is no CLI undo, so restore a deleted category with `category add` (the TUI `c` key re-assigns it). Exit codes: 0 ok, 1 empty / duplicate / unknown name, invalid --color, or rm of a used category without --yes."
+    )]
+    Category {
+        /// Category action (default: list).
+        #[command(subcommand)]
+        action: Option<CategoryAction>,
+    },
+
     /// Print the calendar agenda (events, time blocks, scheduled tasks) for today or this week.
     Cal {
         /// Show the full week (Monday-Sunday).
@@ -318,6 +329,39 @@ pub enum Commands {
         /// Install into the shell rc (conflict-aware; never overrides an existing `mr`).
         #[arg(long)]
         install: bool,
+    },
+}
+
+/// `muster category` subcommands.
+#[derive(Debug, Clone, Subcommand)]
+pub enum CategoryAction {
+    /// List categories with their open task counts.
+    List,
+    /// Create a category (fails when the name exists in any case).
+    Add {
+        /// Category name (a leading `^` is ignored).
+        name: String,
+        /// Colour: #rrggbb or a named colour (red, green, yellow, blue, magenta, cyan, gray, ...).
+        #[arg(long, value_name = "COLOR")]
+        color: Option<String>,
+        /// Icon glyph shown before the name.
+        #[arg(long, value_name = "GLYPH")]
+        icon: Option<String>,
+    },
+    /// Rename a category (tasks keep it).
+    Rename {
+        /// Current name (any case).
+        old: String,
+        /// New name.
+        new: String,
+    },
+    /// Delete a category; its tasks are kept without a category.
+    Rm {
+        /// Category name (any case).
+        name: String,
+        /// Delete even when tasks use it (they become uncategorised).
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -448,6 +492,7 @@ mod tests {
             ("ai_interactive.rs", include_str!("ai_interactive.rs")),
             ("app.rs", include_str!("app.rs")),
             ("bootstrap.rs", include_str!("bootstrap.rs")),
+            ("category.rs", include_str!("category.rs")),
             ("daemon.rs", include_str!("daemon.rs")),
             ("doctor.rs", include_str!("doctor.rs")),
             ("error.rs", include_str!("error.rs")),

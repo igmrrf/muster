@@ -108,27 +108,19 @@ impl Store {
         Ok(store)
     }
 
-    /// Read-only check: schema at [`LATEST_VERSION`] and every default seeded. Any doubt (a
-    /// table missing on a fresh file) answers `false`, which takes the locked path.
+    /// Read-only check: schema at [`LATEST_VERSION`] and the Personal workspace seeded. Any
+    /// doubt (a table missing on a fresh file) answers `false`, which takes the locked path.
+    /// Default categories are not checked: they are seeded once with Personal, and a seeded
+    /// category the user deleted or renamed stays gone.
     fn is_ready(&self) -> Result<bool, StoreError> {
         if !migrations::is_current(&self.conn)? {
             return Ok(false);
         }
-        let names: Vec<&str> = muster_core::SEEDED_CATEGORIES
-            .iter()
-            .map(|c| c.name)
-            .collect();
-        let placeholders = vec!["?"; names.len()].join(", ");
-        let sql = format!(
-            "SELECT (SELECT COUNT(*) FROM workspaces WHERE slug = ?1 COLLATE NOCASE),
-                    (SELECT COUNT(DISTINCT name) FROM categories WHERE name IN ({placeholders}));"
+        let ready = self.conn.query_row(
+            "SELECT COUNT(*) FROM workspaces WHERE slug = ?1 COLLATE NOCASE;",
+            [seed::DEFAULT_WORKSPACE_SLUG],
+            |r| Ok(r.get::<_, i64>(0)? > 0),
         );
-        let mut params: Vec<&dyn rusqlite::ToSql> = vec![&seed::DEFAULT_WORKSPACE_SLUG];
-        params.extend(names.iter().map(|n| n as &dyn rusqlite::ToSql));
-        let ready = self.conn.query_row(&sql, params.as_slice(), |r| {
-            Ok(r.get::<_, i64>(0)? > 0
-                && usize::try_from(r.get::<_, i64>(1)?).unwrap_or(0) == names.len())
-        });
         match ready {
             Ok(ready) => Ok(ready),
             // A database without the tables yet: let the locked path create them.

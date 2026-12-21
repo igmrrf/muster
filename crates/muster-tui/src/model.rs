@@ -2256,7 +2256,11 @@ impl Model {
                     urgency_config: self.config.config.urgency.clone(),
                 })]
             }
-            DetailField::Workspace | DetailField::Project => {
+            DetailField::Project => {
+                self.open_set_project_prompt(&task);
+                Vec::new()
+            }
+            DetailField::Workspace => {
                 let ws = self.workspace_slug(task.workspace_id);
                 let initial = if let Some(pid) = task.project_id {
                     format!("@{ws} +{}", self.project_name(pid))
@@ -2281,7 +2285,7 @@ impl Model {
                     kind: InlinePromptKind::SetCategory,
                     target_ids: vec![tid],
                     input: initial,
-                    hint: "Category name or blank to clear".to_owned(),
+                    hint: "Category name (a new one asks to create it), blank to clear".to_owned(),
                 });
                 self.dirty = true;
                 Vec::new()
@@ -2764,6 +2768,9 @@ impl Model {
         let Overlay::InlinePrompt(mut prompt) = std::mem::take(&mut self.overlay) else {
             return Vec::new();
         };
+        if prompt.kind.is_confirm_create() {
+            return self.handle_confirm_create_key(prompt, key, now);
+        }
 
         match key.code {
             KeyCode::Esc => {
@@ -2978,34 +2985,10 @@ impl Model {
                     urgency_config,
                 })]
             }
-            InlinePromptKind::SetCategory => {
-                let cat_id = if raw.is_empty() {
-                    None
-                } else if let Some(c) = self
-                    .categories
-                    .iter()
-                    .find(|c| c.name.eq_ignore_ascii_case(&raw))
-                {
-                    Some(c.id)
-                } else {
-                    self.push_toast(ToastLevel::Warn, format!("Unknown category: {raw}"), now);
-                    return Vec::new();
-                };
-                let tasks: Vec<Task> = prompt
-                    .target_ids
-                    .iter()
-                    .filter_map(|id| self.task_by_id(*id).cloned())
-                    .map(|mut t| {
-                        t.category_id = cat_id;
-                        t
-                    })
-                    .collect();
-                vec![EffectCmd::Db(DbRequest::UpdateTasks {
-                    tasks,
-                    summary: "Updated category".to_owned(),
-                    urgency_config,
-                })]
-            }
+            InlinePromptKind::SetCategory => self.submit_set_category(prompt.target_ids, &raw),
+            InlinePromptKind::SetProject => self.submit_set_project(prompt.target_ids, &raw, now),
+            InlinePromptKind::ConfirmCreateCategory { .. }
+            | InlinePromptKind::ConfirmCreateProject { .. } => self.confirm_create(prompt),
             InlinePromptKind::SnoozeCustom => {
                 let Some(d) = parse_date_input(&raw, today) else {
                     self.push_toast(ToastLevel::Warn, format!("Invalid snooze date: {raw}"), now);

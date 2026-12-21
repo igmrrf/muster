@@ -16,6 +16,7 @@ pub mod daemon_link;
 pub mod db;
 pub mod detail;
 pub mod editor;
+pub mod entity_prompt;
 pub mod feeds;
 pub mod focus;
 pub mod home;
