@@ -39,14 +39,14 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │                                                               ╭───────────────────────────────╮ 
                       │Selected #4 Review PR #482                                     │Rejected #1 Fix webhook retry  │ 
                       │  Mon 14 09:40-10:05 · 25m high                                ╰───────────────────────────────╯ 
-                      │ PROPOSAL  Day · 3 blocks · 2h25m  enter accept · x reject · w week · esc                        
+                      │ PROPOSAL  Day · 3 blocks · 2h25m  j/k · enter accept · x reject · w week · r AI · esc           
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │5 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3516 fg #181c24 bg #eceff4 -
+ 3503 fg #181c24 bg #eceff4 -
   290 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
-  187 fg #646e80 bg #eceff4 -
+  200 fg #646e80 bg #eceff4 -
    99 fg #1d70b8 bg #eceff4 -
    99 fg #2563eb bg #eceff4 bold+italic
    86 fg #2563eb bg #eceff4 -
@@ -59,4 +59,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    11 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #b46e0c bg #eceff4 -
--- style runs (row, columns, style) hash 5630ea5ea0fe1d32 --
+-- style runs (row, columns, style) hash 238840d0653f715e --

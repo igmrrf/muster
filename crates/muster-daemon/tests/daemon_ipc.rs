@@ -975,3 +975,35 @@ fn p53_daemon_feed_job_waits_for_an_in_flight_tui_refresh() {
         "re-checked soon after the TUI finished, not a full check interval later"
     );
 }
+
+#[test]
+fn reminders_job_records_runs_and_last_run_at_when_fired() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths_in(dir.path());
+    let mut store = open_store(&paths);
+    let created = ts("2027-03-10T08:00:00Z");
+    let due_at = ts("2027-03-10T10:00:00Z");
+    let ws = WorkspacesRepo::list(store.connection()).unwrap()[0].id;
+    let mut task = NewTask::new("Call Alice", ws);
+    task.due_at = Some(due_at);
+    task.due_has_time = true;
+    store
+        .batch(AuditActor::User, created, |tx| TasksRepo::create(tx, task))
+        .unwrap();
+
+    let fire_time = ts("2027-03-10T09:50:00Z");
+    let clock = FakeClock::new(fire_time);
+    let mut d = scheduler(Role::Daemon, &clock, "daemon", FakeFeeds::default());
+    let events = d.tick(&mut store);
+    assert!(
+        events
+            .iter()
+            .any(|e| e.kind == muster_daemon::ipc::EventKind::ReminderFired),
+        "expected ReminderFired event, got {events:?}"
+    );
+    let stats = d.stats_json(Some(&store));
+    let rem = &stats["reminders"];
+    assert_eq!(rem["runs"], 1, "{rem}");
+    assert!(rem["last_run_at"].is_string(), "{rem}");
+    assert!(rem["last_logged"].is_object(), "{rem}");
+}

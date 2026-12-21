@@ -2,53 +2,53 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
- ▸Home   News   · [ ] pages  tab focus  enter open  e edit                                                              
-┌ ▸ DAILY BRIEF ───────────────────────────────────────────┐┌ AGENDA ──────────────────────────────────────────────────┐
-│ Good morning · Monday 14 December                        ││ Next: Standup in 30m                                     │
-│ Meetings   3 today, next 09:00 Standup                   ││   09:00 ● Standup                                        │
-│ Overdue    0  1 due today                                ││   11:00 ● 1:1 with lead                                  │
-│ Wins       0 completed yesterday                         ││   14:00 ● Architecture sync                              │
-│ Top 3:                                                   ││                                                          │
-│  1. Fix webhook retry                                    ││                                                          │
-│  2. Write Q1 roadmap draft                               ││                                                          │
-└──────────────────────────────────────────────────────────┘│                                                          │
-┌ NEXT UP ─────────────────────────────────────────────────┐│                                                          │
-│ ○ Fix webhook retry  @acme                               ││                                                          │
-│ ◎ Write Q1 roadmap draft  @acme                          ││                                                          │
-│ ◎ Review PR #482  @acme                                  ││                                                          │
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
+ ▸Home   News   · [ ] pages  tab focus  enter open  e edit  / search                                                    
+┌ ▸ DAILY BRIEF ───────────────────────────────────────────────────────────────┐┌ AGENDA ──────────────────────────────┐
+│ Good morning · Monday 14 December                                            ││ Next: Standup in 30m                 │
+│ Meetings   3 today, next 09:00 Standup                                       ││   09:00 ● Standup                    │
+│ Overdue    0  1 due today                                                    ││   11:00 ● 1:1 with lead              │
+│ Wins       0 completed yesterday                                             ││   14:00 ● Architecture sync          │
+│ Top 3:                                                                       ││                                      │
+│  1. Fix webhook retry                                                        ││                                      │
+│  +2 more                                                                     ││                                      │
+└──────────────────────────────────────────────────────────────────────────────┘│                                      │
+┌ NEXT UP ─────────────────────────────────────────────────────────────────────┐│                                      │
+│ ○ Fix webhook retry  @acme                                                   ││                                      │
+│ ◎ Write Q1 roadmap draft  @acme                                              ││                                      │
+│ ◎ Review PR #482  @acme                                                      ││                                      │
+│                                                                              ││                                      │
+│                                                                              ││                                      │
+│                                                                              ││                                      │
+│                                                                              ││                                      │
+│                                                                              │└──────────────────────────────────────┘
+│                                                                              │                                        
+│                                                                              │                                        
+│                                                                              │                                        
+│                                                                              │                                        
+└──────────────────────────────────────────────────────────────────────────────┘                                        
+┌ GITHUB TRENDING ─────────────────────────────────────────┐┌ FEED ────────────────────────────────────────────────────┐
+│ No items yet - press r to refresh                        ││ ● A fast terminal UI toolkit                             │
+│                                                          ││   HN 400 · example.test · 1h                             │
+│                                                          ││ ● Notes on SQLite WAL mode                               │
+│                                                          ││   HN 200 · example.test · 2h                             │
 │                                                          ││                                                          │
 │                                                          ││                                                          │
 │                                                          ││                                                          │
 │                                                          ││                                                          │
-│                                                          │└──────────────────────────────────────────────────────────┘
-│                                                          │┌ GITHUB TRENDING ─────────────────────────────────────────┐
-│                                                          ││ No items yet - press r to refresh                        │
-│                                                          ││                                                          │
-│                                                          ││                                                          │
-└──────────────────────────────────────────────────────────┘│                                                          │
-┌ FEED ────────────────────────────────────────────────────┐│                                                          │
-│ ● A fast terminal UI toolkit                             ││                                                          │
-│   HN 400 · example.test · 1h                             ││                                                          │
-│ ● Notes on SQLite WAL mode                               ││                                                          │
-│   HN 200 · example.test · 2h                             ││                                                          │
 │                                                          ││                                                          │
 │                                                          ││                                                          │
 │                                                          ││                                                          │
-│                                                          │└──────────────────────────────────────────────────────────┘
-│                                                          │                                                            
-│                                                          │                                                            
-│                                                          │                                                            
-└──────────────────────────────────────────────────────────┘                                                            
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+└──────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3396 fg #dce0e8 bg #111318 -
-  542 fg #363c4a bg #111318 -
-  292 fg #808898 bg #111318 -
-  175 fg #7aa2f7 bg #111318 bold
-  112 fg #808898 bg #1a1d26 -
-   96 fg #dce0e8 bg #1a1d26 -
+ 3342 fg #dce0e8 bg #111318 -
+  540 fg #363c4a bg #111318 -
+  314 fg #808898 bg #111318 -
+  209 fg #7aa2f7 bg #111318 bold
+  119 fg #808898 bg #1a1d26 -
+   89 fg #dce0e8 bg #1a1d26 -
    50 fg #dce0e8 bg #111318 bold
    40 fg #dce0e8 bg #1a1d26 bold
    39 fg #111318 bg #7aa2f7 bold
@@ -56,4 +56,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    18 fg #74b2e8 bg #111318 -
    11 fg #ecb866 bg #111318 -
     8 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 455a7e4878132a67 --
+-- style runs (row, columns, style) hash 6addd4133be6d210 --

@@ -12,7 +12,7 @@ use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
 use muster_core::{
     PREVIEW_COUNT, ParsedQuickAdd, QuickAddContext, RRuleRecurrence, RecurrenceMode, Task, TaskId,
-    describe_rrule, instance_date, normalize_rrule, parse_quick_add,
+    WorkspaceId, describe_rrule, instance_date, normalize_rrule, parse_quick_add,
 };
 use muster_store::SeriesEditScope;
 
@@ -30,6 +30,18 @@ pub struct SeriesScopeState {
     pub summary: String,
     /// Highlighted option: `0` = this instance, `1` = this and following.
     pub selected: usize,
+    /// When set, the chosen scope applies to a `CreateProjectAndAssign` request instead of
+    /// `EditRecurring`.
+    pub pending_create_project: Option<(WorkspaceId, String)>,
+}
+
+/// Format a recurrence rule as a quick-add style token (`every:<desc>` / `every!:<desc>`),
+/// stripping any leading `"every "` from `describe_rrule` so `every weekday` becomes
+/// `every:weekday` rather than `every:every weekday`.
+fn format_recurrence_token(mode: RecurrenceMode, rrule: &str) -> String {
+    let desc = describe_rrule(rrule);
+    let rest = desc.strip_prefix("every ").unwrap_or(&desc);
+    format!("{}{rest}", mode.token_prefix())
 }
 
 /// A parsed Detail "Repeat" input: `None` clears the recurrence.
@@ -170,7 +182,7 @@ impl Model {
     pub fn series_preview(&self, task: &Task) -> Option<(String, Vec<Date>, bool)> {
         let sid = task.series_id?;
         let series = self.recurrence_series.get(&sid)?;
-        let label = series.label();
+        let label = format_recurrence_token(series.mode, &series.rrule);
         if !series.active {
             return Some((label, Vec::new(), false));
         }
@@ -212,10 +224,7 @@ impl Model {
                     .and_then(|id| self.task_by_id(*id))
                     .and_then(|t| instance_date(t, &tz));
                 let dates = first_instances_preview(&rule, mode, given, today)?;
-                Ok((
-                    format!("{}{}", mode.token_prefix(), describe_rrule(&rule)),
-                    dates,
-                ))
+                Ok((format_recurrence_token(mode, &rule), dates))
             }
         }
     }
@@ -235,6 +244,7 @@ impl Model {
                             tasks,
                             summary,
                             selected: 0,
+                            pending_create_project: None,
                         });
                         self.dirty = true;
                     } else {
@@ -245,10 +255,46 @@ impl Model {
                         }));
                     }
                 }
+                EffectCmd::Db(DbRequest::CreateProjectAndAssign {
+                    task_ids,
+                    workspace_id,
+                    name,
+                    urgency_config,
+                    scope: None,
+                }) => {
+                    if self.has_open_recurring_task(&task_ids) {
+                        let tasks = task_ids
+                            .iter()
+                            .filter_map(|id| self.task_by_id(*id).cloned())
+                            .collect();
+                        self.overlay = Overlay::SeriesScope(SeriesScopeState {
+                            tasks,
+                            summary: format!("Set project +{name}"),
+                            selected: 0,
+                            pending_create_project: Some((workspace_id, name)),
+                        });
+                        self.dirty = true;
+                    } else {
+                        out.push(EffectCmd::Db(DbRequest::CreateProjectAndAssign {
+                            task_ids,
+                            workspace_id,
+                            name,
+                            urgency_config,
+                            scope: None,
+                        }));
+                    }
+                }
                 other => out.push(other),
             }
         }
         out
+    }
+
+    fn has_open_recurring_task(&self, task_ids: &[TaskId]) -> bool {
+        task_ids.iter().any(|id| {
+            self.task_by_id(*id)
+                .is_some_and(|t| t.series_id.is_some() && t.status.is_open() && !t.is_deleted())
+        })
     }
 
     fn needs_scope_prompt(&self, tasks: &[Task]) -> bool {
@@ -310,6 +356,15 @@ impl Model {
                 return Vec::new();
             }
         };
+        if let Some((workspace_id, name)) = state.pending_create_project {
+            return vec![EffectCmd::Db(DbRequest::CreateProjectAndAssign {
+                task_ids: state.tasks.iter().map(|t| t.id).collect(),
+                workspace_id,
+                name,
+                urgency_config: self.config.config.urgency.clone(),
+                scope: Some(scope),
+            })];
+        }
         vec![EffectCmd::Db(DbRequest::EditRecurring {
             tasks: state.tasks,
             scope,
@@ -399,7 +454,7 @@ impl Model {
             Ok(rule) => {
                 let summary = match &rule {
                     Some((r, m)) => {
-                        format!("Repeat set: {}{}", m.token_prefix(), describe_rrule(r))
+                        format!("Repeat set: {}", format_recurrence_token(*m, r))
                     }
                     None => "Repeat cleared".to_owned(),
                 };

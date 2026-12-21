@@ -13,6 +13,7 @@ expression: "muster_tui::snapshot::styled(step4_unknown_entities(\"light\", 80, 
      Unknown ^Admn - not created; saved without a category                      
        did you mean ^Admin?                                                     
      New project +billing will be created in @personal                          
+     Syntax: Title @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m                 
                                                                                 
    Enter creates the task, then Muster opens Home.                              
                                                                                 
@@ -24,11 +25,10 @@ expression: "muster_tui::snapshot::styled(step4_unknown_entities(\"light\", 80, 
                                                                                 
                                                                                 
                                                                                 
-                                                                                
  enter create & open Home  tab skip task  shift-tab back  esc skip setup        
 -- styles (cells) --
- 1376 fg #181c24 bg #f8f9fb -
-  195 fg #646e80 bg #f8f9fb -
+ 1314 fg #181c24 bg #f8f9fb -
+  257 fg #646e80 bg #f8f9fb -
   132 fg #b46e0c bg #f8f9fb -
    72 fg #646e80 bg #eceff4 -
    45 fg #2563eb bg #f8f9fb bold
@@ -37,4 +37,4 @@ expression: "muster_tui::snapshot::styled(step4_unknown_entities(\"light\", 80, 
    14 fg #f8f9fb bg #2563eb bold
    12 fg #1d70b8 bg #f8f9fb -
     3 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash 1ea717e98236b2ec --
+-- style runs (row, columns, style) hash a04e08eb9551aac8 --

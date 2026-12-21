@@ -482,9 +482,7 @@ pub fn parse_quick_add(
             continue;
         }
 
-        if text.starts_with('!')
-            && let Some(p) = lexer::parse_priority_word(text)
-        {
+        if let Some(p) = lexer::parse_priority_word(text) {
             if let Some(prev) = priority.replace(p) {
                 warnings.push(QuickAddWarning::DuplicateToken {
                     token: "priority".to_owned(),
@@ -1215,4 +1213,48 @@ fn levenshtein(a: &str, b: &str) -> usize {
     }
 
     prev[b_chars.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ctx() -> QuickAddContext {
+        let now = jiff::Timestamp::from_second(1_797_325_200)
+            .unwrap()
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC);
+        QuickAddContext::new(now)
+    }
+
+    #[test]
+    fn b29_p0_to_p4_priority_syntax_and_escape() {
+        let c = ctx();
+        for (tok, expected) in [
+            ("p0", Priority::None),
+            ("p1", Priority::Low),
+            ("p2", Priority::Medium),
+            ("p3", Priority::High),
+            ("p4", Priority::Urgent),
+            ("P2", Priority::Medium),
+        ] {
+            let parsed = parse_quick_add(&format!("Buy milk {tok}"), &c).unwrap();
+            assert_eq!(parsed.title, "Buy milk", "title for {tok}");
+            assert_eq!(parsed.priority, expected, "priority for {tok}");
+        }
+
+        // `!`..`!!!!` still work.
+        let bang = parse_quick_add("Buy milk !!!", &c).unwrap();
+        assert_eq!(bang.priority, Priority::High);
+
+        // `p2` acts as a token boundary after `due:`.
+        let due_then_p = parse_quick_add("Ship release due:friday p2", &c).unwrap();
+        assert_eq!(due_then_p.title, "Ship release");
+        assert!(due_then_p.due_at.is_some());
+        assert_eq!(due_then_p.priority, Priority::Medium);
+
+        // `\p1` escapes to literal `p1` in title.
+        let esc = parse_quick_add(r"Fix \p1 bug", &c).unwrap();
+        assert_eq!(esc.title, "Fix p1 bug");
+        assert_eq!(esc.priority, Priority::None);
+    }
 }

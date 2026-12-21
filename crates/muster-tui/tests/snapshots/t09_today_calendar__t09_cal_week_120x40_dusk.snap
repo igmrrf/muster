@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Calendar · Week                                                                                 
- 2 Today              │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize      
+ 2 Today              │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                            
  3 Inbox              │      │Mon 14 ⚑1   │Tue 15      │Wed 16      │Thu 17 ⚑1   │Fri 18      │Sat 19      │Sun 20      
  4 Tasks              │allday│            │▇▇ Release f│            │▇▇ Team offs│            │            │            
  5 Calendar           │06:00 │            │            │            │            │            │            │            
@@ -14,7 +14,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  , Settings           │07:30 │            │            │            │            │            │            │            
                       │08:00 │            │            │            │            │            │            │            
  WORKSPACES           │08:30 │            │            │            │            │            │            │            
-──────────────────────│09:00▸│            │▇▇ Standup (│            │            │            │            │            
+──────────────────────│09:00▸│            │▇▇ Standup  │            │            │            │            │            
  ◉ All                │09:30 │            │░░ Fix webho│            │            │            │            │            
  ● Personal           │10:00 │            │░░          │▇▇ Architect│            │            │            │            
  ● Acme Corp          │10:30 │            │            │▇▇          │            │            │            │            
@@ -43,8 +43,8 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3519 fg #dce0e8 bg #1a1d26 -
-  432 fg #808898 bg #1a1d26 -
+ 3541 fg #dce0e8 bg #1a1d26 -
+  410 fg #808898 bg #1a1d26 -
   278 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
    63 fg #808898 bg #111318 -
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    14 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #eb6f80 bg #1a1d26 -
--- style runs (row, columns, style) hash b096cc048d61728f --
+-- style runs (row, columns, style) hash 1daa92823cb41031 --

@@ -5,39 +5,39 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
  M   │ Tasks                                 ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ╭ Detail [j/k field, enter edit, a subtask, i urgency, E $EDITOR] ───────╮   
- 2 │#2 Draft Q1 report                                                      │   
+ 2 │▸ #2 Draft Q1 report                                                    │   
  3 │                                                                        │   
- 4 │Status:    ○ todo                                                       │   
- 5 │Priority:  none                                                         │   
- 6 │Workspace: @personal                                                    │   
- 7 │Project:   -                                                            │   
- , │Category:  -                                                            │   
-   │Due:       -                                                            │   
-   │Scheduled: 2026-12-15                                                   │   
-   │Estimate:  -                                                            │   
-   │Tags:      -                                                            │   
-   │Urgency:   0.0 (press i for breakdown)                                  │   
-   │Repeat:    - (enter to set)                                             │   
-   │Rollover:  ↻ rolled 3× - flagged for Shutdown review                    │   
+ 4 │  Status:    ○ todo                                                     │   
+ 5 │  Priority:  none                                                       │   
+ 6 │  Workspace: @personal                                                  │   
+ 7 │  Project:   -                                                          │   
+ , │  Category:  -                                                          │   
+   │  Due:       -                                                          │   
+   │  Scheduled: Tue 15 Dec 2026                                            │   
+   │  Estimate:  -                                                          │   
+   │  Tags:      -                                                          │   
+   │  Urgency:   0.0 (press i for breakdown)                                │   
+   │  Repeat:    - (enter to set)                                           │   
+   │  Rollover:  ↻ rolled 3× - flagged for Shutdown review                  │   
    │                                                                        │   
-   │Description (enter to edit):                                            │   
+   │  Description (enter to edit):                                          │   
    │  (empty)                                                               │   
    │                                                                        │   
    ╰────────────────────────────────────────────────────────────────────────╯   
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1195 fg #dce0e8 bg #111318 -
+ 1191 fg #dce0e8 bg #111318 -
   186 fg #7aa2f7 bg #1a1d26 bold
   152 fg #363c4a bg #111318 -
-  113 fg #808898 bg #111318 -
+  115 fg #808898 bg #111318 -
   109 fg #dce0e8 bg #1a1d26 -
    52 fg #ecb866 bg #111318 -
    28 fg #808898 bg #111318 bold
    27 fg #74b2e8 bg #111318 -
    21 fg #808898 bg #1a1d26 -
+   16 fg #7aa2f7 bg #111318 bold
    15 fg #dce0e8 bg #1a1d26 bold
-   14 fg #7aa2f7 bg #111318 bold
     5 fg #363c4a bg #1a1d26 -
     3 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 97f4df34580341c3 --
+-- style runs (row, columns, style) hash 5978858c3c8a87e1 --

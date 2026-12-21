@@ -4,13 +4,13 @@ expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]       │ Tasks                                                        ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ Tasks (3)                                                                                       
- 2 Today              │  ● Fix login redirect                                                                           
- 3 Inbox (2)          │    @acme · #1 · done                                                                            
- 4 Tasks              │  ◇ Review release notes                                                                         
- 5 Calendar           │    @acme · #2 · inbox                                                                           
- 6 Feeds              │  ◇ Plan sprint goals                                                                            
- 7 Review             │    @acme · #3 · inbox                                                                           
+ 1 Home               │ Tasks (2)                                                                                       
+ 2 Today              │  ◇ Review release notes                                                                         
+ 3 Inbox (2)          │    @acme · #2 · inbox                                                                           
+ 4 Tasks              │  ◇ Plan sprint goals                                                                            
+ 5 Calendar           │    @acme · #3 · inbox                                                                           
+ 6 Feeds              │                                                                                                 
+ 7 Review             │                                                                                                 
  , Settings           │                                                                                                 
                       │                                                                                                 
  WORKSPACES           │                                                                                                 
@@ -43,18 +43,17 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │2 open · 2 inbox · ⚠ 2 sync errors                                     ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 4068 fg #181c24 bg #eceff4 -
+ 4111 fg #181c24 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
-  204 fg #181c24 bg #f8f9fb -
-   90 fg #646e80 bg #eceff4 -
+  184 fg #181c24 bg #f8f9fb -
+   67 fg #646e80 bg #eceff4 -
    66 fg #646e80 bg #f8f9fb -
    44 fg #c4cad6 bg #eceff4 -
-   29 fg #181c24 bg #eceff4 bold
+   31 fg #181c24 bg #eceff4 bold
    15 fg #cc2936 bg #f8f9fb -
    14 fg #2563eb bg #eceff4 bold
    14 fg #2563eb bg #f8f9fb bold
    11 fg #646e80 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
-    2 fg #22863a bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 5cb624ece34a2835 --
+-- style runs (row, columns, style) hash 778a5e2a0c203ebe --

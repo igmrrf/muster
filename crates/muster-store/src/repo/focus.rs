@@ -201,12 +201,22 @@ pub(crate) fn end_active_session(
 }
 
 /// Stop the running entry if it is this session's focus entry.
+/// Sub-minute (< 60s) focus segments are dropped so short sessions do not log `0m` rows.
 fn stop_focus_entry(batch: &mut BatchTx<'_>, task_id: TaskId) -> Result<(), StoreError> {
     if let Some(running) = TimeEntriesRepo::get_running(batch.tx())?
         && running.task_id == task_id
         && running.source == TimeEntrySource::Focus
     {
-        TimeEntriesRepo::stop_running_entry(batch)?;
+        let secs = batch
+            .now()
+            .as_second()
+            .saturating_sub(running.start.as_second())
+            .max(0);
+        if secs < 60 {
+            TimeEntriesRepo::delete(batch, running.id)?;
+        } else {
+            TimeEntriesRepo::stop_running_entry(batch)?;
+        }
     }
     Ok(())
 }
@@ -431,5 +441,63 @@ impl FocusRepo {
         completed: bool,
     ) -> Result<Option<FocusSession>, StoreError> {
         end_active_session(batch, completed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DEFAULT_WORKSPACE_SLUG, NewTask, Store, TasksRepo, WorkspacesRepo};
+    use muster_core::AuditActor;
+
+    #[test]
+    fn b25_sub_minute_focus_segment_is_dropped() {
+        let mut store = Store::open_in_memory().unwrap();
+        let ws = WorkspacesRepo::get_by_slug(store.connection(), DEFAULT_WORKSPACE_SLUG)
+            .unwrap()
+            .unwrap()
+            .id;
+        let t0 = Timestamp::from_second(1_797_206_400).unwrap();
+        let task_id = store
+            .batch(AuditActor::User, t0, |b| {
+                TasksRepo::create(b, NewTask::new("Focus task", ws))
+            })
+            .unwrap()
+            .0
+            .id;
+
+        // 20-second segment: should be dropped on finish (no 0m row).
+        store
+            .batch(AuditActor::User, t0, |b| {
+                FocusRepo::start(b, task_id, FocusKind::Work, 25 * 60, 0)
+            })
+            .unwrap();
+        let t20 = Timestamp::from_second(t0.as_second() + 20).unwrap();
+        store
+            .batch(AuditActor::User, t20, |b| FocusRepo::finish(b, false))
+            .unwrap();
+        let entries = TimeEntriesRepo::list_by_task(store.connection(), task_id).unwrap();
+        assert!(
+            entries.is_empty(),
+            "sub-minute focus segment should be dropped, got {entries:?}"
+        );
+
+        // 90-second segment: should be kept.
+        let t100 = Timestamp::from_second(t0.as_second() + 100).unwrap();
+        store
+            .batch(AuditActor::User, t100, |b| {
+                FocusRepo::start(b, task_id, FocusKind::Work, 25 * 60, 0)
+            })
+            .unwrap();
+        let t190 = Timestamp::from_second(t100.as_second() + 90).unwrap();
+        store
+            .batch(AuditActor::User, t190, |b| FocusRepo::finish(b, true))
+            .unwrap();
+        let entries = TimeEntriesRepo::list_by_task(store.connection(), task_id).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            entries[0].end.unwrap().as_second() - entries[0].start.as_second(),
+            90
+        );
     }
 }

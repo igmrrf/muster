@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 08:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Calendar · Week                                                                                 
- 2 Today              │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize      
+ 2 Today              │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                            
  3 Inbox              │      │Mon 14      │Tue 15      │Wed 16      │Thu 17      │Fri 18      │Sat 19      │Sun 20      
  4 Tasks              │allday│            │            │            │            │            │            │            
  5 Calendar           │08:30 │            │            │            │            │            │            │            
@@ -43,8 +43,8 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3571 fg #dce0e8 bg #1a1d26 -
-  436 fg #808898 bg #1a1d26 -
+ 3593 fg #dce0e8 bg #1a1d26 -
+  414 fg #808898 bg #1a1d26 -
   270 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
    64 fg #7aa2f7 bg #1a1d26 bold
@@ -56,4 +56,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    17 fg #7aa2f7 bg #111318 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash c7af8e1e198ecad9 --
+-- style runs (row, columns, style) hash 3499f04f18b35e9b --

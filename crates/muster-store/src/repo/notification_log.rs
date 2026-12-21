@@ -5,12 +5,48 @@ use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::StoreError;
-use crate::repo::ts_to_sql;
+use crate::repo::{ts_from_sql, ts_to_sql};
+
+/// A delivered reminder row from `notification_log`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotificationLogEntry {
+    pub key: String,
+    pub kind: String,
+    pub fired_at: Timestamp,
+}
 
 /// Repository for the `notification_log` de-duplication table.
 pub struct NotificationLogRepo;
 
 impl NotificationLogRepo {
+    /// List the most recently fired reminders, newest first.
+    pub fn list_recent(
+        conn: &Connection,
+        limit: usize,
+    ) -> Result<Vec<NotificationLogEntry>, StoreError> {
+        let mut stmt = conn.prepare(
+            "SELECT key, kind, fired_at
+             FROM notification_log
+             ORDER BY fired_at DESC, key DESC
+             LIMIT ?1;",
+        )?;
+        let rows = stmt.query_map(params![i64::try_from(limit).unwrap_or(100)], |row| {
+            let key: String = row.get(0)?;
+            let kind: String = row.get(1)?;
+            let fired_at: String = row.get(2)?;
+            Ok((key, kind, fired_at))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (key, kind, fired_at) = row?;
+            out.push(NotificationLogEntry {
+                key,
+                kind,
+                fired_at: ts_from_sql(&fired_at, "notification_log.fired_at")?,
+            });
+        }
+        Ok(out)
+    }
     /// Atomically claim `key`. Returns `true` when this call recorded it (i.e. the notification
     /// has not fired before), `false` when it was already logged.
     pub fn claim(

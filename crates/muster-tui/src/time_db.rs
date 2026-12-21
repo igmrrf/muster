@@ -233,12 +233,21 @@ pub(crate) fn handle_time_request(store: &mut Store, req: TimeRequest) -> Result
             Ok(DbResponse::Time(TimeResponse::CsvExported { path, rows }))
         }
         TimeRequest::CollectNotifications(cfg) => {
-            let due = muster_daemon::due_notifications(
-                store,
-                Timestamp::now(),
-                &cfg,
-                &TimeZone::system(),
-            )?;
+            let now = Timestamp::now();
+            let due = muster_daemon::due_notifications(store, now, &cfg, &TimeZone::system())?;
+            if !due.is_empty() {
+                let detail = format!("{} notification(s)", due.len());
+                let holder = format!("tui pid {}", std::process::id());
+                let _ = muster_store::SchedulerRunsRepo::record(
+                    store.connection(),
+                    "reminders",
+                    &holder,
+                    std::process::id(),
+                    now,
+                    muster_store::RunOutcome::Ok,
+                    Some(&detail),
+                );
+            }
             Ok(DbResponse::Time(TimeResponse::NotificationsDue(due)))
         }
     }

@@ -4,14 +4,14 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ ▸ GitHub Inbox ────────────────────────────────  GitHub Notifications ──────────────────────────
- 3 Inbox              │ 2 rev · 1 asg · 1 CI fail · 1 @                  3 unread in 2 repos                            
- 4 Tasks              │ review   example/lib#8 PR ●  Add streaming par…  acme/web (2)                                   
- 5 Calendar           │ review   acme/api#3 PR ✓  Bump TLS backend         • Login redirect loops on Safari  mention    
- 6 Feeds              │ assigned acme/web#1 issue  Login redirect loop…    • Cache invalidation for feeds  CI           
- 7 Review             │ CI       acme/web#7 PR ✗  Cache invalidation f…  example/lib (1)                                
- , Settings           │ mention  acme/docs#4 issue  Document the sync …    • Add streaming parser  review requested     
+ 1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit  / search                                    
+ 2 Today              │ ▸ GitHub Inbox ────────────────────────────────────────  GitHub Notifications ──────────────────
+ 3 Inbox              │ 2 reviews · 1 assigned · 1 failing CI · 1 mention        3 unread in 2 repos                    
+ 4 Tasks              │ review   example/lib#8 PR ●  Add streaming parser        acme/web (2)                           
+ 5 Calendar           │ review   acme/api#3 PR ✓  Bump TLS backend                 • Login redirect loops on Safari  me…
+ 6 Feeds              │ assigned acme/web#1 issue  Login redirect loops on Saf…    • Cache invalidation for feeds  CI   
+ 7 Review             │ CI       acme/web#7 PR ✗  Cache invalidation for feeds   example/lib (1)                        
+ , Settings           │ mention  acme/docs#4 issue  Document the sync outbox       • Add streaming parser  review reque…
                       │                                                                                                 
  WORKSPACES           │                                                                                                 
 ──────────────────────│                                                                                                 
@@ -43,15 +43,15 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3234 fg #dce0e8 bg #1a1d26 -
-  554 fg #dce0e8 bg #111318 -
+ 3201 fg #dce0e8 bg #1a1d26 -
+  566 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  182 fg #808898 bg #1a1d26 -
-  155 fg #363c4a bg #1a1d26 -
+  175 fg #808898 bg #1a1d26 -
+  147 fg #363c4a bg #1a1d26 -
   124 fg #74b2e8 bg #1a1d26 -
-  107 fg #808898 bg #111318 -
-   66 fg #7aa2f7 bg #1a1d26 bold
-   57 fg #dce0e8 bg #111318 bold
+  117 fg #808898 bg #111318 -
+   75 fg #dce0e8 bg #111318 bold
+   74 fg #7aa2f7 bg #1a1d26 bold
    45 fg #808898 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
    11 fg #ecb866 bg #1a1d26 -
@@ -59,4 +59,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     6 fg #111318 bg #7aa2f7 bold
     1 fg #8ac492 bg #1a1d26 -
     1 fg #eb6f80 bg #1a1d26 -
--- style runs (row, columns, style) hash 878edec29f1de2ad --
+-- style runs (row, columns, style) hash 0cedd6a728bcab7e --

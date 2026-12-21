@@ -57,7 +57,7 @@ pub use repo::github::{
 pub use repo::linear::{
     LINEAR_CLOSED_TYPES, LinearCache, LinearCycle, LinearIssue, LinearRepo, LinearState,
 };
-pub use repo::notification_log::NotificationLogRepo;
+pub use repo::notification_log::{NotificationLogEntry, NotificationLogRepo};
 pub use repo::plan_blocks::{
     ApplyReport, ENTITY_SYNC_OUTBOX, OUTBOX_OP_TIME_BLOCK, PlanBlocksRepo, PlannedBlock,
 };

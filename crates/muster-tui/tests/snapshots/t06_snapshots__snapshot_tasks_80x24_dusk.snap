@@ -4,15 +4,15 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
 ---
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ Tasks (4)                                                                
+ 1 ⌂ │ Tasks (3)                                                                
  2 ☀ │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                           
- 3 ◇ │    @acme · #1 · +Payments API · #backend · #review · in_progress         
+ 3 ◇ │    @acme · #1 · +Payments API · ^Technical · #backend · #review · in_prog
  4 ☑ │▌ ⊘ Deploy database migration  -1d                                        
  5 ▦ │    @acme · #2 · +Payments API · blocked                                  
- 6 ▤ │▎ ● Renew domain certificates                                             
- 7 ◈ │    @personal · #3 · +Home Admin · done                                   
- , ⚙ │  ○ Add unit tests for jitter                                             
-     │    @acme · #4 · +Payments API · todo                                     
+ 6 ▤ │  ○ Add unit tests for jitter                                             
+ 7 ◈ │    @acme · #4 · +Payments API · todo                                     
+ , ⚙ │                                                                          
+     │                                                                          
      │                                                                          
      │                                                                          
      │                                                                          
@@ -27,18 +27,17 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1230 fg #dce0e8 bg #1a1d26 -
-  216 fg #808898 bg #1a1d26 -
+ 1289 fg #dce0e8 bg #1a1d26 -
+  186 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-  147 fg #dce0e8 bg #111318 -
+  122 fg #dce0e8 bg #111318 -
    64 fg #808898 bg #111318 -
    26 fg #dce0e8 bg #1a1d26 bold
    15 fg #7aa2f7 bg #1a1d26 bold
    14 fg #7aa2f7 bg #111318 bold
     9 fg #eb6f80 bg #1a1d26 -
     9 fg #ecb866 bg #1a1d26 -
-    7 fg #74b2e8 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
+    5 fg #74b2e8 bg #1a1d26 -
     4 fg #111318 bg #7aa2f7 bold
-    2 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash 78fe457f91faa55d --
+-- style runs (row, columns, style) hash a1fbbb5a715799eb --

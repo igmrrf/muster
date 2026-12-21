@@ -5,57 +5,58 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  Muster  [rail]       │ Today                                                        ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Proposal · Week · 14 Dec - 20 Dec                                                               
- 2 Today              │Mon 14 Dec  4 blocks 3h10m 3 events                                                              
- 3 Inbox              │  ▒▒ 09:40-10:25 Fix webhook retry 45m high                                                      
- 4 Tasks              │  ▒▒ 10:25-10:50 Review PR #482 25m high                                                         
- 5 Calendar           │  ▒▒ 12:00-13:30 Write Q1 roadmap draft 1h30m medium                                             
- 6 Feeds              │  ▒▒ 15:30-16:00 Triage Sentry alerts ~30m? low                                                  
- 7 Review             │Tue 15 Dec  1 block 4h 0 events                                                                  
- , Settings           │  ▒▒ 09:00-13:00 Rewrite ledger 4h                                                               
-                      │Wed 16 Dec  0 blocks 0m 0 events                                                                 
- WORKSPACES           │Thu 17 Dec  0 blocks 0m 0 events                                                                 
-──────────────────────│Fri 18 Dec  0 blocks 0m 0 events                                                                 
- ◉ All                │Sat 19 Dec  0 blocks 0m 0 events                                                                 
- ● Acme               │Sun 20 Dec  0 blocks 0m 0 events                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
+ 2 Today              │      │Mon 14      │Tue 15      │Wed 16      │Thu 17      │Fri 18      │Sat 19      │Sun 20      
+ 3 Inbox              │09:00 │▇▇ Standup  │▒▒ Rewrite l│            │            │            │            │            
+ 4 Tasks              │09:30 │▒▒ Fix webho│▒▒          │            │            │            │            │            
+ 5 Calendar           │10:00 │▒▒ Review PR│▒▒          │            │            │            │            │            
+ 6 Feeds              │10:30 │▒▒          │▒▒          │            │            │            │            │            
+ 7 Review             │11:00 │▇▇ 1:1 with │▒▒          │            │            │            │            │            
+ , Settings           │11:30 │            │▒▒          │            │            │            │            │            
+                      │12:00 │▒▒ Write Q1 │▒▒          │            │            │            │            │            
+ WORKSPACES           │12:30 │▒▒          │▒▒          │            │            │            │            │            
+──────────────────────│13:00 │▒▒          │            │            │            │            │            │            
+ ◉ All                │13:30 │            │            │            │            │            │            │            
+ ● Acme               │14:00 │▇▇ Architect│            │            │            │            │            │            
+                      │14:30 │▇▇          │            │            │            │            │            │            
+                      │15:00 │            │            │            │            │            │            │            
+                      │15:30 │▒▒ Triage Se│            │            │            │            │            │            
+                      │16:00 │            │            │            │            │            │            │            
+                      │16:30 │            │            │            │            │            │            │            
+                      │17:00 │            │            │            │            │            │            │            
+                      │17:30 │            │            │            │            │            │            │            
+                      │18:00 │            │            │            │            │            │            │            
+                      │18:30 │            │            │            │            │            │            │            
+                      │19:00 │            │            │            │            │            │            │            
+                      │19:30 │            │            │            │            │            │            │            
+                      │20:00 │            │            │            │            │            │            │            
+                      │20:30 │            │            │            │            │            │            │            
+                      │21:00 │            │            │            │            │            │            │            
+                      │21:30 │            │            │            │            │            │            │            
+                      │22:00 │            │            │            │            │            │            │            
+                      │22:30 │            │            │            │            │            │            │            
                       │ Unplaced (0)                                                                                    
                       │Every candidate fits.                                                                            
                       │                                                                                                 
                       │Selected #1 Fix webhook retry                                                                    
                       │  Mon 14 09:40-10:25 · 45m high                                                                  
-                      │ PROPOSAL  Week · 5 blocks · 7h10m  enter accept · x reject · w day · esc                        
+                      │ PROPOSAL  Week · 5 blocks · 7h10m  j/k · enter accept · x reject · w day · r AI · esc           
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │5 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3575 fg #dce0e8 bg #1a1d26 -
+ 3503 fg #dce0e8 bg #1a1d26 -
+  352 fg #808898 bg #1a1d26 -
+  273 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  203 fg #dce0e8 bg #111318 -
-  198 fg #dce0e8 bg #111318 bold
-  173 fg #7aa2f7 bg #1a1d26 bold+italic
-  118 fg #7aa2f7 bg #1a1d26 bold
-   66 fg #808898 bg #1a1d26 -
+   89 fg #7aa2f7 bg #1a1d26 bold
+   66 fg #7aa2f7 bg #1a1d26 bold+italic
    63 fg #808898 bg #111318 -
-   53 fg #111318 bg #7aa2f7 bold
+   61 fg #808898 bg #1a1d26 bold
    44 fg #363c4a bg #1a1d26 -
-   25 fg #808898 bg #1a1d26 bold
+   38 fg #7aa2f7 bg #1a1d26 -
+   22 fg #111318 bg #7aa2f7 bold
    21 fg #8ac492 bg #1a1d26 -
    14 fg #7aa2f7 bg #111318 bold
    11 fg #dce0e8 bg #1a1d26 bold
-    2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 27fbad6da97e6dbc --
+    7 fg #dce0e8 bg #111318 bold
+    2 fg #7aa2f7 bg #7aa2f7 bold+italic
+-- style runs (row, columns, style) hash 417ca4496ee790be --

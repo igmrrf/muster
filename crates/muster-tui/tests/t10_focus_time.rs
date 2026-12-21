@@ -213,11 +213,9 @@ fn focus_start_pause_quit_keep_running_and_reattach() {
         .unwrap()
         .id;
     let entries = TimeEntriesRepo::list_by_task(store.connection(), tid).unwrap();
-    assert!(entries.len() >= 2, "one entry per un-paused segment");
     assert!(
-        entries
-            .iter()
-            .all(|e| e.end.is_some() && e.source == TimeEntrySource::Focus)
+        entries.is_empty(),
+        "sub-minute focus segments are dropped, got {entries:?}"
     );
 }
 
@@ -817,4 +815,33 @@ fn p32_switching_focus_runs_the_dnd_on_shortcut_once() {
     // Stopping the switched session still turns DND off exactly once.
     let cmds = send_all(&mut model, &db, key('s'), now);
     assert_eq!(shortcut_count(&cmds, "Focus Off"), 1, "{cmds:?}");
+}
+
+#[test]
+fn b25_time_entry_prompt_keeps_list_visible() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("muster.db");
+    seed(&path, &["Tracked task"]);
+
+    let (mut model, db, now) = launch(MusterConfig::default(), &path);
+    select_task(&mut model, &db, "Tracked task", now);
+    send(&mut model, &db, code(KeyCode::Enter), now);
+    send(&mut model, &db, key('T'), now);
+
+    // Log one entry first so the list has a visible row.
+    send(&mut model, &db, key('a'), now);
+    type_str(&mut model, &db, "30m initial-work", now);
+    send(&mut model, &db, code(KeyCode::Enter), now);
+
+    // Open the add prompt again: the existing entry row must remain visible alongside the prompt.
+    send(&mut model, &db, key('a'), now);
+    let screen = render(&model, 120, 40);
+    assert!(
+        screen.contains("initial-work"),
+        "time-entry list should stay visible while prompt is open:\n{screen}"
+    );
+    assert!(
+        screen.contains("Log Time"),
+        "time-entry prompt should be visible:\n{screen}"
+    );
 }

@@ -4,28 +4,28 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │ Tasks (11) [Tree]                                                                                       Detail                                                              
- 2 Today                  │▾ +Payments API  (2)                                                                                    #4 Add unit tests for jitter                                         
+ 1 Home                   │ Tasks (10) [Tree]                                                                                       Detail                                                              
+ 2 Today                  │▾ +Payments API  (2)                                                                                      #4 Add unit tests for jitter                                       
  3 Inbox (2)              │  ▾ ◐ Ship webhook retry backoff  #1 today                                                                                                                                   
- 4 Tasks                  │    ▸ ○ Add unit tests for jitter  #4 [+1]                                                              Status:    ○ todo                                                    
- 5 Calendar               │    ⊘ Deploy database migration  #2 -1d                                                                 Priority:  none                                                      
- 6 Feeds                  │▾ +Home Admin  (2)                                                                                      Workspace: @acme                                                     
- 7 Review                 │    ● Renew domain certificates  #3                                                                     Project:   +Payments API                                             
- , Settings               │    ◷ Waiting on vendor quote  #11                                                                      Category:  -                                                         
-                          │▾ No project  (5)                                                                                       Due:       -                                                         
- WORKSPACES               │    ◐ Review PR 482  #6                                                                                 Scheduled: -                                                         
-──────────────────────────│    ◐ Pair on onboarding flow  #7                                                                       Estimate:  -                                                         
- ◉ All                    │    ◎ Draft Q1 roadmap  #8                                                                              Tags:      -                                                         
- ● Personal               │    ◇ Call the bank about card  #9                                                                      Urgency:   0.0 (press i for breakdown)                               
- ● Acme Corp              │    ◇ Idea: weekly review template  #10                                                                 Repeat:    - (enter to set)                                          
+ 4 Tasks                  │    ▸ ○ Add unit tests for jitter  #4 [+1]                                                                Status:    ○ todo                                                  
+ 5 Calendar               │    ⊘ Deploy database migration  #2 -1d                                                                   Priority:  none                                                    
+ 6 Feeds                  │▾ +Home Admin  (1)                                                                                        Workspace: @acme                                                   
+ 7 Review                 │    ◷ Waiting on vendor quote  #11                                                                        Project:   +Payments API                                           
+ , Settings               │▾ No project  (5)                                                                                         Category:  -                                                       
+                          │    ◐ Review PR 482  #6                                                                                   Due:       -                                                       
+ WORKSPACES               │    ◐ Pair on onboarding flow  #7                                                                         Scheduled: -                                                       
+──────────────────────────│    ◎ Draft Q1 roadmap  #8                                                                                Estimate:  -                                                       
+ ◉ All                    │    ◇ Call the bank about card  #9                                                                        Tags:      -                                                       
+ ● Personal               │    ◇ Idea: weekly review template  #10                                                                   Urgency:   0.0 (press i for breakdown)                             
+ ● Acme Corp              │                                                                                                          Repeat:    - (enter to set)                                        
                           │                                                                                                                                                                             
-                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Description (enter to edit):                                       
                           │                                                                                                          (empty)                                                            
                           │                                                                                                                                                                             
-                          │                                                                                                        Subtasks (1) [a add]:                                                
+                          │                                                                                                          Subtasks (1) [a add]:                                              
                           │                                                                                                          ○ #5 Write jitter property test                                    
                           │                                                                                                                                                                             
-                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          Dependencies (0):                                                  
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -63,11 +63,11 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │10 open · 2 inbox                                                                                                                                  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 6845 fg #181c24 bg #eceff4 -
- 4143 fg #181c24 bg #f8f9fb -
+ 6880 fg #181c24 bg #eceff4 -
+ 4141 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
-  143 fg #646e80 bg #eceff4 -
-  122 fg #646e80 bg #f8f9fb -
+  124 fg #646e80 bg #f8f9fb -
+  110 fg #646e80 bg #eceff4 -
    68 fg #2563eb bg #eceff4 bold
    66 fg #646e80 bg #f8f9fb bold
    52 fg #c4cad6 bg #eceff4 -
@@ -80,5 +80,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
     7 fg #1d70b8 bg #eceff4 -
     6 fg #cc2936 bg #eceff4 -
     4 fg #2563eb bg #eceff4 -
-    2 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash 36d2e25d8f9f3d99 --
+-- style runs (row, columns, style) hash e9cd79d866598f4c --

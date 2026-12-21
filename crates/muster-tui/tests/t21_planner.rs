@@ -732,3 +732,17 @@ snaps! {
     p46_proposal_toast_200x60_dusk => proposal_after_reject("dusk"), 200, 60;
     p46_proposal_toast_200x60_light => proposal_after_reject("light"), 200, 60;
 }
+
+#[test]
+fn b18_proposal_footer_keeps_jk_and_r_with_toast() {
+    for (w, h) in [(120u16, 40u16), (80, 24), (200, 60)] {
+        let m = proposal_after_reject("dusk");
+        let out = render(&m, w, h);
+        let bar = out
+            .lines()
+            .find(|l| l.contains(" PROPOSAL "))
+            .unwrap_or_else(|| panic!("{w}x{h}: no bar\n{out}"));
+        assert!(bar.contains("j/k"), "{w}x{h}: missing j/k in bar: {bar}");
+        assert!(bar.contains(" r "), "{w}x{h}: missing r in bar: {bar}");
+    }
+}

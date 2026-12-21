@@ -153,6 +153,26 @@ impl Glyphs {
         }
     }
 
+    /// Schedule item glyph on Home (`●` / `▪`, or `*` / `-` in ASCII mode).
+    #[must_use]
+    pub const fn schedule_item_glyph(self, is_event: bool) -> &'static str {
+        match (self.icon_set, is_event) {
+            (IconSet::Ascii, true) => "*",
+            (IconSet::Ascii, false) => "-",
+            (IconSet::Nerd | IconSet::Unicode, true) => "●",
+            (IconSet::Nerd | IconSet::Unicode, false) => "▪",
+        }
+    }
+
+    /// 1-cell truncation ellipsis (`~` in ASCII mode, `…` otherwise).
+    #[must_use]
+    pub const fn ellipsis(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "~",
+            IconSet::Nerd | IconSet::Unicode => "…",
+        }
+    }
+
     /// Sync status icon.
     #[must_use]
     pub const fn sync(self) -> &'static str {
@@ -323,6 +343,9 @@ mod tests {
             glyphs.blocked(),
             glyphs.context_dot(),
             glyphs.workspace_dot(),
+            glyphs.schedule_item_glyph(true),
+            glyphs.schedule_item_glyph(false),
+            glyphs.ellipsis(),
             glyphs.sync(),
             glyphs.timer_play(),
             glyphs.interest_badge(),

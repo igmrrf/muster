@@ -23,24 +23,24 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │16:30                                                                     
      │17:00                                                                     
      │17:30                                                                     
-     │ Capacity: 1h planned / 7h30m available · 1 meeting · focus 0m logged     
+     │ Cap 1h/7h30m · 1 mtg · 0m focus                                          
      │──────────────────────────────────────────────────────────────────────────
      │1 open · 0 inbox · ⚠ 2 sync errors              ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1288 fg #181c24 bg #eceff4 -
+ 1325 fg #181c24 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-  135 fg #181c24 bg #f8f9fb -
-   96 fg #646e80 bg #eceff4 -
+  111 fg #181c24 bg #f8f9fb -
+   90 fg #646e80 bg #eceff4 -
    66 fg #646e80 bg #f8f9fb -
    35 fg #cc2936 bg #eceff4 -
    33 fg #646e80 bg #eceff4 bold
    22 fg #181c24 bg #eceff4 bold
-   15 fg #22863a bg #eceff4 -
    15 fg #cc2936 bg #f8f9fb -
    14 fg #2563eb bg #f8f9fb bold
    11 fg #2563eb bg #eceff4 bold
+    8 fg #22863a bg #eceff4 -
     6 fg #2563eb bg #eceff4 -
     5 fg #c4cad6 bg #eceff4 -
     4 fg #f8f9fb bg #2563eb bold
     3 fg #b46e0c bg #eceff4 -
--- style runs (row, columns, style) hash a17eb6d4c1cea09e --
+-- style runs (row, columns, style) hash f6c576be2071774e --

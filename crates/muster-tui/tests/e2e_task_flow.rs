@@ -174,6 +174,7 @@ fn ac2_ac4_headless_e2e_add_edit_status_delete_undo_complete_undo_multiselect_re
     send_key(&mut model, &db, key('g'), now);
     send_key(&mut model, &db, key('e'), now);
     assert!(matches!(model.overlay, Overlay::InlinePrompt(_)));
+    send_key(&mut model, &db, key_code(KeyCode::End), now);
     send_key(&mut model, &db, key('!'), now);
     send_key(&mut model, &db, key_code(KeyCode::Enter), now);
     assert_eq!(model.selected_task().unwrap().title, "Alpha task!");
@@ -194,9 +195,15 @@ fn ac2_ac4_headless_e2e_add_edit_status_delete_undo_complete_undo_multiselect_re
     send_key(&mut model, &db, key('s'), now);
     send_key(&mut model, &db, key('n'), now);
     assert_eq!(model.selected_task().unwrap().status, TaskStatus::Next);
+    let alpha_id = model.selected_task().unwrap().id;
     send_key(&mut model, &db, key('s'), now);
     send_key(&mut model, &db, key('c'), now);
-    assert_eq!(model.selected_task().unwrap().status, TaskStatus::Cancelled);
+    assert_eq!(
+        model.task_by_id(alpha_id).unwrap().status,
+        TaskStatus::Cancelled
+    );
+    send_key(&mut model, &db, key('u'), now);
+    assert_eq!(model.selected_task().unwrap().id, alpha_id);
     send_key(&mut model, &db, key('s'), now);
     send_key(&mut model, &db, key('t'), now);
     assert_eq!(model.selected_task().unwrap().status, TaskStatus::Todo);
@@ -227,8 +234,9 @@ fn ac2_ac4_headless_e2e_add_edit_status_delete_undo_complete_undo_multiselect_re
     // 6. Complete (`x`) -> Undo (`u`).
     send_key(&mut model, &db, key('g'), now);
     send_key(&mut model, &db, key('g'), now);
+    let done_id = model.selected_task().unwrap().id;
     send_key(&mut model, &db, key('x'), now);
-    assert_eq!(model.selected_task().unwrap().status, TaskStatus::Done);
+    assert_eq!(model.task_by_id(done_id).unwrap().status, TaskStatus::Done);
     send_key(&mut model, &db, key('u'), now);
     assert_eq!(model.selected_task().unwrap().status, TaskStatus::Todo);
 

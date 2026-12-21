@@ -4,15 +4,14 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
 ---
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ Tasks (11) [Tree]                                                        
+ 1 ⌂ │ Tasks (10) [Tree]                                                        
  2 ☀ │▾ +Payments API  (2)                                                      
  3 ◇ │  ▾ ◐ Ship webhook retry backoff  #1 today                                
  4 ☑ │    ▸ ○ Add unit tests for jitter  #4 [+1]                                
  5 ▦ │    ⊘ Deploy database migration  #2 -1d                                   
- 6 ▤ │▾ +Home Admin  (2)                                                        
- 7 ◈ │    ● Renew domain certificates  #3                                       
- , ⚙ │    ◷ Waiting on vendor quote  #11                                        
-     │▾ No project  (5)                                                         
+ 6 ▤ │▾ +Home Admin  (1)                                                        
+ 7 ◈ │    ◷ Waiting on vendor quote  #11                                        
+ , ⚙ │▾ No project  (5)                                                         
      │    ◐ Review PR 482  #6                                                   
      │    ◐ Pair on onboarding flow  #7                                         
      │    ◎ Draft Q1 roadmap  #8                                                
@@ -24,13 +23,14 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
      │                                                                          
      │                                                                          
      │                                                                          
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
      │10 open · 2 inbox                               ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1140 fg #dce0e8 bg #1a1d26 -
+ 1175 fg #dce0e8 bg #1a1d26 -
   254 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-  152 fg #808898 bg #1a1d26 -
+  119 fg #808898 bg #1a1d26 -
    67 fg #7aa2f7 bg #1a1d26 bold
    64 fg #808898 bg #111318 -
    25 fg #dce0e8 bg #1a1d26 bold
@@ -40,5 +40,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
     6 fg #eb6f80 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
     4 fg #111318 bg #7aa2f7 bold
-    2 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash 4236958529a2153d --
+-- style runs (row, columns, style) hash 438d9105292cdf80 --

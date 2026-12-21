@@ -57,6 +57,8 @@ pub struct StoreSnapshot {
     pub linear: muster_store::LinearCache,
     /// Home `jira` widget cache.
     pub jira: crate::home::jira::JiraCache,
+    /// Recently fired reminders from `notification_log`.
+    pub fired_reminders: Vec<muster_store::NotificationLogEntry>,
 }
 
 /// Kind of time block created with `a` at the cursor slot (§8.1).
@@ -140,6 +142,8 @@ pub enum DbRequest {
         workspace_id: WorkspaceId,
         name: String,
         urgency_config: UrgencyConfig,
+        /// When editing an open recurring instance, the chosen scope (`None` for non-recurring).
+        scope: Option<SeriesEditScope>,
     },
     /// Soft-delete one or more tasks (move to Trash).
     SoftDeleteTasks {
@@ -496,9 +500,17 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             workspace_id,
             name,
             urgency_config,
+            scope,
         } => Some(
-            create_project_and_assign(store, &task_ids, workspace_id, &name, &urgency_config)
-                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+            create_project_and_assign(
+                store,
+                &task_ids,
+                workspace_id,
+                &name,
+                &urgency_config,
+                scope,
+            )
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
         DbRequest::SoftDeleteTasks {
             task_ids,
@@ -1258,8 +1270,10 @@ fn create_project_and_assign(
     workspace_id: WorkspaceId,
     name: &str,
     urgency_config: &UrgencyConfig,
+    scope: Option<SeriesEditScope>,
 ) -> Result<DbResponse> {
     let now = Timestamp::now();
+    let tz = local_tz();
     let name = name.trim();
     let slug = slugify(name);
     if slug.is_empty() {
@@ -1303,14 +1317,26 @@ fn create_project_and_assign(
                 if let Some(mut task) = TasksRepo::get(batch.tx(), *id)? {
                     task.workspace_id = workspace_id;
                     task.project_id = Some(project.id);
-                    TasksRepo::update(batch, &task)?;
+                    if let Some(scope) = scope {
+                        SeriesRepo::edit_instance(batch, &task, scope, &tz)?;
+                    } else {
+                        TasksRepo::update(batch, &task)?;
+                    }
                     assigned += 1;
                 }
             }
             Ok((project, created, assigned))
         })?;
     let verb = if created { "Created" } else { "Set" };
-    let summary = format!("{verb} project +{} - {assigned} task(s)", project.name);
+    let suffix = match scope {
+        Some(SeriesEditScope::ThisInstance) => " (this instance)",
+        Some(SeriesEditScope::ThisAndFollowing) => " (this and following)",
+        None => "",
+    };
+    let summary = format!(
+        "{verb} project +{} - {assigned} task(s){suffix}",
+        project.name
+    );
     mutation_response(store, now, urgency_config, undo_token, summary)
 }
 
@@ -1444,9 +1470,10 @@ fn run_undo(
     store.undo(token, &AuditActor::User, now)?;
     let _ = store.recompute_urgency(now, today_local(), urgency_config);
     let snapshot = load_snapshot(store)?;
+    let base = summary.strip_suffix(" - u undo").unwrap_or(&summary);
     Ok(DbResponse::UndoApplied {
         snapshot,
-        summary: format!("Undid: {summary}"),
+        summary: format!("Undid: {base} - ctrl-r redo"),
     })
 }
 
@@ -1542,6 +1569,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let github = muster_store::GithubRepo::cache(conn, pulse_since)?;
     let linear = muster_store::LinearRepo::cache(conn)?;
     let jira = crate::home::jira::load(store)?;
+    let fired_reminders = muster_store::NotificationLogRepo::list_recent(conn, 100)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -1561,6 +1589,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         github,
         linear,
         jira,
+        fired_reminders,
     })
 }
 
@@ -1606,6 +1635,55 @@ mod tests {
                 assert!(!snap.workspaces.is_empty());
                 assert!(snap.workspaces.iter().any(|w| w.slug == "personal"));
                 assert!(!snap.categories.is_empty());
+            }
+            other => panic!("unexpected response: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn undo_toast_hints_ctrl_r_redo() {
+        let worker = DbWorker::spawn_in_memory().unwrap();
+        let parsed = muster_core::parse_quick_add(
+            "Undo hint test",
+            &muster_core::QuickAddContext::new(crate::tasks_state::ts_to_local_zoned(
+                Timestamp::now(),
+            )),
+        )
+        .unwrap();
+        worker.send(DbRequest::CreateFromQuickAdd(Box::new(
+            QuickAddSubmission {
+                parsed,
+                create_workspace: false,
+                create_project: false,
+                create_category: false,
+                open_detail: false,
+                urgency_config: UrgencyConfig::default(),
+                config_text: String::new(),
+            },
+        )));
+        let undo_token = match worker.recv_timeout(Duration::from_secs(2)).unwrap() {
+            DbResponse::MutationApplied { undo_token, .. } => undo_token,
+            other => panic!("unexpected response: {other:?}"),
+        };
+        worker.send(DbRequest::Undo {
+            token: undo_token,
+            summary: "Completed 1 task(s) - u undo".to_owned(),
+            urgency_config: UrgencyConfig::default(),
+        });
+        match worker.recv_timeout(Duration::from_secs(2)).unwrap() {
+            DbResponse::UndoApplied { summary, .. } => {
+                assert!(
+                    summary.starts_with("Undid: "),
+                    "expected Undid prefix: {summary}"
+                );
+                assert!(
+                    summary.contains("ctrl-r redo"),
+                    "expected ctrl-r redo hint: {summary}"
+                );
+                assert!(
+                    !summary.contains("u undo"),
+                    "should not contain u undo: {summary}"
+                );
             }
             other => panic!("unexpected response: {other:?}"),
         }

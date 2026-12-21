@@ -4,58 +4,58 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ ▸All   · [ ] pages  tab focus  enter open  e edit                                               
- 2 Today              │ ▸ Daily Brief ─────────────────────────────────  Agenda ────────────────────────────────────────
- 3 Inbox (2)          │ Good morning · Monday 15 December                Next: Standup in 18m                           
- 4 Tasks              │ Meetings   2 today, next 09:30 Standup             09:30 ● Standup                              
- 5 Calendar           │ Overdue    1  1 due today                          13:00 ▪ Plan sprint                          
- 6 Feeds              │ Wins       1 completed yesterday                   15:00 ● Design review                        
- 7 Review             │                                                                                                 
- , Settings           │ Inbox (2) ─────────────────────────────────────  Next up ───────────────────────────────────────
-                      │ 2 untriaged  enter: triage                       ◐ Ship webhook retry backoff  @acme            
- WORKSPACES           │ ◇ Idea: weekly digest                            ◎ Review Q1 roadmap  @acme                     
-──────────────────────│                                                  +2 more - enter opens the view                 
- ◉ All                │ Focus ─────────────────────────────────────────                                                 
- ● Personal           │ No focus session running.                        Capacity ──────────────────────────────────────
- ● Acme Corp          │ enter: focus on Ship webhook retry backoff       Today      3h30m planned / 10h45m free         
-                      │                                                  █████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░       
-                      │ Countdown ─────────────────────────────────────                                                 
-                      │ Launch: 4 days                                   Clock ─────────────────────────────────────────
-                      │ Vacation: 46 days                                09:12  Mon 15 Dec                              
-                      │                                                  New York      04:12                            
-                      │ Weather ───────────────────────────────────────  Tokyo         18:12                            
-                      │ ☂ 3.4°C  Rain                                                                                   
-                      │ Berlin                                                                                          
-                      │ H 5° L -1°  rain 80%  wind 14 km/h               System ────────────────────────────────────────
-                      │                                                  CPU        18%                                 
-                      │                                                  Memory     8.0/16.0 GiB                        
-                      │ Stats ─────────────────────────────────────────  Battery    76%                                 
-                      │ This week  1 completed (1 today)                  ▂▁▄▃▁                                         
-                      │ Streak     2 day(s)                                                                             
-                      │                                                  $ printf status ───────────────────────────────
-                      │ Notes ─────────────────────────────────────────  ✓ main clean                                   
-                      │ Q4 goals                                         2 PRs open                                     
-                      │ ☑ Ship v1                                                                                       
-                      │                                                  Tip of the day ────────────────────────────────
-                      │ mystery_widget ────────────────────────────────  `gv` opens saved views and smart lists such as 
-                      │ unknown widget `mystery_widget`                                                                 
-                      │ Check `type` in home.toml (see docs/home-widge…                                                 
+ 1 Home               │ ▸All   · [ ] pages  tab focus  enter open  e edit  / search                                     
+ 2 Today              │ ▸ Daily Brief ────────────────  Agenda ────────────────────────  Next up ───────────────────────
+ 3 Inbox (2)          │ Good morning · Monday 15 Dece…  Next: Standup in 18m             ◐ Ship webhook retry backoff  …
+ 4 Tasks              │ Meetings   2 today, next 09:3…    09:30 ● Standup                ◎ Review Q1 roadmap  @acme     
+ 5 Calendar           │ Overdue    1  1 due today         13:00 ▪ Plan sprint            ○ Renew passport  @personal    
+ 6 Feeds              │ Wins       1 completed yester…    15:00 ● Design review          ○ Plan sprint  @acme           
+ 7 Review             │ Top 3:                                                                                          
+ , Settings           │  1. Ship webhook retry backoff                                                                  
+                      │  +2 more                                                                                        
+ WORKSPACES           │                                                                                                 
+──────────────────────│ Inbox (2) ────  Focus ────────  Capacity ──────────────────────  Countdown ─────────────────────
+ ◉ All                │ 2 untriaged  …  No focus sess…  Today      3h30m planned / 10h4  Launch: 4 days                 
+ ● Personal           │ ◇ Idea: weekl…  enter: focus …  █████████░░░░░░░░░░░░░░░░░░░░    Vacation: 46 days              
+ ● Acme Corp          │ ◇ Call the pl…  Today      2h…  Week       3h30m planned / 74h4                                 
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ Clock ────────────────────────  Weather ───────────────────────  System ────────────────────────
+                      │      ▟▀▜▖▟▀▙  ▄  ▗█  ▟▀▙        ☂ 3.4°C  Rain                    CPU        18%                 
+                      │      █▗█▌▜▄█  ▀   █   ▄▛        Berlin                           Memory     8.0/16.0 GiB        
+                      │      █▛▐▌ ▗▛  ▄   █  ▟▘▄        H 5° L -1°  rain 80%  wind 14 …  Battery    76%                 
+                      │      ▝▀▀ ▝▀   ▀  ▀▀▀ ▀▀▀                                                                        
+                      │           Mon 15 Dec                                                ▃                           
+                      │ New York      04:12                                               ▃ █▅                          
+                      │ Tokyo         18:12                                              ▃█▇██▅                         
+                      │                                                                                                 
+                      │ Stats ────────────────────────  $ printf status ───────────────  Notes ─────────────────────────
+                      │ This week  1 completed (1 tod…  ✓ main clean                     Q4 goals                       
+                      │ Streak     2 day(s)             2 PRs open                       ☑ Ship v1                      
+                      │ Acme Corp  ██████ 1h30m                                          ☐ Write docs                   
+                      │ Personal   ██░░░░ 30m                                            │ stay calm                    
+                      │                                                                                                 
+                      │                                                                                                 
+                      │ Tip of the day ────────────────────────────────  mystery_widget ────────────────────────────────
+                      │ `gv` opens saved views and smart lists such as   unknown widget `mystery_widget`                
+                      │ Next up and Overdue.                             Check `type` in home.toml (see docs/home-widge…
+                      │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1655 fg #dce0e8 bg #1a1d26 -
- 1393 fg #dce0e8 bg #111318 -
-  573 fg #363c4a bg #1a1d26 -
-  363 fg #808898 bg #1a1d26 -
+ 1943 fg #dce0e8 bg #1a1d26 -
+ 1228 fg #dce0e8 bg #111318 -
+  378 fg #808898 bg #1a1d26 -
+  345 fg #363c4a bg #1a1d26 -
   234 fg #363c4a bg #111318 -
+  209 fg #7aa2f7 bg #1a1d26 bold
   154 fg #808898 bg #1a1d26 bold
-  146 fg #7aa2f7 bg #1a1d26 bold
-  107 fg #808898 bg #111318 -
+  117 fg #808898 bg #111318 -
    54 fg #ecb866 bg #1a1d26 -
-   44 fg #8ac492 bg #1a1d26 -
+   43 fg #8ac492 bg #1a1d26 -
+   28 fg #74b2e8 bg #1a1d26 -
    14 fg #eb6f80 bg #1a1d26 -
    13 fg #7aa2f7 bg #111318 bold
-   10 fg #74b2e8 bg #1a1d26 -
    10 fg #dce0e8 bg #1a1d26 bold
     7 fg #808898 bg #1a1d26 crossed-out
     7 fg #dce0e8 bg #111318 bold
@@ -63,4 +63,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     5 fg #111318 bg #7aa2f7 bold
     4 fg #7aa2f7 bg #1a1d26 -
     1 fg #ecb866 bg #1a1d26 bold
--- style runs (row, columns, style) hash 2936a453de37801b --
+-- style runs (row, columns, style) hash 0682f84946a92453 --

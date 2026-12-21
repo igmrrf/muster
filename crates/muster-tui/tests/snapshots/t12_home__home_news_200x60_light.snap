@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                                                                                                                   
+ 1 Home                   │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit  / search                                                                                                         
  2 Today                  │ ▸ Digest ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  3 Inbox (2)              │ No unread feed items yet (R refreshes feeds).                                                                                                                               
  4 Tasks                  │ Template · r for an AI digest                                                                                                                                               
@@ -64,12 +64,12 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                           │6 open · 2 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  9865 fg #181c24 bg #eceff4 -
-  830 fg #181c24 bg #f8f9fb -
+  820 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
   364 fg #c4cad6 bg #eceff4 -
   176 fg #2563eb bg #eceff4 bold
   133 fg #646e80 bg #eceff4 -
-  113 fg #646e80 bg #f8f9fb -
+  123 fg #646e80 bg #f8f9fb -
    44 fg #646e80 bg #eceff4 bold
    29 fg #b46e0c bg #eceff4 -
    13 fg #2563eb bg #f8f9fb bold
@@ -77,4 +77,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     7 fg #181c24 bg #f8f9fb bold
     6 fg #f8f9fb bg #2563eb bold
     4 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 3ded0c59124fd814 --
+-- style runs (row, columns, style) hash e3f43932ed959dc2 --

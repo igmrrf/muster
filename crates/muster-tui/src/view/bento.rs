@@ -88,7 +88,11 @@ fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         Span::styled(" ctx ", model.theme.muted_style()),
         Span::styled("ctrl-k", model.theme.accent_style()),
         Span::styled(" cmd ", model.theme.muted_style()),
-        Span::styled("?", model.theme.accent_style()),
+        Span::styled(
+            super::global_key_label(model, crate::keymap::Action::OpenHelp)
+                .unwrap_or_else(|| "?".to_owned()),
+            model.theme.accent_style(),
+        ),
         Span::styled(" help ", model.theme.muted_style()),
         Span::styled("q", model.theme.accent_style()),
         Span::styled(" quit ", model.theme.muted_style()),

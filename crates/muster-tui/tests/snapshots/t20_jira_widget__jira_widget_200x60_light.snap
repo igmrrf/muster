@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                                                                                                          
+ 1 Home                   │ ▸Work   · [ ] pages  tab focus  enter open  e edit  / search                                                                                                                
  2 Today                  │ ▸ Jira ──────────────────────────────────────────────────────────────────────────────  Jira (other) ────────────────────────────────────────────────────────────────────────
  3 Inbox                  │ Sprint 42 ██████████▓▓▓▓░░░░░░ 5/10 done                                               No Jira issues cached yet.                                                           
  4 Tasks                  │ ends 2025-12-19                                                                        Sign in with `muster auth jira`, then `muster sync`.                                 
@@ -64,16 +64,16 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                           │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  7874 fg #181c24 bg #eceff4 -
- 3052 fg #181c24 bg #f8f9fb -
+ 3042 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
   193 fg #646e80 bg #eceff4 -
   173 fg #2563eb bg #eceff4 bold
   124 fg #c4cad6 bg #eceff4 -
-  107 fg #646e80 bg #f8f9fb -
+  117 fg #646e80 bg #f8f9fb -
    25 fg #646e80 bg #eceff4 bold
    13 fg #2563eb bg #f8f9fb bold
    10 fg #181c24 bg #eceff4 bold
    10 fg #22863a bg #eceff4 -
     7 fg #181c24 bg #f8f9fb bold
     6 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash f6a24afa714fb575 --
+-- style runs (row, columns, style) hash 837ca0a25f9b6e9b --

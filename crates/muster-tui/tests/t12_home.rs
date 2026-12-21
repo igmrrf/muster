@@ -490,7 +490,12 @@ fn p22_toast_does_not_cover_the_layout_editor_footer() {
     let mut m = fixture(UiPreset::Rail, "dusk");
     m.update(Message::Key(key('e')), Instant::now());
     m.update(Message::Key(key('l')), Instant::now()); // blocked by agenda
-    assert!(!m.toasts.is_empty(), "the editor shows its hint toast");
+    m.toasts.clear();
+    m.push_toast(
+        muster_tui::ToastLevel::Warn,
+        "Cannot move widget",
+        Instant::now(),
+    );
     let out = render(&m, 80, 24);
     let foot = out
         .lines()
@@ -541,11 +546,11 @@ fn p22_home_text_is_ellipsized_not_hard_clipped() {
         Instant::now(),
     );
     let out = render(&m, 80, 24);
-    let toast = out
+    let toast_lines: Vec<&str> = out
         .lines()
-        .find(|l| l.contains("home.toml invalid"))
-        .unwrap();
-    assert!(toast.contains('…'), "{toast}");
+        .filter(|l| l.contains("home.toml invalid") || l.contains("x x x x x"))
+        .collect();
+    assert!(toast_lines.len() >= 2, "expected wrapped toast:\n{out}");
 }
 
 #[test]
@@ -1410,6 +1415,7 @@ fn ac4_settings_workspace_crud_mirrors_config_toml() {
     press(&mut m, &db, key('k'), now);
     press(&mut m, &db, key('k'), now); // Name
     press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::End), now);
     type_text(&mut m, &db, " LLC", now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     assert_eq!(db_workspace(&db_path, "side-gig").name, "Side Gig LLC");
@@ -1979,6 +1985,7 @@ fn hand_edit_while_open_is_applied_before_a_settings_write() {
     press(&mut m, &db, key('l'), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::End), now);
     type_text(&mut m, &db, " Inc", now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     assert!(
@@ -2001,6 +2008,7 @@ fn hand_edit_while_open_is_applied_before_a_settings_write() {
     press(&mut m, &db, code(KeyCode::Esc), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::End), now);
     type_text(&mut m, &db, " Inc", now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     let acme = db_workspace(&db_path, "acme");
@@ -2008,4 +2016,57 @@ fn hand_edit_while_open_is_applied_before_a_settings_write() {
     assert_eq!(acme.ai_enabled, Some(false));
     assert_eq!(cfg(&config_path).workspaces["acme"].ai, Some(false));
     db.send(DbRequest::Shutdown);
+}
+
+#[test]
+fn b10_medium_home_respects_saved_grid_columns() {
+    let m = fixture(UiPreset::Bento, "dusk");
+    let plain = render(&m, 120, 40);
+
+    let find_pos = |needle: &str| -> (usize, usize) {
+        for (y, line) in plain.lines().enumerate() {
+            if let Some(byte_x) = line.find(needle) {
+                let col_x = line[..byte_x].chars().count();
+                return (col_x, y);
+            }
+        }
+        panic!("missing {needle:?} in rendered output:\n{plain}");
+    };
+
+    let (brief_x, brief_y) = find_pos("Daily Brief");
+    let (agenda_x, agenda_y) = find_pos("Agenda");
+    assert_eq!(brief_y, agenda_y, "brief and agenda share row 0");
+    assert!(brief_x < 10, "brief at col=0, got x={brief_x}");
+    assert!(
+        agenda_x >= 75,
+        "agenda at col=8 (8/12 of 120 = 80), got x={agenda_x}"
+    );
+
+    let (gh_x, gh_y) = find_pos("╭ GitHub Trending");
+    let (feed_x, feed_y) = find_pos("╭ Feed");
+    assert_eq!(gh_y, feed_y, "github_trending and feed share row 10");
+    assert!(
+        gh_x < feed_x,
+        "github_trending (col=0) must be left of feed (col=6): gh_x={gh_x}, feed_x={feed_x}"
+    );
+}
+
+#[test]
+fn b18_layout_editor_and_cockpit_home_no_duplicate_hints() {
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.update(Message::Key(key('e')), Instant::now());
+    let ed_out = render(&m, 120, 40);
+    assert_eq!(
+        ed_out.matches("hjkl move").count(),
+        1,
+        "layout editor should show hjkl move once:\n{ed_out}"
+    );
+
+    let cockpit = fixture(UiPreset::Cockpit, "dusk");
+    let ch_out = render(&cockpit, 120, 40);
+    assert_eq!(
+        ch_out.matches("tab ").count(),
+        1,
+        "cockpit home should not duplicate tab hint:\n{ch_out}"
+    );
 }

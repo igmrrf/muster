@@ -5,27 +5,27 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Tasks (3)                                                                                               Detail                                                              
- 2 Today                  │  ◎ Renew passport                                                                                      #1 Renew passport                                                    
+ 2 Today                  │  ◎ Renew passport                                                                                        #1 Renew passport                                                  
  3 Inbox                  │    @personal · #1 · next                                                                                                                                                    
- 4 Tasks                  │  ◎ Plan weekend hike                                                                                   Status:    ◎ next                                                    
- 5 Calendar               │    @personal · #2 · next                                                                               Priority:  none                                                      
- 6 Feeds                  │  ◎ Write Q1 roadmap                                                                                    Workspace: @personal                                                 
- 7 Review                 │    @personal · #3 · next                                                                               Project:   -                                                         
- , Settings               │                                                                                                        Category:  -                                                         
-                          │                                                                                                        Due:       -                                                         
- WORKSPACES               │                                                                                                        Scheduled: -                                                         
-──────────────────────────│                                                                                                        Estimate:  -                                                         
- ◉ All                    │                                                                                                        Tags:      -                                                         
- ● Personal               │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
- ● Acme                   │                                                                                                        Repeat:    - (enter to set)                                          
+ 4 Tasks                  │  ◎ Plan weekend hike                                                                                     Status:    ◎ next                                                  
+ 5 Calendar               │    @personal · #2 · next                                                                                 Priority:  none                                                    
+ 6 Feeds                  │  ◎ Write Q1 roadmap                                                                                      Workspace: @personal                                               
+ 7 Review                 │    @personal · #3 · next                                                                                 Project:   -                                                       
+ , Settings               │                                                                                                          Category:  -                                                       
+                          │                                                                                                          Due:       -                                                       
+ WORKSPACES               │                                                                                                          Scheduled: -                                                       
+──────────────────────────│                                                                                                          Estimate:  -                                                       
+ ◉ All                    │                                                                                                          Tags:      -                                                       
+ ● Personal               │                                                                                                          Urgency:   0.0 (press i for breakdown)                             
+ ● Acme                   │                                                                                                          Repeat:    - (enter to set)                                        
                           │                                                                                                                                                                             
-                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Description (enter to edit):                                       
                           │                                                                                                          (empty)                                                            
                           │                                                                                                                                                                             
-                          │                                                                                                        Subtasks (0) [a add]:                                                
+                          │                                                                                                          Subtasks (0) [a add]:                                              
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
-                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          Dependencies (0):                                                  
                           │                               ╭ Breakdown #3 · AI · fixture · Personal · 1 workspace excluded ───────────────────╮                                                          
                           │                               │Suggested subtasks for: Write Q1 roadmap                                          │                                                          
                           │                               │Tick the ones to create; nothing is saved until enter.                            │                                                          
@@ -64,11 +64,11 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  6766 fg #181c24 bg #eceff4 -
- 3887 fg #181c24 bg #f8f9fb -
+ 3885 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
   217 fg #2563eb bg #eceff4 bold
   204 fg #646e80 bg #eceff4 -
-  121 fg #646e80 bg #f8f9fb -
+  123 fg #646e80 bg #f8f9fb -
    72 fg #22863a bg #eceff4 -
    66 fg #646e80 bg #f8f9fb bold
    61 fg #181c24 bg #eceff4 bold
@@ -80,4 +80,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
    17 fg #b46e0c bg #f8f9fb -
     6 fg #b46e0c bg #eceff4 -
     4 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 39bf4196ae83eb41 --
+-- style runs (row, columns, style) hash 0ee175e37d1db090 --

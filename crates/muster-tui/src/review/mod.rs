@@ -468,8 +468,7 @@ impl Model {
         Some(Vec::new())
     }
 
-    /// Move `delta` steps; past the last step the wizard finishes. Entering the summary step
-    /// opens the summary overlay.
+    /// Move `delta` steps; past the last step the wizard finishes.
     fn review_step(&mut self, delta: isize, now: Instant) -> Vec<EffectCmd> {
         let Some(w) = self.review.wizard.as_mut() else {
             return Vec::new();
@@ -488,10 +487,6 @@ impl Model {
         w.step = next as usize;
         w.selected = 0;
         w.pending = None;
-        let (summary_step, _) = w.kind.summary_step();
-        if w.step == summary_step && (w.summary.is_none() || w.summary_stale) {
-            return self.review_open_summary(false);
-        }
         Vec::new()
     }
 

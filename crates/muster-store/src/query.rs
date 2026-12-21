@@ -430,7 +430,7 @@ pub fn global_search(
     let mut hits = Vec::new();
 
     let mut stmt = conn.prepare(
-        "SELECT t.id, t.short_id, t.title, snippet(tasks_fts, 1, '', '', '...', 8)
+        "SELECT t.id, t.short_id, t.title, COALESCE(snippet(tasks_fts, 1, '', '', '...', 8), '')
          FROM tasks_fts JOIN tasks t ON t.rowid = tasks_fts.rowid
          WHERE tasks_fts MATCH ?1 AND t.deleted_at IS NULL
          ORDER BY bm25(tasks_fts) ASC, t.created_at DESC LIMIT ?2;",
@@ -476,7 +476,7 @@ pub fn global_search(
     }
 
     let mut stmt = conn.prepare(
-        "SELECT f.id, f.title, snippet(feed_items_fts, 1, '', '', '...', 8), f.canonical_url
+        "SELECT f.id, f.title, COALESCE(snippet(feed_items_fts, 1, '', '', '...', 8), ''), f.canonical_url
          FROM feed_items_fts JOIN feed_items f ON f.rowid = feed_items_fts.rowid
          WHERE feed_items_fts MATCH ?1 AND f.is_muted = 0
          ORDER BY bm25(feed_items_fts) ASC, f.published_at DESC LIMIT ?2;",

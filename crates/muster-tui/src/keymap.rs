@@ -272,6 +272,8 @@ pub enum Action {
     QuitPrompt,
     QuitImmediate,
     Suspend,
+    OpenTerminal,
+    ToggleTerminalSize,
     GoTop,
     GoToday,
     GoInbox,
@@ -393,6 +395,20 @@ pub struct BindingEntry {
     pub action: Action,
 }
 
+/// Logical group of keybindings for the `?` Help overlay.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelpSection {
+    pub title: String,
+    pub entries: Vec<HelpEntry>,
+}
+
+/// Single row in a [`HelpSection`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelpEntry {
+    pub key: String,
+    pub description: &'static str,
+}
+
 /// Result of feeding a single [`KeyEvent`] into the keymap resolver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DispatchOutcome {
@@ -421,6 +437,8 @@ struct ActionSpec {
 pub struct Keymap {
     /// Active bindings per scope: `chord -> (action, action_name, description)`.
     bindings: HashMap<KeyScope, HashMap<KeyChord, (Action, &'static str, &'static str)>>,
+    /// Primary active chord per `(scope, action)` for hints and Help display.
+    primary_chords: HashMap<(KeyScope, Action), KeyChord>,
     /// Startup warnings from `keys.toml` collisions or invalid entries.
     warnings: Vec<KeymapWarning>,
 }
@@ -438,6 +456,7 @@ impl Keymap {
     pub fn from_config(config: &KeysConfig) -> Self {
         let specs = default_action_specs();
         let mut warnings = Vec::new();
+        let mut primary_chords = HashMap::new();
 
         let scope_overrides: [(KeyScope, &BTreeMap<String, String>); 9] = [
             (KeyScope::Global, &config.global),
@@ -546,6 +565,9 @@ impl Keymap {
                 } else {
                     chords
                 };
+                if let Some(&first) = effective_chords.first() {
+                    primary_chords.insert((scope, spec.action), first);
+                }
                 for chord in effective_chords {
                     scope_map.insert(chord, (spec.action, spec.name, spec.description));
                 }
@@ -554,7 +576,11 @@ impl Keymap {
             bindings.insert(scope, scope_map);
         }
 
-        Self { bindings, warnings }
+        Self {
+            bindings,
+            primary_chords,
+            warnings,
+        }
     }
 
     /// Startup warnings (same-scope collisions, invalid keys, unknown actions).
@@ -650,6 +676,235 @@ impl Keymap {
             .collect();
         out.sort_by_key(|a| a.chord.to_string());
         out
+    }
+
+    /// Return the primary active [`KeyChord`] bound to `action` in `scope`, if any.
+    #[must_use]
+    pub fn chord_for_action(&self, scope: KeyScope, action: Action) -> Option<KeyChord> {
+        self.primary_chords.get(&(scope, action)).copied()
+    }
+
+    /// Return `true` if `event` matches any active single-key binding for `action` in `scope`.
+    #[must_use]
+    pub fn matches_action(&self, scope: KeyScope, action: Action, event: KeyEvent) -> bool {
+        let stroke = KeyStroke::from_event(event);
+        self.bindings
+            .get(&scope)
+            .and_then(|map| map.get(&KeyChord::Single(stroke)))
+            .is_some_and(|(bound, _, _)| *bound == action)
+    }
+
+    /// Grouped sections for the `?` Help overlay, ordered with the active screen first.
+    #[must_use]
+    pub fn help_sections(&self, screen: crate::model::Screen) -> Vec<HelpSection> {
+        use crate::model::Screen;
+
+        let specs = default_action_specs();
+        let scope_section = |scope: KeyScope, title: &str, extra: Vec<HelpEntry>| -> HelpSection {
+            let mut entries: Vec<HelpEntry> = specs
+                .iter()
+                .filter(|s| s.scope == scope)
+                .filter_map(|s| {
+                    self.chord_for_action(scope, s.action)
+                        .map(|chord| HelpEntry {
+                            key: chord.to_string(),
+                            description: s.description,
+                        })
+                })
+                .collect();
+            entries.extend(extra);
+            HelpSection {
+                title: title.to_owned(),
+                entries,
+            }
+        };
+
+        let settings_section = || HelpSection {
+            title: "Settings".to_owned(),
+            entries: vec![
+                HelpEntry {
+                    key: "h / l / [ / ]".to_owned(),
+                    description: "Switch settings tab",
+                },
+                HelpEntry {
+                    key: "j / k".to_owned(),
+                    description: "Move selection",
+                },
+                HelpEntry {
+                    key: "Enter / Space".to_owned(),
+                    description: "Activate / edit field",
+                },
+                HelpEntry {
+                    key: "a".to_owned(),
+                    description: "Add workspace (Workspaces tab)",
+                },
+                HelpEntry {
+                    key: "r".to_owned(),
+                    description: "Rename workspace (Workspaces tab)",
+                },
+                HelpEntry {
+                    key: "#".to_owned(),
+                    description: "Delete workspace (Workspaces tab)",
+                },
+                HelpEntry {
+                    key: "e".to_owned(),
+                    description: "Edit Home layout (Home Layout tab)",
+                },
+                HelpEntry {
+                    key: "Esc".to_owned(),
+                    description: "Exit workspace field edit",
+                },
+            ],
+        };
+
+        let feeds_extra = || {
+            vec![
+                HelpEntry {
+                    key: "j / k".to_owned(),
+                    description: "Move selection / scroll preview",
+                },
+                HelpEntry {
+                    key: "Tab / Shift+Tab".to_owned(),
+                    description: "Cycle Sources / Items / Preview",
+                },
+            ]
+        };
+
+        let mut sections = Vec::new();
+        let mut shown_scopes = Vec::new();
+        let mut shown_settings = false;
+
+        // 1. Active screen / list pane sections first.
+        if screen == Screen::Settings {
+            sections.push(settings_section());
+            shown_settings = true;
+        } else {
+            if screen.has_list_pane() {
+                sections.push(scope_section(KeyScope::Lists, "Lists", Vec::new()));
+                shown_scopes.push(KeyScope::Lists);
+            }
+            if let Some(scope) = screen.key_scope() {
+                let extra = if scope == KeyScope::Feeds {
+                    feeds_extra()
+                } else {
+                    Vec::new()
+                };
+                sections.push(scope_section(scope, screen.title(), extra));
+                shown_scopes.push(scope);
+            }
+        }
+
+        // 2. Grouped Global sections.
+        let global_groups: [(&str, &[Action]); 3] = [
+            (
+                "Global: Screens & Navigation",
+                &[
+                    Action::ScreenHome,
+                    Action::ScreenToday,
+                    Action::ScreenInbox,
+                    Action::ScreenTasks,
+                    Action::ScreenCalendar,
+                    Action::ScreenFeeds,
+                    Action::ScreenReview,
+                    Action::ScreenSettings,
+                    Action::CyclePaneNext,
+                    Action::CyclePanePrev,
+                    Action::HistoryBack,
+                    Action::CloseOrBack,
+                    Action::OpenContextSwitcher,
+                    Action::GoTop,
+                    Action::GoToday,
+                    Action::GoInbox,
+                    Action::GoProject,
+                    Action::GoWorkspace,
+                    Action::GoDate,
+                    Action::GoReview,
+                    Action::GoViews,
+                ],
+            ),
+            (
+                "Global: Actions & Editing",
+                &[
+                    Action::QuickAdd,
+                    Action::QuickAddBare,
+                    Action::Filter,
+                    Action::Undo,
+                    Action::Redo,
+                    Action::RefreshNow,
+                ],
+            ),
+            (
+                "Global: Overlays & Tools",
+                &[
+                    Action::OpenCommandPalette,
+                    Action::OpenHelp,
+                    Action::OpenDailyBrief,
+                    Action::ToggleRail,
+                    Action::ToggleFocusTimer,
+                    Action::ToggleScramble,
+                    Action::OpenTerminal,
+                    Action::ToggleTerminalSize,
+                    Action::QuitPrompt,
+                    Action::QuitImmediate,
+                    Action::Suspend,
+                ],
+            ),
+        ];
+
+        for (title, actions) in global_groups {
+            let mut entries = Vec::new();
+            for &action in actions {
+                if let Some(spec) = specs
+                    .iter()
+                    .find(|s| s.scope == KeyScope::Global && s.action == action)
+                    && let Some(chord) = self.chord_for_action(KeyScope::Global, action)
+                {
+                    entries.push(HelpEntry {
+                        key: chord.to_string(),
+                        description: spec.description,
+                    });
+                }
+            }
+            if !entries.is_empty() {
+                sections.push(HelpSection {
+                    title: title.to_owned(),
+                    entries,
+                });
+            }
+        }
+
+        // 3. Remaining screen sections (so Settings, Feeds, etc. are always discoverable).
+        for (scope, title) in [
+            (KeyScope::Home, "Home"),
+            (KeyScope::Today, "Today"),
+            (KeyScope::Calendar, "Calendar"),
+            (KeyScope::Feeds, "Feeds"),
+            (KeyScope::Lists, "Lists"),
+        ] {
+            if !shown_scopes.contains(&scope) {
+                let extra = if scope == KeyScope::Feeds {
+                    feeds_extra()
+                } else {
+                    Vec::new()
+                };
+                sections.push(scope_section(scope, title, extra));
+            }
+        }
+        if !shown_settings {
+            sections.push(settings_section());
+        }
+
+        sections
+    }
+
+    /// Unwrapped line count of [`Self::help_sections`] when rendered with blank separators.
+    #[must_use]
+    pub fn help_line_count(&self, screen: crate::model::Screen) -> usize {
+        self.help_sections(screen)
+            .into_iter()
+            .filter(|s| !s.entries.is_empty())
+            .map(|s| 1 + s.entries.len() + 1)
+            .sum()
     }
 }
 
@@ -881,6 +1136,22 @@ fn default_action_specs() -> Vec<ActionSpec> {
             description: "Suspend to shell",
             action: Action::Suspend,
             default_primary: Single(KeyStroke::ctrl('z')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Global,
+            name: "open_terminal",
+            description: "Open terminal pane",
+            action: Action::OpenTerminal,
+            default_primary: Single(KeyStroke::ctrl('t')),
+            default_aliases: vec![],
+        },
+        ActionSpec {
+            scope: KeyScope::Global,
+            name: "toggle_terminal_size",
+            description: "Toggle terminal pane size (split/full)",
+            action: Action::ToggleTerminalSize,
+            default_primary: Single(KeyStroke::ctrl('y')),
             default_aliases: vec![],
         },
         ActionSpec {

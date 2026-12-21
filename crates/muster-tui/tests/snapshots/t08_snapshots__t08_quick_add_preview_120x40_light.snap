@@ -21,7 +21,7 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       ││[@personal] [every:monthly on the last day]                             │                       
                       ││                                                                        │                       
                       ││Next: Thu 31 Dec · Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr│                       
-                      ││                                                                        │                       
+                      ││Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
@@ -43,11 +43,11 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3559 fg #181c24 bg #eceff4 -
+ 3493 fg #181c24 bg #eceff4 -
   254 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
+  231 fg #646e80 bg #eceff4 -
   215 fg #2563eb bg #eceff4 bold
-  165 fg #646e80 bg #eceff4 -
   116 fg #c4cad6 bg #eceff4 -
   112 fg #1d70b8 bg #eceff4 -
    63 fg #646e80 bg #f8f9fb -
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #eceff4 -
     1 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash 1c2550e200066eae --
+-- style runs (row, columns, style) hash 91ac96aca5d375d1 --

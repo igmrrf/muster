@@ -715,8 +715,10 @@ fn shutdown_time_summary_template_and_tomorrow_planner() {
     );
     press(&mut m, code(KeyCode::Esc));
 
-    // n: the daily summary of today opens; with no AI configured it is the template, zero requests.
-    let cmds = press(&mut m, key('n'));
+    // n: step 4 (daily summary); enter opens the template summary, zero requests.
+    press(&mut m, key('n'));
+    assert!(m.ai_summary.overlay.is_none());
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     assert!(!has_ai_job(&rest));
     let overlay = m.ai_summary.overlay.as_ref().expect("summary overlay");
@@ -892,7 +894,8 @@ fn weekly_inbox_waiting_someday_projects_stats_and_undo() {
     assert!(screen.contains("streak 2 day(s)") && screen.contains("By category"));
 
     // Step 5: weekly summary template (AI unconfigured), zero requests, y copies.
-    let cmds = press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     assert!(!has_ai_job(&drain(&mut m, &db, cmds)));
     press(&mut m, code(KeyCode::Esc));
     let captured = wizard(&m).summary.clone().expect("weekly summary kept");
@@ -963,7 +966,8 @@ async fn shutdown_summary_streams_copies_and_a_cache_hit_sends_nothing() {
     drain(&mut m, &db, cmds);
     press(&mut m, key('n'));
     press(&mut m, key('n'));
-    let cmds = press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     let job = take_job(&rest);
     let (result, deltas) = run_job(&job).await;
@@ -1088,7 +1092,8 @@ async fn p112_review_summary_regenerates_after_a_change_in_the_same_review() {
     drain(&mut m, &db, cmds);
     press(&mut m, key('n'));
     press(&mut m, key('n'));
-    let cmds = press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     finish_summary(&mut m, &db, &rest).await;
     assert!(wizard(&m).summary.is_some());
@@ -1111,7 +1116,8 @@ async fn p112_review_summary_regenerates_after_a_change_in_the_same_review() {
     assert!(wizard(&m).summary_stale);
     press(&mut m, key('n'));
     press(&mut m, key('n'));
-    let cmds = press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     assert!(
         has_ai_job(&rest),
@@ -1136,10 +1142,10 @@ async fn weekly_summary_esc_cancels_mid_stream_and_caches_nothing() {
     m.screen = Screen::Review;
     let cmds = press(&mut m, key('w'));
     drain(&mut m, &db, cmds);
-    for _ in 0..3 {
+    for _ in 0..4 {
         press(&mut m, key('n'));
     }
-    let cmds = press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     let job = take_job(&rest);
     let (_, deltas) = run_job(&job).await;
@@ -1195,10 +1201,10 @@ fn ai_off_context_summary_is_the_template_with_zero_requests() {
     assert_eq!(shutdown_titles(&m).len(), 4);
     m.active_context = Context::Workspace(acme);
     settle(&mut m, &db);
-    for _ in 0..2 {
+    for _ in 0..3 {
         press(&mut m, key('n'));
     }
-    let cmds = press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     assert!(!has_ai_job(&rest));
     assert!(m.ai.dialog.is_none());
@@ -1330,6 +1336,8 @@ fn shutdown_summary_step(m: &mut Model, db: &DbWorker) {
         let cmds = press(m, key('n'));
         drain(m, db, cmds);
     }
+    let cmds = press(m, code(KeyCode::Enter));
+    drain(m, db, cmds);
     press(m, code(KeyCode::Esc)); // close the overlay; the step keeps the text
     assert_eq!(wizard(m).step, 3);
     assert!(wizard(m).summary.is_some());
@@ -1461,7 +1469,8 @@ async fn p116_summary_step_cannot_be_left_mid_stream_and_y_copies_the_capture() 
     drain(&mut m, &db, cmds);
     press(&mut m, key('n'));
     press(&mut m, key('n'));
-    let cmds = press(&mut m, key('n'));
+    press(&mut m, key('n'));
+    let cmds = press(&mut m, code(KeyCode::Enter));
     let rest = drain(&mut m, &db, cmds);
     let job = take_job(&rest);
     let (_, deltas) = run_job(&job).await;
@@ -1482,5 +1491,63 @@ async fn p116_summary_step_cannot_be_left_mid_stream_and_y_copies_the_capture() 
     let captured = wizard(&m).summary.clone().expect("template captured");
     let cmds = press(&mut m, key('y'));
     assert_eq!(copied(&cmds), Some(captured.text));
+    db.send(DbRequest::Shutdown);
+}
+
+#[test]
+fn b30_summary_step_does_not_auto_pop_overlay_and_n_advances() {
+    let (_tmp, db, mut m) = open_world("b30-review", false);
+    m.screen = Screen::Review;
+
+    // Shutdown: step 3 -> step 4 (index 3, Daily summary) does not auto-open the overlay,
+    // and pressing `n` again advances to step 5 (index 4, Tomorrow preview).
+    let cmds = press(&mut m, key('s'));
+    drain(&mut m, &db, cmds);
+    press(&mut m, key('n')); // step 2
+    press(&mut m, key('n')); // step 3
+    let cmds = press(&mut m, key('n')); // step 4 (Daily summary)
+    drain(&mut m, &db, cmds);
+    assert_eq!(wizard(&m).step, 3);
+    assert!(
+        m.ai_summary.overlay.is_none(),
+        "entering Shutdown step 4 must not auto-open the summary overlay"
+    );
+    let cmds = press(&mut m, key('n')); // step 5 (Tomorrow)
+    drain(&mut m, &db, cmds);
+    assert_eq!(
+        wizard(&m).step,
+        4,
+        "`n` on Shutdown step 4 must advance to step 5"
+    );
+
+    // Pressing Enter on Shutdown step 4 opens the summary overlay on demand.
+    press(&mut m, key('N'));
+    assert_eq!(wizard(&m).step, 3);
+    let cmds = press(&mut m, code(KeyCode::Enter));
+    drain(&mut m, &db, cmds);
+    assert!(m.ai_summary.overlay.is_some());
+    press(&mut m, code(KeyCode::Esc));
+    press(&mut m, code(KeyCode::Esc)); // exit Shutdown wizard
+
+    // Weekly: step 4 -> step 5 (index 4, Weekly summary) does not auto-open the overlay,
+    // and pressing `n` again finishes the wizard.
+    let cmds = press(&mut m, key('w'));
+    drain(&mut m, &db, cmds);
+    for _ in 0..3 {
+        press(&mut m, key('n'));
+    }
+    let cmds = press(&mut m, key('n')); // step 5 (Weekly summary)
+    drain(&mut m, &db, cmds);
+    assert_eq!(wizard(&m).step, 4);
+    assert!(
+        m.ai_summary.overlay.is_none(),
+        "entering Weekly step 5 must not auto-open the summary overlay"
+    );
+    press(&mut m, key('n')); // finish
+    assert!(
+        m.review.wizard.is_none(),
+        "`n` on Weekly step 5 must finish the wizard"
+    );
+
     db.send(DbRequest::Shutdown);
 }

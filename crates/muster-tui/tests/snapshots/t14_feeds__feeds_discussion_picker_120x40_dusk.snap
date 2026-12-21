@@ -6,9 +6,9 @@ expression: "muster_tui::snapshot::styled(picker)"
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Sources ─────────── All sources · Ranked ───────────────── Preview ─────────────────────────────
  2 Today              │ All sources       8 ● On-device AI inference on a laptop   Widget: a fast terminal UI toolkit   
- 3 Inbox              │ Read later        1   HN 180  ✦ ai · blog.example · 5h     HN 412 · Lobsters 45 · GH Trending … 
+ 3 Inbox              │ Read later        1   HN 180  ✦ ai · blog.example · 5h     HN 412 · Lobsters 45 · GH Tren… · 3h 
  4 Tasks              │ ─────────────────── ● Widget: a fast terminal UI toolkit                                        
- 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Trending … https://github.com/acme/widget       
+ 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Tren… · 3h https://github.com/acme/widget       
  6 Feeds              │ Lobsters hottest  2 ● sample/termdraw                                                           
  7 Review             │ dev.to top        1   GH Trending 80 · github.com · now    enter loads the article (fetched     
  , Settings           │ GH Trending daily 2 ● Crypto moonshot weekly               once, cached 7 days; forever when    
@@ -45,14 +45,14 @@ expression: "muster_tui::snapshot::styled(picker)"
 -- styles (cells) --
  2992 fg #dce0e8 bg #1a1d26 -
   419 fg #dce0e8 bg #111318 -
-  276 fg #808898 bg #1a1d26 -
+  286 fg #808898 bg #1a1d26 -
   255 fg #7aa2f7 bg #1a1d26 bold
   234 fg #363c4a bg #111318 -
   148 fg #dce0e8 bg #111318 bold
   147 fg #808898 bg #111318 -
-  117 fg #74b2e8 bg #1a1d26 -
+  107 fg #74b2e8 bg #1a1d26 -
   103 fg #363c4a bg #1a1d26 -
    66 fg #dce0e8 bg #1a1d26 bold
    29 fg #808898 bg #1a1d26 bold
    14 fg #7aa2f7 bg #111318 bold
--- style runs (row, columns, style) hash 09ef7298c721791e --
+-- style runs (row, columns, style) hash bb5b3b3acdd29cd4 --

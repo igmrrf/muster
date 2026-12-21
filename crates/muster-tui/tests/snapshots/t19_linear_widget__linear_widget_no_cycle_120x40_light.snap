@@ -4,17 +4,17 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 12:00 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ ▸ Linear ──────────────────────────────────────  Inbox (0) ─────────────────────────────────────
- 3 Inbox              │ No active cycle · 7 open issues                  0 untriaged  inbox zero                        
+ 1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit  / search                                    
+ 2 Today              │ ▸ Linear ──────────────────────────────────────────────  Inbox (0) ─────────────────────────────
+ 3 Inbox              │ No active cycle · 7 open issues                          0 untriaged  inbox zero                
  4 Tasks              │ In Progress (1)                                                                                 
- 5 Calendar           │  ▍ ENG-101 Stream parser for large payl… Dec 17                                                 
+ 5 Calendar           │  ▍ ENG-101 Stream parser for large payloads      Dec 17                                         
  6 Feeds              │ In Review (1)                                                                                   
- 7 Review             │  ▌ ENG-97  Retry budget for the sync ou… Dec 12                                                 
+ 7 Review             │  ▌ ENG-97  Retry budget for the sync outbox      Dec 12                                         
  , Settings           │ Todo (4)                                                                                        
                       │  ▍ OPS-9   Rotate staging certificates                                                          
  WORKSPACES           │  ▎ ENG-110 Document status_map                                                                  
-──────────────────────│    ENG-111 Flaky cycle widget test on sl… today                                                 
+──────────────────────│    ENG-111 Flaky cycle widget test on slow runne… today                                         
  ◉ All                │    WEB-3   Landing page copy                                                                    
                       │ Backlog (1)                                                                                     
                       │  ▏ ENG-90  Old backlog idea                                                                     
@@ -43,13 +43,13 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 2580 fg #181c24 bg #eceff4 -
- 1485 fg #181c24 bg #f8f9fb -
+ 2742 fg #181c24 bg #eceff4 -
+ 1313 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
   150 fg #646e80 bg #eceff4 -
-  107 fg #646e80 bg #f8f9fb -
-   98 fg #2563eb bg #eceff4 bold
-   81 fg #c4cad6 bg #eceff4 -
+  117 fg #646e80 bg #f8f9fb -
+  106 fg #2563eb bg #eceff4 bold
+   73 fg #c4cad6 bg #eceff4 -
    22 fg #646e80 bg #eceff4 bold
    13 fg #2563eb bg #f8f9fb bold
    10 fg #181c24 bg #eceff4 bold
@@ -57,4 +57,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
     6 fg #cc2936 bg #eceff4 -
     6 fg #f8f9fb bg #2563eb bold
     1 fg #22863a bg #eceff4 bold
--- style runs (row, columns, style) hash a4e6556ff96816a7 --
+-- style runs (row, columns, style) hash 2c7566ed6456f728 --

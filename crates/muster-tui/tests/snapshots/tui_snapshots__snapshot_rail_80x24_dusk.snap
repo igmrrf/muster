@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 80, 24))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                
+ 1 ⌂ │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit  / search      
  2 ☀ │ ▸ Daily Brief ───────────────────────────────────────────────────────────
  3 ◇ │ Good morning · Monday 15 December                                        
  4 ☑ │ Meetings   0 today                                                       
@@ -29,8 +29,8 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 80, 24))"
 -- styles (cells) --
   621 fg #dce0e8 bg #1a1d26 -
   468 fg #363c4a bg #111318 -
-  334 fg #dce0e8 bg #111318 -
-  220 fg #808898 bg #111318 -
+  324 fg #dce0e8 bg #111318 -
+  230 fg #808898 bg #111318 -
   101 fg #7aa2f7 bg #1a1d26 bold
    87 fg #808898 bg #1a1d26 -
    40 fg #808898 bg #111318 bold
@@ -38,4 +38,4 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 80, 24))"
    13 fg #7aa2f7 bg #111318 bold
    10 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash b6ac03dae5e45c02 --
+-- style runs (row, columns, style) hash 33ef92958c044230 --

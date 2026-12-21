@@ -139,12 +139,14 @@ pub struct TriageState {
     /// Items processed (status set or deleted) this session. Recounted from
     /// `acted` after every snapshot, so `u` / `ctrl-r` keep it accurate.
     pub processed: usize,
-    /// Items skipped with `→`.
+    /// Distinct items currently skipped with `→` (excluding items later processed).
     pub skipped: usize,
     /// Last task acted on (restored as the current card after `u`).
     pub last_acted: Option<TaskId>,
     /// Distinct tasks moved or deleted by a triage action this session.
     pub acted: Vec<TaskId>,
+    /// Distinct tasks skipped with `→` that have not since been processed.
+    pub skipped_ids: Vec<TaskId>,
 }
 
 impl TriageState {
@@ -154,6 +156,15 @@ impl TriageState {
         if !self.acted.contains(&id) {
             self.acted.push(id);
         }
+        self.skipped_ids.retain(|&x| x != id);
+        self.skipped = self.skipped_ids.len();
+    }
+
+    fn note_skipped(&mut self, id: TaskId) {
+        if !self.skipped_ids.contains(&id) {
+            self.skipped_ids.push(id);
+        }
+        self.skipped = self.skipped_ids.len();
     }
 }
 
@@ -1166,9 +1177,10 @@ impl Model {
         if len == 0 {
             return Vec::new();
         }
+        let current_id = self.triage_current().map(|t| t.id);
         self.selected_index = (self.selected_index + 1) % len;
-        if let Some(state) = &mut self.views.triage {
-            state.skipped += 1;
+        if let (Some(state), Some(id)) = (&mut self.views.triage, current_id) {
+            state.note_skipped(id);
         }
         self.dirty = true;
         Vec::new()
@@ -1317,6 +1329,9 @@ impl Model {
                 return None;
             }
             Action::Filter => {
+                if self.screen == Screen::Home {
+                    return None;
+                }
                 self.views.filter_before_prompt = Some(self.text_filter.clone());
                 let hint = self.views.filter_error.as_ref().map_or_else(
                     || "Live filter - enter keeps it, esc restores, empty clears".to_owned(),
@@ -1464,4 +1479,79 @@ pub enum FoldMode {
 
 fn rect_contains(r: Rect, x: u16, y: u16) -> bool {
     x >= r.x && x < r.x.saturating_add(r.width) && y >= r.y && y < r.y.saturating_add(r.height)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::ColorCapability;
+    use muster_core::{DisplayId, MusterConfig, WorkspaceId};
+
+    fn triage_test_model(titles: &[&str]) -> Model {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let ws_id = WorkspaceId::default();
+        let ts = jiff::Timestamp::UNIX_EPOCH;
+        model.tasks = titles
+            .iter()
+            .enumerate()
+            .map(|(i, title)| {
+                let mut task =
+                    Task::new(DisplayId::new((i + 1) as u64).unwrap(), *title, ws_id, ts).unwrap();
+                task.status = TaskStatus::Inbox;
+                task
+            })
+            .collect();
+        model.screen = Screen::Inbox;
+        model.enter_triage(Instant::now());
+        model
+    }
+
+    #[test]
+    fn triage_skipped_then_processed_counts_each_item_once() {
+        let mut model = triage_test_model(&["First", "Second"]);
+
+        // Skip First -> moves to Second (1 skipped).
+        model.triage_skip();
+        assert_eq!(model.triage_current().unwrap().title, "Second");
+        {
+            let state = model.views.triage.as_ref().unwrap();
+            assert_eq!(state.skipped, 1);
+            assert_eq!(state.processed, 0);
+        }
+
+        // Skip Second -> wraps back to First (2 skipped).
+        model.triage_skip();
+        assert_eq!(model.triage_current().unwrap().title, "First");
+        // Skip First a second time -> still 2 distinct skipped items, not 3.
+        model.triage_skip();
+        assert_eq!(model.triage_current().unwrap().title, "Second");
+        assert_eq!(model.views.triage.as_ref().unwrap().skipped, 2);
+
+        // Process Second -> removes Second from skipped, adds to processed (1 processed, 1 skipped).
+        let second_id = model.triage_current().unwrap().id;
+        model.triage_set_status(TaskStatus::Todo);
+        model.tasks.retain(|t| t.id != second_id);
+        model.after_snapshot(Vec::new());
+        {
+            let state = model.views.triage.as_ref().unwrap();
+            assert_eq!(state.processed, 1);
+            assert_eq!(state.skipped, 1);
+        }
+
+        // Process First -> removes First from skipped, adds to processed (2 processed, 0 skipped).
+        let first_id = model.triage_current().unwrap().id;
+        model.triage_note_delete();
+        model.tasks.retain(|t| t.id != first_id);
+        model.after_snapshot(Vec::new());
+        {
+            let state = model.views.triage.as_ref().unwrap();
+            assert_eq!(state.processed, 2);
+            assert_eq!(state.skipped, 0);
+        }
+    }
 }

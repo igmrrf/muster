@@ -14,7 +14,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  , Settings           │   Brief, agenda, tasks, focus     Overdue    1  1 due today                   13:00 ▪ Plan spri…
                       │ Ambient                           Wins       1 completed yesterday            15:00 ● Design re…
  WORKSPACES           │   Clock, weather, system, notes   Top 3:                                                        
-──────────────────────│ Minimal                            1. Ship webhook retry backoff                                
+──────────────────────│ Minimal                            +3 more                                                      
  ◉ All                │   Brief and Next up                                                                             
  ● Personal           │                                   Next up ────────────────────────────────                      
  ● Acme Corp          │                                   ◐ Ship webhook retry backoff  @acme                           
@@ -43,15 +43,15 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3120 fg #dce0e8 bg #1a1d26 -
-  406 fg #808898 bg #1a1d26 -
-  377 fg #dce0e8 bg #111318 -
+ 3142 fg #dce0e8 bg #1a1d26 -
+  414 fg #808898 bg #1a1d26 -
+  351 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   197 fg reset bg reset -
   156 fg #363c4a bg #1a1d26 -
    79 fg #808898 bg #1a1d26 bold
    64 fg #808898 bg #111318 -
-   41 fg #7aa2f7 bg #1a1d26 bold
+   37 fg #7aa2f7 bg #1a1d26 bold
    27 fg #111318 bg #7aa2f7 bold
    23 fg #dce0e8 bg #1a1d26 bold
    21 fg #8ac492 bg #1a1d26 -
@@ -61,4 +61,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     7 fg #dce0e8 bg #111318 bold
     4 fg #74b2e8 bg #1a1d26 -
     4 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 1467e0e21fbd9ec5 --
+-- style runs (row, columns, style) hash 62f42776a0cb85cf --

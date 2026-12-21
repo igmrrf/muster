@@ -204,6 +204,8 @@ pub enum PaletteCommand {
     OpenSearchHit(Box<SearchHit>),
     /// Start the Shutdown / Weekly review wizard.
     StartReview(crate::review::ReviewKind),
+    /// Open the Notifications modal (GitHub notifications + fired reminders).
+    OpenNotifications,
 }
 
 /// One searchable item in the Command Palette (`ctrl-k` / `:`).
@@ -293,6 +295,42 @@ pub struct ContextSwitcherState {
 #[derive(Debug, Clone, Default)]
 pub struct HelpState {
     pub scroll: u16,
+    pub max_scroll: std::cell::Cell<u16>,
+    pub search: crate::pane_search::PaneSearch,
+}
+
+impl HelpState {
+    #[must_use]
+    pub fn with_max_scroll(max_scroll: u16) -> Self {
+        Self {
+            scroll: 0,
+            max_scroll: std::cell::Cell::new(max_scroll),
+            search: crate::pane_search::PaneSearch::default(),
+        }
+    }
+}
+
+/// Plain-text help lines in render order, used for in-overlay `/` search.
+#[must_use]
+pub(crate) fn help_search_lines(keymap: &Keymap, screen: Screen) -> Vec<String> {
+    let mut lines = Vec::new();
+    for section in keymap.help_sections(screen) {
+        if section.entries.is_empty() {
+            continue;
+        }
+        lines.push(format!("[{}]", section.title));
+        for entry in section.entries {
+            lines.push(format!("  {:<16}{}", entry.key, entry.description));
+        }
+        lines.push(String::new());
+    }
+    lines
+}
+
+/// State of the Notifications modal.
+#[derive(Debug, Clone, Default)]
+pub struct NotificationsState {
+    pub scroll: usize,
 }
 
 /// Active global overlay (modal precedence layer).
@@ -313,6 +351,36 @@ pub enum Overlay {
     TimeEntries(crate::focus::TimeEntriesState),
     /// Weekly time report by workspace / project / category.
     TimeReport(Box<crate::focus::TimeReportState>),
+    /// Notifications modal (GitHub notifications + fired reminders).
+    Notifications(NotificationsState),
+}
+
+/// Preferred size for the toggleable terminal pane (B5 / B20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TerminalPaneSize {
+    #[default]
+    Split,
+    Full,
+}
+
+impl TerminalPaneSize {
+    /// Toggle between split and full-screen terminal pane sizes.
+    #[must_use]
+    pub const fn toggle(self) -> Self {
+        match self {
+            Self::Split => Self::Full,
+            Self::Full => Self::Split,
+        }
+    }
+
+    /// Human-readable size label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Split => "split",
+            Self::Full => "full",
+        }
+    }
 }
 
 /// Side-effect commands returned by [`Model::update`].
@@ -329,6 +397,9 @@ pub enum EffectCmd {
     CopyOsc52(String),
     OpenUrl(String),
     Suspend,
+    OpenTerminal {
+        size: TerminalPaneSize,
+    },
     Quit,
     /// Post desktop notifications through the configured notifier.
     Notify(Vec<muster_daemon::Notification>),
@@ -407,7 +478,11 @@ pub struct Model {
     pub visual_mode: bool,
     pub visual_selected: HashSet<TaskId>,
     pub detail: Option<DetailState>,
+    pub detail_return_focus: Option<FocusPane>,
     pub last_yanked: Option<String>,
+    /// True when an `Overlay::InlinePrompt` opened with prefilled text that has not yet been
+    /// edited, so the first printable key replaces it instead of appending.
+    pub(crate) inline_prompt_select_all: bool,
     /// Query filter, saved views, layouts, triage, and search state.
     pub views: TaskViewState,
 
@@ -454,7 +529,10 @@ pub struct Model {
 
     pub dirty: bool,
     pub should_quit: bool,
+    pub terminal_size: TerminalPaneSize,
     pub last_db_poll: Instant,
+    /// Task ID to keep selected after Today `<` / `>` due-date mutations.
+    pending_cursor_task_id: Option<TaskId>,
 
     /// Today timeline + local Calendar state and data (§6.3, §8.1).
     pub calendar: crate::calendar_state::CalendarUi,
@@ -470,6 +548,8 @@ pub struct Model {
     pub daemon: crate::daemon_link::DaemonUiState,
     /// Review screen: picker and Shutdown / Weekly wizards.
     pub review: crate::review::ReviewUi,
+    /// Recently fired reminders from `notification_log`.
+    pub fired_reminders: Vec<muster_store::NotificationLogEntry>,
 }
 
 impl Model {
@@ -511,7 +591,9 @@ impl Model {
             visual_mode: false,
             visual_selected: HashSet::new(),
             detail: None,
+            detail_return_focus: None,
             last_yanked: None,
+            inline_prompt_select_all: false,
             views: TaskViewState::default(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -541,13 +623,16 @@ impl Model {
             viewport: (120, 40),
             dirty: true,
             should_quit: false,
+            terminal_size: TerminalPaneSize::Split,
             last_db_poll: now,
+            pending_cursor_task_id: None,
             calendar: crate::calendar_state::CalendarUi::default(),
             home: crate::home::HomeUiState::default(),
             feeds: crate::feeds::FeedsUiState::default(),
             planner: crate::planner_ui::PlannerUi::default(),
             daemon: crate::daemon_link::DaemonUiState::default(),
             review: crate::review::ReviewUi::default(),
+            fired_reminders: Vec::new(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4).
@@ -637,10 +722,22 @@ impl Model {
         }
     }
 
+    /// Whether the active `/` filter or saved view explicitly queries `status:`.
+    fn has_explicit_status_filter(&self) -> bool {
+        (self.views.filter_error.is_none() && self.text_filter.contains("status:"))
+            || (self.screen == Screen::Tasks
+                && self
+                    .active_view()
+                    .is_some_and(|v| v.query.contains("status:")))
+    }
+
     /// Tasks visible under the active [`Context`], trash toggle, project filter, and text filter.
     #[must_use]
     pub fn visible_tasks(&self) -> Vec<&Task> {
         let now = self.now_timestamp();
+        let hide_terminal = !self.show_trash
+            && !self.layout_active(TaskLayout::Board)
+            && !self.has_explicit_status_filter();
         let out: Vec<&Task> = self
             .tasks
             .iter()
@@ -653,6 +750,9 @@ impl Model {
                     if t.is_deleted() || t.is_deferred_at(now) {
                         return false;
                     }
+                    if hide_terminal && !t.status.is_open() {
+                        return false;
+                    }
                     if self.screen == Screen::Inbox && t.status != TaskStatus::Inbox {
                         return false;
                     }
@@ -663,7 +763,8 @@ impl Model {
                 {
                     return false;
                 }
-                if let Some(pid) = self.project_filter
+                if self.screen != Screen::Inbox
+                    && let Some(pid) = self.project_filter
                     && t.project_id != Some(pid)
                 {
                     return false;
@@ -708,7 +809,17 @@ impl Model {
             };
             groups.entry(key).or_default().push(task);
         }
-        groups.into_iter().collect()
+        let mut out: Vec<(String, Vec<&Task>)> = groups.into_iter().collect();
+        match self.group_by {
+            GroupBy::DueBucket => {
+                out.sort_by_key(|(k, _)| crate::tasks_state::due_bucket_sort_rank(k));
+            }
+            GroupBy::Status => {
+                out.sort_by_key(|(k, _)| crate::tasks_state::status_sort_rank(k));
+            }
+            _ => {}
+        }
+        out
     }
 
     /// Flattened task order matching the currently rendered grouped list.
@@ -925,7 +1036,9 @@ impl Model {
         self.visual_selected.clear();
         if target != Screen::Tasks {
             self.detail = None;
+            self.detail_return_focus = None;
             self.focus = FocusPane::Primary;
+            self.project_filter = None;
         }
         self.dirty = true;
         vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
@@ -1096,20 +1209,43 @@ impl Model {
                 self.visual_selected.clear();
                 self.push_toast(ToastLevel::Success, summary, now);
 
+                let preserve_id = self.pending_cursor_task_id.take();
                 let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
                 if let Some(tid) = created_task_id {
-                    self.select_task(tid);
-                    if open_detail && let Some(task) = self.task_by_id(tid).cloned() {
-                        self.screen = Screen::Tasks;
-                        self.detail = Some(DetailState::for_task(&task));
-                        self.focus = FocusPane::Secondary;
-                        cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(tid)));
+                    let is_subtask_of_open_detail = !open_detail
+                        && self.detail.as_ref().is_some_and(|d| {
+                            self.task_by_id(tid)
+                                .is_some_and(|t| t.parent_id == Some(d.task_id))
+                        });
+                    if is_subtask_of_open_detail {
+                        if let Some(d) = &mut self.detail
+                            && let Some(parent) =
+                                self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                        {
+                            d.sync_from_task(&parent);
+                            cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(parent.id)));
+                            self.select_task(parent.id);
+                        }
+                    } else {
+                        self.select_task(tid);
+                        if open_detail && let Some(task) = self.task_by_id(tid).cloned() {
+                            self.screen = Screen::Tasks;
+                            self.detail_return_focus = None;
+                            self.detail = Some(DetailState::for_task(&task));
+                            self.focus = FocusPane::Secondary;
+                            cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(tid)));
+                        }
                     }
-                } else if let Some(d) = &mut self.detail
-                    && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
-                {
-                    d.sync_from_task(&task);
-                    cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                } else {
+                    if let Some(tid) = preserve_id {
+                        self.select_task(tid);
+                    }
+                    if let Some(d) = &mut self.detail
+                        && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                    {
+                        d.sync_from_task(&task);
+                        cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                    }
                 }
                 cmds.extend(self.refresh_time_overlays());
                 cmds
@@ -1198,6 +1334,7 @@ impl Model {
         self.home.runtime.github = snap.github;
         self.home.runtime.linear = snap.linear;
         self.home.runtime.jira = snap.jira;
+        self.fired_reminders = snap.fired_reminders;
         self.after_snapshot(snap.saved_views);
 
         let max_idx = self.cursor_len().saturating_sub(1);
@@ -1208,6 +1345,20 @@ impl Model {
     }
 
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        let was_inline_prompt = matches!(self.overlay, Overlay::InlinePrompt(_));
+        let cmds = self.handle_key_inner(key, now);
+        if !was_inline_prompt {
+            self.inline_prompt_select_all = matches!(
+                &self.overlay,
+                Overlay::InlinePrompt(p) if !p.input.is_empty()
+            );
+        } else if !matches!(self.overlay, Overlay::InlinePrompt(_)) {
+            self.inline_prompt_select_all = false;
+        }
+        cmds
+    }
+
+    fn handle_key_inner(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
         // Keep the summary text on an open review step before an overlay key closes it.
         self.review_observe_summary();
         // An open AI dialog (consent / preview / streaming) is modal above everything.
@@ -1258,6 +1409,19 @@ impl Model {
             self.detail.is_some() && (self.focus == FocusPane::Secondary || self.viewport.0 < 160);
         if detail_overlay_active {
             self.pending_prefix = None;
+            let editing_desc = self.detail.as_ref().is_some_and(|d| d.editing_description);
+            if !editing_desc {
+                let global_ctx = DispatchContext {
+                    modal: None,
+                    focused_pane: None,
+                    screen: None,
+                };
+                if let DispatchOutcome::Action(action @ (Action::Undo | Action::Redo), _) =
+                    self.keymap.dispatch(global_ctx, None, key)
+                {
+                    return self.execute_action(action, now);
+                }
+            }
             return self.handle_detail_key(key, now);
         }
 
@@ -1418,7 +1582,13 @@ impl Model {
         }
         match action {
             Action::ScreenHome => self.navigate_to(Screen::Home),
-            Action::ScreenToday | Action::GoToday => self.navigate_to(Screen::Today),
+            Action::ScreenToday | Action::GoToday => {
+                self.calendar.today_date = None;
+                self.calendar.today_minute = None;
+                self.calendar.pick = 0;
+                self.dirty = true;
+                self.navigate_to(Screen::Today)
+            }
             Action::ScreenInbox | Action::GoInbox => self.navigate_to(Screen::Inbox),
             Action::ScreenTasks => self.navigate_to(Screen::Tasks),
             Action::GoProject => self.navigate_to(Screen::Projects),
@@ -1466,6 +1636,9 @@ impl Model {
                 Vec::new()
             }
             Action::Filter => {
+                if self.screen == Screen::Home {
+                    return self.run_palette_command(PaletteCommand::StartSearch, now);
+                }
                 self.overlay = Overlay::InlinePrompt(InlinePromptState {
                     kind: InlinePromptKind::FilterTasks,
                     target_ids: Vec::new(),
@@ -1476,7 +1649,9 @@ impl Model {
                 Vec::new()
             }
             Action::OpenHelp => {
-                self.overlay = Overlay::Help(HelpState::default());
+                let lines = self.keymap.help_line_count(self.screen);
+                let max_scroll = u16::try_from(lines.saturating_sub(18)).unwrap_or(u16::MAX);
+                self.overlay = Overlay::Help(HelpState::with_max_scroll(max_scroll));
                 self.dirty = true;
                 Vec::new()
             }
@@ -1491,6 +1666,21 @@ impl Model {
             }
             Action::ToggleFocusTimer => self.toggle_focus(now),
             Action::Suspend => vec![EffectCmd::Suspend],
+            Action::OpenTerminal => vec![EffectCmd::OpenTerminal {
+                size: self.terminal_size,
+            }],
+            Action::ToggleTerminalSize => {
+                self.terminal_size = self.terminal_size.toggle();
+                self.push_toast(
+                    ToastLevel::Info,
+                    format!(
+                        "Terminal pane size: {} (ctrl-t to open)",
+                        self.terminal_size.label()
+                    ),
+                    now,
+                );
+                Vec::new()
+            }
             Action::ToggleScramble => {
                 self.scramble = !self.scramble;
                 let msg = if self.scramble {
@@ -1502,9 +1692,21 @@ impl Model {
                 vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
             }
             Action::ToggleRail => {
-                self.rail_collapsed = !self.rail_collapsed;
-                self.dirty = true;
-                Vec::new()
+                if self.preset == UiPreset::Rail {
+                    self.rail_collapsed = !self.rail_collapsed;
+                    self.dirty = true;
+                    Vec::new()
+                } else {
+                    let preset = format!("{:?}", self.preset).to_lowercase();
+                    self.push_toast(
+                        ToastLevel::Info,
+                        format!(
+                            "Sidebar toggle only applies to the rail preset (active: {preset})"
+                        ),
+                        now,
+                    );
+                    vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
+                }
             }
             Action::CyclePaneNext => {
                 self.focus = match self.focus {
@@ -1518,6 +1720,11 @@ impl Model {
                         }
                     }
                 };
+                if self.focus == FocusPane::Secondary
+                    && let Some(detail) = &mut self.detail
+                {
+                    detail.field_idx = 0;
+                }
                 self.dirty = true;
                 Vec::new()
             }
@@ -1533,12 +1740,23 @@ impl Model {
                     }
                     FocusPane::Secondary => FocusPane::Primary,
                 };
+                if self.focus == FocusPane::Secondary
+                    && let Some(detail) = &mut self.detail
+                {
+                    detail.field_idx = 0;
+                }
                 self.dirty = true;
                 Vec::new()
             }
             Action::HistoryBack => {
                 if let Some(prev) = self.nav_history.pop() {
                     self.screen = prev;
+                    self.project_filter = None;
+                    if prev != Screen::Tasks {
+                        self.detail = None;
+                        self.detail_return_focus = None;
+                        self.focus = FocusPane::Primary;
+                    }
                     self.selected_index = 0;
                     self.dirty = true;
                     vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
@@ -1660,6 +1878,7 @@ impl Model {
             Action::OpenDetail => {
                 if let Some(task) = self.selected_task().cloned() {
                     let tid = task.id;
+                    self.detail_return_focus = None;
                     self.detail = Some(DetailState::for_task(&task));
                     self.focus = FocusPane::Secondary;
                     self.dirty = true;
@@ -2019,12 +2238,15 @@ impl Model {
 
     fn push_due_days(&mut self, delta: i64) -> Vec<EffectCmd> {
         let today = self.today_date();
+        let preserve_id = (self.screen == Screen::Today)
+            .then(|| self.selected_task().map(|t| t.id))
+            .flatten();
         let label = if delta > 0 {
             format!("Pushed due +{delta}d")
         } else {
             format!("Pulled due {delta}d")
         };
-        self.mutate_target_tasks(label, |t| {
+        let cmds = self.mutate_target_tasks(label, |t| {
             let base_date = t
                 .due_at
                 .map(|ts| ts_to_local_zoned(ts).date())
@@ -2034,7 +2256,9 @@ impl Model {
             {
                 t.due_at = Some(ts);
             }
-        })
+        });
+        self.pending_cursor_task_id = (!cmds.is_empty()).then_some(preserve_id).flatten();
+        cmds
     }
 
     fn snooze_days(&mut self, days: i64, summary: &str) -> Vec<EffectCmd> {
@@ -2137,7 +2361,10 @@ impl Model {
         match key.code {
             KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => {
                 self.detail = None;
-                self.focus = FocusPane::Primary;
+                self.focus = self
+                    .detail_return_focus
+                    .take()
+                    .unwrap_or(FocusPane::Primary);
                 self.dirty = true;
                 Vec::new()
             }
@@ -2407,6 +2634,34 @@ impl Model {
                 }
                 Vec::new()
             }
+            Overlay::Notifications(state) => match key.code {
+                KeyCode::Esc | KeyCode::Char('q') => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('j') | KeyCode::Down => {
+                    state.scroll = state.scroll.saturating_add(1);
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('k') | KeyCode::Up => {
+                    state.scroll = state.scroll.saturating_sub(1);
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('R') | KeyCode::Char('r') => {
+                    self.push_toast(ToastLevel::Info, "Refreshing notifications...", now);
+                    vec![
+                        EffectCmd::Daemon(crate::daemon_link::LinkCmd::Sync {
+                            provider: Some("github".to_owned()),
+                            full: false,
+                        }),
+                        EffectCmd::Db(DbRequest::LoadSnapshot),
+                    ]
+                }
+                _ => Vec::new(),
+            },
             Overlay::QuitPrompt => match key.code {
                 KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
                     self.should_quit = true;
@@ -2424,24 +2679,57 @@ impl Model {
                 }
                 _ => Vec::new(),
             },
-            Overlay::Help(help) => match key.code {
-                KeyCode::Esc | KeyCode::Char('?') | KeyCode::Char('q') => {
+            Overlay::Help(help) => {
+                let outcome = help
+                    .search
+                    .handle_key(key, || help_search_lines(&self.keymap, self.screen));
+                if let crate::pane_search::SearchKeyOutcome::Consumed { jump_to } = outcome {
+                    if let Some(line_idx) = jump_to {
+                        help.scroll = u16::try_from(line_idx)
+                            .unwrap_or(u16::MAX)
+                            .min(help.max_scroll.get());
+                    }
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                if matches!(key.code, KeyCode::Esc | KeyCode::Char('q'))
+                    || self
+                        .keymap
+                        .matches_action(KeyScope::Global, Action::OpenHelp, key)
+                {
                     self.overlay = Overlay::None;
                     self.dirty = true;
-                    Vec::new()
+                    return Vec::new();
                 }
-                KeyCode::Down | KeyCode::Char('j') => {
-                    help.scroll = help.scroll.saturating_add(1);
-                    self.dirty = true;
-                    Vec::new()
+                match key.code {
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        help.scroll = help.scroll.saturating_add(1).min(help.max_scroll.get());
+                        self.dirty = true;
+                    }
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        help.scroll = help.scroll.saturating_sub(1);
+                        self.dirty = true;
+                    }
+                    KeyCode::Char('G') | KeyCode::End => {
+                        help.scroll = help.max_scroll.get();
+                        self.dirty = true;
+                    }
+                    KeyCode::Char('g') | KeyCode::Home => {
+                        help.scroll = 0;
+                        self.dirty = true;
+                    }
+                    KeyCode::PageDown => {
+                        help.scroll = help.scroll.saturating_add(10).min(help.max_scroll.get());
+                        self.dirty = true;
+                    }
+                    KeyCode::PageUp => {
+                        help.scroll = help.scroll.saturating_sub(10);
+                        self.dirty = true;
+                    }
+                    _ => {}
                 }
-                KeyCode::Up | KeyCode::Char('k') => {
-                    help.scroll = help.scroll.saturating_sub(1);
-                    self.dirty = true;
-                    Vec::new()
-                }
-                _ => Vec::new(),
-            },
+                Vec::new()
+            }
             Overlay::ContextSwitcher(state) => match key.code {
                 KeyCode::Esc => {
                     self.overlay = Overlay::None;
@@ -2480,6 +2768,15 @@ impl Model {
                         let label = self.active_context_label();
                         self.push_toast(ToastLevel::Success, format!("Context: {label}"), now);
                     }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('u')
+                    if key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    state.query.clear();
+                    state.selected = 0;
                     self.dirty = true;
                     Vec::new()
                 }
@@ -2534,6 +2831,15 @@ impl Model {
                         Vec::new()
                     }
                 }
+                KeyCode::Char('u')
+                    if key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    state.query.clear();
+                    state.refilter();
+                    self.dirty = true;
+                    Vec::new()
+                }
                 KeyCode::Char(c)
                     if !key.modifiers.contains(KeyModifiers::CONTROL)
                         && !key.modifiers.contains(KeyModifiers::ALT) =>
@@ -2558,6 +2864,13 @@ impl Model {
 
         // Handle inline confirm prompt for unknown @workspace / +project / ^category.
         if let Some(confirm) = qa.pending_confirm.clone() {
+            let confirm_mode = if confirm.open_detail {
+                QuickAddSaveMode::SaveAndOpenDetail
+            } else if confirm.keep_open {
+                QuickAddSaveMode::SaveAndKeepOpen
+            } else {
+                QuickAddSaveMode::SaveAndClose
+            };
             match key.code {
                 KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
                     match confirm.kind {
@@ -2567,31 +2880,14 @@ impl Model {
                         AutocompleteKind::Tag => {}
                     }
                     qa.pending_confirm = None;
-                    let mode = if confirm.open_detail {
-                        QuickAddSaveMode::SaveAndOpenDetail
-                    } else if confirm.keep_open {
-                        QuickAddSaveMode::SaveAndKeepOpen
-                    } else {
-                        QuickAddSaveMode::SaveAndClose
-                    };
-                    return self.try_submit_quick_add(*qa, mode, now);
+                    return self.try_submit_quick_add(*qa, confirm_mode, now);
                 }
                 KeyCode::Char('s') | KeyCode::Char('S') if confirm.suggestion.is_some() => {
                     if let Some(sug) = confirm.suggestion {
                         qa.apply_unresolved_suggestion(confirm.kind, &confirm.name, &sug);
                     }
                     qa.pending_confirm = None;
-                    qa.reparse(
-                        &self.workspaces,
-                        &self.projects,
-                        &self.categories,
-                        &self.tags,
-                        &self.tasks,
-                        self.now_timestamp(),
-                    );
-                    self.overlay = Overlay::QuickAdd(qa);
-                    self.dirty = true;
-                    return Vec::new();
+                    return self.try_submit_quick_add(*qa, confirm_mode, now);
                 }
                 KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
                     qa.pending_confirm = None;
@@ -2675,6 +2971,24 @@ impl Model {
                     QuickAddSaveMode::SaveAndClose
                 };
                 self.try_submit_quick_add(*qa, mode, now)
+            }
+            KeyCode::Char('u')
+                if key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                qa.input.clear();
+                qa.cursor = 0;
+                qa.reparse(
+                    &self.workspaces,
+                    &self.projects,
+                    &self.categories,
+                    &self.tags,
+                    &self.tasks,
+                    self.now_timestamp(),
+                );
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
             }
             KeyCode::Char(c)
                 if !key.modifiers.contains(KeyModifiers::CONTROL)
@@ -2783,14 +3097,37 @@ impl Model {
                 self.dirty = true;
                 Vec::new()
             }
-            KeyCode::Backspace => {
-                prompt.input.pop();
+            KeyCode::Char('u')
+                if key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                prompt.input.clear();
+                self.inline_prompt_select_all = false;
                 self.live_filter_update(&mut prompt);
                 self.overlay = Overlay::InlinePrompt(prompt);
                 self.dirty = true;
                 Vec::new()
             }
+            KeyCode::Backspace => {
+                if self.inline_prompt_select_all {
+                    prompt.input.clear();
+                    self.inline_prompt_select_all = false;
+                } else {
+                    prompt.input.pop();
+                }
+                self.live_filter_update(&mut prompt);
+                self.overlay = Overlay::InlinePrompt(prompt);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Home | KeyCode::End => {
+                self.inline_prompt_select_all = false;
+                self.overlay = Overlay::InlinePrompt(prompt);
+                self.dirty = true;
+                Vec::new()
+            }
             KeyCode::Enter => {
+                self.inline_prompt_select_all = false;
                 if prompt.kind == InlinePromptKind::FilterTasks && self.views.filter_error.is_some()
                 {
                     // Malformed query: keep the prompt open with the inline error.
@@ -2806,6 +3143,10 @@ impl Model {
                 if !key.modifiers.contains(KeyModifiers::CONTROL)
                     && !key.modifiers.contains(KeyModifiers::ALT) =>
             {
+                if self.inline_prompt_select_all {
+                    prompt.input.clear();
+                    self.inline_prompt_select_all = false;
+                }
                 prompt.input.push(c);
                 self.live_filter_update(&mut prompt);
                 self.overlay = Overlay::InlinePrompt(prompt);
@@ -3159,6 +3500,11 @@ impl Model {
             }
             PaletteCommand::OpenSearchHit(hit) => self.open_search_hit(&hit, now),
             PaletteCommand::StartReview(kind) => self.review_start(kind),
+            PaletteCommand::OpenNotifications => {
+                self.overlay = Overlay::Notifications(NotificationsState::default());
+                self.dirty = true;
+                vec![EffectCmd::Db(DbRequest::LoadSnapshot)]
+            }
         }
     }
 
@@ -3245,7 +3591,7 @@ impl Model {
             command: PaletteCommand::ToggleRail,
         });
         items.push(PaletteItem {
-            label: "Refresh Local Store".to_owned(),
+            label: "Sync / refresh now".to_owned(),
             category: "Action",
             hint: "R".to_owned(),
             command: PaletteCommand::RefreshNow,
@@ -3255,6 +3601,12 @@ impl Model {
             category: "Action",
             hint: "?".to_owned(),
             command: PaletteCommand::OpenHelp,
+        });
+        items.push(PaletteItem {
+            label: "Notifications".to_owned(),
+            category: "View",
+            hint: "GitHub & reminders".to_owned(),
+            command: PaletteCommand::OpenNotifications,
         });
         items.push(PaletteItem {
             label: "Time: Weekly report".to_owned(),
@@ -3508,5 +3860,648 @@ quick_add = "q"
             t0 + Duration::from_millis(310),
         );
         assert!(model.pending_prefix.unwrap().show_which_key);
+    }
+
+    fn b13_fixture_model(now: Instant) -> (Model, ProjectId) {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ws_id = muster_core::WorkspaceId::default();
+        let pid = ProjectId::new();
+        let ts = jiff::Timestamp::UNIX_EPOCH;
+        model.projects.push(Project {
+            id: pid,
+            workspace_id: ws_id,
+            name: "Launch".to_owned(),
+            slug: "launch".to_owned(),
+            description: String::new(),
+            color: None,
+            icon: None,
+            archived: false,
+            position: 1000.0,
+            created_at: ts,
+            updated_at: ts,
+        });
+
+        let mut inbox_in_proj =
+            Task::new(DisplayId::new(1).unwrap(), "Inbox in proj", ws_id, ts).unwrap();
+        inbox_in_proj.status = TaskStatus::Inbox;
+        inbox_in_proj.project_id = Some(pid);
+
+        let mut inbox_no_proj =
+            Task::new(DisplayId::new(2).unwrap(), "Inbox no proj", ws_id, ts).unwrap();
+        inbox_no_proj.status = TaskStatus::Inbox;
+
+        let mut todo_no_proj =
+            Task::new(DisplayId::new(3).unwrap(), "Todo no proj", ws_id, ts).unwrap();
+        todo_no_proj.status = TaskStatus::Todo;
+
+        model.tasks = vec![inbox_in_proj, inbox_no_proj, todo_no_proj];
+        (model, pid)
+    }
+
+    #[test]
+    fn b13_inbox_is_never_project_filtered_after_project_drilldown() {
+        let now = Instant::now();
+        let (mut model, pid) = b13_fixture_model(now);
+
+        model.update(Message::Key(key('g')), now);
+        model.update(Message::Key(key('p')), now);
+        assert_eq!(model.screen, Screen::Projects);
+
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, Some(pid));
+
+        // Switching to Inbox (`3`) must never project-filter Inbox tasks.
+        model.update(Message::Key(key('3')), now);
+        assert_eq!(model.screen, Screen::Inbox);
+        assert_eq!(model.visible_tasks().len(), 2);
+        assert_eq!(model.project_filter, None);
+    }
+
+    #[test]
+    fn b13_backspace_walks_back_to_unfiltered_tasks_without_loop() {
+        let now = Instant::now();
+        let (mut model, pid) = b13_fixture_model(now);
+
+        // Start on unfiltered Tasks (`4`).
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, None);
+        assert_eq!(model.visible_tasks().len(), 3);
+
+        // `gp` -> Projects -> Enter -> filtered Tasks.
+        model.update(Message::Key(key('g')), now);
+        model.update(Message::Key(key('p')), now);
+        assert_eq!(model.screen, Screen::Projects);
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, Some(pid));
+        assert_eq!(model.visible_tasks().len(), 1);
+
+        // `backspace` walks back to Projects, then unfiltered Tasks, then Home.
+        let bs = KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE);
+        model.update(Message::Key(bs), now);
+        assert_eq!(model.screen, Screen::Projects);
+
+        model.update(Message::Key(bs), now);
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, None);
+        assert_eq!(model.visible_tasks().len(), 3);
+
+        model.update(Message::Key(bs), now);
+        assert_eq!(model.screen, Screen::Home);
+        assert!(model.nav_history.is_empty());
+    }
+
+    #[test]
+    fn b14_add_subtask_in_detail_keeps_selection_on_parent() {
+        let now = Instant::now();
+        let (mut model, _pid) = b13_fixture_model(now);
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+
+        let parent = model.tasks[0].clone();
+        model.select_task(parent.id);
+        assert_eq!(model.selected_task().map(|t| t.id), Some(parent.id));
+
+        // Open Detail on `parent` and press `a` to add a subtask.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.detail.as_ref().map(|d| d.task_id), Some(parent.id));
+        model.update(Message::Key(key('a')), now);
+        assert!(matches!(model.overlay, Overlay::InlinePrompt(_)));
+
+        // Submit the inline prompt -> produces CreateSubtask.
+        model.update(Message::Key(key('c')), now);
+        let cmds = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(cmds.iter().any(|c| matches!(
+            c,
+            EffectCmd::Db(DbRequest::CreateSubtask { parent_id, .. }) if *parent_id == parent.id
+        )));
+
+        // Simulate DbResponse::MutationApplied with the created subtask.
+        let mut subtask = Task::new(
+            DisplayId::new(99).unwrap(),
+            "c",
+            parent.workspace_id,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        subtask.status = TaskStatus::Todo;
+        subtask.parent_id = Some(parent.id);
+        let mut tasks = model.tasks.clone();
+        tasks.push(subtask.clone());
+
+        let snap = crate::db::StoreSnapshot {
+            workspaces: model.workspaces.clone(),
+            projects: model.projects.clone(),
+            categories: model.categories.clone(),
+            tags: model.tags.clone(),
+            tasks,
+            recurrence_rules: model.recurrence_rules.clone(),
+            recurrence_series: model.recurrence_series.clone(),
+            running_timer: None,
+            focus_session: None,
+            tracked_secs: HashMap::new(),
+            data_version: 1,
+            calendar: model.calendar.data.clone(),
+            sync: Default::default(),
+            saved_views: model.views.saved_views.clone(),
+            github: Default::default(),
+            linear: Default::default(),
+            jira: Default::default(),
+            fired_reminders: Vec::new(),
+        };
+        model.update(
+            Message::Db(DbResponse::MutationApplied {
+                snapshot: snap,
+                undo_token: muster_store::UndoToken::new("u1"),
+                summary: "Added subtask #99 c".to_owned(),
+                created_task_id: Some(subtask.id),
+                open_detail: false,
+            }),
+            now,
+        );
+
+        // Selection and Detail must remain on the parent task, not jump to the new subtask.
+        assert_eq!(model.selected_task().map(|t| t.id), Some(parent.id));
+        assert_eq!(model.detail.as_ref().map(|d| d.task_id), Some(parent.id));
+    }
+
+    #[test]
+    fn b14_closing_detail_opened_from_today_timeline_restores_timeline_focus() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ws_id = muster_core::WorkspaceId::default();
+        let date = model.today_view_date();
+        let start = model
+            .calendar
+            .tz
+            .to_ambiguous_zoned_datetime(date.at(9, 0, 0, 0))
+            .compatible()
+            .unwrap()
+            .timestamp();
+        let end = model
+            .calendar
+            .tz
+            .to_ambiguous_zoned_datetime(date.at(9, 30, 0, 0))
+            .compatible()
+            .unwrap()
+            .timestamp();
+
+        let mut list_task =
+            Task::new(DisplayId::new(1).unwrap(), "List task", ws_id, start).unwrap();
+        list_task.status = TaskStatus::Todo;
+        list_task.due_at = Some(start);
+
+        let mut block_task =
+            Task::new(DisplayId::new(2).unwrap(), "Block task", ws_id, start).unwrap();
+        block_task.status = TaskStatus::Todo;
+        block_task.start_at = Some(start);
+        block_task.end_at = Some(end);
+
+        model.tasks = vec![list_task, block_task.clone()];
+        model.update(Message::Key(key('2')), now);
+        assert_eq!(model.screen, Screen::Today);
+
+        // Focus the Today timeline (`Secondary`) and position cursor on the block.
+        model.focus = FocusPane::Secondary;
+        model.calendar.today_minute = Some(9 * 60);
+        assert!(model.timeline_active());
+
+        // Enter opens Detail for the timeline block.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(
+            model.detail.as_ref().map(|d| d.task_id),
+            Some(block_task.id)
+        );
+
+        // Esc closes Detail and must restore focus to the Today timeline (`Secondary`), not `Primary`.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(model.detail.is_none());
+        assert_eq!(model.focus, FocusPane::Secondary);
+        assert!(model.timeline_active());
+    }
+
+    #[test]
+    fn terminal_pane_open_and_toggle_size() {
+        let now = Instant::now();
+        let mut model = Model::new(MusterConfig::default(), None, ColorCapability::Ansi16, now);
+        assert_eq!(model.terminal_size, TerminalPaneSize::Split);
+
+        let fx = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert!(matches!(
+            fx.as_slice(),
+            [EffectCmd::OpenTerminal {
+                size: TerminalPaneSize::Split
+            }]
+        ));
+
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert_eq!(model.terminal_size, TerminalPaneSize::Full);
+        assert!(
+            model
+                .toasts
+                .last()
+                .is_some_and(|t| t.message.contains("full"))
+        );
+
+        let fx = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert!(matches!(
+            fx.as_slice(),
+            [EffectCmd::OpenTerminal {
+                size: TerminalPaneSize::Full
+            }]
+        ));
+    }
+
+    #[test]
+    fn b21_ctrl_u_clears_palette_quick_add_and_inline_prompts() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ctrl_u = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+
+        // 1. Command Palette
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL)),
+            now,
+        );
+        for c in "cockpit".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        model.update(Message::Key(ctrl_u), now);
+        match &model.overlay {
+            Overlay::CommandPalette(st) => {
+                assert!(st.query.is_empty(), "palette query not cleared")
+            }
+            other => panic!("expected CommandPalette, got {other:?}"),
+        }
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+
+        // 2. QuickAdd
+        model.update(Message::Key(key('a')), now);
+        for c in "hello".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        model.update(Message::Key(ctrl_u), now);
+        match &model.overlay {
+            Overlay::QuickAdd(qa) => {
+                assert!(qa.input.is_empty(), "quick_add input not cleared");
+                assert_eq!(qa.cursor, 0);
+            }
+            other => panic!("expected QuickAdd, got {other:?}"),
+        }
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+
+        // 3. InlinePrompt (e.g. SetDue / EditTimeEntry)
+        model.overlay = Overlay::InlinePrompt(InlinePromptState {
+            kind: InlinePromptKind::SetDue,
+            target_ids: vec![TaskId::new()],
+            input: "2026-12-25".to_owned(),
+            hint: String::new(),
+        });
+        model.update(Message::Key(ctrl_u), now);
+        match &model.overlay {
+            Overlay::InlinePrompt(p) => assert!(p.input.is_empty(), "inline prompt not cleared"),
+            other => panic!("expected InlinePrompt, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn b21_prefilled_due_prompt_replaces_on_first_key() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ws = Workspace::new(
+            "Work",
+            "work",
+            muster_core::WorkspaceKind::Company,
+            None,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        let mut task = Task::new(
+            muster_core::DisplayId::new(1).unwrap(),
+            "Ship feature",
+            ws_id,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        task.due_at = date_to_eod_timestamp(jiff::civil::date(2026, 12, 25));
+        model.workspaces = vec![ws];
+        model.tasks = vec![task];
+        model.screen = Screen::Tasks;
+        model.selected_index = 0;
+
+        // Press `d` to open prefilled due-date prompt.
+        model.update(Message::Key(key('d')), now);
+        match &model.overlay {
+            Overlay::InlinePrompt(p) => {
+                assert_eq!(p.kind, InlinePromptKind::SetDue);
+                assert_eq!(p.input, "2026-12-25");
+            }
+            other => panic!("expected InlinePrompt, got {other:?}"),
+        }
+
+        // Typing `tomorrow` must replace `2026-12-25` rather than appending to it.
+        for c in "tomorrow".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        match &model.overlay {
+            Overlay::InlinePrompt(p) => assert_eq!(p.input, "tomorrow"),
+            other => panic!("expected InlinePrompt, got {other:?}"),
+        }
+
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(matches!(model.overlay, Overlay::None));
+        assert!(
+            !model
+                .toasts
+                .iter()
+                .any(|t| t.message.contains("Invalid date")),
+            "unexpected Invalid date toast: {:?}",
+            model.toasts
+        );
+    }
+
+    #[test]
+    fn b26_today_push_due_preserves_cursor_on_changed_task() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let today = jiff::civil::date(2026, 12, 21);
+        model.reference_now = date_time_to_timestamp(today, 10, 0);
+        let ws = Workspace::new(
+            "Work",
+            "work",
+            muster_core::WorkspaceKind::Company,
+            None,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        let yesterday = jiff::civil::date(2026, 12, 20);
+        let mut task_a = Task::new(
+            muster_core::DisplayId::new(1).unwrap(),
+            "Overdue A",
+            ws_id,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        task_a.due_at = date_to_eod_timestamp(yesterday);
+        let mut task_b = Task::new(
+            muster_core::DisplayId::new(2).unwrap(),
+            "Overdue B",
+            ws_id,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        task_b.due_at = date_to_eod_timestamp(yesterday);
+        let id_a = task_a.id;
+
+        model.workspaces = vec![ws];
+        model.tasks = vec![task_a, task_b];
+        model.screen = Screen::Today;
+        model.focus = FocusPane::Primary;
+        model.selected_index = 0;
+        assert_eq!(model.selected_task().map(|t| t.id), Some(id_a));
+
+        // Press `>` to push Overdue A's due date from yesterday to today.
+        let cmds = model.update(Message::Key(key('>')), now);
+        let updated_tasks = cmds
+            .into_iter()
+            .find_map(|c| match c {
+                EffectCmd::Db(DbRequest::UpdateTasks { tasks, .. }) => Some(tasks),
+                _ => None,
+            })
+            .expect("expected DbRequest::UpdateTasks");
+        let mut next_tasks = model.tasks.clone();
+        for u in updated_tasks {
+            if let Some(slot) = next_tasks.iter_mut().find(|t| t.id == u.id) {
+                *slot = u;
+            }
+        }
+        let snap = StoreSnapshot {
+            workspaces: model.workspaces.clone(),
+            tasks: next_tasks,
+            ..Default::default()
+        };
+        model.update(
+            Message::Db(DbResponse::MutationApplied {
+                snapshot: snap,
+                undo_token: muster_store::UndoToken::new("u1"),
+                summary: "Pushed due +1d".to_owned(),
+                created_task_id: None,
+                open_detail: false,
+            }),
+            now,
+        );
+        assert_eq!(
+            model.selected_task().map(|t| t.id),
+            Some(id_a),
+            "cursor must stay on changed task after `>` in Today"
+        );
+
+        // Press `<` to pull it back to overdue; cursor must still stay on task A.
+        let cmds = model.update(Message::Key(key('<')), now);
+        let updated_tasks = cmds
+            .into_iter()
+            .find_map(|c| match c {
+                EffectCmd::Db(DbRequest::UpdateTasks { tasks, .. }) => Some(tasks),
+                _ => None,
+            })
+            .expect("expected DbRequest::UpdateTasks");
+        let mut next_tasks = model.tasks.clone();
+        for u in updated_tasks {
+            if let Some(slot) = next_tasks.iter_mut().find(|t| t.id == u.id) {
+                *slot = u;
+            }
+        }
+        let snap = StoreSnapshot {
+            workspaces: model.workspaces.clone(),
+            tasks: next_tasks,
+            ..Default::default()
+        };
+        model.update(
+            Message::Db(DbResponse::MutationApplied {
+                snapshot: snap,
+                undo_token: muster_store::UndoToken::new("u2"),
+                summary: "Pulled due -1d".to_owned(),
+                created_task_id: None,
+                open_detail: false,
+            }),
+            now,
+        );
+        assert_eq!(
+            model.selected_task().map(|t| t.id),
+            Some(id_a),
+            "cursor must stay on changed task after `<` in Today"
+        );
+    }
+
+    #[test]
+    fn b29_quick_add_s_accepts_fuzzy_suggestion_and_saves() {
+        let now = Instant::now();
+        let ts = Timestamp::from_second(1_797_325_200).unwrap();
+        let mut model = Model::new(MusterConfig::default(), None, ColorCapability::NoColor, now);
+        let ws = Workspace::new(
+            "Personal",
+            "personal",
+            muster_core::WorkspaceKind::Personal,
+            None,
+            ts,
+        )
+        .unwrap();
+        let cat = muster_core::Category {
+            id: muster_core::CategoryId::new(),
+            name: "Hobby".to_owned(),
+            color: None,
+            icon: None,
+            position: muster_core::DEFAULT_STEP,
+        };
+        model.workspaces = vec![ws];
+        model.categories = vec![cat];
+
+        // Open QuickAdd (`a`), type `Test ^Hoby`, press Enter -> prompts with suggestion `Hobby`.
+        model.update(Message::Key(key('a')), now);
+        for c in "Test ^Hoby".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        let cmds = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(
+            cmds.is_empty(),
+            "first Enter should prompt for unknown category"
+        );
+        match &model.overlay {
+            Overlay::QuickAdd(qa) => {
+                let confirm = qa
+                    .pending_confirm
+                    .as_ref()
+                    .expect("expected pending_confirm");
+                assert_eq!(confirm.suggestion.as_deref(), Some("Hobby"));
+            }
+            other => panic!("expected QuickAdd, got {other:?}"),
+        }
+
+        // Pressing `s` should accept the suggestion AND save immediately.
+        let cmds = model.update(Message::Key(key('s')), now);
+        assert!(
+            matches!(model.overlay, Overlay::None),
+            "pressing `s` should close QuickAdd and save, got {:?}",
+            model.overlay
+        );
+        let sub = cmds
+            .into_iter()
+            .find_map(|c| match c {
+                EffectCmd::Db(DbRequest::CreateFromQuickAdd(s)) => Some(*s),
+                _ => None,
+            })
+            .expect("expected CreateFromQuickAdd after pressing `s`");
+        assert_eq!(sub.parsed.category.as_deref(), Some("Hobby"));
+    }
+
+    #[test]
+    fn b36_palette_refresh_entry_matches_docs() {
+        let model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let state = model.build_palette_state();
+        let refresh = state
+            .items
+            .iter()
+            .find(|i| i.command == PaletteCommand::RefreshNow)
+            .expect("RefreshNow palette item must exist");
+        assert_eq!(refresh.label, "Sync / refresh now");
+    }
+
+    #[test]
+    fn b33_ctrl_b_in_cockpit_does_not_silently_drop() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.preset = UiPreset::Cockpit;
+        let was_collapsed = model.rail_collapsed;
+
+        let ctrl_b = KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL);
+        let _ = model.update(Message::Key(ctrl_b), now);
+
+        assert_eq!(
+            model.rail_collapsed, was_collapsed,
+            "ctrl-b should not mutate rail_collapsed outside rail preset"
+        );
+        assert!(
+            model.toasts.iter().any(|t| t.message.contains("rail")),
+            "ctrl-b in Cockpit should show an informative toast instead of silently doing nothing; got: {:?}",
+            model.toasts.iter().map(|t| &t.message).collect::<Vec<_>>()
+        );
     }
 }

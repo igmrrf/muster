@@ -173,11 +173,31 @@ impl Theme {
         BUILTIN_THEMES[idx]
     }
 
-    /// Parse a workspace/user colour string (`#rrggbb` or named colour) and adapt it to capability.
+    /// Parse a workspace/user colour string (`#rrggbb` or named colour), ensure >= 3:1 contrast
+    /// against the active theme's backgrounds, and adapt it to capability.
     #[must_use]
     pub fn resolve_color(&self, raw: Option<&str>, fallback: Color) -> Color {
         let base = raw.and_then(parse_color).unwrap_or(fallback);
-        self.capability.adapt(base)
+        if self.capability == ColorCapability::NoColor {
+            return Color::Reset;
+        }
+        let adjusted = if let Some(rgb) = color_to_rgb(base) {
+            let mut bgs = Vec::with_capacity(2);
+            if let Some(bg) = color_to_rgb(self.tokens.bg) {
+                bgs.push(bg);
+            }
+            if let Some(surf) = color_to_rgb(self.tokens.surface) {
+                bgs.push(surf);
+            }
+            if let Some((r, g, b)) = adjust_contrast_if_needed(rgb, &bgs, 3.1) {
+                Color::Rgb(r, g, b)
+            } else {
+                base
+            }
+        } else {
+            base
+        };
+        self.capability.adapt(adjusted)
     }
 
     /// Base canvas style (`fg = text, bg = bg`).
@@ -244,6 +264,9 @@ impl Theme {
     pub fn selected_style(&self) -> Style {
         if self.capability == ColorCapability::NoColor {
             return Style::default().add_modifier(Modifier::REVERSED);
+        }
+        if self.tokens.bg == Color::Reset && self.tokens.surface == Color::Black {
+            return Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD);
         }
         Style::default()
             .fg(self.tokens.text)
@@ -510,7 +533,7 @@ const fn builtin_catppuccin_latte() -> ThemeTokens {
         accent: Color::Rgb(30, 102, 245),
         danger: Color::Rgb(210, 15, 57),
         warn: Color::Rgb(223, 142, 29),
-        ok: Color::Rgb(64, 160, 43),
+        ok: Color::Rgb(40, 128, 30),
         info: Color::Rgb(32, 159, 181),
         external: Color::Rgb(136, 57, 239),
     }
@@ -669,6 +692,121 @@ fn indexed_to_ansi16(idx: u8) -> Color {
     }
 }
 
+fn color_to_rgb(color: Color) -> Option<(u8, u8, u8)> {
+    match color {
+        Color::Rgb(r, g, b) => Some((r, g, b)),
+        Color::Black => Some((0, 0, 0)),
+        Color::Red => Some((180, 40, 40)),
+        Color::Green => Some((40, 160, 60)),
+        Color::Yellow => Some((190, 150, 40)),
+        Color::Blue => Some((50, 90, 200)),
+        Color::Magenta => Some((170, 70, 190)),
+        Color::Cyan => Some((50, 170, 180)),
+        Color::Gray => Some((190, 190, 190)),
+        Color::DarkGray => Some((90, 90, 90)),
+        Color::LightRed => Some((240, 100, 110)),
+        Color::LightGreen => Some((120, 220, 130)),
+        Color::LightYellow => Some((245, 215, 110)),
+        Color::LightBlue => Some((110, 160, 250)),
+        Color::LightMagenta => Some((210, 140, 240)),
+        Color::LightCyan => Some((120, 220, 235)),
+        Color::White => Some((250, 250, 250)),
+        Color::Indexed(idx) => match idx {
+            0 => color_to_rgb(Color::Black),
+            1 => color_to_rgb(Color::Red),
+            2 => color_to_rgb(Color::Green),
+            3 => color_to_rgb(Color::Yellow),
+            4 => color_to_rgb(Color::Blue),
+            5 => color_to_rgb(Color::Magenta),
+            6 => color_to_rgb(Color::Cyan),
+            7 => color_to_rgb(Color::Gray),
+            8 => color_to_rgb(Color::DarkGray),
+            9 => color_to_rgb(Color::LightRed),
+            10 => color_to_rgb(Color::LightGreen),
+            11 => color_to_rgb(Color::LightYellow),
+            12 => color_to_rgb(Color::LightBlue),
+            13 => color_to_rgb(Color::LightMagenta),
+            14 => color_to_rgb(Color::LightCyan),
+            15 => color_to_rgb(Color::White),
+            16..=231 => {
+                let n = idx - 16;
+                Some((((n / 36) * 51), ((n % 36) / 6) * 51, (n % 6) * 51))
+            }
+            232..=255 => {
+                let v = 8 + (idx - 232) * 10;
+                Some((v, v, v))
+            }
+        },
+        Color::Reset => None,
+    }
+}
+
+fn srgb_to_linear(c: u8) -> f64 {
+    let v = f64::from(c) / 255.0;
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn rgb_luminance(r: u8, g: u8, b: u8) -> f64 {
+    0.2126 * srgb_to_linear(r) + 0.7152 * srgb_to_linear(g) + 0.0722 * srgb_to_linear(b)
+}
+
+fn rgb_contrast(fg: (u8, u8, u8), bg: (u8, u8, u8)) -> f64 {
+    let l1 = rgb_luminance(fg.0, fg.1, fg.2);
+    let l2 = rgb_luminance(bg.0, bg.1, bg.2);
+    let (hi, lo) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+    (hi + 0.05) / (lo + 0.05)
+}
+
+fn adjust_contrast_if_needed(
+    fg: (u8, u8, u8),
+    bgs: &[(u8, u8, u8)],
+    min_ratio: f64,
+) -> Option<(u8, u8, u8)> {
+    if bgs.is_empty() || bgs.iter().all(|&bg| rgb_contrast(fg, bg) >= min_ratio) {
+        return None;
+    }
+    let avg_bg_lum = bgs
+        .iter()
+        .map(|&(r, g, b)| rgb_luminance(r, g, b))
+        .sum::<f64>()
+        / bgs.len() as f64;
+    let darken = avg_bg_lum > 0.5;
+
+    let mix = |t: f64| -> (u8, u8, u8) {
+        if darken {
+            let scale = 1.0 - t;
+            (
+                (f64::from(fg.0) * scale).round() as u8,
+                (f64::from(fg.1) * scale).round() as u8,
+                (f64::from(fg.2) * scale).round() as u8,
+            )
+        } else {
+            (
+                (f64::from(fg.0) + (255.0 - f64::from(fg.0)) * t).round() as u8,
+                (f64::from(fg.1) + (255.0 - f64::from(fg.1)) * t).round() as u8,
+                (f64::from(fg.2) + (255.0 - f64::from(fg.2)) * t).round() as u8,
+            )
+        }
+    };
+
+    let mut lo = 0.0_f64;
+    let mut hi = 1.0_f64;
+    for _ in 0..24 {
+        let mid = (lo + hi) * 0.5;
+        let cand = mix(mid);
+        if bgs.iter().all(|&bg| rgb_contrast(cand, bg) >= min_ratio) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    Some(mix(hi))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -728,5 +866,80 @@ danger = "red"
         assert_eq!(theme.tokens.danger, Color::Red);
         // Unspecified token inherits from dusk.
         assert_eq!(theme.tokens.ok, builtin_dusk().ok);
+    }
+
+    fn srgb_channel(c: u8) -> f64 {
+        let v = f64::from(c) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn rel_luminance(r: u8, g: u8, b: u8) -> f64 {
+        0.2126 * srgb_channel(r) + 0.7152 * srgb_channel(g) + 0.0722 * srgb_channel(b)
+    }
+
+    fn wcag_contrast(fg: Color, bg: Color) -> f64 {
+        let (Color::Rgb(fr, fg_c, fb), Color::Rgb(br, bg_c, bb)) = (fg, bg) else {
+            panic!("expected RGB colors, got fg={fg:?} bg={bg:?}");
+        };
+        let l1 = rel_luminance(fr, fg_c, fb);
+        let l2 = rel_luminance(br, bg_c, bb);
+        let (hi, lo) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn catppuccin_latte_ok_meets_3_to_1_contrast() {
+        let theme = Theme::builtin("catppuccin-latte", ColorCapability::TrueColor);
+        let bg_ratio = wcag_contrast(theme.tokens.ok, theme.tokens.bg);
+        let surface_ratio = wcag_contrast(theme.tokens.ok, theme.tokens.surface);
+        assert!(
+            bg_ratio >= 3.0,
+            "catppuccin-latte ok vs bg contrast {bg_ratio:.2} < 3.0"
+        );
+        assert!(
+            surface_ratio >= 3.0,
+            "catppuccin-latte ok vs surface contrast {surface_ratio:.2} < 3.0"
+        );
+    }
+
+    #[test]
+    fn workspace_colors_meet_3_to_1_contrast_in_every_rgb_theme() {
+        let ws_colors = [
+            "#7aa2f7", "#e0af68", "#9ece6a", "#bb9af7", "#f7768e", "#2ac3de",
+        ];
+        for name in BUILTIN_THEMES {
+            let theme = Theme::builtin(name, ColorCapability::TrueColor);
+            let (Color::Rgb(_, _, _), Color::Rgb(_, _, _)) =
+                (theme.tokens.bg, theme.tokens.surface)
+            else {
+                continue;
+            };
+            for hex in ws_colors {
+                let resolved = theme.resolve_color(Some(hex), theme.tokens.accent);
+                let bg_ratio = wcag_contrast(resolved, theme.tokens.bg);
+                let surface_ratio = wcag_contrast(resolved, theme.tokens.surface);
+                assert!(
+                    bg_ratio >= 3.0 && surface_ratio >= 3.0,
+                    "theme={name} ws={hex} resolved={resolved:?} bg_ratio={bg_ratio:.2} surface_ratio={surface_ratio:.2}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn terminal_theme_selected_style_is_not_bold_only() {
+        let theme = Theme::builtin("terminal", ColorCapability::TrueColor);
+        let style = theme.selected_style();
+        assert!(
+            style.add_modifier.contains(Modifier::REVERSED)
+                || (style.bg.is_some()
+                    && style.bg != Some(Color::Black)
+                    && style.bg != Some(Color::Reset)),
+            "terminal selected_style should have a visible highlight, got {style:?}"
+        );
     }
 }

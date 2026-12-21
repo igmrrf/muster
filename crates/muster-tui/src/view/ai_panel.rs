@@ -91,7 +91,13 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
             Ok((p, m, _)) => format!("{p} / {m}"),
             Err(e) => e.clone(),
         })
-        .unwrap_or_else(|| "loading…".to_owned());
+        .unwrap_or_else(|| {
+            if model.glyphs.icon_set == muster_core::config::IconSet::Ascii {
+                "loading...".to_owned()
+            } else {
+                "loading…".to_owned()
+            }
+        });
     lines.push(Line::from(vec![
         Span::styled("Provider ", muted),
         Span::styled(format!("{} ", ai.provider), accent),
@@ -533,8 +539,13 @@ fn stage_lines(model: &Model, d: &AiDialog) -> (Vec<Line<'static>>, Line<'static
             )
         }
         AiStage::Running { text } => {
+            let dots = if model.glyphs.icon_set == muster_core::config::IconSet::Ascii {
+                "..."
+            } else {
+                "…"
+            };
             out.push(Line::from(Span::styled(
-                format!("{} · {} …", provider.display_name, p.route.model),
+                format!("{} · {} {dots}", provider.display_name, p.route.model),
                 muted,
             )));
             out.push(Line::from(""));

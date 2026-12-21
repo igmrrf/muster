@@ -242,3 +242,24 @@ fn time_report_80x24_light() {
     let out = render_buf(&report_fixture("light"), 80, 24);
     insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }
+
+#[test]
+fn b18_focus_footer_break_and_next() {
+    let mut m = fixture("dusk");
+    let work_out = render_buf(&m, 120, 40);
+    assert!(work_out.contains("b break"), "work footer:\n{work_out}");
+    assert!(work_out.contains("n next"), "work footer:\n{work_out}");
+
+    for kind in [FocusKind::ShortBreak, FocusKind::LongBreak] {
+        m.time.focus_session.as_mut().unwrap().kind = kind;
+        let brk_out = render_buf(&m, 120, 40);
+        assert!(
+            !brk_out.contains("b break"),
+            "{kind:?}: b break should be hidden:\n{brk_out}"
+        );
+        assert!(
+            brk_out.contains("n focus"),
+            "{kind:?}: n focus should be listed:\n{brk_out}"
+        );
+    }
+}

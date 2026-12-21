@@ -4,23 +4,23 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
 ---
  Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ Tasks (4)                                                                                       
+ 1 Home               │ Tasks (3)                                                                                       
  2 Today              │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                                                  
- 3 Inbox              │    @acme · #1 · +Payments API · #backend · #review · in_progress                                
+ 3 Inbox              │    @acme · #1 · +Payments API · ^Technical · #backend · #review · in_progress                   
  4 Tasks              │▌ ⊘ Deploy database migration  -1d                                                               
  5 Calendar           │    @acme · #2 · +Payments API · blocked                                                         
- 6 Feeds              │▎ ● Renew domain certificates                                                                    
- 7 Review             │    @personal · #3 · +Home Admin · done                                                          
- , Settings           │  ○ Add unit tests for jitter                                                                    
-                      │    @acme · #4 · +Payments API · todo                                                            
+ 6 Feeds              │  ○ Add unit tests for jitter                                                                    
+ 7 Review             │    @acme · #4 · +Payments API · todo                                                            
+ , Settings           │                                                                                                 
+                      │                                                                                                 
  WORKSPACES           │                                                                                                 
 ──────────────────────│╭ Quick-Add ─────────────────────────────────────────────────────────────╮                       
- ◉ All                ││+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│                       
+ ◉ All                ││+ ebhook retries @acme +Payments #review #newtag !3 due:2026-12-20 ~45m_│                       
  ● Personal           ││────────────────────────────────────────────────────────────────────────│                       
  ● Acme Corp          ││Title: Audit webhook retries                                            │                       
                       ││[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │                       
                       ││+new]                                                                   │                       
-                      ││                                                                        │                       
+                      ││Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
@@ -43,21 +43,22 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3388 fg #dce0e8 bg #1a1d26 -
-  352 fg #dce0e8 bg #111318 -
-  273 fg #808898 bg #1a1d26 -
+ 3377 fg #dce0e8 bg #1a1d26 -
+  326 fg #dce0e8 bg #111318 -
+  313 fg #808898 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
   217 fg #7aa2f7 bg #1a1d26 bold
   116 fg #363c4a bg #1a1d26 -
    64 fg #808898 bg #111318 -
    43 fg #ecb866 bg #1a1d26 -
    37 fg #dce0e8 bg #1a1d26 bold
-   16 fg #8ac492 bg #1a1d26 -
-   15 fg #74b2e8 bg #1a1d26 -
    14 fg #7aa2f7 bg #111318 bold
+   14 fg #8ac492 bg #1a1d26 -
+   13 fg #74b2e8 bg #1a1d26 -
    11 fg #808898 bg #1a1d26 bold
     9 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 43ab64a6e16d651d --
+    1 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash b17a716b181b9171 --

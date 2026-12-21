@@ -40,6 +40,7 @@ use crate::keymap::Action;
 use crate::model::{EffectCmd, Model, Screen, ToastLevel};
 use crate::motion::MotionEvent;
 use crate::opener::validate_open_url;
+use crate::pane_search::{PaneSearch, SearchKeyOutcome};
 
 /// Non-blocking hint shown by news widgets when the last refresh could not reach any source.
 pub const OFFLINE_HINT: &str = "Offline — press R to refresh when connected";
@@ -154,8 +155,10 @@ pub struct FeedsUiState {
     /// Rows each source lists (mutes applied, saved items exempt), parallel to `sources`.
     pub source_counts: Vec<usize>,
     pub source_idx: usize,
+    pub source_search: PaneSearch,
     pub list: Vec<FeedItemView>,
     pub item_idx: usize,
+    pub item_search: PaneSearch,
     /// `t` override of the selected source's default sort.
     pub sort_override: Option<FeedSort>,
     pub preview_scroll: u16,
@@ -863,6 +866,42 @@ impl Model {
             }
             return Some(Vec::new());
         }
+        if self.feeds.pane == ReaderPane::Sources {
+            let FeedsUiState {
+                source_search,
+                sources,
+                ..
+            } = &mut self.feeds;
+            if let SearchKeyOutcome::Consumed { jump_to } =
+                source_search.handle_key(key, || sources.iter().map(ReaderSource::label))
+            {
+                if let Some(idx) = jump_to {
+                    self.select_source(idx);
+                }
+                self.dirty = true;
+                return Some(Vec::new());
+            }
+        } else if self.feeds.pane == ReaderPane::Items {
+            let FeedsUiState {
+                item_search, list, ..
+            } = &mut self.feeds;
+            if let SearchKeyOutcome::Consumed { jump_to } = item_search.handle_key(key, || {
+                list.iter().map(|v| {
+                    format!(
+                        "{} {} {}",
+                        v.item.title,
+                        v.domain.as_deref().unwrap_or(""),
+                        v.badge_line()
+                    )
+                })
+            }) {
+                if let Some(idx) = jump_to {
+                    self.feeds.item_idx = idx;
+                }
+                self.dirty = true;
+                return Some(Vec::new());
+            }
+        }
         if !plain(key) {
             return None;
         }
@@ -909,7 +948,7 @@ impl Model {
                 self.dirty = true;
                 Vec::new()
             }
-            (KeyCode::Enter, ReaderPane::Items) => self.feed_open_article(),
+            (KeyCode::Enter, ReaderPane::Items | ReaderPane::Preview) => self.feed_open_article(),
             (KeyCode::Char('l') | KeyCode::Right, ReaderPane::Items) => {
                 self.feeds.pane = ReaderPane::Preview;
                 self.dirty = true;
@@ -1062,4 +1101,75 @@ impl Model {
 #[must_use]
 pub fn discussion_kinds(v: &FeedItemView) -> Vec<DiscussionKind> {
     discussions(v).into_iter().map(|d| d.kind).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::Timestamp;
+    use muster_core::MusterConfig;
+    use muster_store::{FeedItemRecord, FeedItemSourceRecord};
+
+    use super::*;
+    use crate::model::Message;
+    use crate::theme::ColorCapability;
+
+    #[test]
+    fn b31_enter_in_preview_pane_opens_article() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ts: Timestamp = "2025-12-15T09:00:00Z".parse().unwrap();
+        let cache = NewsCache {
+            items: vec![FeedItemRecord {
+                id: "item-1".to_owned(),
+                canonical_url: "https://example.com/article".to_owned(),
+                title: "Test Article".to_owned(),
+                author: None,
+                published_at: Some(ts),
+                fetched_at: ts,
+                summary: Some("Summary".to_owned()),
+                tags: vec![],
+                read: false,
+                saved: false,
+                sources: vec![FeedItemSourceRecord {
+                    source_id: "src-1".to_owned(),
+                    source_key: "hn:top".to_owned(),
+                    source_name: "HN".to_owned(),
+                    fetcher: "hn".to_owned(),
+                    external_id: Some("123".to_owned()),
+                    score: Some(100),
+                    comments_count: Some(20),
+                    discussion_url: None,
+                    seen_at: ts,
+                    position: Some(1),
+                }],
+            }],
+            sources: vec![],
+            mutes: vec![],
+        };
+        model.apply_feed_response(FeedResponse::Cache(Ok(Box::new(cache))), now);
+        model.screen = Screen::Feeds;
+        model.feeds.pane = ReaderPane::Preview;
+
+        let cmds = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+
+        assert!(
+            cmds.iter().any(|c| matches!(
+                c,
+                EffectCmd::Feed(FeedRequest::OpenArticle { item_id, .. }) if item_id == "item-1"
+            )),
+            "pressing Enter with Preview pane focused should open the article; got {cmds:?}"
+        );
+        assert!(
+            model.feeds.selected().unwrap().item.read,
+            "pressing Enter with Preview pane focused should mark the item read"
+        );
+    }
 }

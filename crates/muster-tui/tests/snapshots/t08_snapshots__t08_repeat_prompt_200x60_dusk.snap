@@ -5,29 +5,29 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Tasks (3)                                                                                               Detail                                                              
- 2 Today                  │▍ ○ Pay rent ↺  2026-12-31                                                                              #1 Pay rent                                                          
+ 2 Today                  │▍ ○ Pay rent ↺  2026-12-31                                                                                #1 Pay rent                                                        
  3 Inbox                  │    @personal · #1 · todo                                                                                                                                                    
- 4 Tasks                  │  ○ Draft Q1 report ↻ rolled 3×                                                                         Status:    ○ todo                                                    
- 5 Calendar               │    @personal · #2 · todo                                                                               Priority:  high                                                      
- 6 Feeds                  │  ◎ Call the bank ↻ rolled 1×                                                                           Workspace: @personal                                                 
- 7 Review                 │    @personal · #3 · next                                                                               Project:   -                                                         
- , Settings               │                                                                                                        Category:  -                                                         
-                          │                                                                                                        Due:       Thu 31 Dec 2026                                           
- WORKSPACES               │                                                                                                        Scheduled: -                                                         
-──────────────────────────│                                                                                                        Estimate:  -                                                         
- ◉ All                    │                                                                                                        Tags:      -                                                         
- ● Personal               │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
-                          │                                                                                                        Repeat:    every:monthly on the last day                             
-                          │                                                                                                          Next 5:  Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr     
-                          │                                                                                                                   Mon 31 May                                                
+ 4 Tasks                  │  ○ Draft Q1 report ↻ rolled 3×                                                                           Status:    ○ todo                                                  
+ 5 Calendar               │    @personal · #2 · todo                                                                                 Priority:  high                                                    
+ 6 Feeds                  │  ◎ Call the bank ↻ rolled 1×                                                                             Workspace: @personal                                               
+ 7 Review                 │    @personal · #3 · next                                                                                 Project:   -                                                       
+ , Settings               │                                                                                                          Category:  -                                                       
+                          │                                                                                                          Due:       Thu 31 Dec 2026                                         
+ WORKSPACES               │                                                                                                          Scheduled: -                                                       
+──────────────────────────│                                                                                                          Estimate:  -                                                       
+ ◉ All                    │                                                                                                          Tags:      -                                                       
+ ● Personal               │                                                                                                          Urgency:   0.0 (press i for breakdown)                             
+                          │                                                                                                          Repeat:    every:monthly on the last day                           
+                          │                                                                                                            Next 5:  Sun 31 Jan '27 · Sun 28 Feb · Wed 31 Mar · Fri 30 Apr   
+                          │                                                                                                                     Mon 31 May                                              
                           │                                                                                                                                                                             
-                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Description (enter to edit):                                       
                           │                                                                                                          (empty)                                                            
                           │                                                                                                                                                                             
-                          │                                                                                                        Subtasks (0) [a add]:                                                
+                          │                                                                                                          Subtasks (0) [a add]:                                              
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
-                          │                                     ╭ Repeat - every:<phrase>, every!:<phrase>, blank clears ──────────────╮dencies (0):                                                    
+                          │                                     ╭ Repeat - every:<phrase>, every!:<phrase>, blank clears ──────────────╮endencies (0):                                                  
                           │                                     │> every:month on 1st mon_                                             │ne)                                                             
                           │                                     │                                                                      │                                                                
                           │                                     │every:monthly on the 1st Mon                                          │                                                                
@@ -64,14 +64,14 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  6813 fg #dce0e8 bg #1a1d26 -
- 3877 fg #dce0e8 bg #111318 -
+ 3873 fg #dce0e8 bg #111318 -
   406 fg #363c4a bg #111318 -
   178 fg #808898 bg #1a1d26 -
   174 fg #7aa2f7 bg #1a1d26 bold
-  146 fg #808898 bg #111318 -
+  148 fg #808898 bg #111318 -
   103 fg #74b2e8 bg #111318 -
    64 fg #74b2e8 bg #1a1d26 -
-   61 fg #808898 bg #111318 bold
+   63 fg #808898 bg #111318 bold
    52 fg #363c4a bg #1a1d26 -
    28 fg #8ac492 bg #1a1d26 -
    28 fg #ecb866 bg #1a1d26 -
@@ -81,4 +81,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 200, 60))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #7aa2f7 bg #1a1d26 -
     1 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash b86bfda47eb63283 --
+-- style runs (row, columns, style) hash 19987d6ec436903a --

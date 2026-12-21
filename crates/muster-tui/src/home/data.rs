@@ -389,22 +389,35 @@ pub fn stats(model: &Model) -> StatsData {
         day = add_days(day, -1);
     }
 
-    let mut per_ws: std::collections::BTreeMap<WorkspaceId, i64> = Default::default();
+    let week_from = tz
+        .to_ambiguous_zoned_datetime(monday.to_datetime(jiff::civil::Time::midnight()))
+        .compatible()
+        .map_or(Timestamp::UNIX_EPOCH, |z| z.timestamp());
+    let week_to = tz
+        .to_ambiguous_zoned_datetime(add_days(monday, 7).to_datetime(jiff::civil::Time::midnight()))
+        .compatible()
+        .map_or(Timestamp::MAX, |z| z.timestamp());
+
+    let mut per_ws_secs: std::collections::BTreeMap<WorkspaceId, i64> = Default::default();
     for te in &model.calendar.data.time_entries {
         let Some(task) = model.task_by_id(te.task_id) else {
             continue;
         };
-        if !in_context(model, task.workspace_id) || local_date(te.start, tz) < monday {
+        if !in_context(model, task.workspace_id) {
             continue;
         }
-        let end = te.end.unwrap_or(now);
-        let mins = (end.as_second() - te.start.as_second()).max(0) / 60;
-        *per_ws.entry(task.workspace_id).or_default() += mins;
+        let end = te.end.unwrap_or(now).max(te.start);
+        let clipped_start = te.start.max(week_from);
+        let clipped_end = end.min(week_to);
+        let secs = (clipped_end.as_second() - clipped_start.as_second()).max(0);
+        if secs > 0 {
+            *per_ws_secs.entry(task.workspace_id).or_default() += secs;
+        }
     }
-    let mut per_workspace: Vec<(String, i64)> = per_ws
+    let mut per_workspace: Vec<(String, i64)> = per_ws_secs
         .into_iter()
-        .filter(|(_, m)| *m > 0)
-        .map(|(id, m)| (model.display_text(&model.workspace_name(id)), m))
+        .filter(|(_, secs)| *secs > 0)
+        .map(|(id, secs)| (model.display_text(&model.workspace_name(id)), secs / 60))
         .collect();
     per_workspace.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     StatsData {
@@ -533,5 +546,87 @@ mod tests {
         let para = "First line\nstill first\n\nSecond";
         assert_eq!(pick_quote(para, 1).as_deref(), Some("Second"));
         assert_eq!(pick_quote("  \n", 3), None);
+    }
+
+    #[test]
+    fn b25_stats_aggregates_seconds_consistently_and_shows_sub_minute_entries() {
+        use crate::theme::ColorCapability;
+        use jiff::Timestamp;
+        use muster_core::{
+            DisplayId, MusterConfig, Task, TaskId, TimeEntry, TimeEntryId, TimeEntrySource,
+            Workspace, WorkspaceKind,
+        };
+        use std::time::Instant;
+
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let workspace = Workspace::new(
+            "Personal",
+            "personal",
+            WorkspaceKind::Personal,
+            None,
+            Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let ws = workspace.id;
+        model.workspaces.push(workspace);
+        let tid = TaskId::new();
+        let mut task = Task::new(
+            DisplayId::new(1).unwrap(),
+            "Timed",
+            ws,
+            Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        task.id = tid;
+        model.tasks.push(task);
+
+        let today = model.cal_today();
+        let start = model
+            .calendar
+            .tz
+            .to_ambiguous_zoned_datetime(today.to_datetime(jiff::civil::time(9, 0, 0, 0)))
+            .compatible()
+            .unwrap()
+            .timestamp();
+
+        // Single 45s entry: Stats must NOT say "No time tracked" (per_workspace non-empty).
+        model.calendar.data.time_entries = vec![TimeEntry {
+            id: TimeEntryId::new(),
+            task_id: tid,
+            start,
+            end: Some(Timestamp::from_second(start.as_second() + 45).unwrap()),
+            source: TimeEntrySource::Manual,
+            note: None,
+        }];
+        let s1 = stats(&model);
+        assert_eq!(s1.per_workspace.len(), 1, "45s entry must appear in stats");
+
+        // 25m40s + 20m30s = 46m10s -> 46m (same as Weekly report, not 25+20 = 45m).
+        model.calendar.data.time_entries = vec![
+            TimeEntry {
+                id: TimeEntryId::new(),
+                task_id: tid,
+                start,
+                end: Some(Timestamp::from_second(start.as_second() + 25 * 60 + 40).unwrap()),
+                source: TimeEntrySource::Manual,
+                note: None,
+            },
+            TimeEntry {
+                id: TimeEntryId::new(),
+                task_id: tid,
+                start: Timestamp::from_second(start.as_second() + 3600).unwrap(),
+                end: Some(Timestamp::from_second(start.as_second() + 3600 + 20 * 60 + 30).unwrap()),
+                source: TimeEntrySource::Manual,
+                note: None,
+            },
+        ];
+        let s2 = stats(&model);
+        assert_eq!(s2.per_workspace[0].1, 46);
+        assert_eq!(model.capacity_for_day(today).focus_min, 46);
     }
 }

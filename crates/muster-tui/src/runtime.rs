@@ -349,8 +349,17 @@ fn handle_effects(
                 }
             }
             EffectCmd::Suspend => {
-                suspend_terminal(terminal)?;
+                if suspend_terminal(terminal)? == SuspendOutcome::NotSupported {
+                    model.push_toast(
+                        crate::model::ToastLevel::Warn,
+                        "Suspend unavailable (no job-control shell) — press ctrl-t for terminal pane",
+                        Instant::now(),
+                    );
+                }
                 model.dirty = true;
+            }
+            EffectCmd::OpenTerminal { size } => {
+                open_terminal_pane(terminal, model, size)?;
             }
             EffectCmd::Quit => {
                 model.should_quit = true;
@@ -452,17 +461,193 @@ where
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SuspendOutcome {
+    Suspended,
+    NotSupported,
+}
+
+fn suspend_outcome_from_run(success: bool, elapsed: Duration) -> SuspendOutcome {
+    if success && elapsed >= Duration::from_millis(100) {
+        SuspendOutcome::Suspended
+    } else {
+        SuspendOutcome::NotSupported
+    }
+}
+
 /// Suspend to the parent shell on `ctrl-z` without using any `unsafe` code.
-fn suspend_terminal(terminal: &mut Tui) -> Result<()> {
-    leave_terminal(terminal)?;
+fn suspend_terminal(terminal: &mut Tui) -> Result<SuspendOutcome> {
+    #[cfg(not(unix))]
+    {
+        let _ = terminal;
+        return Ok(SuspendOutcome::NotSupported);
+    }
     #[cfg(unix)]
     {
+        leave_terminal(terminal)?;
+        let before = Instant::now();
         let pid = std::process::id().to_string();
-        let _ = std::process::Command::new("kill")
+        let ok = std::process::Command::new("kill")
             .args(["-TSTP", &pid])
-            .status();
+            .status()
+            .is_ok_and(|s| s.success());
+        let elapsed = before.elapsed();
+        reenter_terminal(terminal)?;
+        Ok(suspend_outcome_from_run(ok, elapsed))
     }
-    reenter_terminal(terminal)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum TerminalLaunchPlan {
+    Multiplexer {
+        program: &'static str,
+        args: Vec<String>,
+        label: &'static str,
+    },
+    Subshell {
+        shell: String,
+    },
+}
+
+fn plan_terminal_launch(
+    size: crate::model::TerminalPaneSize,
+    rex_block: Option<&str>,
+    tmux: Option<&str>,
+    shell: Option<&str>,
+    cwd: &std::path::Path,
+) -> TerminalLaunchPlan {
+    let cwd_str = cwd.to_string_lossy().into_owned();
+    if let Some(block) = rex_block.map(str::trim).filter(|s| !s.is_empty()) {
+        return match size {
+            crate::model::TerminalPaneSize::Split => TerminalLaunchPlan::Multiplexer {
+                program: "rex",
+                args: vec![
+                    "split".into(),
+                    "-b".into(),
+                    block.to_owned(),
+                    "--split=bottom".into(),
+                    "--ratio=35".into(),
+                    "--cwd".into(),
+                    cwd_str,
+                ],
+                label: "Rex split",
+            },
+            crate::model::TerminalPaneSize::Full => TerminalLaunchPlan::Multiplexer {
+                program: "rex",
+                args: vec![
+                    "window".into(),
+                    "new".into(),
+                    "muster-shell".into(),
+                    "--cwd".into(),
+                    cwd_str,
+                ],
+                label: "Rex window",
+            },
+        };
+    }
+    if let Some(_tmux) = tmux.map(str::trim).filter(|s| !s.is_empty()) {
+        return match size {
+            crate::model::TerminalPaneSize::Split => TerminalLaunchPlan::Multiplexer {
+                program: "tmux",
+                args: vec![
+                    "split-window".into(),
+                    "-v".into(),
+                    "-l".into(),
+                    "35%".into(),
+                    "-c".into(),
+                    cwd_str,
+                ],
+                label: "tmux split",
+            },
+            crate::model::TerminalPaneSize::Full => TerminalLaunchPlan::Multiplexer {
+                program: "tmux",
+                args: vec!["new-window".into(), "-c".into(), cwd_str],
+                label: "tmux window",
+            },
+        };
+    }
+    let shell = shell
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("/bin/sh")
+        .to_owned();
+    TerminalLaunchPlan::Subshell { shell }
+}
+
+fn open_terminal_pane(
+    terminal: &mut Tui,
+    model: &mut Model,
+    size: crate::model::TerminalPaneSize,
+) -> Result<()> {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let rex_block = std::env::var("REX_BLOCK").ok();
+    let tmux = std::env::var("TMUX").ok();
+    let shell = std::env::var("SHELL").ok();
+    let plan = plan_terminal_launch(
+        size,
+        rex_block.as_deref(),
+        tmux.as_deref(),
+        shell.as_deref(),
+        &cwd,
+    );
+
+    match plan {
+        TerminalLaunchPlan::Multiplexer {
+            program,
+            args,
+            label,
+        } => {
+            match std::process::Command::new(program)
+                .args(&args)
+                .current_dir(&cwd)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+            {
+                Ok(mut child) => {
+                    let _ = std::thread::Builder::new()
+                        .name("muster-term-spawn".to_owned())
+                        .spawn(move || {
+                            if let Ok(status) = child.wait()
+                                && !status.success()
+                            {
+                                tracing::warn!(%status, program, "terminal multiplexer command failed");
+                            }
+                        });
+                    model.push_toast(
+                        crate::model::ToastLevel::Info,
+                        format!("Opened {label} (ctrl-y to toggle split/full)"),
+                        Instant::now(),
+                    );
+                }
+                Err(err) => {
+                    model.push_toast(
+                        crate::model::ToastLevel::Error,
+                        format!("{label} failed: {err}"),
+                        Instant::now(),
+                    );
+                }
+            }
+        }
+        TerminalLaunchPlan::Subshell { shell } => {
+            leave_terminal(terminal)?;
+            eprintln!("Muster shell ({}) — type 'exit' to return", size.label());
+            let res = std::process::Command::new(&shell)
+                .current_dir(&cwd)
+                .status();
+            reenter_terminal(terminal)?;
+            model.dirty = true;
+            if let Err(err) = res {
+                model.push_toast(
+                    crate::model::ToastLevel::Error,
+                    format!("Shell `{shell}` failed: {err}"),
+                    Instant::now(),
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 fn install_panic_hook() {
@@ -813,6 +998,110 @@ mod tests {
         assert!(
             out[cluster..c].contains("\u{1b}[1;6H"),
             "cursor move to column 6 before `c`: {out:?}"
+        );
+    }
+
+    #[test]
+    fn b20_suspend_outcome_detects_non_job_control_instant_return() {
+        assert_eq!(
+            suspend_outcome_from_run(true, Duration::from_millis(5)),
+            SuspendOutcome::NotSupported
+        );
+        assert_eq!(
+            suspend_outcome_from_run(false, Duration::from_secs(2)),
+            SuspendOutcome::NotSupported
+        );
+        assert_eq!(
+            suspend_outcome_from_run(true, Duration::from_millis(250)),
+            SuspendOutcome::Suspended
+        );
+    }
+
+    #[test]
+    fn b20_terminal_launch_plan_prefers_rex_then_tmux_then_subshell() {
+        let cwd = std::path::Path::new("/tmp/work");
+
+        let rex_split = plan_terminal_launch(
+            crate::model::TerminalPaneSize::Split,
+            Some("blk-42"),
+            Some("/tmp/tmux"),
+            Some("/bin/zsh"),
+            cwd,
+        );
+        assert_eq!(
+            rex_split,
+            TerminalLaunchPlan::Multiplexer {
+                program: "rex",
+                args: vec![
+                    "split".into(),
+                    "-b".into(),
+                    "blk-42".into(),
+                    "--split=bottom".into(),
+                    "--ratio=35".into(),
+                    "--cwd".into(),
+                    "/tmp/work".into(),
+                ],
+                label: "Rex split",
+            }
+        );
+
+        let rex_full = plan_terminal_launch(
+            crate::model::TerminalPaneSize::Full,
+            Some("blk-42"),
+            None,
+            Some("/bin/zsh"),
+            cwd,
+        );
+        assert_eq!(
+            rex_full,
+            TerminalLaunchPlan::Multiplexer {
+                program: "rex",
+                args: vec![
+                    "window".into(),
+                    "new".into(),
+                    "muster-shell".into(),
+                    "--cwd".into(),
+                    "/tmp/work".into(),
+                ],
+                label: "Rex window",
+            }
+        );
+
+        let tmux_split = plan_terminal_launch(
+            crate::model::TerminalPaneSize::Split,
+            None,
+            Some("/tmp/tmux-1"),
+            Some("/bin/zsh"),
+            cwd,
+        );
+        assert_eq!(
+            tmux_split,
+            TerminalLaunchPlan::Multiplexer {
+                program: "tmux",
+                args: vec![
+                    "split-window".into(),
+                    "-v".into(),
+                    "-l".into(),
+                    "35%".into(),
+                    "-c".into(),
+                    "/tmp/work".into(),
+                ],
+                label: "tmux split",
+            }
+        );
+
+        let subshell = plan_terminal_launch(
+            crate::model::TerminalPaneSize::Full,
+            Some("  "),
+            None,
+            Some("/bin/zsh"),
+            cwd,
+        );
+        assert_eq!(
+            subshell,
+            TerminalLaunchPlan::Subshell {
+                shell: "/bin/zsh".into(),
+            }
         );
     }
 }

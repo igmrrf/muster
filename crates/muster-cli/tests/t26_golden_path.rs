@@ -294,12 +294,13 @@ fn golden_path_offline_without_an_ai_key() {
         ),
         0
     );
+    // B25: sub-minute (< 60s) focus segments are dropped rather than logging a 0m row.
     assert_eq!(
         sql::<i64>(
             &sb.db(),
             "SELECT COUNT(*) FROM time_entries WHERE source = 'focus'"
         ),
-        1
+        0
     );
 
     // 6. Complete (`x`), then undo (`u`): done, then back to next, both persisted.

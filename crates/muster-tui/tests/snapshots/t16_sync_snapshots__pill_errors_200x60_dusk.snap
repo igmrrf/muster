@@ -4,28 +4,28 @@ expression: "muster_tui :: snapshot :: styled(out)"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │ Tasks (3)                                                                                               Detail                                                              
- 2 Today                  │  ● Fix login redirect                                                                                  #1 Fix login redirect                                                
- 3 Inbox (2)              │    @acme · #1 · done                                                                                                                                                        
- 4 Tasks                  │  ◇ Review release notes                                                                                Status:    ● done                                                    
- 5 Calendar               │    @acme · #2 · inbox                                                                                  Priority:  none                                                      
- 6 Feeds                  │  ◇ Plan sprint goals                                                                                   Workspace: @acme                                                     
- 7 Review                 │    @acme · #3 · inbox                                                                                  Project:   -                                                         
- , Settings               │                                                                                                        Category:  -                                                         
-                          │                                                                                                        Due:       -                                                         
- WORKSPACES               │                                                                                                        Scheduled: -                                                         
-──────────────────────────│                                                                                                        Estimate:  -                                                         
- ◉ All                    │                                                                                                        Tags:      -                                                         
- ● Acme Corp              │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
-                          │                                                                                                        Repeat:    - (enter to set)                                          
+ 1 Home                   │ Tasks (2)                                                                                               Detail                                                              
+ 2 Today                  │  ◇ Review release notes                                                                                  #2 Review release notes                                            
+ 3 Inbox (2)              │    @acme · #2 · inbox                                                                                                                                                       
+ 4 Tasks                  │  ◇ Plan sprint goals                                                                                     Status:    ◇ inbox                                                 
+ 5 Calendar               │    @acme · #3 · inbox                                                                                    Priority:  none                                                    
+ 6 Feeds                  │                                                                                                          Workspace: @acme                                                   
+ 7 Review                 │                                                                                                          Project:   -                                                       
+ , Settings               │                                                                                                          Category:  -                                                       
+                          │                                                                                                          Due:       -                                                       
+ WORKSPACES               │                                                                                                          Scheduled: -                                                       
+──────────────────────────│                                                                                                          Estimate:  -                                                       
+ ◉ All                    │                                                                                                          Tags:      -                                                       
+ ● Acme Corp              │                                                                                                          Urgency:   0.0 (press i for breakdown)                             
+                          │                                                                                                          Repeat:    - (enter to set)                                        
                           │                                                                                                                                                                             
-                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Description (enter to edit):                                       
                           │                                                                                                          (empty)                                                            
                           │                                                                                                                                                                             
-                          │                                                                                                        Subtasks (0) [a add]:                                                
+                          │                                                                                                          Subtasks (0) [a add]:                                              
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
-                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          Dependencies (0):                                                  
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -63,21 +63,19 @@ expression: "muster_tui :: snapshot :: styled(out)"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │2 open · 2 inbox · ⚠ 2 sync errors                                                                                                                 ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 7133 fg #dce0e8 bg #1a1d26 -
- 3957 fg #dce0e8 bg #111318 -
+ 7176 fg #dce0e8 bg #1a1d26 -
+ 3950 fg #dce0e8 bg #111318 -
   406 fg #363c4a bg #111318 -
-  132 fg #808898 bg #111318 -
-   90 fg #808898 bg #1a1d26 -
+  134 fg #808898 bg #111318 -
+   67 fg #808898 bg #1a1d26 -
    66 fg #808898 bg #111318 bold
    52 fg #363c4a bg #1a1d26 -
-   32 fg #7aa2f7 bg #111318 bold
-   29 fg #dce0e8 bg #1a1d26 bold
+   34 fg #7aa2f7 bg #111318 bold
+   31 fg #dce0e8 bg #1a1d26 bold
    27 fg #74b2e8 bg #111318 -
    19 fg #808898 bg #1a1d26 bold
-   17 fg #8ac492 bg #111318 -
    15 fg #eb6f80 bg #111318 -
    14 fg #7aa2f7 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     2 fg #7aa2f7 bg #1a1d26 -
-    2 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash fb6178283f5c4ea5 --
+-- style runs (row, columns, style) hash 47d4e64f9923a89c --

@@ -306,16 +306,39 @@ pub fn due_bucket_label(task: &Task, now: Timestamp) -> &'static str {
     let Some(due) = task.due_at else {
         return "No Due Date";
     };
-    let diff_secs = due.as_second() - now.as_second();
     if is_overdue_local(task, now) {
-        "Overdue"
-    } else if diff_secs < 86_400 {
+        return "Overdue";
+    }
+    let days = (ts_to_local_zoned(due).date() - ts_to_local_zoned(now).date()).get_days();
+    if days <= 0 {
         "Due Today"
-    } else if diff_secs < 7 * 86_400 {
+    } else if days <= 7 {
         "This Week"
     } else {
         "Later"
     }
+}
+
+/// Chronological sort rank for `GroupBy::DueBucket` labels.
+#[must_use]
+pub fn due_bucket_sort_rank(label: &str) -> usize {
+    match label {
+        "Overdue" => 0,
+        "Due Today" => 1,
+        "This Week" => 2,
+        "Later" => 3,
+        "No Due Date" => 4,
+        _ => 5,
+    }
+}
+
+/// Canonical workflow sort rank for `GroupBy::Status` labels (`TaskStatus::ALL`).
+#[must_use]
+pub fn status_sort_rank(label: &str) -> usize {
+    muster_core::TaskStatus::ALL
+        .iter()
+        .position(|s| s.as_str() == label)
+        .unwrap_or(usize::MAX)
 }
 
 /// Format estimate minutes as `~45m` or `~1h30m`.
@@ -360,6 +383,68 @@ mod relative_due_tests {
         assert_eq!(
             format_relative_due(&date_only_due(2026, 12, 20, late), late).unwrap(),
             ("tom".to_owned(), false)
+        );
+    }
+
+    #[test]
+    fn b12_due_bucket_label_uses_local_civil_date() {
+        let late = date_time_to_timestamp(date(2026, 12, 19), 23, 0).unwrap();
+
+        let mut no_due = Task::new(
+            DisplayId::new(1).unwrap(),
+            "NoDue",
+            WorkspaceId::new(),
+            late,
+        )
+        .unwrap();
+        no_due.due_at = None;
+        assert_eq!(super::due_bucket_label(&no_due, late), "No Due Date");
+
+        assert_eq!(
+            super::due_bucket_label(&date_only_due(2026, 12, 18, late), late),
+            "Overdue"
+        );
+        assert_eq!(
+            super::due_bucket_label(&date_only_due(2026, 12, 19, late), late),
+            "Due Today"
+        );
+        // Tomorrow (even < 24h from 23:00) must be This Week, not Due Today.
+        assert_eq!(
+            super::due_bucket_label(&date_only_due(2026, 12, 20, late), late),
+            "This Week"
+        );
+        let mut timed_tomorrow = Task::new(
+            DisplayId::new(2).unwrap(),
+            "TimedTom",
+            WorkspaceId::new(),
+            late,
+        )
+        .unwrap();
+        timed_tomorrow.due_at = date_time_to_timestamp(date(2026, 12, 20), 9, 0);
+        timed_tomorrow.due_has_time = true;
+        assert_eq!(super::due_bucket_label(&timed_tomorrow, late), "This Week");
+
+        let mut timed_earlier_today = Task::new(
+            DisplayId::new(3).unwrap(),
+            "TimedPast",
+            WorkspaceId::new(),
+            late,
+        )
+        .unwrap();
+        timed_earlier_today.due_at = date_time_to_timestamp(date(2026, 12, 19), 22, 0);
+        timed_earlier_today.due_has_time = true;
+        assert_eq!(
+            super::due_bucket_label(&timed_earlier_today, late),
+            "Overdue"
+        );
+
+        assert_eq!(
+            super::due_bucket_label(&date_only_due(2026, 12, 26, late), late),
+            "This Week"
+        );
+        assert_eq!(
+            super::due_bucket_label(&date_only_due(2026, 12, 27, late), late),
+            "Later"
         );
     }
 }

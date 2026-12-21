@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Work   · [ ] pages  tab focus  enter open  e edit                       
+ 1 ⌂ │ ▸Work   · [ ] pages  tab focus  enter open  e edit  / search             
  2 ☀ │ ▸ GitHub Inbox ──────────────────────────────────────────────────────────
  3 ◇ │ 2 reviews · 1 assigned · 1 failing CI · 1 mention                        
  4 ☑ │ review   example/lib#8 PR ●  Add streaming parser                        
@@ -29,8 +29,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 -- styles (cells) --
   817 fg #dce0e8 bg #1a1d26 -
   320 fg #363c4a bg #111318 -
-  311 fg #dce0e8 bg #111318 -
-  134 fg #808898 bg #111318 -
+  301 fg #dce0e8 bg #111318 -
+  144 fg #808898 bg #111318 -
    83 fg #808898 bg #1a1d26 -
    82 fg #7aa2f7 bg #1a1d26 bold
    59 fg #74b2e8 bg #1a1d26 -
@@ -42,4 +42,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     1 fg #8ac492 bg #1a1d26 -
     1 fg #eb6f80 bg #1a1d26 -
     1 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash d0eb224cad866cc6 --
+-- style runs (row, columns, style) hash 0995dbc05a6590a0 --

@@ -292,6 +292,7 @@ pub const fn section_titles(kind: SummaryKind) -> &'static [(&'static str, &'sta
         SummaryKind::Daily => &[
             ("completed", "Done today"),
             ("in_progress", "In progress"),
+            ("overdue", "Overdue"),
             ("due_today", "Due / scheduled today"),
         ],
         SummaryKind::Standup => &[
@@ -373,9 +374,12 @@ pub fn sections<'a>(data: &'a SummaryData, only: &HashSet<WorkspaceId>) -> Secti
                 "in_progress",
                 by_id(pick(&|t| t.status == TaskStatus::InProgress)),
             ),
+            ("overdue", by_id(pick(&|t| data.overdue(t)))),
             (
                 "due_today",
-                by_id(pick(&|t| data.due_or_scheduled_today(t))),
+                by_id(pick(&|t| {
+                    !data.overdue(t) && data.due_or_scheduled_today(t)
+                })),
             ),
         ],
         SummaryKind::Standup => {

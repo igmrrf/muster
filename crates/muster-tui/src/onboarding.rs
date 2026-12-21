@@ -629,26 +629,46 @@ impl OnboardingState {
         let key = (self.preset_idx, self.theme_idx, self.icons_idx);
         let stale = self.preview.as_ref().is_none_or(|(k, _)| *k != key);
         if stale {
-            let model = build_preview_model(self.preset(), self.theme(), self.icons());
+            let model =
+                build_preview_model_at(self.preset(), self.theme(), self.icons(), self.env.now);
             self.preview = Some((key, model));
         }
         &self.preview.as_ref().expect("preview just built").1
     }
 }
 
-/// Build a sample [`Model`] with the selected appearance (fixed clock and sample tasks).
+/// Build a sample [`Model`] with the selected appearance using the current local clock.
 #[must_use]
 pub fn build_preview_model(preset: UiPreset, theme: &str, icons: IconSet) -> Model {
+    build_preview_model_at(preset, theme, icons, None)
+}
+
+/// Build a sample [`Model`] with the selected appearance and an optional fixed clock (for tests).
+///
+/// When `now` is `None`, the live system clock and local timezone are used. When `Some(at)` is
+/// provided, `at` is formatted in UTC so snapshot tests remain timezone-independent.
+#[must_use]
+pub fn build_preview_model_at(
+    preset: UiPreset,
+    theme: &str,
+    icons: IconSet,
+    now: Option<Timestamp>,
+) -> Model {
     let mut cfg = MusterConfig::default();
     cfg.config.ui.preset = preset;
     cfg.config.ui.theme = theme.to_owned();
     cfg.config.ui.icons = icons;
     cfg.config.ui.animations = false;
     let mut model = Model::new(cfg, None, ColorCapability::TrueColor, Instant::now());
-    // 2026-12-15T09:00:00Z: fixed so the preview (and its snapshots) are deterministic.
-    let at = Timestamp::from_second(1_797_325_200).unwrap_or(Timestamp::UNIX_EPOCH);
+    let (at, tz) = match now {
+        Some(ts) => (ts, jiff::tz::TimeZone::UTC),
+        None => (Timestamp::now(), jiff::tz::TimeZone::system()),
+    };
     model.reference_now = Some(at);
-    model.clock_label = "Mon 15 Dec 09:00".to_owned();
+    model.clock_label = at
+        .to_zoned_datetime(tz)
+        .strftime("%a %d %b %H:%M")
+        .to_string();
     model.sync_status = "local".to_owned();
     let Ok(ws) = Workspace::new("Personal", "personal", WorkspaceKind::Personal, None, at) else {
         return model;
@@ -971,5 +991,27 @@ mod tests {
         assert_eq!(s.preview_model().preset, UiPreset::Rail);
         s.handle_key(key(KeyCode::Right));
         assert_eq!(s.preview_model().preset, UiPreset::Bento);
+    }
+
+    #[test]
+    fn b29_first_task_parses_p0_to_p4_priority() {
+        let s = at_first_task_with(env(MrStatus::Free), "Try quick add p1");
+        let (parsed, _) = s.first_task_plan().unwrap();
+        assert_eq!(parsed.title, "Try quick add");
+        assert_eq!(parsed.priority, Priority::Low);
+    }
+
+    #[test]
+    fn b36_live_preview_uses_current_date_when_now_is_none() {
+        let today = Timestamp::now()
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
+            .strftime("%a %d %b")
+            .to_string();
+        let model = build_preview_model(UiPreset::Rail, "dusk", IconSet::Unicode);
+        assert!(
+            model.clock_label.starts_with(&today),
+            "expected live preview clock_label to start with today's date {today:?}, got {:?}",
+            model.clock_label
+        );
     }
 }

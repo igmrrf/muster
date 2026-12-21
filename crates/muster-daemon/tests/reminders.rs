@@ -349,3 +349,43 @@ fn plan_never_coalesces_focus_end() {
     assert_eq!(planned[0].keys, vec!["a".to_owned(), "b".to_owned()]);
     assert_eq!(planned[1].notification.kind, NotificationKind::FocusEnd);
 }
+
+#[test]
+fn missed_reminders_skip_tasks_created_after_reminder_time() {
+    let mut store = Store::open_in_memory().unwrap();
+    let w = ws(&store);
+
+    // Task created at 07:00 UTC with date-only due today -> 09:00 UTC reminder (>= created_at).
+    let mut earlier = NewTask::new("Earlier task", w);
+    earlier.due_at = Some(at(60));
+    earlier.due_has_time = false;
+    store
+        .batch(AuditActor::User, at(-60), |b| TasksRepo::create(b, earlier))
+        .unwrap();
+
+    // Task created at 15:00 UTC with date-only due today -> 09:00 UTC reminder (< created_at).
+    let mut later = NewTask::new("Created after 09:00", w);
+    later.due_at = Some(at(60));
+    later.due_has_time = false;
+    store
+        .batch(AuditActor::User, at(7 * 60), |b| {
+            TasksRepo::create(b, later)
+        })
+        .unwrap();
+
+    // Timed task created at 15:00 UTC with due_at 14:00 UTC -> 13:45 UTC (< created_at).
+    let mut timed_later = NewTask::new("Timed in past", w);
+    timed_later.due_at = Some(at(6 * 60));
+    timed_later.due_has_time = true;
+    store
+        .batch(AuditActor::User, at(7 * 60), |b| {
+            TasksRepo::create(b, timed_later)
+        })
+        .unwrap();
+
+    let clock = FakeClock::new(at(7 * 60 + 5)); // 15:05 UTC
+    let (sched, _rec) = scheduler(&clock, NotificationsConfig::default());
+    let fired = sched.tick(&store).unwrap();
+    assert_eq!(fired.len(), 1, "expected only Earlier task, got: {fired:?}");
+    assert!(fired[0].title.contains("Earlier task"));
+}

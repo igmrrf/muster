@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Calendar · Week                                                                                                                                                             
- 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize                                                                                  
+ 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                                                                                                        
  3 Inbox                  │      │Mon 14 ⚑1             │Tue 15                │Wed 16                │Thu 17 ⚑1             │Fri 18                │Sat 19                │Sun 20                      
  4 Tasks                  │allday│                      │▇▇ Release freeze     │                      │▇▇ Team offsite       │                      │                      │                            
  5 Calendar               │00:00 │                      │                      │▇▇ Deploy window      │                      │                      │                      │                            
@@ -26,7 +26,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │07:30 │                      │                      │                      │                      │                      │                      │                            
                           │08:00 │                      │                      │                      │                      │                      │                      │                            
                           │08:30 │                      │                      │                      │                      │                      │                      │                            
-                          │09:00▸│                      │▇▇ Standup (Meet)     │                      │                      │                      │                      │                            
+                          │09:00▸│                      │▇▇ Standup            │                      │                      │                      │                      │                            
                           │09:30 │                      │░░ Fix webhook retry ~│                      │                      │                      │                      │                            
                           │10:00 │                      │░░                    │▇▇ Architecture worksh│                      │                      │                      │                            
                           │10:30 │                      │                      │▇▇                    │                      │                      │                      │                            
@@ -38,7 +38,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │13:30 │                      │                      │                      │                      │                      │                      │                            
                           │14:00 │                      │                      │                      │                      │                      │                      │                            
                           │14:30 │                      │                      │                      │                      │                      │                      │                            
-                          │15:00 │                      │▇▇ Phishy call (Meet) │                      │                      │                      │                      │                            
+                          │15:00 │                      │▇▇ Phishy call        │                      │                      │                      │                      │                            
                           │15:30 │                      │                      │                      │                      │                      │                      │                            
                           │16:00 │                      │                      │                      │                      │                      │                      │                            
                           │16:30 │                      │                      │                      │                      │                      │                      │                            
@@ -63,19 +63,19 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │6 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10152 fg #181c24 bg #eceff4 -
-  596 fg #646e80 bg #eceff4 -
+10174 fg #181c24 bg #eceff4 -
+  574 fg #646e80 bg #eceff4 -
   470 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
    63 fg #646e80 bg #f8f9fb -
    58 fg #2563eb bg #eceff4 bold
    53 fg #646e80 bg #eceff4 bold
    52 fg #c4cad6 bg #eceff4 -
-   47 fg #38bdf8 bg #eceff4 -
+   47 fg #2b90be bg #eceff4 -
    33 fg #f8f9fb bg #2563eb bold
    21 fg #2563eb bg #eceff4 -
    17 fg #2563eb bg #f8f9fb bold
    14 fg #181c24 bg #eceff4 bold
    11 fg #cc2936 bg #eceff4 -
     7 fg #181c24 bg #f8f9fb bold
--- style runs (row, columns, style) hash 287bbeec362e6b3d --
+-- style runs (row, columns, style) hash 617669b09abe5229 --

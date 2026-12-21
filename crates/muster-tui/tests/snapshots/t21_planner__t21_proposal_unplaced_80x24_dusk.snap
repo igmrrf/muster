@@ -23,14 +23,14 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
      │                                                                          
      │Selected #3 Patch KYB timeout bug                                         
      │  Tue 15 10:40-11:40 · 1h high                                            
-     │ PROPOSAL  Day · 2 blocks · 1h15m  enter accept · x reject · w week · esc 
+     │ PROPOSAL  Day · 2 blocks · 1h15m  j/k · enter · x · w week · r AI · esc  
      │──────────────────────────────────────────────────────────────────────────
      │4 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1091 fg #dce0e8 bg #1a1d26 -
+ 1092 fg #dce0e8 bg #1a1d26 -
   181 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-  165 fg #808898 bg #1a1d26 -
+  164 fg #808898 bg #1a1d26 -
    79 fg #7aa2f7 bg #1a1d26 bold
    70 fg #7aa2f7 bg #1a1d26 -
    63 fg #808898 bg #111318 -
@@ -39,4 +39,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
    14 fg #808898 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
     4 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash a16db11ff87daaaa --
+-- style runs (row, columns, style) hash 7762abfb08ef39ec --

@@ -5,39 +5,40 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
  M   │ Today                                 ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Proposal · Week · 14 Dec - 20 Dec                                        
- 2 ☀ │Mon 14 Dec  4 blocks 3h10m 3 events                                       
- 3 ◇ │  ▒▒ 09:40-10:25 Fix webhook retry 45m high                               
- 4 ☑ │  ▒▒ 10:25-10:50 Review PR #482 25m high                                  
- 5 ▦ │  ▒▒ 12:00-13:30 Write Q1 roadmap draft 1h30m medium                      
- 6 ▤ │  ▒▒ 15:30-16:00 Triage Sentry alerts ~30m? low                           
- 7 ◈ │Tue 15 Dec  1 block 4h 0 events                                           
- , ⚙ │  ▒▒ 09:00-13:00 Rewrite ledger 4h                                        
-     │Wed 16 Dec  0 blocks 0m 0 events                                          
-     │Thu 17 Dec  0 blocks 0m 0 events                                          
-     │Fri 18 Dec  0 blocks 0m 0 events                                          
-     │Sat 19 Dec  0 blocks 0m 0 events                                          
-     │Sun 20 Dec  0 blocks 0m 0 events                                          
-     │                                                                          
+ 2 ☀ │      │Mon 14  │Tue 15  │Wed 16  │Thu 17  │Fri 18  │Sat 19  │Sun 20       
+ 3 ◇ │09:00 │▇▇ Stand│▒▒ Rewri│        │        │        │        │             
+ 4 ☑ │09:30 │▒▒ Fix w│▒▒      │        │        │        │        │             
+ 5 ▦ │10:00 │▒▒ Revie│▒▒      │        │        │        │        │             
+ 6 ▤ │10:30 │▒▒      │▒▒      │        │        │        │        │             
+ 7 ◈ │11:00 │▇▇ 1:1 w│▒▒      │        │        │        │        │             
+ , ⚙ │11:30 │        │▒▒      │        │        │        │        │             
+     │12:00 │▒▒ Write│▒▒      │        │        │        │        │             
+     │12:30 │▒▒      │▒▒      │        │        │        │        │             
+     │13:00 │▒▒      │        │        │        │        │        │             
+     │13:30 │        │        │        │        │        │        │             
+     │14:00 │▇▇ Archi│        │        │        │        │        │             
+     │14:30 │▇▇      │        │        │        │        │        │             
      │ Unplaced (0)                                                             
      │Every candidate fits.                                                     
      │                                                                          
      │Selected #1 Fix webhook retry                                             
      │  Mon 14 09:40-10:25 · 45m high                                           
-     │ PROPOSAL  Week · 5 blocks · 7h10m  enter accept · x reject · w day · esc 
+     │ PROPOSAL  Week · 5 blocks · 7h10m  j/k · enter · x · w day · r AI · esc  
      │──────────────────────────────────────────────────────────────────────────
      │5 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-  916 fg #dce0e8 bg #1a1d26 -
-  191 fg #dce0e8 bg #111318 bold
-  173 fg #7aa2f7 bg #1a1d26 bold+italic
+ 1088 fg #dce0e8 bg #1a1d26 -
+  195 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-  117 fg #7aa2f7 bg #1a1d26 bold
-  102 fg #dce0e8 bg #111318 -
-   75 fg #808898 bg #1a1d26 -
+  132 fg #dce0e8 bg #111318 -
+   88 fg #7aa2f7 bg #1a1d26 bold
    63 fg #808898 bg #111318 -
-   57 fg #111318 bg #7aa2f7 bold
+   50 fg #808898 bg #1a1d26 bold
+   42 fg #7aa2f7 bg #1a1d26 bold+italic
+   26 fg #7aa2f7 bg #1a1d26 -
+   22 fg #111318 bg #7aa2f7 bold
    21 fg #8ac492 bg #1a1d26 -
    14 fg #7aa2f7 bg #111318 bold
-   14 fg #808898 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash c79411b50f270245 --
+    2 fg #7aa2f7 bg #7aa2f7 bold+italic
+-- style runs (row, columns, style) hash 5fae9d6d02642a4d --

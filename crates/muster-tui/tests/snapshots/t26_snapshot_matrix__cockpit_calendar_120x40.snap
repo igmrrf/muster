@@ -2,9 +2,9 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ CALENDAR · WEEK ─────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize                           │
+│ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                                                 │
 │      │Mon 14 ⚑1      │Tue 15         │Wed 16         │Thu 17         │Fri 18         │Sat 19         │Sun 20         │
 │allday│               │               │               │               │               │               │               │
 │05:30 │               │               │               │               │               │               │               │
@@ -40,17 +40,17 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │20:30 │               │               │               │               │               │               │               │
 │ Mon 14 Dec 08:30 · a add block here · hjkl move cursor                                                               │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3577 fg #dce0e8 bg #111318 -
-  433 fg #808898 bg #111318 -
-  348 fg #7aa2f7 bg #111318 bold
-  163 fg #808898 bg #1a1d26 -
-  159 fg #dce0e8 bg #1a1d26 -
+ 3597 fg #dce0e8 bg #111318 -
+  415 fg #808898 bg #111318 -
+  346 fg #7aa2f7 bg #111318 bold
+  170 fg #808898 bg #1a1d26 -
+  152 fg #dce0e8 bg #1a1d26 -
    49 fg #111318 bg #7aa2f7 bold
    36 fg #808898 bg #111318 bold
    15 fg #eb6f80 bg #1a1d26 bold
    12 fg #7aa2f7 bg #1a1d26 bold
     8 fg #7aa2f7 bg #111318 -
--- style runs (row, columns, style) hash 6cb7f279d1a3273b --
+-- style runs (row, columns, style) hash 404cfbb9e0a4e253 --

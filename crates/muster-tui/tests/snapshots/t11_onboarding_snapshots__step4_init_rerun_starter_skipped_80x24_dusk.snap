@@ -8,6 +8,7 @@ expression: "muster_tui::snapshot::styled(out)"
                                                                                 
    > Learn Muster shortcuts @personal #muster today_                            
      [Learn Muster shortcuts] [@personal] [due:2026-12-15] [#muster]            
+     Syntax: Title @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m                 
                                                                                 
    Existing database: Enter skips the starter task; type to add your own.       
                                                                                 
@@ -24,11 +25,10 @@ expression: "muster_tui::snapshot::styled(out)"
                                                                                 
                                                                                 
                                                                                 
-                                                                                
  enter create & finish  tab skip task  shift-tab back  esc skip setup           
 -- styles (cells) --
- 1575 fg #dce0e8 bg #111318 -
-  128 fg #808898 bg #111318 -
+ 1513 fg #dce0e8 bg #111318 -
+  190 fg #808898 bg #111318 -
    69 fg #808898 bg #1a1d26 -
    42 fg #dce0e8 bg #1a1d26 -
    32 fg #7aa2f7 bg #1a1d26 bold
@@ -37,4 +37,4 @@ expression: "muster_tui::snapshot::styled(out)"
    14 fg #111318 bg #7aa2f7 bold
    12 fg #74b2e8 bg #111318 -
     3 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash 9ad84ef1e541d444 --
+-- style runs (row, columns, style) hash c119261a961a9bce --

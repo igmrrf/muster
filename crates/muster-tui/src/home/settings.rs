@@ -23,6 +23,7 @@ use crate::home::workspace_db::WorkspaceOp;
 use crate::icons::Glyphs;
 use crate::model::{EffectCmd, Model, Screen, ToastLevel};
 use crate::motion::MotionEvent;
+use crate::pane_search::{PaneSearch, SearchKeyOutcome};
 use crate::theme::Theme;
 
 /// Settings tabs.
@@ -88,6 +89,8 @@ pub enum InputPurpose {
 pub struct TextInput {
     pub purpose: InputPurpose,
     pub buffer: String,
+    /// True when opened with a prefilled value that has not yet been edited.
+    pub select_all: bool,
 }
 
 /// Settings screen UI state.
@@ -116,6 +119,8 @@ pub struct SettingsState {
     pub deleted_tables: workspace_config::DeletedTables,
     /// Hand edits to `config.toml` workspace privacy keys while the TUI runs.
     pub config_watch: crate::home::config_watch::WorkspaceConfigWatch,
+    /// Incremental in-pane search (`/`).
+    pub search: PaneSearch,
 }
 
 /// Toast for a workspace change refused because of `config.toml`: the cause comes first, so it
@@ -567,6 +572,7 @@ impl Model {
                 self.home.settings.input = Some(TextInput {
                     purpose: InputPurpose::RenameWorkspace,
                     buffer: ws.name.clone(),
+                    select_all: !ws.name.is_empty(),
                 });
                 Vec::new()
             }
@@ -602,6 +608,7 @@ impl Model {
                 self.home.settings.input = Some(TextInput {
                     purpose: InputPurpose::WorkHours,
                     buffer: String::new(),
+                    select_all: false,
                 });
                 Vec::new()
             }
@@ -711,6 +718,7 @@ impl Model {
                     }
                     Err(err) => {
                         self.push_toast(ToastLevel::Error, format!("Work hours: {err}"), now);
+                        self.home.settings.input = Some(input);
                         Vec::new()
                     }
                 }
@@ -778,23 +786,42 @@ impl Model {
 
     /// Settings screen keys; `None` lets global bindings (screens, quit, help...) run.
     pub(crate) fn settings_key(&mut self, key: KeyEvent, now: Instant) -> Option<Vec<EffectCmd>> {
-        if key
-            .modifiers
-            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
-        {
-            return None;
-        }
-        self.dirty = true;
-        // Text input captures every key.
+        // Text input captures every key (including `ctrl-u` to clear).
         if let Some(mut input) = self.home.settings.input.take() {
+            self.dirty = true;
             match key.code {
                 KeyCode::Esc => {}
                 KeyCode::Enter => return Some(self.submit_settings_input(input, now)),
-                KeyCode::Backspace => {
-                    input.buffer.pop();
+                KeyCode::Char('u')
+                    if key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    input.buffer.clear();
+                    input.select_all = false;
                     self.home.settings.input = Some(input);
                 }
-                KeyCode::Char(c) => {
+                KeyCode::Backspace => {
+                    if input.select_all {
+                        input.buffer.clear();
+                        input.select_all = false;
+                    } else {
+                        input.buffer.pop();
+                    }
+                    self.home.settings.input = Some(input);
+                }
+                KeyCode::Left | KeyCode::Right | KeyCode::Home | KeyCode::End => {
+                    input.select_all = false;
+                    self.home.settings.input = Some(input);
+                }
+                KeyCode::Char(c)
+                    if !key
+                        .modifiers
+                        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                {
+                    if input.select_all {
+                        input.buffer.clear();
+                        input.select_all = false;
+                    }
                     if input.buffer.chars().count() < 64 {
                         input.buffer.push(c);
                     }
@@ -804,6 +831,13 @@ impl Model {
             }
             return Some(Vec::new());
         }
+        if key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+        {
+            return None;
+        }
+        self.dirty = true;
         let st = &mut self.home.settings;
         if st.confirm_delete {
             st.confirm_delete = false;
@@ -850,6 +884,53 @@ impl Model {
             }
             return Some(Vec::new());
         }
+
+        if matches!(
+            st.tab,
+            SettingsTab::Appearance | SettingsTab::Workspaces | SettingsTab::HomeLayout
+        ) {
+            let tab = st.tab;
+            let editing_ws_field = st.ws_field.is_some();
+            let ws_labels: Vec<String> = if tab == SettingsTab::Workspaces && !editing_ws_field {
+                self.settings_workspaces()
+                    .iter()
+                    .map(|w| format!("{} {}", self.display_text(&w.name), w.slug))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let outcome = self.home.settings.search.handle_key(key, || match tab {
+                SettingsTab::Appearance => APPEARANCE_ROWS
+                    .iter()
+                    .map(|s| (*s).to_owned())
+                    .collect::<Vec<_>>(),
+                SettingsTab::Workspaces if editing_ws_field => WORKSPACE_FIELDS
+                    .iter()
+                    .map(|s| (*s).to_owned())
+                    .collect::<Vec<_>>(),
+                SettingsTab::Workspaces => ws_labels,
+                SettingsTab::HomeLayout => presets()
+                    .iter()
+                    .map(|p| format!("{} {}", p.name, p.description))
+                    .collect::<Vec<_>>(),
+                SettingsTab::Sync | SettingsTab::Ai => Vec::new(),
+            });
+            if let SearchKeyOutcome::Consumed { jump_to } = outcome {
+                if let Some(idx) = jump_to {
+                    match tab {
+                        SettingsTab::Appearance => self.home.settings.appearance_row = idx,
+                        SettingsTab::Workspaces if editing_ws_field => {
+                            self.home.settings.ws_field = Some(idx);
+                        }
+                        SettingsTab::Workspaces => self.settings_select_row(idx),
+                        SettingsTab::HomeLayout => self.home.settings.preset_row = idx,
+                        SettingsTab::Sync | SettingsTab::Ai => {}
+                    }
+                }
+                return Some(Vec::new());
+            }
+        }
+        let st = &mut self.home.settings;
 
         // Tab switching (not while editing workspace fields).
         if st.ws_field.is_none() {
@@ -919,12 +1000,14 @@ impl Model {
                         st.input = Some(TextInput {
                             purpose: InputPurpose::NewWorkspace,
                             buffer: String::new(),
+                            select_all: false,
                         });
                     }
                     KeyCode::Char('r') => {
                         if let Some(ws) = self.selected_settings_workspace() {
                             self.home.settings.input = Some(TextInput {
                                 purpose: InputPurpose::RenameWorkspace,
+                                select_all: !ws.name.is_empty(),
                                 buffer: ws.name,
                             });
                         }
@@ -1032,6 +1115,122 @@ mod tests {
             work_hours_label(Some(&WorkHours::default_personal())),
             "Daily 18:30-21:30",
             "the personal kind default"
+        );
+    }
+
+    #[test]
+    fn b21_settings_ctrl_u_prefilled_rename_and_invalid_work_hours() {
+        let now = Instant::now();
+        let mut model = crate::model::Model::new(
+            muster_core::MusterConfig::default(),
+            None,
+            crate::theme::ColorCapability::TrueColor,
+            now,
+        );
+        let ws = muster_core::Workspace::new(
+            "Side Gig",
+            "side-gig",
+            WorkspaceKind::Personal,
+            None,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        model.workspaces = vec![ws];
+        model.screen = crate::model::Screen::Settings;
+        model.home.settings.tab = SettingsTab::Workspaces;
+        model.home.settings.ws_selected = Some(ws_id);
+
+        let key = |c: char| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+        let ctrl_u = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+
+        // 1. `r` opens prefilled rename; `ctrl-u` clears it.
+        model.update(crate::model::Message::Key(key('r')), now);
+        assert_eq!(
+            model
+                .home
+                .settings
+                .input
+                .as_ref()
+                .map(|i| i.buffer.as_str()),
+            Some("Side Gig")
+        );
+        model.update(crate::model::Message::Key(ctrl_u), now);
+        assert_eq!(
+            model
+                .home
+                .settings
+                .input
+                .as_ref()
+                .map(|i| i.buffer.as_str()),
+            Some("")
+        );
+        model.update(
+            crate::model::Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+
+        // 2. `r` opens prefilled rename; typing replaces "Side Gig" instead of appending.
+        model.update(crate::model::Message::Key(key('r')), now);
+        for c in "Side Hustle".chars() {
+            model.update(crate::model::Message::Key(key(c)), now);
+        }
+        assert_eq!(
+            model
+                .home
+                .settings
+                .input
+                .as_ref()
+                .map(|i| i.buffer.as_str()),
+            Some("Side Hustle")
+        );
+        model.update(
+            crate::model::Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+
+        // 3. Invalid work-hours keeps the prompt open with the input and error toast.
+        model.home.settings.ws_field = Some(3);
+        model.update(
+            crate::model::Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        for c in "bad".chars() {
+            model.update(crate::model::Message::Key(key(c)), now);
+        }
+        model.update(
+            crate::model::Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(
+            model.home.settings.input.is_some(),
+            "work-hours prompt closed on invalid input"
+        );
+        assert_eq!(
+            model
+                .home
+                .settings
+                .input
+                .as_ref()
+                .map(|i| i.buffer.as_str()),
+            Some("bad")
+        );
+        assert!(
+            model
+                .toasts
+                .iter()
+                .any(|t| t.level == ToastLevel::Error && t.message.contains("Work hours"))
+        );
+        // Subsequent key still goes into the input instead of firing shortcuts.
+        model.update(crate::model::Message::Key(key('x')), now);
+        assert_eq!(
+            model
+                .home
+                .settings
+                .input
+                .as_ref()
+                .map(|i| i.buffer.as_str()),
+            Some("badx")
         );
     }
 }

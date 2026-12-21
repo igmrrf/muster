@@ -12,7 +12,7 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
  6 │Title: Renew passport                                                   │   
  7 │[@personal] [due:2027-01-08] [defer:2026-12-21]                         │   
  , │                                                                        │   
-   │                                                                        │   
+   │Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │   
    │                                                                        │   
    │                                                                        │   
    │                                                                        │   
@@ -27,11 +27,11 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1104 fg #dce0e8 bg #1a1d26 -
+ 1038 fg #dce0e8 bg #1a1d26 -
   214 fg #7aa2f7 bg #1a1d26 bold
   157 fg #363c4a bg #111318 -
+  157 fg #808898 bg #1a1d26 -
   143 fg #dce0e8 bg #111318 -
-   91 fg #808898 bg #1a1d26 -
    77 fg #363c4a bg #1a1d26 -
    63 fg #808898 bg #111318 -
    31 fg #ecb866 bg #1a1d26 -
@@ -39,4 +39,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 80, 24))"
    14 fg #7aa2f7 bg #111318 bold
     8 fg #dce0e8 bg #1a1d26 bold
     4 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 8bbb8fa7af050af0 --
+-- style runs (row, columns, style) hash c89e18d7e89a8cca --

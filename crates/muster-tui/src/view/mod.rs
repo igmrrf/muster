@@ -15,6 +15,7 @@ pub mod github_widgets;
 pub mod home;
 pub mod jira_widget;
 pub mod linear_widget;
+pub mod notifications;
 pub mod onboarding;
 pub mod overlays;
 pub mod proposal;
@@ -46,7 +47,7 @@ pub enum Breakpoint {
     Medium,
     /// `60..=99` cols: 1-column, collapsed rail strip, widget tabs.
     Narrow,
-    /// `< 60` cols: Compact mode (Today list + quick-add hint only).
+    /// `< 60` cols: Compact mode (active screen + compact header/footer).
     Compact,
 }
 
@@ -114,7 +115,10 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     // Floating toast pill (when not obscured by full modal)
     let toast_visible = matches!(
         model.overlay,
-        Overlay::None | Overlay::TimeEntries(_) | Overlay::TimeReport(_)
+        Overlay::None
+            | Overlay::TimeEntries(_)
+            | Overlay::TimeReport(_)
+            | Overlay::Notifications(_)
     );
     if toast_visible && !model.toasts.is_empty() {
         overlays::render_toasts(frame, model, area);
@@ -123,7 +127,7 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     fit::normalize_emoji(frame.buffer_mut());
 }
 
-/// Compact mode (`< 60` cols, SPEC §4.3): Today list + quick-add hint only.
+/// Compact mode (`< 60` cols, SPEC §4.3): active screen + compact header/footer.
 fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -137,7 +141,7 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let header = Line::from(vec![
         Span::styled("Muster", model.theme.accent_style()),
         Span::styled(
-            format!(" {} Today ", model.glyphs.sep_dot()),
+            format!(" {} {} ", model.glyphs.sep_dot(), model.screen.title()),
             model.theme.muted_style(),
         ),
         Span::styled(
@@ -154,20 +158,34 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         chunks[0],
     );
 
-    screens::render_task_list(frame, model, chunks[1], Breakpoint::Compact);
+    screens::render_active_screen(frame, model, chunks[1], Breakpoint::Compact);
 
-    let footer = Line::from(vec![
-        Span::styled("a", model.theme.accent_style()),
-        Span::styled(" add  ", model.theme.muted_style()),
-        Span::styled("?", model.theme.accent_style()),
-        Span::styled(" help  ", model.theme.muted_style()),
-        Span::styled("q", model.theme.accent_style()),
-        Span::styled(" quit", model.theme.muted_style()),
-    ]);
+    let mut footer_spans = Vec::new();
+    if let Some(add_key) = global_key_label(model, crate::keymap::Action::QuickAdd) {
+        footer_spans.push(Span::styled(add_key, model.theme.accent_style()));
+        footer_spans.push(Span::styled(" add  ", model.theme.muted_style()));
+    }
+    if let Some(help_key) = global_key_label(model, crate::keymap::Action::OpenHelp) {
+        footer_spans.push(Span::styled(help_key, model.theme.accent_style()));
+        footer_spans.push(Span::styled(" help  ", model.theme.muted_style()));
+    }
+    if let Some(quit_key) = global_key_label(model, crate::keymap::Action::QuitPrompt) {
+        footer_spans.push(Span::styled(quit_key, model.theme.accent_style()));
+        footer_spans.push(Span::styled(" quit", model.theme.muted_style()));
+    }
+    let footer = Line::from(footer_spans);
     frame.render_widget(
         Paragraph::new(footer).style(model.theme.surface_style()),
         chunks[2],
     );
+}
+
+/// Bound key label for an action in global scope (or `None` if unbound).
+pub(crate) fn global_key_label(model: &Model, action: crate::keymap::Action) -> Option<String> {
+    model
+        .keymap
+        .chord_for_action(crate::keymap::KeyScope::Global, action)
+        .map(|c| c.to_string())
 }
 
 /// Status-bar label for the running timer / focus session: `<glyph> 12:34 <title>`
@@ -242,4 +260,306 @@ pub fn status_bar_line(model: &Model) -> Line<'static> {
     }
 
     Line::from(spans)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use muster_core::{DisplayId, MusterConfig, Task, TaskStatus, WorkspaceId};
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+    use crate::model::{Message, Screen};
+    use crate::theme::ColorCapability;
+
+    fn key(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    fn render_to_lines(model: &Model, width: u16, height: u16) -> Vec<String> {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|f| render(f, model)).unwrap();
+        let buf = terminal.backend().buffer();
+        (0..height)
+            .map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect::<String>())
+            .collect()
+    }
+
+    fn make_task(id: u64, title: &str, status: TaskStatus) -> Task {
+        let mut t = Task::new(
+            DisplayId::new(id).unwrap(),
+            title,
+            WorkspaceId::default(),
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        t.status = status;
+        t
+    }
+
+    #[test]
+    fn compact_50x30_renders_each_screen_header_and_view() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.update(Message::Resize(50, 30), now);
+        model.tasks = vec![
+            make_task(1, "Inbox alpha", TaskStatus::Inbox),
+            make_task(2, "Done beta", TaskStatus::Done),
+            make_task(3, "Someday gamma", TaskStatus::Someday),
+            make_task(4, "Active delta", TaskStatus::Todo),
+        ];
+
+        // 1 -> Home
+        assert_eq!(model.screen, Screen::Home);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(
+            lines[0].contains("Home") && !lines[0].contains("Today"),
+            "Home header should say Home, got: {:?}",
+            lines[0]
+        );
+
+        // 2 -> Today
+        model.update(Message::Key(key('2')), now);
+        assert_eq!(model.screen, Screen::Today);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Today"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            !body.contains("Done beta") && !body.contains("Someday gamma"),
+            "Today should not show Done/Someday tasks:\n{body}"
+        );
+
+        // 3 -> Inbox
+        model.update(Message::Key(key('3')), now);
+        assert_eq!(model.screen, Screen::Inbox);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Inbox"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            body.contains("Inbox alpha"),
+            "Inbox should show inbox task:\n{body}"
+        );
+        assert!(
+            !body.contains("Someday gamma"),
+            "Inbox should not show someday task:\n{body}"
+        );
+
+        // 4 -> Tasks
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Tasks"), "got: {:?}", lines[0]);
+
+        // 5 -> Calendar + `v` cycles calendar view
+        model.update(Message::Key(key('5')), now);
+        assert_eq!(model.screen, Screen::Calendar);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Calendar"), "got: {:?}", lines[0]);
+        let before_v = lines[1..29].join("\n");
+        assert!(
+            before_v.contains("Calendar"),
+            "Calendar view should render:\n{before_v}"
+        );
+        model.update(Message::Key(key('v')), now);
+        let after_v = render_to_lines(&model, 50, 30)[1..29].join("\n");
+        assert_ne!(before_v, after_v, "v should change Calendar view");
+
+        // 6 -> Feeds
+        model.update(Message::Key(key('6')), now);
+        assert_eq!(model.screen, Screen::Feeds);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Feeds"), "got: {:?}", lines[0]);
+
+        // 7 -> Review
+        model.update(Message::Key(key('7')), now);
+        assert_eq!(model.screen, Screen::Review);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Review"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            body.contains("Pick a review"),
+            "Review should show review picker:\n{body}"
+        );
+
+        // , -> Settings
+        model.update(Message::Key(key(',')), now);
+        assert_eq!(model.screen, Screen::Settings);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Settings"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            body.contains("Appearance"),
+            "Settings should show Appearance tab:\n{body}"
+        );
+
+        // 1 -> back to Home
+        model.update(Message::Key(key('1')), now);
+        assert_eq!(model.screen, Screen::Home);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Home"), "got: {:?}", lines[0]);
+    }
+
+    #[test]
+    fn compact_50x30_jk_navigation_works_across_screens() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.update(Message::Resize(50, 30), now);
+        model.tasks = vec![
+            make_task(1, "First task", TaskStatus::Todo),
+            make_task(2, "Second task", TaskStatus::Todo),
+        ];
+
+        // Tasks: j/k moves selected_index
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.selected_index, 0);
+        model.update(Message::Key(key('j')), now);
+        assert_eq!(model.selected_index, 1);
+        model.update(Message::Key(key('k')), now);
+        assert_eq!(model.selected_index, 0);
+
+        // Review: j/k moves picker
+        model.update(Message::Key(key('7')), now);
+        assert_eq!(model.review.picker, 0);
+        model.update(Message::Key(key('j')), now);
+        assert_eq!(model.review.picker, 1);
+        model.update(Message::Key(key('k')), now);
+        assert_eq!(model.review.picker, 0);
+    }
+
+    #[test]
+    fn b22_help_scroll_is_bounded_and_supports_g_and_shift_g() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.update(Message::Key(key('?')), now);
+        let _ = render_to_lines(&model, 100, 30);
+
+        // Jumping to end with `G` lands on the last content line, not 100+ lines of blank space.
+        model.update(Message::Key(key('G')), now);
+        let at_end = match &model.overlay {
+            Overlay::Help(h) => h.scroll,
+            _ => panic!("expected Help overlay"),
+        };
+        assert!(at_end > 0, "help should have more than one page of lines");
+
+        // Pressing `j` repeatedly at the bottom must not scroll past `at_end`.
+        for _ in 0..50 {
+            model.update(Message::Key(key('j')), now);
+        }
+        let after_j = match &model.overlay {
+            Overlay::Help(h) => h.scroll,
+            _ => panic!("expected Help overlay"),
+        };
+        assert_eq!(after_j, at_end, "j must not scroll past end of help");
+
+        // `g` jumps back to top.
+        model.update(Message::Key(key('g')), now);
+        let at_top = match &model.overlay {
+            Overlay::Help(h) => h.scroll,
+            _ => panic!("expected Help overlay"),
+        };
+        assert_eq!(at_top, 0);
+    }
+
+    #[test]
+    fn b22_help_shows_grouped_sections_including_settings_and_feeds() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+
+        // Open Help on Settings: Settings section must be visible immediately.
+        model.update(Message::Key(key(',')), now);
+        assert_eq!(model.screen, Screen::Settings);
+        model.update(Message::Key(key('?')), now);
+        let settings_help = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            settings_help.contains("Settings"),
+            "Help on Settings should include Settings section:\n{settings_help}"
+        );
+        assert!(
+            settings_help.contains("Switch settings tab")
+                || settings_help.contains("Add workspace"),
+            "Help on Settings should list Settings keys:\n{settings_help}"
+        );
+
+        // Grouped global sections should appear rather than one flat [global] dump.
+        for _ in 0..20 {
+            model.update(Message::Key(key('j')), now);
+        }
+        let scrolled = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            scrolled.contains("Screens & Navigation") || scrolled.contains("Actions & Editing"),
+            "Help should group global keys into sections:\n{scrolled}"
+        );
+
+        // Feeds section must be present when scrolling Help (and at top on Feeds).
+        model.update(Message::Key(key('G')), now);
+        let end_help = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            end_help.contains("Feeds") || scrolled.contains("Feeds"),
+            "Help should include Feeds section"
+        );
+    }
+
+    #[test]
+    fn b22_help_and_status_bar_reflect_keys_toml_remap() {
+        let now = Instant::now();
+        let cfg = MusterConfig {
+            keys: muster_core::KeysConfig::parse_toml(
+                r#"
+[global]
+help = "ctrl-h"
+"#,
+                "keys.toml",
+            )
+            .unwrap(),
+            ..MusterConfig::default()
+        };
+
+        let mut model = Model::new(cfg, None, ColorCapability::TrueColor, now);
+
+        // Compact status bar reflects `ctrl-h help` instead of `? help`.
+        let compact = render_to_lines(&model, 50, 20).join("\n");
+        assert!(
+            compact.contains("ctrl-h help"),
+            "Compact footer should reflect remapped help key:\n{compact}"
+        );
+
+        // Pressing ctrl-h opens Help, title shows Esc/ctrl-h to close, and ctrl-h closes it.
+        let ctrl_h = KeyEvent::new(KeyCode::Char('h'), KeyModifiers::CONTROL);
+        model.update(Message::Key(ctrl_h), now);
+        assert!(matches!(model.overlay, Overlay::Help(_)));
+        let help_buf = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            help_buf.contains("Esc/ctrl-h to close"),
+            "Help title should reflect remapped help key:\n{help_buf}"
+        );
+
+        // `?` should NOT close Help when remapped to ctrl-h; ctrl-h should close it.
+        model.update(Message::Key(key('?')), now);
+        assert!(matches!(model.overlay, Overlay::Help(_)));
+        model.update(Message::Key(ctrl_h), now);
+        assert!(matches!(model.overlay, Overlay::None));
+    }
 }

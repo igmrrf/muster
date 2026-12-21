@@ -25,13 +25,13 @@ expression: "muster_tui :: snapshot :: styled(out)"
                                                                                 
                                                                                 
                                                                                 
-      space pause  enter done  + extend  s stop  b break  esc back  q quit      
+  space pause  enter done  + extend  s stop  b break  n next  esc back  q quit  
 -- styles (cells) --
  1334 fg #dce0e8 bg #111318 -
   368 fg #7aa2f7 bg #111318 bold
-   82 fg #808898 bg #1a1d26 -
-   63 fg #dce0e8 bg #1a1d26 -
+   90 fg #808898 bg #1a1d26 -
+   55 fg #dce0e8 bg #1a1d26 -
    51 fg #808898 bg #111318 -
    15 fg #7aa2f7 bg #1a1d26 bold
     7 fg #8ac492 bg #111318 -
--- style runs (row, columns, style) hash d12f24a00ab5755c --
+-- style runs (row, columns, style) hash a9edac467b5b3874 --

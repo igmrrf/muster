@@ -37,16 +37,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │20:00 │            │            │            │            │            │            │            
                       │20:30 │            │            │            │            │            │            │            
                       │21:00 │            │            │            │            │            │            │            
-                      │21:30 │            │            │            │            │            │            │            
-                      │22:00 │            │            │           ╭──────────────────────────────────────────────────╮ 
-                      │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · re│Read-only: this event cannot be moved or resized  │ 
-                      │────────────────────────────────────────────╰──────────────────────────────────────────────────╯─
+                      │21:30 │            │            │           ╭──────────────────────────────────────────────────╮ 
+                      │22:00 │            │            │           │Read-only: this event cannot be moved or resized  │ 
+                      │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · re╰──────────────────────────────────────────────────╯ 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3512 fg #dce0e8 bg #1a1d26 -
-  371 fg #808898 bg #1a1d26 -
+ 3464 fg #dce0e8 bg #1a1d26 -
+  367 fg #808898 bg #1a1d26 -
   270 fg #dce0e8 bg #111318 -
-  182 fg #363c4a bg #111318 -
+  234 fg #363c4a bg #111318 -
   156 fg #ecb866 bg #1a1d26 -
    66 fg #7aa2f7 bg #1a1d26 bold
    63 fg #808898 bg #111318 -
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    12 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
     4 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 11473850fa0aa8dd --
+-- style runs (row, columns, style) hash 772f604431296290 --

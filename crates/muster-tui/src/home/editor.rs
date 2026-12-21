@@ -10,6 +10,7 @@ use muster_core::config::{
 
 use crate::home::grid::{Cell, GRID_COLS, MAX_GRID_ROWS, can_place, find_free_slot};
 use crate::home::persist::EditedWidget;
+use crate::pane_search::PaneSearch;
 
 /// Catalog entry: widget kind, one-line description, default size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +46,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             "oss_news" => ("Open-source news RSS bundle", 6, 6),
             "releases" => ("New releases of watched repos", 6, 6),
             "arxiv" => ("arXiv papers (opt-in categories)", 6, 6),
-            "digest" => ("AI feed digest (AI ticket)", 12, 4),
+            "digest" => ("AI feed digest (daily summary)", 12, 4),
             "github_inbox" => ("GitHub reviews, assigned work, failing CI", 6, 6),
             "github_notifications" => ("Unread GitHub notifications by repo", 6, 6),
             "repo_pulse" => ("Stars / issues / PRs with sparkline deltas", 6, 4),
@@ -82,6 +83,8 @@ pub struct LayoutEditorState {
     pub original_count: usize,
     /// `Some(cursor)` while the `a` catalog picker is open.
     pub catalog: Option<usize>,
+    pub catalog_search: PaneSearch,
+    pub widget_search: PaneSearch,
     /// Last bounds / overlap message (shown in the editor footer).
     pub message: Option<String>,
     pub changed: bool,
@@ -104,6 +107,8 @@ impl LayoutEditorState {
             selected: 0,
             original_count: widgets.len(),
             catalog: None,
+            catalog_search: PaneSearch::default(),
+            widget_search: PaneSearch::default(),
             message: None,
             changed: false,
         }
@@ -354,5 +359,16 @@ mod tests {
         );
         assert_eq!(cat[0].kind, "brief");
         assert!(cat.iter().all(|c| !c.description.is_empty()));
+    }
+
+    #[test]
+    fn b32_catalog_uses_user_facing_digest_description() {
+        let cat = catalog();
+        let digest = cat.iter().find(|e| e.kind == "digest").expect("digest");
+        assert!(
+            !digest.description.contains("AI ticket"),
+            "catalog should not expose internal wording: {}",
+            digest.description
+        );
     }
 }

@@ -22,7 +22,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       ││                                                                        │                       
                       ││AI parsed: review the chips; enter saves, esc discards (AI · fixture ·  │                       
                       ││Personal · 1 workspace excluded)                                        │                       
-                      ││                                                                        │                       
+                      ││Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
@@ -43,9 +43,9 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3503 fg #181c24 bg #eceff4 -
+ 3437 fg #181c24 bg #eceff4 -
+  312 fg #646e80 bg #eceff4 -
   288 fg #181c24 bg #f8f9fb -
-  246 fg #646e80 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
   204 fg #2563eb bg #eceff4 bold
   116 fg #c4cad6 bg #eceff4 -
@@ -60,4 +60,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     7 fg #181c24 bg #f8f9fb bold
     4 fg #2563eb bg #eceff4 -
     1 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash efed9f323da901f7 --
+-- style runs (row, columns, style) hash 4a460a07dc483f1a --

@@ -5,13 +5,13 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ ▸Home   News   LAYOUT EDITOR                                                                    
- 2 Today              │╭ Daily Brief ──────────────────────────────────────────────────╮╭ Agenda ──────────────────────╮
- 3 Inbox (2)          ││brief · col 0 row 0                                            ││agenda · col 8 row 0          │
- 4 Tasks              ││8 x 4                                                          ││4 x 8                         │
- 5 Calendar           ││                                                               ││                              │
- 6 Feeds              ││                                                               ││                              │
- 7 Review             ││                                                               ││                              │
- , Settings           │╰───────────────────────────────────────────────────────────────╯│                              │
+ 2 Today              │┏ ▸ Daily Brief ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭ Agenda ──────────────────────╮
+ 3 Inbox (2)          │┃brief · col 0 row 0                                            ┃│agenda · col 8 row 0          │
+ 4 Tasks              │┃8 x 4                                                          ┃│4 x 8                         │
+ 5 Calendar           │┃                                                               ┃│                              │
+ 6 Feeds              │┃                                                               ┃│                              │
+ 7 Review             │┃                                                               ┃│                              │
+ , Settings           │┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛│                              │
                       │╭ Tasks ────────────────────────────────────────────────────────╮│                              │
  WORKSPACES           ││tasks · col 0 row 4                                            ││                              │
 ──────────────────────││8 x 6                                                          ││                              │
@@ -43,18 +43,18 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 2183 fg #181c24 bg #f8f9fb -
-  797 fg #646e80 bg #f8f9fb -
-  786 fg #181c24 bg #eceff4 -
+ 1892 fg #181c24 bg #f8f9fb -
+ 1077 fg #181c24 bg #eceff4 -
+  773 fg #646e80 bg #f8f9fb -
   660 fg #c4cad6 bg #f8f9fb -
-  140 fg #2563eb bg #f8f9fb bold
-   88 fg #646e80 bg #eceff4 -
+  128 fg #2563eb bg #eceff4 bold
+  112 fg #646e80 bg #eceff4 -
    44 fg #c4cad6 bg #eceff4 -
    42 fg #b46e0c bg #eceff4 -
-   25 fg #f8f9fb bg #2563eb bold
+   27 fg #f8f9fb bg #2563eb bold
+   13 fg #2563eb bg #f8f9fb bold
    11 fg #646e80 bg #eceff4 bold
    10 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     4 fg #2563eb bg #eceff4 -
-    3 fg #2563eb bg #eceff4 bold
--- style runs (row, columns, style) hash b4e86fee6f16f3ab --
+-- style runs (row, columns, style) hash 81cd3fd8f920df0b --

@@ -538,7 +538,7 @@ fn render_shell(frame: &mut Frame<'_>, state: &OnboardingState, theme: &Theme, a
         Span::raw("  "),
         Span::styled(gh.0, gh.1),
         Span::styled(
-            "   Full auth later: Settings (,) or `muster auth <provider>`",
+            "   Full auth later: `muster auth <provider>` (see config.toml)",
             theme.muted_style(),
         ),
     ]));
@@ -660,12 +660,11 @@ fn render_first_task(frame: &mut Frame<'_>, state: &OnboardingState, theme: &The
                 theme.muted_style(),
             )));
         }
-    } else {
-        lines.push(Line::from(Span::styled(
-            "    Syntax: Title @ws +proj #tag !3 due:fri ~45m",
-            theme.muted_style(),
-        )));
     }
+    lines.push(Line::from(Span::styled(
+        "    Syntax: Title @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m",
+        theme.muted_style(),
+    )));
     if let Some(err) = &state.task_error {
         lines.push(Line::from(Span::styled(
             format!("  {err}"),
@@ -709,5 +708,60 @@ impl HexStyle for Theme {
         ratatui::style::Style::default()
             .fg(color)
             .bg(self.tokens.bg)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use jiff::Timestamp;
+    use muster_core::MusterConfig;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+    use crate::onboarding::{ExistingData, OnboardingEnv, OnboardingStep};
+    use crate::shell_setup::{GhSignal, MrStatus, ShellKind, ShellProbe};
+
+    #[test]
+    fn b33_onboarding_step3_auth_text_agrees_with_settings() {
+        let env = OnboardingEnv {
+            probe: ShellProbe {
+                shell: Some(ShellKind::Zsh),
+                rc_path: Some(PathBuf::from("/sandbox/.zshrc")),
+                mr: MrStatus::Free,
+                block_installed: false,
+                rc_display: "~/.zshrc".to_owned(),
+            },
+            ai_keys: Vec::new(),
+            gh: GhSignal {
+                binary: None,
+                hosts_file: false,
+            },
+            no_shell: false,
+            existing_config: false,
+            force: false,
+            now: Some(Timestamp::from_second(1_797_325_200).unwrap()),
+            existing: ExistingData::default(),
+            opens_home: true,
+        };
+        let mut state = OnboardingState::new(&MusterConfig::default(), env);
+        state.step = OnboardingStep::Shell;
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal.draw(|f| render(f, &mut state)).unwrap();
+        let buf = terminal.backend().buffer();
+        let out: String = (0..24)
+            .map(|y| (0..80).map(|x| buf[(x, y)].symbol()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !out.contains("Settings (,)"),
+            "Onboarding should not claim sign-in is in Settings (,); got:\n{out}"
+        );
+        assert!(
+            out.contains("config.toml") && out.contains("muster auth <provider>"),
+            "Onboarding should point to CLI auth and config.toml; got:\n{out}"
+        );
     }
 }

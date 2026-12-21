@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Calendar · Year                                                                                 
- 2 Today              │ 2026  v 3-day · [ ] period · T today · a add · m move · +/- resize                              
+ 2 Today              │ 2026  v 3-day · [ ] period · T today · a add                                                    
  3 Inbox              │    Jan Feb Mar  Apr May  Jun Jul Aug  Sep Oct Nov  Dec                                          
  4 Tasks              │Mon  ····················································                                        
  5 Calendar           │     ·················································▒··                                        
@@ -43,8 +43,8 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3573 fg #181c24 bg #eceff4 -
-  626 fg #646e80 bg #eceff4 -
+ 3595 fg #181c24 bg #eceff4 -
+  604 fg #646e80 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
   179 fg #181c24 bg #f8f9fb -
    63 fg #646e80 bg #f8f9fb -
@@ -55,7 +55,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    11 fg #646e80 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #eceff4 -
-    2 fg #38bdf8 bg #eceff4 -
+    2 fg #2b90be bg #eceff4 -
     1 fg #22863a bg #eceff4 -
     1 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash d0192ae0110bf65c --
+-- style runs (row, columns, style) hash 5187604023e9abe4 --

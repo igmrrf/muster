@@ -353,6 +353,9 @@ pub fn ls(
     let clock = Clock::system();
     let _ = store.recompute_urgency(clock.now, clock.today, urgency);
     let raw = query.unwrap_or("").trim();
+    for (token, suggested) in missing_colon_filter_hints(raw) {
+        eprintln!("hint: '{token}' was treated as free text; use '{suggested}' to filter by field");
+    }
     let mut q = parse_query(raw).map_err(|e| {
         CliError::user(format!("invalid query: {e}")).with_hint("see docs/queries.md")
     })?;
@@ -823,4 +826,84 @@ pub fn cal_at(store: &Store, week: bool, clock: &Clock) -> Result<Output, CliErr
         lines.join("\n"),
         json!({ "from": from.to_string(), "to": to.to_string(), "days": jdays }),
     ))
+}
+
+const FILTER_KEYS: &[&str] = &[
+    "due",
+    "sched",
+    "scheduled",
+    "created",
+    "updated",
+    "modified",
+    "completed",
+    "est",
+    "estimate",
+    "priority",
+    "pri",
+    "prio",
+];
+
+fn missing_colon_filter_hints(raw: &str) -> Vec<(String, String)> {
+    let mut hints = Vec::new();
+    let mut in_quotes = false;
+    for token in raw.split_whitespace() {
+        let quote_count = token.bytes().filter(|&b| b == b'"').count();
+        if in_quotes {
+            if quote_count % 2 == 1 {
+                in_quotes = false;
+            }
+            continue;
+        }
+        if token.starts_with('"') {
+            if quote_count % 2 == 1 {
+                in_quotes = true;
+            }
+            continue;
+        }
+        let (neg, body) = token.strip_prefix('-').map_or(("", token), |r| ("-", r));
+        for &key in FILTER_KEYS {
+            let Some(after_key) = body.strip_prefix(key) else {
+                continue;
+            };
+            for op in ["<=", ">=", "<", ">", "="] {
+                if let Some(rest) = after_key.strip_prefix(op)
+                    && !rest.is_empty()
+                {
+                    let suggested = if op == "=" {
+                        format!("{neg}{key}:{rest}")
+                    } else {
+                        format!("{neg}{key}:{op}{rest}")
+                    };
+                    hints.push((token.to_owned(), suggested));
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    hints
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_colon_filter_hints_detects_operators_and_skips_valid_or_quoted() {
+        assert_eq!(
+            missing_colon_filter_hints("due<2026-12-25"),
+            vec![("due<2026-12-25".to_owned(), "due:<2026-12-25".to_owned())]
+        );
+        assert_eq!(
+            missing_colon_filter_hints("priority>=high est<=30m due=today"),
+            vec![
+                ("priority>=high".to_owned(), "priority:>=high".to_owned()),
+                ("est<=30m".to_owned(), "est:<=30m".to_owned()),
+                ("due=today".to_owned(), "due:today".to_owned()),
+            ]
+        );
+        assert!(missing_colon_filter_hints("due:<2026-12-25").is_empty());
+        assert!(missing_colon_filter_hints("\"due<2026-12-25\"").is_empty());
+        assert!(missing_colon_filter_hints("due date").is_empty());
+    }
 }

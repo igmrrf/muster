@@ -124,10 +124,12 @@ pub fn render_focus_screen(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         chunks[2],
     );
 
-    let footer_text = if session.is_some() {
-        "space pause  enter done  + extend  s stop  b break  esc back  q quit"
-    } else {
-        "enter next  b break  n focus again  esc back  q quit"
+    let footer_text = match session {
+        Some(s) if s.kind == FocusKind::Work => {
+            "space pause  enter done  + extend  s stop  b break  n next  esc back  q quit"
+        }
+        Some(_) => "space pause  enter done  + extend  s stop  n focus  esc back  q quit",
+        None => "enter next  b break  n focus again  esc back  q quit",
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
@@ -268,6 +270,18 @@ pub fn render_time_entries(
     area: Rect,
     state: &TimeEntriesState,
 ) {
+    render_time_entries_with_prompt(frame, model, area, state, None);
+}
+
+/// Render the manual time-entry list overlay, optionally keeping an inline add/edit prompt
+/// docked at the bottom so the list remains visible while typing.
+pub fn render_time_entries_with_prompt(
+    frame: &mut Frame<'_>,
+    model: &Model,
+    area: Rect,
+    state: &TimeEntriesState,
+    prompt: Option<&crate::tasks_state::InlinePromptState>,
+) {
     let w = 76.min(area.width.saturating_sub(4)).max(40);
     let h = 20.min(area.height.saturating_sub(2)).max(10);
     let popup = centered(area, w, h);
@@ -323,7 +337,8 @@ pub fn render_time_entries(
         )));
     }
     let now = model.now_timestamp();
-    let list_rows = usize::from(inner.height.saturating_sub(4));
+    let bottom_h: u16 = if prompt.is_some() { 4 } else { 1 };
+    let list_rows = usize::from(inner.height.saturating_sub(3 + bottom_h));
     let skip = state.selected.saturating_sub(list_rows.saturating_sub(1));
     for (i, e) in state.entries.iter().enumerate().skip(skip).take(list_rows) {
         let s = ts_to_local_zoned(e.start);
@@ -364,22 +379,57 @@ pub fn render_time_entries(
         inner.x,
         inner.y,
         inner.width,
-        inner.height.saturating_sub(1),
+        inner.height.saturating_sub(bottom_h),
     );
     frame.render_widget(Paragraph::new(lines), body);
-    let footer = Rect::new(
+    let bottom = Rect::new(
         inner.x,
-        inner.y + inner.height.saturating_sub(1),
+        inner.y + inner.height.saturating_sub(bottom_h),
         inner.width,
-        1,
+        bottom_h,
     );
-    frame.render_widget(
-        Paragraph::new(Span::styled(
-            "a add  e edit  # delete  u undo  j/k move  esc close",
-            model.theme.muted_style(),
-        )),
-        footer,
-    );
+    if let Some(p) = prompt {
+        let rule_w = usize::from(inner.width);
+        let title = format!("── {} ", p.kind.title());
+        let pad = rule_w.saturating_sub(title.chars().count());
+        let input_style = if model.inline_prompt_select_all && !p.input.is_empty() {
+            model.theme.reversed_accent_style()
+        } else {
+            model.theme.base_style()
+        };
+        let prompt_lines = vec![
+            Line::from(Span::styled(
+                format!("{title}{}", model.glyphs.h_rule().repeat(pad)),
+                model.theme.accent_style(),
+            )),
+            Line::from(vec![
+                Span::styled("> ", model.theme.accent_style()),
+                Span::styled(p.input.clone(), input_style),
+                Span::styled("_", model.theme.reversed_accent_style()),
+            ]),
+            Line::from(Span::styled(
+                p.hint.clone(),
+                if p.hint.starts_with("Error: ") {
+                    model.theme.danger_style()
+                } else {
+                    model.theme.muted_style()
+                },
+            )),
+            Line::from(Span::styled(
+                "enter save  esc cancel",
+                model.theme.muted_style(),
+            )),
+        ];
+        frame.render_widget(Paragraph::new(prompt_lines), bottom);
+    } else {
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                "a add  e edit  # delete  u undo  j/k move  esc close",
+                model.theme.muted_style(),
+            )),
+            bottom,
+        );
+    }
 }
 
 fn bucket_lines(
@@ -400,7 +450,7 @@ fn bucket_lines(
     let bar_w = usize::from(width).saturating_sub(label_w + 14).clamp(4, 30);
     for b in buckets.iter().take(8) {
         #[allow(clippy::cast_precision_loss)]
-        let ratio = if total > 0 {
+        let ratio = if total > 0 && b.secs >= 60 {
             b.secs as f64 / total as f64
         } else {
             0.0
@@ -507,4 +557,33 @@ pub fn render_time_report(
         )),
         footer,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::ColorCapability;
+    use muster_core::MusterConfig;
+    use std::time::Instant;
+
+    #[test]
+    fn b25_zero_minute_bucket_draws_zero_filled_bar() {
+        let model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let buckets = vec![TimeBucket {
+            label: "Personal".to_owned(),
+            secs: 30,
+        }];
+        let lines = bucket_lines(&model, "By workspace", &buckets, 30, 80);
+        let row: String = lines[1].spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(row.contains("0m"), "row should show 0m: {row}");
+        assert!(
+            !row.contains('█') && !row.contains('#'),
+            "0m row must not draw filled bar: {row}"
+        );
+    }
 }

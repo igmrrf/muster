@@ -2,7 +2,7 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ TODAY · MON 14 DEC ──────────────────────────────────────────────────────────────────────────────────────────────────┐
 │05          06          07          08          09          10          11          12          13          14        │
 │                                          │     ▇Stand                  ▇1:1 w                              ▇Architect│
@@ -40,16 +40,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  Capacity: 45m planned / 7h available · 3 meetings · focus 0m logged                                                    
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3645 fg #dce0e8 bg #111318 -
-  321 fg #7aa2f7 bg #111318 bold
+ 3643 fg #dce0e8 bg #111318 -
+  319 fg #7aa2f7 bg #111318 bold
   228 fg #363c4a bg #111318 -
-  148 fg #dce0e8 bg #1a1d26 -
-  128 fg #808898 bg #1a1d26 -
+  141 fg #dce0e8 bg #1a1d26 -
+  135 fg #808898 bg #1a1d26 -
   127 fg #dce0e8 bg #1a1d26 bold
-   90 fg #808898 bg #111318 -
+   94 fg #808898 bg #111318 -
    45 fg #808898 bg #111318 bold
    25 fg #111318 bg #7aa2f7 bold
    15 fg #8ac492 bg #1a1d26 -
@@ -57,4 +57,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     9 fg #7aa2f7 bg #1a1d26 bold
     3 fg #7aa2f7 bg #111318 -
     1 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash 2ec751cb25eb9962 --
+-- style runs (row, columns, style) hash c867d68eb31394fb --

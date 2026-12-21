@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Calendar · 3-day                                                                                
- 2 Today              │ Tue 15 Dec – Thu 17 Dec 2026  v Week · [ ] period · T today · a add · m move · +/- resize       
+ 2 Today              │ Tue 15 Dec – Thu 17 Dec 2026  v Week · [ ] period · T today · a add                             
  3 Inbox              │      │Tue 15                       │Wed 16                       │Thu 17 ⚑1                     
  4 Tasks              │allday│▇▇ Release freeze            │                             │▇▇ Team offsite               
  5 Calendar           │06:00 │                             │                             │                              
@@ -14,7 +14,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  , Settings           │07:30 │                             │                             │                              
                       │08:00 │                             │                             │                              
  WORKSPACES           │08:30 │                             │                             │                              
-──────────────────────│09:00▸│▇▇ Standup (Meet)            │                             │                              
+──────────────────────│09:00▸│▇▇ Standup                   │                             │                              
  ◉ All                │09:30 │░░ Fix webhook retry ~45m    │                             │                              
  ● Personal           │10:00 │░░                           │▇▇ Architecture workshop     │                              
  ● Acme Corp          │10:30 │                             │▇▇                           │                              
@@ -26,7 +26,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │13:30 │                             │                             │                              
                       │14:00 │                             │                             │                              
                       │14:30 │                             │                             │                              
-                      │15:00 │▇▇ Phishy call (Meet)        │                             │                              
+                      │15:00 │▇▇ Phishy call               │                             │                              
                       │15:30 │                             │                             │                              
                       │16:00 │                             │                             │                              
                       │16:30 │                             │                             │                              
@@ -43,9 +43,9 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3645 fg #dce0e8 bg #1a1d26 -
-  299 fg #808898 bg #1a1d26 -
+ 3667 fg #dce0e8 bg #1a1d26 -
   278 fg #dce0e8 bg #111318 -
+  277 fg #808898 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
    63 fg #808898 bg #111318 -
    59 fg #7aa2f7 bg #1a1d26 bold
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    14 fg #dce0e8 bg #1a1d26 bold
    14 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash ff5bd99f08b60bca --
+-- style runs (row, columns, style) hash bcf045e83552be2e --

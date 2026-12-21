@@ -2,8 +2,9 @@
 //! subtasks, dependency links, urgency breakdown, and activity/audit timeline (§6.2).
 
 use muster_core::{Task, TaskId};
-use muster_store::AuditLogRecord;
+use muster_store::{AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, AuditLogRecord};
 use tui_textarea::{TextArea, WrapMode};
+use unicode_width::UnicodeWidthStr;
 
 /// Navigable rows/fields inside the Detail pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,4 +131,152 @@ fn description_editor(text: &str) -> TextArea<'static> {
     let mut textarea = TextArea::new(lines);
     textarea.set_wrap_mode(WrapMode::Word);
     textarea
+}
+
+/// Format an [`AuditLogRecord`] as a human-readable activity line without raw JSON dumps.
+#[must_use]
+pub fn format_activity_line(rec: &AuditLogRecord) -> String {
+    let ts = crate::tasks_state::ts_to_local_zoned(rec.entry.timestamp)
+        .strftime("%-d %b %H:%M")
+        .to_string();
+    let summary = match rec.entry.field.as_str() {
+        AUDIT_FIELD_CREATE => "created".to_owned(),
+        AUDIT_FIELD_DELETE => "deleted".to_owned(),
+        field => {
+            let new_val = format_audit_value(rec.entry.new_value.as_deref());
+            if let Some(old_raw) = rec.entry.old_value.as_deref() {
+                let old_val = format_audit_value(Some(old_raw));
+                format!("{field}: {old_val} -> {new_val}")
+            } else {
+                format!("{field}: {new_val}")
+            }
+        }
+    };
+    format!("{ts}  {summary}")
+}
+
+fn format_audit_value(raw: Option<&str>) -> String {
+    let Some(s) = raw else {
+        return "-".to_owned();
+    };
+    let parsed = serde_json::from_str::<serde_json::Value>(s);
+    let rendered = match parsed {
+        Ok(serde_json::Value::String(st)) => st,
+        Ok(serde_json::Value::Null) => "none".to_owned(),
+        Ok(serde_json::Value::Bool(b)) => b.to_string(),
+        Ok(serde_json::Value::Number(n)) => n.to_string(),
+        Ok(serde_json::Value::Array(arr)) => {
+            if arr.is_empty() {
+                "none".to_owned()
+            } else {
+                format!("{} items", arr.len())
+            }
+        }
+        Ok(serde_json::Value::Object(_)) => "{...}".to_owned(),
+        Err(_) => s.to_owned(),
+    };
+    truncate_chars(&rendered, 28)
+}
+
+fn truncate_chars(s: &str, max_chars: usize) -> String {
+    if s.chars().count() <= max_chars {
+        return s.to_owned();
+    }
+    let keep = max_chars.saturating_sub(1);
+    let mut out: String = s.chars().take(keep).collect();
+    out.push('…');
+    out
+}
+
+/// Format the time-block interval of a time-blocked task in local time, if present.
+#[must_use]
+pub fn format_block_label(task: &Task, now: jiff::Timestamp) -> Option<String> {
+    let block = crate::model::Model::task_block_interval(task)?;
+    let start_local = crate::tasks_state::ts_to_local_zoned(block.start);
+    let end_local = crate::tasks_state::ts_to_local_zoned(block.end);
+    let today = crate::tasks_state::ts_to_local_zoned(now).date();
+    let day_label = if start_local.date() == today {
+        "today".to_owned()
+    } else if start_local.date() == today.tomorrow().unwrap_or(today) {
+        "tomorrow".to_owned()
+    } else {
+        start_local.strftime("%a %-d %b %Y").to_string()
+    };
+    Some(format!(
+        "{day_label} {:02}:{:02}-{:02}:{:02}",
+        start_local.hour(),
+        start_local.minute(),
+        end_local.hour(),
+        end_local.minute()
+    ))
+}
+
+/// Word-wrap `text` into lines that fit within `max_width` columns, prepending `first_prefix`
+/// on the first line and `cont_prefix` on every wrapped continuation line.
+#[must_use]
+pub fn wrap_indented_text(
+    first_prefix: &str,
+    cont_prefix: &str,
+    text: &str,
+    max_width: usize,
+) -> Vec<String> {
+    if max_width == 0 {
+        return Vec::new();
+    }
+    let first_w = first_prefix.width();
+    let cont_w = cont_prefix.width();
+    if first_w + text.width() <= max_width {
+        return vec![format!("{first_prefix}{text}")];
+    }
+    if text.trim().is_empty() {
+        return vec![first_prefix.to_owned()];
+    }
+
+    let mut out = Vec::new();
+    let mut current_prefix = first_prefix;
+    let mut room = max_width.saturating_sub(first_w).max(1);
+    let mut row = String::new();
+    let mut row_cols = 0usize;
+
+    for word in text.split_whitespace() {
+        let word_cols = word.width();
+        if !row.is_empty() && row_cols + 1 + word_cols <= room {
+            row.push(' ');
+            row.push_str(word);
+            row_cols += 1 + word_cols;
+            continue;
+        }
+        if !row.is_empty() {
+            out.push(format!("{current_prefix}{row}"));
+            current_prefix = cont_prefix;
+            room = max_width.saturating_sub(cont_w).max(1);
+            row.clear();
+            row_cols = 0;
+        }
+        if word_cols <= room {
+            row.push_str(word);
+            row_cols = word_cols;
+        } else {
+            // Hard-split a single oversized word across rows at char boundaries.
+            for ch in word.chars() {
+                let mut buf = [0u8; 4];
+                let ch_str = ch.encode_utf8(&mut buf);
+                let ch_w = ch_str.width();
+                if !row.is_empty() && row_cols + ch_w > room {
+                    out.push(format!("{current_prefix}{row}"));
+                    current_prefix = cont_prefix;
+                    room = max_width.saturating_sub(cont_w).max(1);
+                    row.clear();
+                    row_cols = 0;
+                }
+                row.push(ch);
+                row_cols += ch_w;
+            }
+        }
+    }
+
+    if !row.is_empty() || out.is_empty() {
+        out.push(format!("{current_prefix}{row}"));
+    }
+    out
 }

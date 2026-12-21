@@ -741,3 +741,51 @@ fn background_generation_needs_a_prior_consent_grant() {
     let totals = AiRepo::totals_since(w.store.connection(), now()).unwrap();
     assert_eq!(totals[0].requests, 1);
 }
+
+#[test]
+fn daily_summary_separates_overdue_tasks_from_due_today() {
+    let mut w = world();
+    // world() creates open tasks due 2026-12-17 (overdue at now() = 2026-12-18T10:00:00Z).
+    // Add a task due later today (2026-12-18T17:00:00Z).
+    w.store
+        .batch(AuditActor::User, now(), |b| {
+            TasksRepo::create(
+                b,
+                NewTask {
+                    status: TaskStatus::Next,
+                    due_at: Some(at("2026-12-18T17:00:00Z")),
+                    due_has_time: true,
+                    ..NewTask::new("Due later today", w.personal.id)
+                },
+            )
+            .map(|_| ())
+        })
+        .unwrap();
+    let d = data(&w, SummaryKind::Daily, Context::All);
+    let t = template::render(&d);
+    let overdue = t
+        .sections
+        .iter()
+        .find(|(title, _)| title == "Overdue")
+        .expect("Overdue section missing in Daily summary");
+    let due_today = t
+        .sections
+        .iter()
+        .find(|(title, _)| title == "Due / scheduled today")
+        .expect("Due / scheduled today section missing");
+    assert!(
+        overdue.1.iter().any(|s| s.contains("Water plants")),
+        "overdue should include Water plants: {:?}",
+        overdue.1
+    );
+    assert!(
+        !due_today.1.iter().any(|s| s.contains("Water plants")),
+        "due_today must not include overdue task Water plants: {:?}",
+        due_today.1
+    );
+    assert!(
+        due_today.1.iter().any(|s| s.contains("Due later today")),
+        "due_today should include Due later today: {:?}",
+        due_today.1
+    );
+}
