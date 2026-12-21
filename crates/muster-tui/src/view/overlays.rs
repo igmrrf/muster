@@ -96,16 +96,27 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         ])
         .split(inner);
 
-    // 1. Input line with cursor indicator
+    // 1. Input line with cursor indicator (horizontally scrolled so cursor stays visible)
     let (before, after) = state.input.split_at(state.cursor.min(state.input.len()));
+    let [prefix_area, input_area] = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(2), Constraint::Min(1)])
+        .areas(chunks[0]);
+    frame.render_widget(
+        Paragraph::new(Span::styled("+ ", model.theme.accent_style())),
+        prefix_area,
+    );
+    let before_cols = before.chars().count();
+    let avail = input_area.width as usize;
+    let scroll_x = (before_cols + 1).saturating_sub(avail) as u16;
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled("+ ", model.theme.accent_style()),
             Span::styled(before.to_owned(), model.theme.base_style()),
             Span::styled("_", model.theme.reversed_accent_style()),
             Span::styled(after.to_owned(), model.theme.base_style()),
-        ])),
-        chunks[0],
+        ]))
+        .scroll((0, scroll_x)),
+        input_area,
     );
 
     // 2. Separator rule
@@ -330,10 +341,15 @@ fn render_inline_prompt(
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
         return;
     }
+    let input_style = if model.inline_prompt_select_all && !state.input.is_empty() {
+        model.theme.reversed_accent_style()
+    } else {
+        model.theme.base_style()
+    };
     let lines = vec![
         Line::from(vec![
             Span::styled("> ", model.theme.accent_style()),
-            Span::styled(state.input.clone(), model.theme.base_style()),
+            Span::styled(state.input.clone(), input_style),
             Span::styled("_", model.theme.reversed_accent_style()),
         ]),
         Line::from(""),
@@ -584,12 +600,19 @@ fn render_help(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &HelpSta
     );
     frame.render_widget(Clear, popup);
 
+    let close_hint = match model
+        .keymap
+        .chord_for_action(KeyScope::Global, crate::keymap::Action::OpenHelp)
+    {
+        Some(chord) => format!("Esc/{chord} to close"),
+        None => "Esc to close".to_owned(),
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_set(model.glyphs.rounded_borders())
         .border_style(model.theme.border_style(true))
         .title(Span::styled(
-            format!(" Help - {} (Esc/? to close) ", model.screen.title()),
+            format!(" Help - {} ({close_hint}) ", model.screen.title()),
             model.theme.accent_style(),
         ))
         .style(model.theme.surface_style());
@@ -597,37 +620,31 @@ fn render_help(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &HelpSta
     frame.render_widget(block, popup);
 
     let mut lines = Vec::new();
-    let mut scopes = vec![KeyScope::Global];
-    if let Some(screen_scope) = model.screen.key_scope() {
-        scopes.insert(0, screen_scope);
-    }
-    if model.screen.has_list_pane() {
-        scopes.insert(0, KeyScope::Lists);
-    }
-
-    for scope in scopes {
+    for section in model.keymap.help_sections(model.screen) {
+        if section.entries.is_empty() {
+            continue;
+        }
         lines.push(Line::from(Span::styled(
-            format!("[{}]", scope.as_str()),
+            format!("[{}]", section.title),
             model.theme.accent_style(),
         )));
-        for entry in model.keymap.bindings_for_scope(scope) {
+        for entry in section.entries {
             lines.push(Line::from(vec![
-                Span::styled(
-                    format!("  {:<12}", entry.chord.to_string()),
-                    model.theme.info_style(),
-                ),
+                Span::styled(format!("  {:<16}", entry.key), model.theme.info_style()),
                 Span::styled(entry.description, model.theme.base_style()),
             ]));
         }
         lines.push(Line::from(""));
     }
 
-    frame.render_widget(
-        Paragraph::new(lines)
-            .scroll((state.scroll, 0))
-            .wrap(Wrap { trim: false }),
-        inner,
-    );
+    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: false });
+    let total_lines = paragraph.line_count(inner.width);
+    let max_scroll =
+        u16::try_from(total_lines.saturating_sub(usize::from(inner.height))).unwrap_or(u16::MAX);
+    state.max_scroll.set(max_scroll);
+    let scroll = state.scroll.min(max_scroll);
+
+    frame.render_widget(paragraph.scroll((scroll, 0)), inner);
 }
 
 fn render_quit_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
@@ -758,54 +775,111 @@ pub fn render_which_key(frame: &mut Frame<'_>, model: &Model, area: Rect, prefix
 }
 
 pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
-    let Some(toast) = model.toasts.last() else {
-        return;
-    };
-    let w = (u16::try_from(super::fit::display_width(&toast.message))
-        .unwrap_or(u16::MAX)
-        .saturating_add(4))
-    .min(area.width.saturating_sub(2))
-    .max(16);
-    if area.height < 4 {
+    if model.toasts.is_empty() || area.width < 6 || area.height < 5 {
         return;
     }
-    let mut rect = Rect::new(
-        area.x + area.width.saturating_sub(w + 1),
-        area.y + area.height.saturating_sub(4),
-        w,
-        3,
-    );
+
+    // Reserve the bottom 2 rows so toasts sit above the status-bar separator and status bar.
+    let mut bottom_y = area.y + area.height.saturating_sub(2);
     // Sit above a bottom mode bar (Proposal mode) instead of covering its key hints.
     if model.proposal_active()
         && let Some(bar) = model.calendar.hit.borrow().mode_bar
-        && bar.intersects(rect)
-        && bar.y >= area.y + 3
+        && bar.y < bottom_y
     {
-        rect.y = bar.y - 3;
+        bottom_y = bar.y;
     }
     // Sit above the Home layout editor's 2-row footer (key hints + `Cannot move` / `No room`
     // message) instead of covering it.
-    if model.home.editor.is_some() && rect.y >= area.y + 3 {
-        rect.y -= 3;
+    if model.home.editor.is_some() {
+        bottom_y = bottom_y.saturating_sub(2);
     }
-    frame.render_widget(Clear, rect);
 
-    let style = match toast.level {
-        ToastLevel::Info => model.theme.info_style(),
-        ToastLevel::Success => model.theme.ok_style(),
-        ToastLevel::Warn => model.theme.warn_style(),
-        ToastLevel::Error => model.theme.danger_style(),
-    };
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_set(model.glyphs.rounded_borders())
-        .border_style(style)
-        .style(model.theme.surface_style());
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
-    // A message longer than the toast ends with `…` instead of being cut mid-word.
-    let message = super::fit::ellipsize(&toast.message, usize::from(inner.width));
-    frame.render_widget(Paragraph::new(message).style(style), inner);
+    let max_box_w = area.width.saturating_sub(2);
+    let min_box_w = 16u16.min(max_box_w);
+
+    for toast in model.toasts.iter().rev() {
+        let w = u16::try_from(super::fit::display_width(&toast.message))
+            .unwrap_or(u16::MAX)
+            .saturating_add(4)
+            .min(max_box_w)
+            .max(min_box_w);
+        let inner_w = usize::from(w.saturating_sub(2)).max(1);
+        let wrapped = wrap_toast_lines(&toast.message, inner_w);
+        let box_h = u16::try_from(wrapped.len())
+            .unwrap_or(u16::MAX)
+            .saturating_add(2);
+        if bottom_y < area.y.saturating_add(box_h) {
+            break;
+        }
+        let rect = Rect::new(
+            area.x + area.width.saturating_sub(w + 1),
+            bottom_y - box_h,
+            w,
+            box_h,
+        );
+        bottom_y = rect.y;
+
+        frame.render_widget(Clear, rect);
+        let style = match toast.level {
+            ToastLevel::Info => model.theme.info_style(),
+            ToastLevel::Success => model.theme.ok_style(),
+            ToastLevel::Warn => model.theme.warn_style(),
+            ToastLevel::Error => model.theme.danger_style(),
+        };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_set(model.glyphs.rounded_borders())
+            .border_style(style)
+            .style(model.theme.surface_style());
+        let inner = block.inner(rect);
+        frame.render_widget(block, rect);
+        frame.render_widget(Paragraph::new(wrapped).style(style), inner);
+    }
+}
+
+fn wrap_toast_lines(text: &str, max_width: usize) -> Vec<Line<'static>> {
+    use unicode_segmentation::UnicodeSegmentation as _;
+    use unicode_width::UnicodeWidthStr;
+
+    let mut lines = Vec::new();
+    for paragraph in text.split('\n') {
+        let mut current = String::new();
+        let mut current_w = 0usize;
+        for word in paragraph.split_whitespace() {
+            let word_w = super::fit::display_width(word);
+            if current_w > 0 {
+                if current_w + 1 + word_w <= max_width {
+                    current.push(' ');
+                    current.push_str(word);
+                    current_w += 1 + word_w;
+                    continue;
+                }
+                lines.push(Line::from(std::mem::take(&mut current)));
+                current_w = 0;
+            }
+            if word_w <= max_width {
+                current.push_str(word);
+                current_w = word_w;
+            } else {
+                for g in word.graphemes(true) {
+                    let gw = g.width();
+                    if current_w > 0 && current_w + gw > max_width {
+                        lines.push(Line::from(std::mem::take(&mut current)));
+                        current_w = 0;
+                    }
+                    current.push_str(g);
+                    current_w += gw;
+                }
+            }
+        }
+        if !current.is_empty() || paragraph.is_empty() {
+            lines.push(Line::from(current));
+        }
+    }
+    if lines.is_empty() {
+        lines.push(Line::from(""));
+    }
+    lines
 }
 
 fn centered_rect(area: Rect, width: u16, height: u16) -> Rect {
@@ -884,5 +958,122 @@ mod tests {
         );
         assert!(!text.contains("!1"), "unexpected !1 in:\n{text}");
         assert!(!text.contains("!3"), "unexpected !3 in:\n{text}");
+    }
+
+    #[test]
+    fn b21_quick_add_scrolls_horizontally_past_72_chars() {
+        use super::render_quick_add;
+        use crate::quick_add::QuickAddState;
+        use muster_core::Context;
+
+        let model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::Ansi16,
+            Instant::now(),
+        );
+        let mut qa = QuickAddState::new(false, Context::All, &[]);
+        let long = format!("{}TAIL", "a".repeat(80));
+        qa.cursor = long.len();
+        qa.input = long;
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal
+            .draw(|frame| {
+                render_quick_add(frame, &model, Rect::new(0, 0, 80, 24), &qa);
+            })
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        let mut out = String::new();
+        for y in 0..buf.area.height {
+            for x in 0..buf.area.width {
+                out.push_str(buf[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        assert!(
+            out.contains("TAIL"),
+            "TAIL not visible in quick-add:\n{out}"
+        );
+        assert!(out.contains("+ "), "+ prompt prefix missing:\n{out}");
+    }
+
+    fn render_buffer(w: u16, h: u16, f: impl FnOnce(&mut ratatui::Frame<'_>)) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+        terminal.draw(f).unwrap();
+        let buf = terminal.backend().buffer();
+        let mut out = String::new();
+        for y in 0..buf.area.height {
+            for x in 0..buf.area.width {
+                out.push_str(buf[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    #[test]
+    fn toasts_stack_all_active_warnings_in_order() {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::NoColor,
+            Instant::now(),
+        );
+        let now = Instant::now();
+        model.push_toast(
+            crate::model::ToastLevel::Warn,
+            "keys.toml: unknown action `bogus`",
+            now,
+        );
+        model.push_toast(
+            crate::model::ToastLevel::Warn,
+            "keys.toml: key `g x` collision",
+            now,
+        );
+        let text = render_buffer(80, 24, |frame| {
+            super::render_toasts(frame, &model, Rect::new(0, 0, 80, 24));
+        });
+        assert!(
+            text.contains("unknown action"),
+            "first warning missing:\n{text}"
+        );
+        assert!(
+            text.contains("collision"),
+            "second warning missing:\n{text}"
+        );
+        assert!(
+            text.find("unknown action").unwrap() < text.find("collision").unwrap(),
+            "older warning should stack above newer warning:\n{text}"
+        );
+    }
+
+    #[test]
+    fn long_toast_wraps_without_ellipsis_and_stays_above_status_separator() {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::NoColor,
+            Instant::now(),
+        );
+        let msg = "Exported 12 tasks to /Users/example/Documents/exports/muster-tasks-2026-12-21-full-backup.csv";
+        model.push_toast(crate::model::ToastLevel::Success, msg, Instant::now());
+        let text = render_buffer(80, 24, |frame| {
+            crate::view::render(frame, &model);
+        });
+        assert!(
+            !text.contains('…'),
+            "toast should wrap, not ellipsize:\n{text}"
+        );
+        assert!(
+            text.contains("full-backup.csv"),
+            "wrapped toast tail missing:\n{text}"
+        );
+        let lines: Vec<&str> = text.lines().collect();
+        let sep_row = lines[22];
+        assert!(
+            sep_row.ends_with(&"─".repeat(74)) && !sep_row.contains('╰'),
+            "status-bar separator row 22 was overwritten by toast:\n{sep_row:?}\nfull:\n{text}"
+        );
     }
 }

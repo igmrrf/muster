@@ -295,6 +295,17 @@ pub struct ContextSwitcherState {
 #[derive(Debug, Clone, Default)]
 pub struct HelpState {
     pub scroll: u16,
+    pub max_scroll: std::cell::Cell<u16>,
+}
+
+impl HelpState {
+    #[must_use]
+    pub fn with_max_scroll(max_scroll: u16) -> Self {
+        Self {
+            scroll: 0,
+            max_scroll: std::cell::Cell::new(max_scroll),
+        }
+    }
 }
 
 /// State of the Notifications modal.
@@ -450,6 +461,9 @@ pub struct Model {
     pub detail: Option<DetailState>,
     pub detail_return_focus: Option<FocusPane>,
     pub last_yanked: Option<String>,
+    /// True when an `Overlay::InlinePrompt` opened with prefilled text that has not yet been
+    /// edited, so the first printable key replaces it instead of appending.
+    pub(crate) inline_prompt_select_all: bool,
     /// Query filter, saved views, layouts, triage, and search state.
     pub views: TaskViewState,
 
@@ -558,6 +572,7 @@ impl Model {
             detail: None,
             detail_return_focus: None,
             last_yanked: None,
+            inline_prompt_select_all: false,
             views: TaskViewState::default(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -1287,6 +1302,20 @@ impl Model {
     }
 
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
+        let was_inline_prompt = matches!(self.overlay, Overlay::InlinePrompt(_));
+        let cmds = self.handle_key_inner(key, now);
+        if !was_inline_prompt {
+            self.inline_prompt_select_all = matches!(
+                &self.overlay,
+                Overlay::InlinePrompt(p) if !p.input.is_empty()
+            );
+        } else if !matches!(self.overlay, Overlay::InlinePrompt(_)) {
+            self.inline_prompt_select_all = false;
+        }
+        cmds
+    }
+
+    fn handle_key_inner(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
         // Keep the summary text on an open review step before an overlay key closes it.
         self.review_observe_summary();
         // An open AI dialog (consent / preview / streaming) is modal above everything.
@@ -1574,7 +1603,9 @@ impl Model {
                 Vec::new()
             }
             Action::OpenHelp => {
-                self.overlay = Overlay::Help(HelpState::default());
+                let lines = self.keymap.help_line_count(self.screen);
+                let max_scroll = u16::try_from(lines.saturating_sub(18)).unwrap_or(u16::MAX);
+                self.overlay = Overlay::Help(HelpState::with_max_scroll(max_scroll));
                 self.dirty = true;
                 Vec::new()
             }
@@ -2575,24 +2606,45 @@ impl Model {
                 }
                 _ => Vec::new(),
             },
-            Overlay::Help(help) => match key.code {
-                KeyCode::Esc | KeyCode::Char('?') | KeyCode::Char('q') => {
+            Overlay::Help(help) => {
+                if matches!(key.code, KeyCode::Esc | KeyCode::Char('q'))
+                    || self
+                        .keymap
+                        .matches_action(KeyScope::Global, Action::OpenHelp, key)
+                {
                     self.overlay = Overlay::None;
                     self.dirty = true;
-                    Vec::new()
+                    return Vec::new();
                 }
-                KeyCode::Down | KeyCode::Char('j') => {
-                    help.scroll = help.scroll.saturating_add(1);
-                    self.dirty = true;
-                    Vec::new()
+                match key.code {
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        help.scroll = help.scroll.saturating_add(1).min(help.max_scroll.get());
+                        self.dirty = true;
+                    }
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        help.scroll = help.scroll.saturating_sub(1);
+                        self.dirty = true;
+                    }
+                    KeyCode::Char('G') | KeyCode::End => {
+                        help.scroll = help.max_scroll.get();
+                        self.dirty = true;
+                    }
+                    KeyCode::Char('g') | KeyCode::Home => {
+                        help.scroll = 0;
+                        self.dirty = true;
+                    }
+                    KeyCode::PageDown => {
+                        help.scroll = help.scroll.saturating_add(10).min(help.max_scroll.get());
+                        self.dirty = true;
+                    }
+                    KeyCode::PageUp => {
+                        help.scroll = help.scroll.saturating_sub(10);
+                        self.dirty = true;
+                    }
+                    _ => {}
                 }
-                KeyCode::Up | KeyCode::Char('k') => {
-                    help.scroll = help.scroll.saturating_sub(1);
-                    self.dirty = true;
-                    Vec::new()
-                }
-                _ => Vec::new(),
-            },
+                Vec::new()
+            }
             Overlay::ContextSwitcher(state) => match key.code {
                 KeyCode::Esc => {
                     self.overlay = Overlay::None;
@@ -2631,6 +2683,15 @@ impl Model {
                         let label = self.active_context_label();
                         self.push_toast(ToastLevel::Success, format!("Context: {label}"), now);
                     }
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('u')
+                    if key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    state.query.clear();
+                    state.selected = 0;
                     self.dirty = true;
                     Vec::new()
                 }
@@ -2684,6 +2745,15 @@ impl Model {
                     } else {
                         Vec::new()
                     }
+                }
+                KeyCode::Char('u')
+                    if key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    state.query.clear();
+                    state.refilter();
+                    self.dirty = true;
+                    Vec::new()
                 }
                 KeyCode::Char(c)
                     if !key.modifiers.contains(KeyModifiers::CONTROL)
@@ -2827,6 +2897,24 @@ impl Model {
                 };
                 self.try_submit_quick_add(*qa, mode, now)
             }
+            KeyCode::Char('u')
+                if key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                qa.input.clear();
+                qa.cursor = 0;
+                qa.reparse(
+                    &self.workspaces,
+                    &self.projects,
+                    &self.categories,
+                    &self.tags,
+                    &self.tasks,
+                    self.now_timestamp(),
+                );
+                self.overlay = Overlay::QuickAdd(qa);
+                self.dirty = true;
+                Vec::new()
+            }
             KeyCode::Char(c)
                 if !key.modifiers.contains(KeyModifiers::CONTROL)
                     && !key.modifiers.contains(KeyModifiers::ALT) =>
@@ -2934,14 +3022,37 @@ impl Model {
                 self.dirty = true;
                 Vec::new()
             }
-            KeyCode::Backspace => {
-                prompt.input.pop();
+            KeyCode::Char('u')
+                if key.modifiers.contains(KeyModifiers::CONTROL)
+                    && !key.modifiers.contains(KeyModifiers::ALT) =>
+            {
+                prompt.input.clear();
+                self.inline_prompt_select_all = false;
                 self.live_filter_update(&mut prompt);
                 self.overlay = Overlay::InlinePrompt(prompt);
                 self.dirty = true;
                 Vec::new()
             }
+            KeyCode::Backspace => {
+                if self.inline_prompt_select_all {
+                    prompt.input.clear();
+                    self.inline_prompt_select_all = false;
+                } else {
+                    prompt.input.pop();
+                }
+                self.live_filter_update(&mut prompt);
+                self.overlay = Overlay::InlinePrompt(prompt);
+                self.dirty = true;
+                Vec::new()
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Home | KeyCode::End => {
+                self.inline_prompt_select_all = false;
+                self.overlay = Overlay::InlinePrompt(prompt);
+                self.dirty = true;
+                Vec::new()
+            }
             KeyCode::Enter => {
+                self.inline_prompt_select_all = false;
                 if prompt.kind == InlinePromptKind::FilterTasks && self.views.filter_error.is_some()
                 {
                     // Malformed query: keep the prompt open with the inline error.
@@ -2957,6 +3068,10 @@ impl Model {
                 if !key.modifiers.contains(KeyModifiers::CONTROL)
                     && !key.modifiers.contains(KeyModifiers::ALT) =>
             {
+                if self.inline_prompt_select_all {
+                    prompt.input.clear();
+                    self.inline_prompt_select_all = false;
+                }
                 prompt.input.push(c);
                 self.live_filter_update(&mut prompt);
                 self.overlay = Overlay::InlinePrompt(prompt);
@@ -3959,5 +4074,133 @@ quick_add = "q"
                 size: TerminalPaneSize::Full
             }]
         ));
+    }
+
+    #[test]
+    fn b21_ctrl_u_clears_palette_quick_add_and_inline_prompts() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ctrl_u = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+
+        // 1. Command Palette
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL)),
+            now,
+        );
+        for c in "cockpit".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        model.update(Message::Key(ctrl_u), now);
+        match &model.overlay {
+            Overlay::CommandPalette(st) => {
+                assert!(st.query.is_empty(), "palette query not cleared")
+            }
+            other => panic!("expected CommandPalette, got {other:?}"),
+        }
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+
+        // 2. QuickAdd
+        model.update(Message::Key(key('a')), now);
+        for c in "hello".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        model.update(Message::Key(ctrl_u), now);
+        match &model.overlay {
+            Overlay::QuickAdd(qa) => {
+                assert!(qa.input.is_empty(), "quick_add input not cleared");
+                assert_eq!(qa.cursor, 0);
+            }
+            other => panic!("expected QuickAdd, got {other:?}"),
+        }
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+
+        // 3. InlinePrompt (e.g. SetDue / EditTimeEntry)
+        model.overlay = Overlay::InlinePrompt(InlinePromptState {
+            kind: InlinePromptKind::SetDue,
+            target_ids: vec![TaskId::new()],
+            input: "2026-12-25".to_owned(),
+            hint: String::new(),
+        });
+        model.update(Message::Key(ctrl_u), now);
+        match &model.overlay {
+            Overlay::InlinePrompt(p) => assert!(p.input.is_empty(), "inline prompt not cleared"),
+            other => panic!("expected InlinePrompt, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn b21_prefilled_due_prompt_replaces_on_first_key() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ws = Workspace::new(
+            "Work",
+            "work",
+            muster_core::WorkspaceKind::Company,
+            None,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        let mut task = Task::new(
+            muster_core::DisplayId::new(1).unwrap(),
+            "Ship feature",
+            ws_id,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        task.due_at = date_to_eod_timestamp(jiff::civil::date(2026, 12, 25));
+        model.workspaces = vec![ws];
+        model.tasks = vec![task];
+        model.screen = Screen::Tasks;
+        model.selected_index = 0;
+
+        // Press `d` to open prefilled due-date prompt.
+        model.update(Message::Key(key('d')), now);
+        match &model.overlay {
+            Overlay::InlinePrompt(p) => {
+                assert_eq!(p.kind, InlinePromptKind::SetDue);
+                assert_eq!(p.input, "2026-12-25");
+            }
+            other => panic!("expected InlinePrompt, got {other:?}"),
+        }
+
+        // Typing `tomorrow` must replace `2026-12-25` rather than appending to it.
+        for c in "tomorrow".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        match &model.overlay {
+            Overlay::InlinePrompt(p) => assert_eq!(p.input, "tomorrow"),
+            other => panic!("expected InlinePrompt, got {other:?}"),
+        }
+
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(matches!(model.overlay, Overlay::None));
+        assert!(
+            !model
+                .toasts
+                .iter()
+                .any(|t| t.message.contains("Invalid date")),
+            "unexpected Invalid date toast: {:?}",
+            model.toasts
+        );
     }
 }

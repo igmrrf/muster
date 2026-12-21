@@ -72,7 +72,11 @@ fn render_key_hint_row(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         Span::styled(" palette  ", model.theme.muted_style()),
         Span::styled("ctrl-s", model.theme.accent_style()),
         Span::styled(" scramble  ", model.theme.muted_style()),
-        Span::styled("?", model.theme.accent_style()),
+        Span::styled(
+            super::global_key_label(model, crate::keymap::Action::OpenHelp)
+                .unwrap_or_else(|| "?".to_owned()),
+            model.theme.accent_style(),
+        ),
         Span::styled(" help  ", model.theme.muted_style()),
         Span::styled("q/Q", model.theme.accent_style()),
         Span::styled(" quit", model.theme.muted_style()),

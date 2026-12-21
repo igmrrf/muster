@@ -25,7 +25,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
                           │                                                                                                          Goal                                                               
                           │                                                                                                          • Exponential backoff                                              
                           │                                    ╭ Quick-Add ─────────────────────────────────────────────────────────────╮ad-letter queue                                                
-                          │                                    │+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│                                                               
+                          │                                    │+ ebhook retries @acme +Payments #review #newtag !3 due:2026-12-20 ~45m_│                                                               
                           │                                    │────────────────────────────────────────────────────────────────────────│ks (1) [a add]:                                                
                           │                                    │Title: Audit webhook retries                                            │ Add unit tests for jitter                                     
                           │                                    │[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │                                                               
@@ -64,7 +64,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  6543 fg #dce0e8 bg #1a1d26 -
- 3951 fg #dce0e8 bg #111318 -
+ 3950 fg #dce0e8 bg #111318 -
   406 fg #363c4a bg #111318 -
   273 fg #808898 bg #1a1d26 -
   217 fg #7aa2f7 bg #1a1d26 bold
@@ -82,4 +82,5 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 1d1f25388ac38d84 --
+    1 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash 051a220801d10c16 --

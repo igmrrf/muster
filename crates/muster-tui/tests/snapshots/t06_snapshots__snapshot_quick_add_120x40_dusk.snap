@@ -15,7 +15,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
                       │    @acme · #4 · +Payments API · todo                                                            
  WORKSPACES           │                                                                                                 
 ──────────────────────│╭ Quick-Add ─────────────────────────────────────────────────────────────╮                       
- ◉ All                ││+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│                       
+ ◉ All                ││+ ebhook retries @acme +Payments #review #newtag !3 due:2026-12-20 ~45m_│                       
  ● Personal           ││────────────────────────────────────────────────────────────────────────│                       
  ● Acme Corp          ││Title: Audit webhook retries                                            │                       
                       ││[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │                       
@@ -44,7 +44,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  3388 fg #dce0e8 bg #1a1d26 -
-  352 fg #dce0e8 bg #111318 -
+  351 fg #dce0e8 bg #111318 -
   273 fg #808898 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
   217 fg #7aa2f7 bg #1a1d26 bold
@@ -60,4 +60,5 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 43ab64a6e16d651d --
+    1 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash 3f3abf56ec1a4ce8 --

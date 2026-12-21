@@ -174,6 +174,7 @@ fn ac2_ac4_headless_e2e_add_edit_status_delete_undo_complete_undo_multiselect_re
     send_key(&mut model, &db, key('g'), now);
     send_key(&mut model, &db, key('e'), now);
     assert!(matches!(model.overlay, Overlay::InlinePrompt(_)));
+    send_key(&mut model, &db, key_code(KeyCode::End), now);
     send_key(&mut model, &db, key('!'), now);
     send_key(&mut model, &db, key_code(KeyCode::Enter), now);
     assert_eq!(model.selected_task().unwrap().title, "Alpha task!");

@@ -57,16 +57,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
                           │23:00 │                      │                      │                      │                      │                      │                      │                            
                           │23:30 │                      │                      │                      │                      │                      │                      │                            
                           │                                                                                                                                                                             
-                          │                                                                                                                                                                             
                           │                                                                                                                        ╭──────────────────────────────────────────────────╮ 
-                          │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · read-only · u undo                                                            │Read-only: this event cannot be moved or resized  │ 
-                          │────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╰──────────────────────────────────────────────────╯─
+                          │                                                                                                                        │Read-only: this event cannot be moved or resized  │ 
+                          │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · read-only · u undo                                                            ╰──────────────────────────────────────────────────╯ 
+                          │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10126 fg #dce0e8 bg #1a1d26 -
+10074 fg #dce0e8 bg #1a1d26 -
   555 fg #808898 bg #1a1d26 -
   462 fg #dce0e8 bg #111318 -
-  354 fg #363c4a bg #111318 -
+  406 fg #363c4a bg #111318 -
   156 fg #ecb866 bg #1a1d26 -
    66 fg #7aa2f7 bg #1a1d26 bold
    63 fg #808898 bg #111318 -
@@ -78,4 +78,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    14 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     4 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash cf9ea0a8ffca34ba --
+-- style runs (row, columns, style) hash bdab7ed2d97dafd7 --

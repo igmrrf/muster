@@ -37,16 +37,16 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │20:30                                                                                            
                       │21:00                                                                                            
                       │21:30                                                                                            
-                      │22:00                                                                                            
-                      │22:30                         ╭────────────────────────────────────────────────────────────────╮ 
-                      │ MOVE  09:30-10:00  hjkl 15m/d│Move: hjkl 15m / day steps, +/- resize, enter save, esc cancel  │ 
-                      │──────────────────────────────╰────────────────────────────────────────────────────────────────╯─
+                      │22:00                         ╭────────────────────────────────────────────────────────────────╮ 
+                      │22:30                         │Move: hjkl 15m / day steps, +/- resize, enter save, esc cancel  │ 
+                      │ MOVE  09:30-10:00  hjkl 15m/d╰────────────────────────────────────────────────────────────────╯ 
+                      │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3457 fg #dce0e8 bg #1a1d26 -
+ 3391 fg #dce0e8 bg #1a1d26 -
   454 fg #dce0e8 bg #111318 -
+  234 fg #363c4a bg #111318 -
   198 fg #74b2e8 bg #1a1d26 -
-  168 fg #363c4a bg #111318 -
   120 fg #808898 bg #1a1d26 -
    76 fg #808898 bg #1a1d26 bold
    63 fg #808898 bg #111318 -
@@ -62,4 +62,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     7 fg #dce0e8 bg #111318 bold
     6 fg #7aa2f7 bg #1a1d26 -
     2 fg #38bdf8 bg #1a1d26 bold
--- style runs (row, columns, style) hash 48a854d2693d2e81 --
+-- style runs (row, columns, style) hash b39ac7e65cd59546 --

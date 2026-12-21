@@ -21,16 +21,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │12:30 │        │        │        │        │        │        │             
      │13:00 │        │        │        │        │        │        │             
      │13:30 │        │        │        │        │        │        │             
-     │14:00 │        │        │        │        │        │        │             
-     │14:30 │        │     ╭──────────────────────────────────────────────────╮ 
-     │ Town hall (ICS) Tue │Read-only: this event cannot be moved or resized  │ 
-     │─────────────────────╰──────────────────────────────────────────────────╯─
+     │14:00 │        │     ╭──────────────────────────────────────────────────╮ 
+     │14:30 │        │     │Read-only: this event cannot be moved or resized  │ 
+     │ Town hall (ICS) Tue ╰──────────────────────────────────────────────────╯ 
+     │──────────────────────────────────────────────────────────────────────────
      │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1114 fg #181c24 bg #eceff4 -
-  227 fg #646e80 bg #eceff4 -
+ 1067 fg #181c24 bg #eceff4 -
+  222 fg #646e80 bg #eceff4 -
+  172 fg #c4cad6 bg #f8f9fb -
   156 fg #b46e0c bg #eceff4 -
-  120 fg #c4cad6 bg #f8f9fb -
   104 fg #181c24 bg #f8f9fb -
    65 fg #2563eb bg #eceff4 bold
    63 fg #646e80 bg #f8f9fb -
@@ -40,4 +40,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     8 fg #cc2936 bg #eceff4 -
     5 fg #c4cad6 bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 426efd67e35dd285 --
+-- style runs (row, columns, style) hash 553d26947a881e15 --

@@ -7,7 +7,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
  1 ⌂ │ Tasks (4)                                                                
  2 ☀ │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                           
  3 ╭ Quick-Add ─────────────────────────────────────────────────────────────╮   
- 4 │+ Audit webhook retries @acme +Payments #review #newtag !3 due:2026-12-2│   
+ 4 │+ ebhook retries @acme +Payments #review #newtag !3 due:2026-12-20 ~45m_│   
  5 │────────────────────────────────────────────────────────────────────────│   
  6 │Title: Audit webhook retries                                            │   
  7 │[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │   
@@ -29,7 +29,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
 -- styles (cells) --
  1038 fg #dce0e8 bg #1a1d26 -
   216 fg #7aa2f7 bg #1a1d26 bold
-  161 fg #dce0e8 bg #111318 -
+  160 fg #dce0e8 bg #111318 -
   157 fg #363c4a bg #111318 -
    94 fg #808898 bg #1a1d26 -
    77 fg #363c4a bg #1a1d26 -
@@ -39,5 +39,5 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
    14 fg #7aa2f7 bg #111318 bold
    14 fg #8ac492 bg #1a1d26 -
    13 fg #74b2e8 bg #1a1d26 -
-    3 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 4af55f392f7db510 --
+    4 fg #111318 bg #7aa2f7 bold
+-- style runs (row, columns, style) hash f8fdd11c36a90902 --

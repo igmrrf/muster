@@ -160,18 +160,32 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 
     screens::render_active_screen(frame, model, chunks[1], Breakpoint::Compact);
 
-    let footer = Line::from(vec![
-        Span::styled("a", model.theme.accent_style()),
-        Span::styled(" add  ", model.theme.muted_style()),
-        Span::styled("?", model.theme.accent_style()),
-        Span::styled(" help  ", model.theme.muted_style()),
-        Span::styled("q", model.theme.accent_style()),
-        Span::styled(" quit", model.theme.muted_style()),
-    ]);
+    let mut footer_spans = Vec::new();
+    if let Some(add_key) = global_key_label(model, crate::keymap::Action::QuickAdd) {
+        footer_spans.push(Span::styled(add_key, model.theme.accent_style()));
+        footer_spans.push(Span::styled(" add  ", model.theme.muted_style()));
+    }
+    if let Some(help_key) = global_key_label(model, crate::keymap::Action::OpenHelp) {
+        footer_spans.push(Span::styled(help_key, model.theme.accent_style()));
+        footer_spans.push(Span::styled(" help  ", model.theme.muted_style()));
+    }
+    if let Some(quit_key) = global_key_label(model, crate::keymap::Action::QuitPrompt) {
+        footer_spans.push(Span::styled(quit_key, model.theme.accent_style()));
+        footer_spans.push(Span::styled(" quit", model.theme.muted_style()));
+    }
+    let footer = Line::from(footer_spans);
     frame.render_widget(
         Paragraph::new(footer).style(model.theme.surface_style()),
         chunks[2],
     );
+}
+
+/// Bound key label for an action in global scope (or `None` if unbound).
+pub(crate) fn global_key_label(model: &Model, action: crate::keymap::Action) -> Option<String> {
+    model
+        .keymap
+        .chord_for_action(crate::keymap::KeyScope::Global, action)
+        .map(|c| c.to_string())
 }
 
 /// Status-bar label for the running timer / focus session: `<glyph> 12:34 <title>`
@@ -423,5 +437,129 @@ mod tests {
         assert_eq!(model.review.picker, 1);
         model.update(Message::Key(key('k')), now);
         assert_eq!(model.review.picker, 0);
+    }
+
+    #[test]
+    fn b22_help_scroll_is_bounded_and_supports_g_and_shift_g() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.update(Message::Key(key('?')), now);
+        let _ = render_to_lines(&model, 100, 30);
+
+        // Jumping to end with `G` lands on the last content line, not 100+ lines of blank space.
+        model.update(Message::Key(key('G')), now);
+        let at_end = match &model.overlay {
+            Overlay::Help(h) => h.scroll,
+            _ => panic!("expected Help overlay"),
+        };
+        assert!(at_end > 0, "help should have more than one page of lines");
+
+        // Pressing `j` repeatedly at the bottom must not scroll past `at_end`.
+        for _ in 0..50 {
+            model.update(Message::Key(key('j')), now);
+        }
+        let after_j = match &model.overlay {
+            Overlay::Help(h) => h.scroll,
+            _ => panic!("expected Help overlay"),
+        };
+        assert_eq!(after_j, at_end, "j must not scroll past end of help");
+
+        // `g` jumps back to top.
+        model.update(Message::Key(key('g')), now);
+        let at_top = match &model.overlay {
+            Overlay::Help(h) => h.scroll,
+            _ => panic!("expected Help overlay"),
+        };
+        assert_eq!(at_top, 0);
+    }
+
+    #[test]
+    fn b22_help_shows_grouped_sections_including_settings_and_feeds() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+
+        // Open Help on Settings: Settings section must be visible immediately.
+        model.update(Message::Key(key(',')), now);
+        assert_eq!(model.screen, Screen::Settings);
+        model.update(Message::Key(key('?')), now);
+        let settings_help = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            settings_help.contains("Settings"),
+            "Help on Settings should include Settings section:\n{settings_help}"
+        );
+        assert!(
+            settings_help.contains("Switch settings tab")
+                || settings_help.contains("Add workspace"),
+            "Help on Settings should list Settings keys:\n{settings_help}"
+        );
+
+        // Grouped global sections should appear rather than one flat [global] dump.
+        for _ in 0..20 {
+            model.update(Message::Key(key('j')), now);
+        }
+        let scrolled = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            scrolled.contains("Screens & Navigation") || scrolled.contains("Actions & Editing"),
+            "Help should group global keys into sections:\n{scrolled}"
+        );
+
+        // Feeds section must be present when scrolling Help (and at top on Feeds).
+        model.update(Message::Key(key('G')), now);
+        let end_help = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            end_help.contains("Feeds") || scrolled.contains("Feeds"),
+            "Help should include Feeds section"
+        );
+    }
+
+    #[test]
+    fn b22_help_and_status_bar_reflect_keys_toml_remap() {
+        let now = Instant::now();
+        let cfg = MusterConfig {
+            keys: muster_core::KeysConfig::parse_toml(
+                r#"
+[global]
+help = "ctrl-h"
+"#,
+                "keys.toml",
+            )
+            .unwrap(),
+            ..MusterConfig::default()
+        };
+
+        let mut model = Model::new(cfg, None, ColorCapability::TrueColor, now);
+
+        // Compact status bar reflects `ctrl-h help` instead of `? help`.
+        let compact = render_to_lines(&model, 50, 20).join("\n");
+        assert!(
+            compact.contains("ctrl-h help"),
+            "Compact footer should reflect remapped help key:\n{compact}"
+        );
+
+        // Pressing ctrl-h opens Help, title shows Esc/ctrl-h to close, and ctrl-h closes it.
+        let ctrl_h = KeyEvent::new(KeyCode::Char('h'), KeyModifiers::CONTROL);
+        model.update(Message::Key(ctrl_h), now);
+        assert!(matches!(model.overlay, Overlay::Help(_)));
+        let help_buf = render_to_lines(&model, 100, 30).join("\n");
+        assert!(
+            help_buf.contains("Esc/ctrl-h to close"),
+            "Help title should reflect remapped help key:\n{help_buf}"
+        );
+
+        // `?` should NOT close Help when remapped to ctrl-h; ctrl-h should close it.
+        model.update(Message::Key(key('?')), now);
+        assert!(matches!(model.overlay, Overlay::Help(_)));
+        model.update(Message::Key(ctrl_h), now);
+        assert!(matches!(model.overlay, Overlay::None));
     }
 }

@@ -546,11 +546,11 @@ fn p22_home_text_is_ellipsized_not_hard_clipped() {
         Instant::now(),
     );
     let out = render(&m, 80, 24);
-    let toast = out
+    let toast_lines: Vec<&str> = out
         .lines()
-        .find(|l| l.contains("home.toml invalid"))
-        .unwrap();
-    assert!(toast.contains('…'), "{toast}");
+        .filter(|l| l.contains("home.toml invalid") || l.contains("x x x x x"))
+        .collect();
+    assert!(toast_lines.len() >= 2, "expected wrapped toast:\n{out}");
 }
 
 #[test]
@@ -1415,6 +1415,7 @@ fn ac4_settings_workspace_crud_mirrors_config_toml() {
     press(&mut m, &db, key('k'), now);
     press(&mut m, &db, key('k'), now); // Name
     press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::End), now);
     type_text(&mut m, &db, " LLC", now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     assert_eq!(db_workspace(&db_path, "side-gig").name, "Side Gig LLC");
@@ -1984,6 +1985,7 @@ fn hand_edit_while_open_is_applied_before_a_settings_write() {
     press(&mut m, &db, key('l'), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::End), now);
     type_text(&mut m, &db, " Inc", now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     assert!(
@@ -2006,6 +2008,7 @@ fn hand_edit_while_open_is_applied_before_a_settings_write() {
     press(&mut m, &db, code(KeyCode::Esc), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::End), now);
     type_text(&mut m, &db, " Inc", now);
     press(&mut m, &db, code(KeyCode::Enter), now);
     let acme = db_workspace(&db_path, "acme");

@@ -1470,9 +1470,10 @@ fn run_undo(
     store.undo(token, &AuditActor::User, now)?;
     let _ = store.recompute_urgency(now, today_local(), urgency_config);
     let snapshot = load_snapshot(store)?;
+    let base = summary.strip_suffix(" - u undo").unwrap_or(&summary);
     Ok(DbResponse::UndoApplied {
         snapshot,
-        summary: format!("Undid: {summary}"),
+        summary: format!("Undid: {base} - ctrl-r redo"),
     })
 }
 
@@ -1634,6 +1635,55 @@ mod tests {
                 assert!(!snap.workspaces.is_empty());
                 assert!(snap.workspaces.iter().any(|w| w.slug == "personal"));
                 assert!(!snap.categories.is_empty());
+            }
+            other => panic!("unexpected response: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn undo_toast_hints_ctrl_r_redo() {
+        let worker = DbWorker::spawn_in_memory().unwrap();
+        let parsed = muster_core::parse_quick_add(
+            "Undo hint test",
+            &muster_core::QuickAddContext::new(crate::tasks_state::ts_to_local_zoned(
+                Timestamp::now(),
+            )),
+        )
+        .unwrap();
+        worker.send(DbRequest::CreateFromQuickAdd(Box::new(
+            QuickAddSubmission {
+                parsed,
+                create_workspace: false,
+                create_project: false,
+                create_category: false,
+                open_detail: false,
+                urgency_config: UrgencyConfig::default(),
+                config_text: String::new(),
+            },
+        )));
+        let undo_token = match worker.recv_timeout(Duration::from_secs(2)).unwrap() {
+            DbResponse::MutationApplied { undo_token, .. } => undo_token,
+            other => panic!("unexpected response: {other:?}"),
+        };
+        worker.send(DbRequest::Undo {
+            token: undo_token,
+            summary: "Completed 1 task(s) - u undo".to_owned(),
+            urgency_config: UrgencyConfig::default(),
+        });
+        match worker.recv_timeout(Duration::from_secs(2)).unwrap() {
+            DbResponse::UndoApplied { summary, .. } => {
+                assert!(
+                    summary.starts_with("Undid: "),
+                    "expected Undid prefix: {summary}"
+                );
+                assert!(
+                    summary.contains("ctrl-r redo"),
+                    "expected ctrl-r redo hint: {summary}"
+                );
+                assert!(
+                    !summary.contains("u undo"),
+                    "should not contain u undo: {summary}"
+                );
             }
             other => panic!("unexpected response: {other:?}"),
         }
