@@ -2,7 +2,7 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ PROPOSAL · DAY · MON 14 DEC ───────────────────────────────────────┐┌ UNPLACED (0) ──────────────────────────────────┐
 │07:00                                                               ││Every candidate fits.                           │
 │07:30                                                               ││                                                │
@@ -40,21 +40,22 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │23:30                                                               ││                                                │
 └────────────────────────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
  PROPOSAL  Day · 3 blocks · 2h40m  j/k select · enter accept · x reject · w week · r AI · esc cancel                    
- 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3648 fg #dce0e8 bg #111318 -
-  220 fg #7aa2f7 bg #111318 bold
-  177 fg #808898 bg #1a1d26 -
+ 3636 fg #dce0e8 bg #111318 -
+  221 fg #7aa2f7 bg #111318 bold
+  184 fg #808898 bg #1a1d26 -
   154 fg #363c4a bg #111318 -
-  142 fg #808898 bg #111318 -
-  116 fg #dce0e8 bg #1a1d26 -
+  153 fg #808898 bg #111318 -
+  109 fg #dce0e8 bg #1a1d26 -
    93 fg #111318 bg #7aa2f7 bold
    84 fg #7aa2f7 bg #111318 -
-   84 fg #7aa2f7 bg #111318 bold+italic
+   82 fg #7aa2f7 bg #111318 bold+italic
    33 fg #7aa2f7 bg #1a1d26 bold
    21 fg #8ac492 bg #111318 -
    14 fg #dce0e8 bg #1a1d26 bold
     9 fg #808898 bg #111318 bold
     5 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash 3c1b837f7ce0d1c9 --
+    2 fg #7aa2f7 bg #7aa2f7 bold+italic
+-- style runs (row, columns, style) hash 400e0ff4ed14fd34 --

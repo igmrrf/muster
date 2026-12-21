@@ -17,7 +17,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
                                                                                                                                                                                                         
  Detected (passive, nothing is sent anywhere)                                                                                                                                                           
    ANTHROPIC_API_KEY ready  OPENAI_API_KEY -                                                                                                                                                            
-   gh CLI ready   Full auth later: Settings (,) or `muster auth <provider>`                                                                                                                             
+   gh CLI ready   Full auth later: `muster auth <provider>` (see config.toml)                                                                                                                           
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
@@ -63,8 +63,8 @@ expression: "muster_tui :: snapshot :: styled(out)"
                                                                                                                                                                                                         
  j/k row  space toggle  enter next  shift-tab back  esc skip setup                                                                                                                                      
 -- styles (cells) --
-11109 fg #181c24 bg #f8f9fb -
-  306 fg #646e80 bg #f8f9fb -
+11107 fg #181c24 bg #f8f9fb -
+  308 fg #646e80 bg #f8f9fb -
   249 fg #181c24 bg #eceff4 -
   136 fg #2563eb bg #f8f9fb bold
    73 fg #646e80 bg #eceff4 -
@@ -72,4 +72,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    40 fg #2563eb bg #eceff4 bold
    24 fg #22863a bg #eceff4 -
    14 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash 3cfe91cd121560b2 --
+-- style runs (row, columns, style) hash f00c037882bf5a6a --

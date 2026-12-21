@@ -26,7 +26,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │07:30 │                                                      │                                                      │                                                        
                           │08:00 │                                                      │                                                      │                                                        
                           │08:30 │                                                      │                                                      │                                                        
-                          │09:00▸│▇▇ Standup (Meet)                                     │                                                      │                                                        
+                          │09:00▸│▇▇ Standup                                            │                                                      │                                                        
                           │09:30 │░░ Fix webhook retry ~45m                             │                                                      │                                                        
                           │10:00 │░░                                                    │▇▇ Architecture workshop                              │                                                        
                           │10:30 │                                                      │▇▇                                                    │                                                        
@@ -38,7 +38,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │13:30 │                                                      │                                                      │                                                        
                           │14:00 │                                                      │                                                      │                                                        
                           │14:30 │                                                      │                                                      │                                                        
-                          │15:00 │▇▇ Phishy call (Meet)                                 │                                                      │                                                        
+                          │15:00 │▇▇ Phishy call                                        │                                                      │                                                        
                           │15:30 │                                                      │                                                      │                                                        
                           │16:00 │                                                      │                                                      │                                                        
                           │16:30 │                                                      │                                                      │                                                        

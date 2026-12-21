@@ -50,10 +50,11 @@ expression: "muster_tui :: snapshot :: styled(out)"
    98 fg #808898 bg #1a1d26 -
    92 fg #dce0e8 bg #1a1d26 -
    84 fg #7aa2f7 bg #111318 -
-   84 fg #7aa2f7 bg #111318 bold+italic
+   82 fg #7aa2f7 bg #111318 bold+italic
    55 fg #111318 bg #7aa2f7 bold
    34 fg #7aa2f7 bg #1a1d26 bold
    21 fg #8ac492 bg #111318 -
     9 fg #808898 bg #111318 bold
     5 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash 49d5ab08352fa77c --
+    2 fg #7aa2f7 bg #7aa2f7 bold+italic
+-- style runs (row, columns, style) hash 7a7f0054856c120a --

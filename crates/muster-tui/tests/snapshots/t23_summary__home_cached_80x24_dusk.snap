@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  M   │ Home                                  ◉ All · ⟳ local · Tue 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Home   · [ ] pages  tab focus  enter open  e edit                       
+ 1 ⌂ │ ▸Home   · [ ] pages  tab focus  enter open  e edit  / search             
  2 ☀ │ ▸ Daily Brief ───────────────────────────────────────────────────────────
  3 ◇ │ Good morning. Gym at 12:00; one busy block at 14:00.                     
  4 ☑ │ Start with #1 Renew passport, then keep #2 Draft newsletter moving.      
@@ -28,13 +28,13 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1061 fg #dce0e8 bg #1a1d26 -
-  289 fg #dce0e8 bg #111318 -
+  279 fg #dce0e8 bg #111318 -
   246 fg #363c4a bg #111318 -
-  115 fg #808898 bg #111318 -
+  125 fg #808898 bg #111318 -
    97 fg #808898 bg #1a1d26 -
    76 fg #7aa2f7 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
    10 fg #111318 bg #7aa2f7 bold
     8 fg #808898 bg #111318 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 852593b99ca946b7 --
+-- style runs (row, columns, style) hash 70d078a834f0c321 --

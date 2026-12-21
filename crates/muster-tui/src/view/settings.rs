@@ -89,15 +89,27 @@ fn render_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             Span::styled("  enter save  esc cancel", model.theme.muted_style()),
         ])
     } else if st.confirm_delete {
-        Line::from(Span::styled(
-            " Delete the selected workspace? y confirm  any other key cancels",
-            model.theme.warn_style(),
-        ))
+        let prompt = if let Some(ws) = model.settings_workspaces().get(st.ws_row) {
+            let tasks = model
+                .tasks
+                .iter()
+                .filter(|t| t.workspace_id == ws.id && !t.is_deleted())
+                .count();
+            format!(
+                " Delete '{}' ({tasks} task(s))? y confirm  any other key cancels",
+                model.display_text(&ws.name)
+            )
+        } else {
+            " Delete the selected workspace? y confirm  any other key cancels".to_owned()
+        };
+        Line::from(Span::styled(prompt, model.theme.warn_style()))
     } else if st.confirm_preset {
         Line::from(Span::styled(
             " Replace all Home pages with this preset? (home.toml backed up to home.toml.bak) y/n",
             model.theme.warn_style(),
         ))
+    } else if st.search.is_visible() {
+        st.search.render_bar(&model.theme)
     } else {
         let hint = match st.tab {
             SettingsTab::Appearance => {
@@ -308,7 +320,26 @@ fn render_workspaces(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
 fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let st = &model.home.settings;
     let all = presets();
-    let (left, right) = split_side(area, bp, 34);
+    let (left, right) = if area.width >= 70 && bp == Breakpoint::Narrow {
+        let cols = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([
+                Constraint::Length(34),
+                Constraint::Length(1),
+                Constraint::Min(10),
+            ])
+            .split(area);
+        (cols[0], cols[2])
+    } else if area.width < 70 || bp == Breakpoint::Compact {
+        let needed = (1 + all.len() * 2) as u16;
+        let top = needed.min(area.height.saturating_sub(4)).max(3);
+        (
+            Rect::new(area.x, area.y, area.width, top),
+            Rect::new(area.x, area.y + top, area.width, area.height - top),
+        )
+    } else {
+        split_side(area, bp, 34)
+    };
     let mut lines = vec![Line::from(Span::styled(
         " Layout presets",
         model.theme.muted_style().add_modifier(Modifier::BOLD),
@@ -360,10 +391,134 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
         .iter()
         .map(|w| Cell::new(w.col, w.row, w.w, w.h))
         .collect();
-    let rects = layout_grid(&cells, canvas, 1);
+    let gap = u16::from(canvas.height >= 12);
+    let rects = layout_grid(&cells, canvas, gap);
     for (i, w) in page.widget.iter().enumerate() {
         if rects[i].width >= 4 && rects[i].height >= 1 {
             render_widget(frame, model, rects[i], w, false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use muster_core::{DisplayId, MusterConfig, Task, Workspace};
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+    use crate::model::{Model, Screen};
+    use crate::theme::ColorCapability;
+
+    fn render_screen_text(model: &Model, width: u16, height: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|f| crate::view::render(f, model)).unwrap();
+        let buf = terminal.backend().buffer();
+        (0..height)
+            .map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn b33_delete_confirmation_names_workspace_and_task_count() {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let ws = Workspace::new(
+            "Acme Corp",
+            "acme",
+            muster_core::WorkspaceKind::Company,
+            None,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        model.workspaces = vec![ws];
+        let mut t1 = Task::new(
+            DisplayId::new(1).unwrap(),
+            "Active task 1",
+            ws_id,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let t2 = Task::new(
+            DisplayId::new(2).unwrap(),
+            "Active task 2",
+            ws_id,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let mut t3 = Task::new(
+            DisplayId::new(3).unwrap(),
+            "Deleted task",
+            ws_id,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        t3.deleted_at = Some(jiff::Timestamp::UNIX_EPOCH);
+        t1.status = TaskStatus::Todo;
+        model.tasks = vec![t1, t2, t3];
+        model.screen = Screen::Settings;
+        model.home.settings.tab = SettingsTab::Workspaces;
+        model.home.settings.ws_row = 0;
+        model.home.settings.confirm_delete = true;
+
+        let out = render_screen_text(&model, 120, 40);
+        assert!(
+            out.contains("Delete 'Acme Corp' (2 task(s))?"),
+            "delete confirmation must name workspace and active task count; got:\n{out}"
+        );
+    }
+
+    #[test]
+    fn b33_home_layout_80x24_fits_minimal_and_renders_preview() {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let ws = Workspace::new(
+            "Personal",
+            "personal",
+            muster_core::WorkspaceKind::Personal,
+            None,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        model.workspaces = vec![ws];
+        let mut task = Task::new(
+            DisplayId::new(1).unwrap(),
+            "Ship B33 fix",
+            ws_id,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        task.status = TaskStatus::Next;
+        model.tasks = vec![task];
+        model.screen = Screen::Settings;
+        model.home.settings.tab = SettingsTab::HomeLayout;
+        model.home.settings.preset_row = 0;
+
+        let out = render_screen_text(&model, 80, 24);
+        assert!(
+            out.contains("Brief and Next up"),
+            "Minimal preset description should fit at 80x24; got:\n{out}"
+        );
+        assert!(
+            out.contains("Ship B33 fix"),
+            "Next up preview widget should render task content at 80x24; got:\n{out}"
+        );
+        assert!(
+            out.contains("Good "),
+            "Daily Brief preview widget should render greeting at 80x24; got:\n{out}"
+        );
     }
 }

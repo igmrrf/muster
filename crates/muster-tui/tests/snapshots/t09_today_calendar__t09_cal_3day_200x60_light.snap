@@ -26,7 +26,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │07:30 │                                                      │                                                      │                                                        
                           │08:00 │                                                      │                                                      │                                                        
                           │08:30 │                                                      │                                                      │                                                        
-                          │09:00▸│▇▇ Standup (Meet)                                     │                                                      │                                                        
+                          │09:00▸│▇▇ Standup                                            │                                                      │                                                        
                           │09:30 │░░ Fix webhook retry ~45m                             │                                                      │                                                        
                           │10:00 │░░                                                    │▇▇ Architecture workshop                              │                                                        
                           │10:30 │                                                      │▇▇                                                    │                                                        
@@ -38,7 +38,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │13:30 │                                                      │                                                      │                                                        
                           │14:00 │                                                      │                                                      │                                                        
                           │14:30 │                                                      │                                                      │                                                        
-                          │15:00 │▇▇ Phishy call (Meet)                                 │                                                      │                                                        
+                          │15:00 │▇▇ Phishy call                                        │                                                      │                                                        
                           │15:30 │                                                      │                                                      │                                                        
                           │16:00 │                                                      │                                                      │                                                        
                           │16:30 │                                                      │                                                      │                                                        
@@ -71,11 +71,11 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
    63 fg #646e80 bg #f8f9fb -
    59 fg #2563eb bg #eceff4 bold
    52 fg #c4cad6 bg #eceff4 -
-   47 fg #38bdf8 bg #eceff4 -
+   47 fg #2b90be bg #eceff4 -
    27 fg #cc2936 bg #eceff4 -
    26 fg #646e80 bg #eceff4 bold
    21 fg #2563eb bg #eceff4 -
    17 fg #2563eb bg #f8f9fb bold
    14 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
--- style runs (row, columns, style) hash fc6613480db2b602 --
+-- style runs (row, columns, style) hash 2ba6c9e2b268cbc0 --

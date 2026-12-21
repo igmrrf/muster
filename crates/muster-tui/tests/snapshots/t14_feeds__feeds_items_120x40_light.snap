@@ -8,7 +8,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  2 Today              │ All sources       8 ● On-device AI inference on a laptop   github.com · from cache              
  3 Inbox              │ Read later        1   HN 180  ✦ ai · blog.example · 5h     Widget: a fast terminal UI toolkit   
  4 Tasks              │ ─────────────────── ● Widget: a fast terminal UI toolkit                                        
- 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Trending … Widget is a ground-up rewrite of the 
+ 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Tren… · 3h Widget is a ground-up rewrite of the 
  6 Feeds              │ Lobsters hottest  2 ● sample/termdraw                      toolkit with a layout guide.         
  7 Review             │ dev.to top        1   GH Trending 80 · github.com · now                                         
  , Settings           │ GH Trending daily 2 ● Crypto moonshot weekly               What changed                         
@@ -18,9 +18,9 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  ◉ All                │ Changelog News    0   Rails email delivery in practice                                          
                       │ LWN Headlines     0   Lobsters 12 · notes.example · 8h     │ Small, fast, boring.               
                       │ OpenSSF Blog      0 ● Rust 1.99 is out                                                          
-                      │                       This Week in Rust · news.example · …   widget::run(app)?;                 
+                      │                       This Week in Rust · news.examp… · 1d   widget::run(app)?;                 
                       │                     ● Async closures in depth                                                   
-                      │                       This Week in Rust · news.example · … [image: Widget demo]                 
+                      │                       This Week in Rust · ne… · 2d · saved [image: Widget demo]                 
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
@@ -47,14 +47,15 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
   465 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
   200 fg #181c24 bg #f8f9fb bold
-  196 fg #646e80 bg #eceff4 -
+  193 fg #646e80 bg #eceff4 -
   147 fg #646e80 bg #f8f9fb -
   143 fg #2563eb bg #eceff4 bold
-  115 fg #1d70b8 bg #eceff4 -
+  110 fg #1d70b8 bg #eceff4 -
   103 fg #c4cad6 bg #eceff4 -
    45 fg #181c24 bg #eceff4 bold
    40 fg #646e80 bg #eceff4 italic
    29 fg #646e80 bg #eceff4 bold
    14 fg #2563eb bg #f8f9fb bold
    12 fg #181c24 bg #f8f9fb underlined
--- style runs (row, columns, style) hash 65b9b1e662d47015 --
+    8 fg #22863a bg #eceff4 -
+-- style runs (row, columns, style) hash c92240505de86c3f --

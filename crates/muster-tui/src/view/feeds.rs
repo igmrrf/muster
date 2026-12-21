@@ -51,38 +51,75 @@ fn unread_dot(model: &Model) -> &'static str {
     }
 }
 
-/// Meta spans: combined source badges, interest badges, domain, age, saved marker.
-fn meta_spans(model: &Model, v: &FeedItemView) -> Vec<Span<'static>> {
+/// Meta spans fitted to `max` columns, keeping `age` and `saved` visible.
+fn fit_meta_spans(
+    model: &Model,
+    v: &FeedItemView,
+    indent: Option<Span<'static>>,
+    max: usize,
+) -> Vec<Span<'static>> {
     let t = &model.theme;
     let sep = model.glyphs.sep_dot();
-    let mut spans = Vec::new();
+
+    let mut left = Vec::new();
     let badges = v.badge_line();
     if !badges.is_empty() {
-        spans.push(Span::styled(badges, t.info_style()));
+        left.push(Span::styled(badges, t.info_style()));
     }
     if !v.interests.is_empty() {
-        spans.push(Span::styled(
+        let prefix = if left.is_empty() { "" } else { "  " };
+        left.push(Span::styled(
             format!(
-                "  {} {}",
+                "{prefix}{} {}",
                 model.glyphs.interest_badge(),
                 v.interests.join(" ")
             ),
             t.accent_style(),
         ));
     }
-    let mut tail = Vec::new();
     if let Some(d) = &v.domain {
-        tail.push(d.clone());
+        let prefix = if left.is_empty() {
+            String::new()
+        } else {
+            format!(" {sep} ")
+        };
+        left.push(Span::styled(format!("{prefix}{d}"), t.muted_style()));
     }
-    tail.push(age_label(v.when(), model.now_timestamp()));
-    spans.push(Span::styled(
-        format!(" {sep} {}", tail.join(&format!(" {sep} "))),
-        t.muted_style(),
-    ));
+
+    let age = age_label(v.when(), model.now_timestamp());
+    let mut right_plain = vec![Span::styled(age.clone(), t.muted_style())];
     if v.item.saved {
-        spans.push(Span::styled(format!(" {sep} saved"), t.ok_style()));
+        right_plain.push(Span::styled(format!(" {sep} saved"), t.ok_style()));
     }
-    spans
+
+    let mut out = Vec::new();
+    let indent_w = indent.as_ref().map_or(0, Span::width);
+    if let Some(ind) = indent {
+        out.push(ind);
+    }
+    let avail = max.saturating_sub(indent_w);
+    if left.is_empty() {
+        out.extend(clip_spans(right_plain, avail));
+        return out;
+    }
+
+    let mut right_with_sep = vec![Span::styled(format!(" {sep} {age}"), t.muted_style())];
+    if v.item.saved {
+        right_with_sep.push(Span::styled(format!(" {sep} saved"), t.ok_style()));
+    }
+    let right_w: usize = right_with_sep.iter().map(Span::width).sum();
+
+    if avail > right_w + 1 {
+        let clipped_left = clip_spans(left, avail - right_w);
+        if !clipped_left.is_empty() {
+            out.extend(clipped_left);
+            out.extend(right_with_sep);
+            return out;
+        }
+    }
+
+    out.extend(clip_spans(right_plain, avail));
+    out
 }
 
 fn clip_spans(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
@@ -153,14 +190,12 @@ fn item_lines(
         }
         return vec![Line::from(clip_spans(spans, w))];
     }
-    let mut meta = vec![Span::raw("  ")];
-    meta.extend(meta_spans(model, v));
     vec![
         Line::from(vec![
             dot,
             Span::styled(truncate(&title, w.saturating_sub(2)), title_style),
         ]),
-        Line::from(clip_spans(meta, w)),
+        Line::from(fit_meta_spans(model, v, Some(Span::raw("  ")), w)),
     ]
 }
 
@@ -376,6 +411,15 @@ pub fn render_feeds(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Break
 
 fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let t = &model.theme;
+    let active_search = match model.feeds.pane {
+        ReaderPane::Sources => Some(&model.feeds.source_search),
+        ReaderPane::Items => Some(&model.feeds.item_search),
+        ReaderPane::Preview => None,
+    };
+    if let Some(search) = active_search.filter(|s| s.is_visible()) {
+        frame.render_widget(Paragraph::new(search.render_bar(t)), area);
+        return;
+    }
     let status = if model.feeds.offline {
         Some(Span::styled(format!("{OFFLINE_HINT}  "), t.info_style()))
     } else if model.feeds.refreshing {
@@ -491,11 +535,12 @@ fn render_source_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let src = f.current_source();
     let count = source_count(model, f.source_idx).unwrap_or(0);
     let sort = sort_label(f.sort());
+    let noun = if count == 1 { "item" } else { "items" };
     let line = Line::from(vec![
         Span::styled(format!(" {} ", src.label()), t.reversed_accent_style()),
         Span::styled(
             format!(
-                " {count} items {} {sort}  {} h/l panes  tab cycle",
+                " {count} {noun} {} {sort}  {} h/l panes  tab cycle",
                 model.glyphs.sep_dot(),
                 model.glyphs.sep_dot()
             ),
@@ -647,9 +692,12 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             }
             None => {
                 let mut l = vec![item_header(model, v, width)];
-                let mut meta = vec![];
-                meta.extend(meta_spans(model, v));
-                l.push(Line::from(clip_spans(meta, usize::from(width))));
+                l.push(Line::from(fit_meta_spans(
+                    model,
+                    v,
+                    None,
+                    usize::from(width),
+                )));
                 if let Some(a) = &v.item.author {
                     l.extend(muted(format!("by {a}")));
                 }
@@ -793,4 +841,114 @@ fn render_mute_picker(
         lines,
         "j/k row  type to edit keyword  enter mute  esc cancel",
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use jiff::Timestamp;
+    use muster_core::MusterConfig;
+    use muster_store::{FeedItemRecord, FeedItemSourceRecord};
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+    use crate::feeds::worker::{FeedResponse, NewsCache};
+    use crate::model::Screen;
+    use crate::theme::ColorCapability;
+
+    fn render_feeds_screen(model: &Model, width: u16, height: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|f| crate::view::render(f, model)).unwrap();
+        let buf = terminal.backend().buffer();
+        let mut out = String::new();
+        for y in 0..height {
+            for x in 0..width {
+                out.push_str(buf[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    fn seed_model_with_item(
+        source_name: &str,
+        domain_url: &str,
+        tags: Vec<String>,
+        saved: bool,
+    ) -> Model {
+        let now = Instant::now();
+        let mut cfg = MusterConfig::default();
+        if !tags.is_empty() {
+            cfg.feeds.interests = tags.clone();
+        }
+        let mut model = Model::new(cfg, None, ColorCapability::TrueColor, now);
+        let ts = model
+            .now_timestamp()
+            .checked_sub(jiff::SignedDuration::from_hours(2))
+            .unwrap_or(Timestamp::UNIX_EPOCH);
+        let cache = NewsCache {
+            items: vec![FeedItemRecord {
+                id: "item-1".to_owned(),
+                canonical_url: domain_url.to_owned(),
+                title: "A deeply technical systems engineering post".to_owned(),
+                author: None,
+                published_at: Some(ts),
+                fetched_at: ts,
+                summary: None,
+                tags,
+                read: false,
+                saved,
+                sources: vec![FeedItemSourceRecord {
+                    source_id: "src-1".to_owned(),
+                    source_key: "hn:top".to_owned(),
+                    source_name: source_name.to_owned(),
+                    fetcher: "hn".to_owned(),
+                    external_id: Some("123".to_owned()),
+                    score: Some(420),
+                    comments_count: Some(88),
+                    discussion_url: None,
+                    seen_at: ts,
+                    position: Some(1),
+                }],
+            }],
+            sources: vec![],
+            mutes: vec![],
+        };
+        model.apply_feed_response(FeedResponse::Cache(Ok(Box::new(cache))), now);
+        model.screen = Screen::Feeds;
+        model
+    }
+
+    #[test]
+    fn b31_metadata_at_120_cols_keeps_age_and_saved_visible() {
+        let model = seed_model_with_item(
+            "lobsters",
+            "https://engineering.very-long-domain-example.org/posts/sqlite",
+            vec!["rust".to_owned(), "systems".to_owned()],
+            true,
+        );
+        let screen = render_feeds_screen(&model, 120, 40);
+        // Extract the Items pane column (middle pane) or check the rendered item metadata row.
+        // At 120 cols, the Items pane must show both the age ("2h") and the "saved" badge.
+        let items_meta_line = screen
+            .lines()
+            .find(|l| l.contains("lobsters") || l.contains("420"))
+            .expect("expected item metadata line in rendered output");
+        assert!(
+            items_meta_line.contains("2h") && items_meta_line.contains("saved"),
+            "expected age ('2h') and 'saved' badge to stay visible at 120 cols, got: {items_meta_line:?}"
+        );
+    }
+
+    #[test]
+    fn b31_narrow_mode_uses_singular_1_item() {
+        let model = seed_model_with_item("HN", "https://example.com/post", vec![], false);
+        let screen = render_feeds_screen(&model, 70, 30);
+        assert!(
+            screen.contains("1 item ") && !screen.contains("1 items"),
+            "expected singular '1 item' in narrow mode, got:\n{screen}"
+        );
+    }
 }

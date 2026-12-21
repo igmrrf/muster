@@ -20,7 +20,7 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       ││Title: Renew passport                                                   │                       
                       ││[@personal] [due:2027-01-08] [defer:2026-12-21]                         │                       
                       ││                                                                        │                       
-                      ││                                                                        │                       
+                      ││Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
@@ -43,11 +43,11 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3603 fg #181c24 bg #eceff4 -
+ 3537 fg #181c24 bg #eceff4 -
   278 fg #181c24 bg #f8f9fb -
+  244 fg #646e80 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
   215 fg #2563eb bg #eceff4 bold
-  178 fg #646e80 bg #eceff4 -
   116 fg #c4cad6 bg #eceff4 -
    63 fg #646e80 bg #f8f9fb -
    45 fg #b46e0c bg #eceff4 -
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #eceff4 -
     1 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash b0af4bcc855bbdb0 --
+-- style runs (row, columns, style) hash ec370c2088cf10e2 --

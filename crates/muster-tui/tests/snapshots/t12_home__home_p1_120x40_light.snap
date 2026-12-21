@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                                       
+ 1 Home               │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit  / search                             
  2 Today              │ ▸ Daily Brief ─────────────────────────────────────────────────  Agenda ────────────────────────
  3 Inbox (2)          │ Good morning · Monday 15 December                                Next: Standup in 18m           
  4 Tasks              │ Meetings   2 today, next 09:30 Standup                             09:30 ● Standup              
@@ -12,7 +12,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  6 Feeds              │ Wins       1 completed yesterday                                   15:00 ● Design review        
  7 Review             │ Top 3:                                                                                          
  , Settings           │  1. Ship webhook retry backoff                                                                  
-                      │  2. Review Q1 roadmap                                                                           
+                      │  +2 more                                                                                        
  WORKSPACES           │                                                                                                 
 ──────────────────────│ Next up ───────────────────────────────────────────────────────                                 
  ◉ All                │ ◐ Ship webhook retry backoff  @acme                                                             
@@ -43,13 +43,13 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3105 fg #181c24 bg #eceff4 -
-  728 fg #181c24 bg #f8f9fb -
+ 3118 fg #181c24 bg #eceff4 -
+  701 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
   196 fg #c4cad6 bg #eceff4 -
-  186 fg #646e80 bg #eceff4 -
-  113 fg #646e80 bg #f8f9fb -
-   99 fg #2563eb bg #eceff4 bold
+  194 fg #646e80 bg #eceff4 -
+  123 fg #646e80 bg #f8f9fb -
+   95 fg #2563eb bg #eceff4 bold
    51 fg #646e80 bg #eceff4 bold
    21 fg #22863a bg #eceff4 -
    14 fg #cc2936 bg #eceff4 -
@@ -60,4 +60,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     6 fg #f8f9fb bg #2563eb bold
     4 fg #1d70b8 bg #eceff4 -
     4 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash e005337e19f34749 --
+-- style runs (row, columns, style) hash ebf2c677395e5364 --

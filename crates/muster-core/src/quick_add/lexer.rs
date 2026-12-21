@@ -104,7 +104,7 @@ pub(crate) fn strip_leading_escape(word: &str) -> Option<&str> {
     if matches!(first, '@' | '+' | '#' | '^' | '!' | '~' | '/') {
         return Some(rest);
     }
-    if is_prefix_token_start(rest) {
+    if is_prefix_token_start(rest) || parse_priority_word(rest).is_some() {
         return Some(rest);
     }
     None
@@ -130,6 +130,9 @@ pub(crate) fn is_token_boundary(word: &str) -> bool {
     if is_prefix_token_start(word) {
         return true;
     }
+    if parse_priority_word(word).is_some() {
+        return true;
+    }
     if let Some(first) = word.chars().next() {
         match first {
             '@' | '+' | '^' | '~' => return word.len() > 1,
@@ -137,9 +140,6 @@ pub(crate) fn is_token_boundary(word: &str) -> bool {
                 // Only a tag boundary if it contains at least one letter (not #482).
                 let rest = &word[1..];
                 return !rest.is_empty() && rest.chars().any(char::is_alphabetic);
-            }
-            '!' => {
-                return parse_priority_word(word).is_some();
             }
             _ => {}
         }
@@ -168,9 +168,20 @@ pub(crate) fn parse_identifier_value(raw: &str) -> Option<&str> {
     None
 }
 
-/// Parse a priority token (`!0`–`!4`, `!`–`!!!!`, `!none`/`!low`/`!med`/`!medium`/`!high`/`!urgent`).
+/// Parse a priority token (`p0`–`p4`, `!0`–`!4`, `!`–`!!!!`, `!none`/`!low`/`!med`/`!medium`/`!high`/`!urgent`).
 pub(crate) fn parse_priority_word(word: &str) -> Option<crate::task::Priority> {
     use crate::task::Priority;
+
+    if let Some(rest) = word.strip_prefix('p').or_else(|| word.strip_prefix('P')) {
+        return match rest {
+            "0" => Some(Priority::None),
+            "1" => Some(Priority::Low),
+            "2" => Some(Priority::Medium),
+            "3" => Some(Priority::High),
+            "4" => Some(Priority::Urgent),
+            _ => None,
+        };
+    }
 
     let rest = word.strip_prefix('!')?;
     if rest.is_empty() {

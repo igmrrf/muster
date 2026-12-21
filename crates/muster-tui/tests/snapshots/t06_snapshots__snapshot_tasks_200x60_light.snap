@@ -4,32 +4,32 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
 ---
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │ Tasks (4)                                                                                               Detail                                                              
- 2 Today                  │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                                                         #1 Ship webhook retry backoff                                        
- 3 Inbox                  │    @acme · #1 · +Payments API · #backend · #review · in_progress                                                                                                            
- 4 Tasks                  │▌ ⊘ Deploy database migration  -1d                                                                      Status:    ◐ in_progress                                             
- 5 Calendar               │    @acme · #2 · +Payments API · blocked                                                                Priority:  high                                                      
- 6 Feeds                  │▎ ● Renew domain certificates                                                                           Workspace: @acme                                                     
- 7 Review                 │    @personal · #3 · +Home Admin · done                                                                 Project:   +Payments API                                             
- , Settings               │  ○ Add unit tests for jitter                                                                           Category:  ^Technical                                                
-                          │    @acme · #4 · +Payments API · todo                                                                   Due:       Tue 15 Dec 2026 (today)                                   
- WORKSPACES               │                                                                                                        Scheduled: -                                                         
-──────────────────────────│                                                                                                        Estimate:  ~45m                                                      
- ◉ All                    │                                                                                                        Tags:      #backend #review                                          
- ● Personal               │                                                                                                        Urgency:   15.4 (press i for breakdown)                              
- ● Acme Corp              │                                                                                                        Repeat:    - (enter to set)                                          
-                          │                                                                                                        External:  github acme/api#482 (https://github.com/acme/api/pull/482)
-                          │                                                                                                        [o open]                                                             
+ 1 Home                   │ Tasks (3)                                                                                               Detail                                                              
+ 2 Today                  │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                                                           #1 Ship webhook retry backoff                                      
+ 3 Inbox                  │    @acme · #1 · +Payments API · ^Technical · #backend · #review · in_progress                                                                                               
+ 4 Tasks                  │▌ ⊘ Deploy database migration  -1d                                                                        Status:    ◐ in_progress                                           
+ 5 Calendar               │    @acme · #2 · +Payments API · blocked                                                                  Priority:  high                                                    
+ 6 Feeds                  │  ○ Add unit tests for jitter                                                                             Workspace: @acme                                                   
+ 7 Review                 │    @acme · #4 · +Payments API · todo                                                                     Project:   +Payments API                                           
+ , Settings               │                                                                                                          Category:  ^Technical                                              
+                          │                                                                                                          Due:       Tue 15 Dec 2026 (today)                                 
+ WORKSPACES               │                                                                                                          Scheduled: -                                                       
+──────────────────────────│                                                                                                          Estimate:  ~45m                                                    
+ ◉ All                    │                                                                                                          Tags:      #backend #review                                        
+ ● Personal               │                                                                                                          Urgency:   15.4 (press i for breakdown)                            
+ ● Acme Corp              │                                                                                                          Repeat:    - (enter to set)                                        
+                          │                                                                                                          External:  github acme/api#482                                     
+                          │                                                                                                        (https://github.com/acme/api/pull/482) [o open]                      
                           │                                                                                                                                                                             
-                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Description (enter to edit):                                       
                           │                                                                                                          Goal                                                               
                           │                                                                                                          • Exponential backoff                                              
                           │                                                                                                          • Dead-letter queue                                                
                           │                                                                                                                                                                             
-                          │                                                                                                        Subtasks (1) [a add]:                                                
+                          │                                                                                                          Subtasks (1) [a add]:                                              
                           │                                                                                                          ○ #4 Add unit tests for jitter                                     
                           │                                                                                                                                                                             
-                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          Dependencies (0):                                                  
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -63,12 +63,12 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 6939 fg #181c24 bg #eceff4 -
- 3932 fg #181c24 bg #f8f9fb -
+ 6994 fg #181c24 bg #eceff4 -
+ 3903 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
-  207 fg #646e80 bg #eceff4 -
-  114 fg #646e80 bg #f8f9fb -
-  104 fg #1d70b8 bg #f8f9fb -
+  181 fg #646e80 bg #eceff4 -
+  116 fg #646e80 bg #f8f9fb -
+  106 fg #1d70b8 bg #f8f9fb -
    70 fg #2563eb bg #f8f9fb bold
    66 fg #646e80 bg #f8f9fb bold
    52 fg #c4cad6 bg #eceff4 -
@@ -78,8 +78,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 200, 60))"
     9 fg #b46e0c bg #eceff4 -
     9 fg #cc2936 bg #eceff4 -
     7 fg #181c24 bg #f8f9fb bold
-    7 fg #1d70b8 bg #eceff4 -
-    2 fg #22863a bg #eceff4 -
+    5 fg #1d70b8 bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
-    2 fg #38bdf8 bg #eceff4 -
--- style runs (row, columns, style) hash 033a5a1a9e28c7f7 --
+    2 fg #2b90be bg #eceff4 -
+-- style runs (row, columns, style) hash ad1f1de0758969d8 --

@@ -8,7 +8,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  2 Today              │ All sources       8 ● On-device AI inference on a laptop   github.com · from cache              
  3 Inbox              │ Read later        1   HN 180  ✦ ai · blog.example · 5h     Widget: a fast terminal UI toolkit   
  4 Tasks              │ ───────────────────   Widget: a fast terminal UI toolkit                                        
- 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Trending … Intro paragraph.                     
+ 5 Calendar           │ HN top            3   HN 412 · Lobsters 45 · GH Tren… · 3h Intro paragraph.                     
  6 Feeds              │ Lobsters hottest  2 ● sample/termdraw                                                           
  7 Review             │ dev.to top        1   GH Trending 80 · github.com · now    [image: Widget demo]                 
  , Settings           │ GH Trending daily 2 ● Crypto moonshot weekly               ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄                     
@@ -18,9 +18,9 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  ◉ All                │ Changelog News    0   Rails email delivery in practice     After the image.                     
                       │ LWN Headlines     0   Lobsters 12 · notes.example · 8h                                          
                       │ OpenSSF Blog      0 ● Rust 1.99 is out                                                          
-                      │                       This Week in Rust · news.example · …                                      
+                      │                       This Week in Rust · news.examp… · 1d                                      
                       │                     ● Async closures in depth                                                   
-                      │                       This Week in Rust · news.example · …                                      
+                      │                       This Week in Rust · ne… · 2d · saved                                      
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
@@ -46,17 +46,18 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  3120 fg #dce0e8 bg #1a1d26 -
   425 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  192 fg #808898 bg #1a1d26 -
+  189 fg #808898 bg #1a1d26 -
   171 fg #dce0e8 bg #111318 bold
   147 fg #808898 bg #111318 -
   118 fg #7aa2f7 bg #1a1d26 bold
-  115 fg #74b2e8 bg #1a1d26 -
+  110 fg #74b2e8 bg #1a1d26 -
    91 fg #363c4a bg #1a1d26 -
    42 fg #808898 bg #1a1d26 bold
    34 fg #dce0e8 bg #111318 underlined
    20 fg #808898 bg #1a1d26 italic
    14 fg #7aa2f7 bg #111318 bold
    11 fg #dce0e8 bg #1a1d26 bold
+    8 fg #8ac492 bg #1a1d26 -
     2 fg #dce0e8 bg #1a1d26 underlined
     1 fg #082ea0 bg #0811a0 -
     1 fg #086ea0 bg #084ea0 -
@@ -122,4 +123,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
     1 fg #f46ea0 bg #f44ea0 -
     1 fg #f4ada0 bg #f48da0 -
     1 fg #f4eaa0 bg #f4cda0 -
--- style runs (row, columns, style) hash a0f012ebcf8a135b --
+-- style runs (row, columns, style) hash 71a90706e2265034 --

@@ -17,7 +17,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
      │13:30                                                                     
      │14:00                                                                     
      │14:30                                                                     
-     │15:00 ▇▇ Phishy call (Meet)                                               
+     │15:00 ▇▇ Phishy call                                                      
      │15:30                                                                     
      │16:00                                                                     
      │16:30                                                                     

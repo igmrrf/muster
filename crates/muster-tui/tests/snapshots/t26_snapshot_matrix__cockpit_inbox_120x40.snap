@@ -2,7 +2,7 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ INBOX (1) - T TRIAGE ────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ID    ST  PRI  TITLE                                                                             WS             URG   │
 │#4    ◇   !0   Look into flaky CI job                                                            @acme          2.0   │
@@ -40,15 +40,15 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3946 fg #dce0e8 bg #111318 -
-  309 fg #7aa2f7 bg #111318 bold
+ 3934 fg #dce0e8 bg #111318 -
+  310 fg #7aa2f7 bg #111318 bold
   158 fg #111318 bg #7aa2f7 bold
+  118 fg #808898 bg #1a1d26 -
   118 fg #dce0e8 bg #1a1d26 bold
-  111 fg #808898 bg #1a1d26 -
-   96 fg #dce0e8 bg #1a1d26 -
-   53 fg #808898 bg #111318 -
+   89 fg #dce0e8 bg #1a1d26 -
+   64 fg #808898 bg #111318 -
     9 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 02fca3dfac384824 --
+-- style runs (row, columns, style) hash 4266b2c21b9e0c20 --

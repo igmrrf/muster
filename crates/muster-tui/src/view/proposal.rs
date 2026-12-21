@@ -6,10 +6,11 @@ use jiff::civil::Date;
 use muster_core::config::{IconSet, UiPreset};
 use muster_core::planner::energy_label;
 use muster_core::timeblock::{
-    all_day_covers, day_bounds, format_duration_min, local_minute_of_day,
+    all_day_covers, day_bounds, format_duration_min, layout_overlap_columns, local_minute_of_day,
 };
-use muster_core::{EventStatus, Interval, ProposedBlock, TaskStatus};
+use muster_core::{EventStatus, Interval, LaneSlot, ProposedBlock, TaskStatus};
 use ratatui::Frame;
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -20,7 +21,7 @@ use crate::model::Model;
 use crate::planner_ui::{ProposalSpanMode, ProposalState};
 use crate::view::Breakpoint;
 use crate::view::screens::panel_block;
-use crate::view::timeline::workspace_style;
+use crate::view::timeline::{cal_glyphs, workspace_style};
 
 /// Glyphs for the proposal timeline (ASCII fallback when `icons = "ascii"`).
 struct PGlyphs {
@@ -62,6 +63,8 @@ struct Item {
     kind: ItemKind,
     start: i64,
     end: i64,
+    interval: Interval,
+    lane: LaneSlot,
     label: String,
     style: Style,
 }
@@ -136,7 +139,7 @@ pub fn render_proposal(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
     match state.mode {
         ProposalSpanMode::Day => render_day(frame, model, state, tl_inner),
         ProposalSpanMode::ThreeDay | ProposalSpanMode::Week => {
-            render_agenda(frame, model, state, tl_inner);
+            render_multi_day(frame, model, state, tl_inner);
         }
     }
 
@@ -157,35 +160,43 @@ pub fn render_proposal(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
     model.calendar.hit.borrow_mut().mode_bar = Some(rows[1]);
 }
 
-/// Day timeline: 30-minute rows with events `▇`, existing blocks `░`, ghost blocks `▒`.
-fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area: Rect) {
-    if area.height == 0 || area.width < 12 {
-        return;
-    }
+fn clip_minutes(
+    iv: Interval,
+    day: &Interval,
+    tz: &jiff::tz::TimeZone,
+) -> Option<(i64, i64, Interval)> {
+    let c = iv.intersect(day)?;
+    let s = if c.start == day.start {
+        0
+    } else {
+        local_minute_of_day(c.start, tz)
+    };
+    let e = if c.end == day.end {
+        24 * 60
+    } else {
+        local_minute_of_day(c.end, tz)
+    };
+    Some((s, e.max(s + 1), c))
+}
+
+fn collect_day_items(
+    model: &Model,
+    state: &ProposalState,
+    date: Date,
+    include_time_in_label: bool,
+) -> (Vec<Item>, Vec<String>) {
     let g = pglyphs(model.glyphs.icon_set);
     let theme = &model.theme;
     let tz = &model.calendar.tz;
-    let date = state.span.start;
     let Ok(day) = day_bounds(date, tz) else {
-        return;
+        return (Vec::new(), Vec::new());
     };
-    let minutes = |iv: Interval| -> Option<(i64, i64)> {
-        let c = iv.intersect(&day)?;
-        let s = if c.start == day.start {
-            0
-        } else {
-            local_minute_of_day(c.start, tz)
-        };
-        let e = if c.end == day.end {
-            24 * 60
-        } else {
-            local_minute_of_day(c.end, tz)
-        };
-        Some((s, e.max(s + 1)))
-    };
-
     let mut items: Vec<Item> = Vec::new();
     let mut all_day: Vec<String> = Vec::new();
+    let dummy_lane = LaneSlot {
+        column: 0,
+        columns: 1,
+    };
     for ev in &model.calendar.data.events {
         if ev.status == EventStatus::Cancelled || !ev.visible {
             continue;
@@ -199,12 +210,20 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
             }
             continue;
         }
-        if let Some((s, e)) = minutes(iv) {
+        if let Some((s, e, clipped)) = clip_minutes(iv, &day, tz) {
+            let title = model.display_text(&ev.title);
+            let label = if include_time_in_label {
+                format!("{}-{} {title}", hm(s), hm(e))
+            } else {
+                title
+            };
             items.push(Item {
                 kind: ItemKind::Event,
                 start: s,
                 end: e,
-                label: format!("{}-{} {}", hm(s), hm(e), model.display_text(&ev.title)),
+                interval: clipped,
+                lane: dummy_lane,
+                label,
                 style: workspace_style(model, ev.workspace_id),
             });
         }
@@ -216,12 +235,20 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
         let Some(iv) = Model::task_block_interval(t) else {
             continue;
         };
-        if let Some((s, e)) = minutes(iv) {
+        if let Some((s, e, clipped)) = clip_minutes(iv, &day, tz) {
+            let title = model.display_text(&t.title);
+            let label = if include_time_in_label {
+                format!("{}-{} {title}", hm(s), hm(e))
+            } else {
+                title
+            };
             items.push(Item {
                 kind: ItemKind::Block,
                 start: s,
                 end: e,
-                label: format!("{}-{} {}", hm(s), hm(e), model.display_text(&t.title)),
+                interval: clipped,
+                lane: dummy_lane,
+                label,
                 style: theme.muted_style(),
             });
         }
@@ -230,19 +257,21 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
         if b.date != date {
             continue;
         }
-        if let Some((s, e)) = minutes(b.interval) {
+        if let Some((s, e, clipped)) = clip_minutes(b.interval, &day, tz) {
             let selected = i == state.selected;
+            let title = model.display_text(&b.title);
+            let label = if include_time_in_label {
+                format!("{}-{} {title} {}", hm(s), hm(e), ghost_flags(b, g.warn))
+            } else {
+                title
+            };
             items.push(Item {
                 kind: ItemKind::Ghost(i),
                 start: s,
                 end: e,
-                label: format!(
-                    "{}-{} {} {}",
-                    hm(s),
-                    hm(e),
-                    model.display_text(&b.title),
-                    ghost_flags(b, g.warn)
-                ),
+                interval: clipped,
+                lane: dummy_lane,
+                label,
                 style: if selected {
                     theme.reversed_accent_style()
                 } else {
@@ -252,6 +281,81 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
         }
     }
     items.sort_by_key(|it| (it.start, it.end));
+    let intervals: Vec<Interval> = items.iter().map(|it| it.interval).collect();
+    let lanes = layout_overlap_columns(&intervals);
+    for (it, lane) in items.iter_mut().zip(lanes) {
+        it.lane = lane;
+    }
+    (items, all_day)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_items_in_column(
+    buf: &mut Buffer,
+    items: &[Item],
+    g: &PGlyphs,
+    col_x: u16,
+    col_w: u16,
+    grid_y: u16,
+    range_start: i64,
+    first_row: i64,
+    visible: i64,
+    row_min: i64,
+) {
+    if col_w == 0 {
+        return;
+    }
+    let glyph = |it: &Item| match it.kind {
+        ItemKind::Event => g.event,
+        ItemKind::Block => g.block,
+        ItemKind::Ghost(_) => g.ghost,
+    };
+    for it in items {
+        let r0 = (it.start - range_start).div_euclid(row_min) - first_row;
+        let r1 = (it.end - range_start + row_min - 1).div_euclid(row_min) - first_row;
+        let (v0, v1) = (r0.max(0), r1.min(visible));
+        if v0 >= v1 {
+            continue;
+        }
+        let cols = u16::try_from(it.lane.columns.max(1)).unwrap_or(1);
+        let col = u16::try_from(it.lane.column).unwrap_or(0);
+        let lw = (col_w / cols).max(1);
+        let bx = col_x + (col * lw).min(col_w.saturating_sub(1));
+        let bw = if col + 1 == cols {
+            col_w.saturating_sub(col * lw)
+        } else {
+            lw.min(col_w.saturating_sub(col * lw))
+        };
+        if bw == 0 {
+            continue;
+        }
+        let gl = glyph(it);
+        for r in v0..v1 {
+            let ry = grid_y + u16::try_from(r).unwrap_or(0);
+            if r == v0 {
+                let text = format!("{gl}{gl} {}", it.label);
+                buf.set_stringn(bx, ry, &text, usize::from(bw), it.style);
+            } else {
+                let text = format!("{gl}{gl}");
+                buf.set_stringn(bx, ry, &text, usize::from(bw.min(2)), it.style);
+            }
+        }
+    }
+}
+
+/// Day timeline: 15/30-minute rows with events `▇`, existing blocks `░`, ghost blocks `▒`.
+fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area: Rect) {
+    if area.height == 0 || area.width < 12 {
+        return;
+    }
+    let g = pglyphs(model.glyphs.icon_set);
+    let theme = &model.theme;
+    let tz = &model.calendar.tz;
+    let date = state.span.start;
+    let Ok(day) = day_bounds(date, tz) else {
+        return;
+    };
+    let (items, all_day) = collect_day_items(model, state, date, true);
 
     let mut y = area.y;
     let buf = frame.buffer_mut();
@@ -276,7 +380,7 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
     let windows: Vec<(i64, i64)> = model
         .context_work_windows(date)
         .into_iter()
-        .filter_map(minutes)
+        .filter_map(|iv| clip_minutes(iv, &day, tz).map(|(s, e, _)| (s, e)))
         .collect();
     let first_item = items
         .iter()
@@ -316,7 +420,8 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
 
     let content_x = area.x + 6;
     let content_w = area.width.saturating_sub(6);
-    for r in 0..visible.min(total_rows - first_row) {
+    let shown_rows = visible.min(total_rows - first_row);
+    for r in 0..shown_rows {
         let m = range_start + (first_row + r) * row_min;
         let ry = y + u16::try_from(r).unwrap_or(0);
         let gutter_style = if now_min.is_some_and(|n| n >= m && n < m + row_min) {
@@ -327,142 +432,188 @@ fn render_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area:
             theme.muted_style()
         };
         buf.set_stringn(area.x, ry, hm(m), 5, gutter_style);
-        let starts: Vec<&Item> = items
-            .iter()
-            .filter(|i| i.start >= m && i.start < m + row_min)
-            .collect();
-        let covering = items.iter().find(|i| i.start < m && i.end > m);
-        let glyph = |it: &Item| match it.kind {
-            ItemKind::Event => g.event,
-            ItemKind::Block => g.block,
-            ItemKind::Ghost(_) => g.ghost,
-        };
-        if let Some(first) = starts.first() {
-            let mut x = content_x;
-            let mut remaining = content_w;
-            for (n, it) in starts.iter().enumerate() {
-                if remaining < 4 {
-                    break;
-                }
-                let text = if n == 0 {
-                    format!("{}{} {}", glyph(it), glyph(it), it.label)
-                } else {
-                    format!(" {} {}", glyph(it), it.label)
-                };
-                let style = if n == 0 { first.style } else { it.style };
-                let w = remaining.min(u16::try_from(text.chars().count()).unwrap_or(u16::MAX));
-                buf.set_stringn(x, ry, &text, usize::from(w), style);
-                x += w;
-                remaining -= w;
-            }
-        } else if let Some(it) = covering {
-            let text = format!("{}{}", glyph(it), glyph(it));
-            buf.set_stringn(
-                content_x,
-                ry,
-                &text,
-                usize::from(content_w.min(2)),
-                it.style,
-            );
-        }
     }
+    render_items_in_column(
+        buf,
+        &items,
+        &g,
+        content_x,
+        content_w,
+        y,
+        range_start,
+        first_row,
+        shown_rows,
+        row_min,
+    );
 }
 
-/// Week / 3-day agenda: per-day headers with event counts, ghost blocks underneath.
-fn render_agenda(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area: Rect) {
-    if area.height == 0 || area.width < 12 {
+/// Week / 3-day timeline: day columns with `▇` events, `░` blocks, and `▒` ghost blocks.
+fn render_multi_day(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, area: Rect) {
+    const GUTTER: u16 = 6;
+    let dates: Vec<Date> = state.span.dates().collect();
+    if dates.is_empty() || area.height < 3 || area.width < GUTTER + 4 {
         return;
     }
     let g = pglyphs(model.glyphs.icon_set);
+    let cg = cal_glyphs(model.glyphs.icon_set);
     let theme = &model.theme;
     let tz = &model.calendar.tz;
     let today = model.cal_today();
-    let mut lines: Vec<(Line<'static>, Option<usize>)> = Vec::new();
-    for date in state.span.dates() {
-        let past = date < today;
-        let ghosts: Vec<(usize, &ProposedBlock)> = state
-            .proposal
-            .blocks
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b.date == date)
-            .collect();
-        let events = events_on(model, date);
-        let mut header = date.strftime("%a %d %b").to_string();
-        if past {
-            header.push_str("  (past)");
+    let selected_date = state.selected_block().map(|b| b.date);
+
+    let n = u16::try_from(dates.len()).unwrap_or(1);
+    let col_w = (area.width - GUTTER) / n;
+    if col_w < 2 {
+        return;
+    }
+    let col_x = |i: usize| area.x + GUTTER + col_w * u16::try_from(i).unwrap_or(0);
+    let col_width = |i: usize| {
+        if i + 1 == dates.len() {
+            area.width - GUTTER - col_w * u16::try_from(i).unwrap_or(0)
         } else {
-            let mins: i64 = ghosts.iter().map(|(_, b)| b.duration_min()).sum();
-            header.push_str(&format!(
-                "  {} block{} {} {} event{}",
-                ghosts.len(),
-                if ghosts.len() == 1 { "" } else { "s" },
-                format_duration_min(mins),
-                events,
-                if events == 1 { "" } else { "s" },
-            ));
+            col_w
         }
-        let hstyle = if date == today {
-            theme.accent_style().add_modifier(Modifier::BOLD)
+    };
+
+    let day_data: Vec<(Vec<Item>, Vec<String>)> = dates
+        .iter()
+        .map(|d| collect_day_items(model, state, *d, false))
+        .collect();
+
+    let mut y = area.y;
+    let buf = frame.buffer_mut();
+
+    // Day header row.
+    for (i, date) in dates.iter().enumerate() {
+        let cx = col_x(i);
+        let cw = col_width(i);
+        buf.set_stringn(cx, y, cg.col_sep, 1, theme.muted_style());
+        let label = if cw.saturating_sub(1) >= 6 {
+            date.strftime("%a %d").to_string()
         } else {
-            theme.base_style().add_modifier(Modifier::BOLD)
+            date.strftime("%d").to_string()
         };
-        lines.push((Line::from(Span::styled(header, hstyle)), None));
-        for (i, b) in ghosts {
-            let s = local_minute_of_day(b.interval.start, tz);
-            let e = local_minute_of_day(b.interval.end, tz);
-            let style = if i == state.selected {
-                theme.reversed_accent_style()
-            } else {
-                theme.accent_style().add_modifier(Modifier::ITALIC)
+        let style = if selected_date == Some(*date) {
+            theme.accent_style().add_modifier(Modifier::BOLD)
+        } else if *date == today {
+            theme.accent_style()
+        } else {
+            theme.muted_style().add_modifier(Modifier::BOLD)
+        };
+        buf.set_stringn(cx + 1, y, &label, usize::from(cw.saturating_sub(1)), style);
+    }
+    y += 1;
+
+    // All-day lane when any day in the span has all-day events.
+    if day_data.iter().any(|(_, a)| !a.is_empty()) && y < area.bottom() {
+        buf.set_stringn(
+            area.x,
+            y,
+            "allday",
+            usize::from(GUTTER),
+            theme.muted_style(),
+        );
+        for (i, (_, all_day)) in day_data.iter().enumerate() {
+            let cx = col_x(i);
+            let cw = col_width(i);
+            buf.set_stringn(cx, y, cg.col_sep, 1, theme.muted_style());
+            if !all_day.is_empty() {
+                let text = format!("{}{} {}", g.event, g.event, all_day.join(", "));
+                buf.set_stringn(
+                    cx + 1,
+                    y,
+                    &text,
+                    usize::from(cw.saturating_sub(1)),
+                    theme.muted_style(),
+                );
+            }
+        }
+        y += 1;
+    }
+    if y >= area.bottom() {
+        return;
+    }
+
+    let visible = i64::from(area.bottom() - y);
+    let row_min = ROW_MINUTES;
+    let first_item = day_data
+        .iter()
+        .flat_map(|(items, _)| items.iter().map(|it| it.start))
+        .chain(dates.iter().flat_map(|d| {
+            let Ok(day) = day_bounds(*d, tz) else {
+                return Vec::new();
             };
-            let text = format!(
-                "  {}{} {}-{} {} {}",
-                g.ghost,
-                g.ghost,
-                hm(s),
-                hm(e),
-                model.display_text(&b.title),
-                ghost_flags(b, g.warn)
-            );
-            lines.push((Line::from(Span::styled(text, style)), Some(i)));
+            model
+                .context_work_windows(*d)
+                .into_iter()
+                .filter_map(|iv| clip_minutes(iv, &day, tz).map(|(s, _, _)| s))
+                .collect::<Vec<_>>()
+        }))
+        .min()
+        .unwrap_or(9 * 60);
+    let last_item = day_data
+        .iter()
+        .flat_map(|(items, _)| items.iter().map(|it| it.end))
+        .chain(dates.iter().flat_map(|d| {
+            let Ok(day) = day_bounds(*d, tz) else {
+                return Vec::new();
+            };
+            model
+                .context_work_windows(*d)
+                .into_iter()
+                .filter_map(|iv| clip_minutes(iv, &day, tz).map(|(_, e, _)| e))
+                .collect::<Vec<_>>()
+        }))
+        .max()
+        .unwrap_or(18 * 60)
+        .max(first_item + 60);
+
+    let mut range_start = (first_item / row_min) * row_min;
+    let range_end = last_item.max(range_start + visible * row_min).min(24 * 60);
+    if range_end - range_start < visible * row_min {
+        range_start = ((range_end - visible * row_min).max(0) / row_min) * row_min;
+    }
+    let total_rows = ((range_end - range_start) + row_min - 1) / row_min;
+    let sel_start = day_data
+        .iter()
+        .flat_map(|(items, _)| items.iter())
+        .find(|i| i.kind == ItemKind::Ghost(state.selected))
+        .map_or(range_start, |i| i.start);
+    let sel_row = (sel_start - range_start) / row_min;
+    let max_first = (total_rows - visible).max(0);
+    let first_row = (sel_row - visible / 3).clamp(0, max_first);
+    let shown_rows = visible.min(total_rows - first_row);
+
+    for r in 0..shown_rows {
+        let m = range_start + (first_row + r) * row_min;
+        let ry = y + u16::try_from(r).unwrap_or(0);
+        let gutter_style = if m % 60 == 0 {
+            theme.base_style()
+        } else {
+            theme.muted_style()
+        };
+        buf.set_stringn(area.x, ry, hm(m), 5, gutter_style);
+        for i in 0..dates.len() {
+            buf.set_stringn(col_x(i), ry, cg.col_sep, 1, theme.muted_style());
         }
     }
-    let visible = usize::from(area.height);
-    let sel_line = lines
-        .iter()
-        .position(|(_, i)| *i == Some(state.selected))
-        .unwrap_or(0);
-    let first = sel_line
-        .saturating_sub(visible / 3)
-        .min(lines.len().saturating_sub(visible));
-    let shown: Vec<Line<'static>> = lines
-        .into_iter()
-        .skip(first)
-        .take(visible)
-        .map(|(l, _)| l)
-        .collect();
-    frame.render_widget(Paragraph::new(shown), area);
-}
 
-fn events_on(model: &Model, date: Date) -> usize {
-    let Ok(day) = day_bounds(date, &model.calendar.tz) else {
-        return 0;
-    };
-    model
-        .calendar
-        .data
-        .events
-        .iter()
-        .filter(|e| e.status != EventStatus::Cancelled && e.visible)
-        .filter(|e| {
-            if e.all_day {
-                all_day_covers(e.start, e.end, &model.calendar.tz, date)
-            } else {
-                Interval::new(e.start, e.end).is_ok_and(|iv| iv.overlaps(&day))
-            }
-        })
-        .count()
+    for (i, (items, _)) in day_data.iter().enumerate() {
+        let cx = col_x(i) + 1;
+        let cw = col_width(i).saturating_sub(1);
+        render_items_in_column(
+            buf,
+            items,
+            &g,
+            cx,
+            cw,
+            y,
+            range_start,
+            first_row,
+            shown_rows,
+            row_min,
+        );
+    }
 }
 
 /// Unplaced drawer: selected ghost details, focus-cap usage, and reasoned unplaced tasks.

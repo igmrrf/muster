@@ -19,10 +19,12 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  ● Acme               │In progress:                                                                                     
  ● Personal           │  - (none)                                                                                       
                       │                                                                                                 
+                      │Overdue:                                                                                         
+                      │  - #3 Call plumber                                                                              
+                      │                                                                                                 
                       │Due / scheduled today:                                                                           
                       │  - #1 Write report                                                                              
                       │  - #2 Pay invoice                                                                               
-                      │  - #3 Call plumber                                                                              
                       │  - #4 Clean garage                                                                              
                       │  - #5 Learn piano                                                                               
                       │  - #6 ACME-SECRET roadmap                                                                       
@@ -37,14 +39,12 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │                                                                                                 
-                      │                                                                                                 
                       │enter show  r regenerate  y copy  n/N next/back                                                  
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │13 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3566 fg #dce0e8 bg #1a1d26 -
-  424 fg #dce0e8 bg #111318 -
+ 3558 fg #dce0e8 bg #1a1d26 -
+  432 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   199 fg #7aa2f7 bg #1a1d26 bold
   141 fg #363c4a bg #1a1d26 -
@@ -56,6 +56,6 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    12 fg #dce0e8 bg #1a1d26 bold
    11 fg #111318 bg #7aa2f7 bold
    11 fg #808898 bg #1a1d26 bold
+    2 fg #3e64cb bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
-    2 fg blue bg #1a1d26 -
--- style runs (row, columns, style) hash 4bd5cd4d5a1ea036 --
+-- style runs (row, columns, style) hash 6f80bb80f7b66df5 --

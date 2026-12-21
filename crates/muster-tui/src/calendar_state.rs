@@ -752,7 +752,7 @@ impl Model {
             .count();
 
         let now = self.now_timestamp();
-        let focus_min = self
+        let focus_secs: i64 = self
             .calendar
             .data
             .time_entries
@@ -765,8 +765,9 @@ impl Model {
             })
             .filter_map(|te| Interval::new(te.start, te.end.unwrap_or(now)).ok())
             .filter_map(|iv| iv.intersect(&day))
-            .map(|iv| iv.duration_min())
+            .map(|iv| (iv.end.as_second() - iv.start.as_second()).max(0))
             .sum();
+        let focus_min = focus_secs / 60;
 
         Capacity {
             planned_min,

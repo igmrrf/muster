@@ -5,10 +5,10 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ ▸Home   News   LAYOUT EDITOR                                             
- 2 ☀ │╭ Daily Brief ──────────────────────────────────╮╭ Agenda ───────────────╮
- 3 ◇ ││brief · col 0 row 0                            ││agenda · col 8 row 0   │
- 4 ☑ ││8 x 4                                          ││4 x 8                  │
- 5 ▦ │╰───────────────────────────────────────────────╯│                       │
+ 2 ☀ │┏ ▸ Daily Brief ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭ Agenda ───────────────╮
+ 3 ◇ │┃brief · col 0 row 0                            ┃│agenda · col 8 row 0   │
+ 4 ☑ │┃8 x 4                                          ┃│4 x 8                  │
+ 5 ▦ │┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛│                       │
  6 ▤ │╭ Tasks ────────────────────────────────────────╮│                       │
  7 ◈ ││tasks · col 0 row 4                            ││                       │
  , ⚙ ││8 x 6                                          │╰───────────────────────╯
@@ -27,14 +27,14 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-  585 fg #dce0e8 bg #111318 -
-  488 fg #808898 bg #111318 -
+  515 fg #dce0e8 bg #111318 -
+  464 fg #808898 bg #111318 -
   458 fg #363c4a bg #111318 -
-  126 fg #dce0e8 bg #1a1d26 -
-  102 fg #7aa2f7 bg #111318 bold
-   83 fg #808898 bg #1a1d26 -
+  196 fg #dce0e8 bg #1a1d26 -
+  107 fg #808898 bg #1a1d26 -
+   89 fg #7aa2f7 bg #1a1d26 bold
    42 fg #ecb866 bg #1a1d26 -
-   29 fg #111318 bg #7aa2f7 bold
+   31 fg #111318 bg #7aa2f7 bold
+   13 fg #7aa2f7 bg #111318 bold
     5 fg #363c4a bg #1a1d26 -
-    2 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 354e7db35cf74473 --
+-- style runs (row, columns, style) hash f91ec5c1c6d238ac --

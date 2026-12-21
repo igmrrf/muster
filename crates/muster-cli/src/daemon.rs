@@ -197,33 +197,7 @@ pub fn status(paths: &MusterPaths) -> Output {
             s["integrations"]["message"].as_str().unwrap_or("?")
         ));
         if let Some(jobs) = s["jobs"].as_object() {
-            for (name, j) in jobs {
-                if j["enabled"] != true {
-                    continue;
-                }
-                let logged = &j["last_logged"];
-                let (last, outcome, detail) = if logged.is_object() {
-                    (
-                        format!(
-                            "{} by {}",
-                            logged["started_at"].as_str().unwrap_or("?"),
-                            logged["holder"].as_str().unwrap_or("?")
-                        ),
-                        logged["outcome"].as_str().unwrap_or("-"),
-                        logged["detail"].as_str().unwrap_or(""),
-                    )
-                } else {
-                    (
-                        j["last_run_at"].as_str().unwrap_or("never").to_owned(),
-                        j["last_outcome"].as_str().unwrap_or("-"),
-                        j["last_detail"].as_str().unwrap_or(""),
-                    )
-                };
-                lines.push(format!(
-                    "  job {name:<22} runs {:<3} last {last} {outcome} {detail}",
-                    j["runs"]
-                ));
-            }
+            lines.extend(format_job_lines(jobs, &jiff::tz::TimeZone::system()));
         }
         lines.push(format!("  launchd       {launchd_line}"));
         let mut v = s.clone();
@@ -406,4 +380,96 @@ pub fn delegate_refresh(
     let mut json = data;
     json["via"] = json!("daemon");
     Ok(Output::new(lines.join("\n"), json))
+}
+
+/// Format an RFC3339 timestamp string from daemon status into local time.
+fn format_status_timestamp(raw: &str, tz: &jiff::tz::TimeZone) -> String {
+    match raw.parse::<jiff::Timestamp>() {
+        Ok(ts) => ts
+            .to_zoned_datetime(tz.clone())
+            .strftime("%Y-%m-%d %H:%M:%S %Z")
+            .to_string(),
+        Err(_) => raw.to_owned(),
+    }
+}
+
+fn format_job_lines(jobs: &serde_json::Map<String, Value>, tz: &jiff::tz::TimeZone) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (name, j) in jobs {
+        if j["enabled"] != true {
+            continue;
+        }
+        let logged = &j["last_logged"];
+        let (last, outcome, detail) = if logged.is_object() {
+            let started = logged["started_at"]
+                .as_str()
+                .map_or_else(|| "?".to_owned(), |s| format_status_timestamp(s, tz));
+            (
+                format!("{started} by {}", logged["holder"].as_str().unwrap_or("?")),
+                logged["outcome"].as_str().unwrap_or("-"),
+                logged["detail"].as_str().unwrap_or(""),
+            )
+        } else {
+            let last_run = j["last_run_at"]
+                .as_str()
+                .map_or_else(|| "never".to_owned(), |s| format_status_timestamp(s, tz));
+            (
+                last_run,
+                j["last_outcome"].as_str().unwrap_or("-"),
+                j["last_detail"].as_str().unwrap_or(""),
+            )
+        };
+        lines.push(format!(
+            "  job {name:<22} runs {:<3} last {last} {outcome} {detail}",
+            j["runs"]
+        ));
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_formats_job_times_in_local_time_not_raw_utc() {
+        let tz = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        let status = json!({
+            "reminders": {
+                "enabled": true,
+                "runs": 2,
+                "last_run_at": "2026-12-21T14:34:19.027719Z",
+                "last_outcome": "ok",
+                "last_detail": "0 fired"
+            },
+            "feed_refresh": {
+                "enabled": true,
+                "runs": 1,
+                "last_logged": {
+                    "started_at": "2026-12-21T14:34:19.027719Z",
+                    "holder": "daemon",
+                    "outcome": "ok",
+                    "detail": "3 polled"
+                }
+            },
+            "never_ran": {
+                "enabled": true,
+                "runs": 0,
+                "last_run_at": null
+            }
+        });
+        let lines = format_job_lines(status.as_object().unwrap(), &tz);
+        assert_eq!(lines.len(), 3);
+        let reminders = lines.iter().find(|l| l.contains("reminders")).unwrap();
+        let feed = lines.iter().find(|l| l.contains("feed_refresh")).unwrap();
+        let never = lines.iter().find(|l| l.contains("never_ran")).unwrap();
+        for line in [reminders, feed] {
+            assert!(!line.contains("14:34:19.027719Z"), "raw UTC leaked: {line}");
+            assert!(
+                line.contains("2026-12-21 09:34:19 EST"),
+                "expected local time in: {line}"
+            );
+        }
+        assert!(never.contains("last never"), "expected never: {never}");
+    }
 }

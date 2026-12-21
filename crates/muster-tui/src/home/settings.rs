@@ -23,6 +23,7 @@ use crate::home::workspace_db::WorkspaceOp;
 use crate::icons::Glyphs;
 use crate::model::{EffectCmd, Model, Screen, ToastLevel};
 use crate::motion::MotionEvent;
+use crate::pane_search::{PaneSearch, SearchKeyOutcome};
 use crate::theme::Theme;
 
 /// Settings tabs.
@@ -118,6 +119,8 @@ pub struct SettingsState {
     pub deleted_tables: workspace_config::DeletedTables,
     /// Hand edits to `config.toml` workspace privacy keys while the TUI runs.
     pub config_watch: crate::home::config_watch::WorkspaceConfigWatch,
+    /// Incremental in-pane search (`/`).
+    pub search: PaneSearch,
 }
 
 /// Toast for a workspace change refused because of `config.toml`: the cause comes first, so it
@@ -881,6 +884,53 @@ impl Model {
             }
             return Some(Vec::new());
         }
+
+        if matches!(
+            st.tab,
+            SettingsTab::Appearance | SettingsTab::Workspaces | SettingsTab::HomeLayout
+        ) {
+            let tab = st.tab;
+            let editing_ws_field = st.ws_field.is_some();
+            let ws_labels: Vec<String> = if tab == SettingsTab::Workspaces && !editing_ws_field {
+                self.settings_workspaces()
+                    .iter()
+                    .map(|w| format!("{} {}", self.display_text(&w.name), w.slug))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let outcome = self.home.settings.search.handle_key(key, || match tab {
+                SettingsTab::Appearance => APPEARANCE_ROWS
+                    .iter()
+                    .map(|s| (*s).to_owned())
+                    .collect::<Vec<_>>(),
+                SettingsTab::Workspaces if editing_ws_field => WORKSPACE_FIELDS
+                    .iter()
+                    .map(|s| (*s).to_owned())
+                    .collect::<Vec<_>>(),
+                SettingsTab::Workspaces => ws_labels,
+                SettingsTab::HomeLayout => presets()
+                    .iter()
+                    .map(|p| format!("{} {}", p.name, p.description))
+                    .collect::<Vec<_>>(),
+                SettingsTab::Sync | SettingsTab::Ai => Vec::new(),
+            });
+            if let SearchKeyOutcome::Consumed { jump_to } = outcome {
+                if let Some(idx) = jump_to {
+                    match tab {
+                        SettingsTab::Appearance => self.home.settings.appearance_row = idx,
+                        SettingsTab::Workspaces if editing_ws_field => {
+                            self.home.settings.ws_field = Some(idx);
+                        }
+                        SettingsTab::Workspaces => self.settings_select_row(idx),
+                        SettingsTab::HomeLayout => self.home.settings.preset_row = idx,
+                        SettingsTab::Sync | SettingsTab::Ai => {}
+                    }
+                }
+                return Some(Vec::new());
+            }
+        }
+        let st = &mut self.home.settings;
 
         // Tab switching (not while editing workspace fields).
         if st.ws_field.is_none() {

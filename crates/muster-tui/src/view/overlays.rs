@@ -5,6 +5,7 @@
 use muster_core::{Context, Priority, TaskId};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
@@ -150,7 +151,7 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         }
         if let Some(cat) = &parsed.category {
             chips.push(Span::styled(
-                format!("[^ {cat}] "),
+                format!("[^{cat}] "),
                 if parsed.unresolved.category.is_some() {
                     model.theme.warn_style()
                 } else {
@@ -229,7 +230,7 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         )));
     } else {
         chip_lines.push(Line::from(Span::styled(
-            "Syntax: Title @ws +proj #tag ^cat !3 due:fri ~45m every:weekday",
+            "Syntax: Title @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m",
             model.theme.muted_style(),
         )));
     }
@@ -290,6 +291,12 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
             )));
         }
     }
+    if state.pending_confirm.is_none() && state.suggestions.is_empty() && state.parsed.is_some() {
+        mid_lines.push(Line::from(Span::styled(
+            "Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday",
+            model.theme.muted_style(),
+        )));
+    }
     frame.render_widget(
         Paragraph::new(mid_lines).wrap(Wrap { trim: false }),
         chunks[3],
@@ -321,8 +328,48 @@ fn render_inline_prompt(
         recurrence::render_recurrence_prompt(frame, model, area, state);
         return;
     }
+    if matches!(
+        state.kind,
+        crate::tasks_state::InlinePromptKind::AddTimeEntry
+            | crate::tasks_state::InlinePromptKind::EditTimeEntry(_)
+    ) && let Some(backdrop) = &model.time.entries_backdrop
+        && state.target_ids.first().copied() == Some(backdrop.task_id)
+    {
+        focus::render_time_entries_with_prompt(frame, model, area, backdrop, Some(state));
+        return;
+    }
     let w = 64.min(area.width.saturating_sub(4)).max(32);
-    let popup = centered_rect(area, w, 6);
+    let inner_w = w.saturating_sub(2).max(1);
+    let lines = if let Some(lines) = crate::entity_prompt::confirm_lines(model, &state.kind) {
+        lines
+    } else {
+        let input_style = if model.inline_prompt_select_all && !state.input.is_empty() {
+            model.theme.reversed_accent_style()
+        } else {
+            model.theme.base_style()
+        };
+        vec![
+            Line::from(vec![
+                Span::styled("> ", model.theme.accent_style()),
+                Span::styled(state.input.clone(), input_style),
+                Span::styled("_", model.theme.reversed_accent_style()),
+            ]),
+            Line::from(""),
+            Line::from(Span::styled(
+                state.hint.clone(),
+                if state.hint.starts_with("Error: ") {
+                    model.theme.danger_style()
+                } else {
+                    model.theme.muted_style()
+                },
+            )),
+        ]
+    };
+    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: true });
+    let needed_inner = u16::try_from(paragraph.line_count(inner_w)).unwrap_or(u16::MAX);
+    let max_h = area.height.saturating_sub(2).max(6);
+    let h = needed_inner.saturating_add(2).clamp(6, max_h);
+    let popup = centered_rect(area, w, h);
     frame.render_widget(Clear, popup);
 
     let block = Block::default()
@@ -336,33 +383,7 @@ fn render_inline_prompt(
         .style(model.theme.surface_style());
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
-
-    if let Some(lines) = crate::entity_prompt::confirm_lines(model, &state.kind) {
-        frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
-        return;
-    }
-    let input_style = if model.inline_prompt_select_all && !state.input.is_empty() {
-        model.theme.reversed_accent_style()
-    } else {
-        model.theme.base_style()
-    };
-    let lines = vec![
-        Line::from(vec![
-            Span::styled("> ", model.theme.accent_style()),
-            Span::styled(state.input.clone(), input_style),
-            Span::styled("_", model.theme.reversed_accent_style()),
-        ]),
-        Line::from(""),
-        Line::from(Span::styled(
-            state.hint.clone(),
-            if state.hint.starts_with("Error: ") {
-                model.theme.danger_style()
-            } else {
-                model.theme.muted_style()
-            },
-        )),
-    ];
-    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), inner);
+    frame.render_widget(paragraph, inner);
 }
 
 fn render_urgency_info(frame: &mut Frame<'_>, model: &Model, area: Rect, task_id: TaskId) {
@@ -487,14 +508,17 @@ fn render_command_palette(frame: &mut Frame<'_>, model: &Model, area: Rect, stat
             } else {
                 model.theme.base_style()
             };
-            lines.push(Line::from(vec![
-                Span::styled(
-                    format!("[{:<7}] ", item.category),
-                    model.theme.muted_style(),
-                ),
+            let secondary = if selected {
+                style
+            } else {
+                model.theme.muted_style()
+            };
+            let row = Line::from(vec![
+                Span::styled(format!("[{:<7}] ", item.category), secondary),
                 Span::styled(item.label.clone(), style),
-                Span::styled(format!("  {}", item.hint), model.theme.muted_style()),
-            ]));
+                Span::styled(format!("  {}", item.hint), secondary),
+            ]);
+            lines.push(if selected { row.style(style) } else { row });
         }
     }
     if lines.is_empty() {
@@ -619,32 +643,75 @@ fn render_help(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &HelpSta
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
 
+    let (body_area, search_area) = if state.search.is_visible() && inner.height >= 2 {
+        let chunks = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Min(1), Constraint::Length(1)])
+            .split(inner);
+        (chunks[0], Some(chunks[1]))
+    } else {
+        (inner, None)
+    };
+
     let mut lines = Vec::new();
     for section in model.keymap.help_sections(model.screen) {
         if section.entries.is_empty() {
             continue;
         }
+        let header_idx = lines.len();
+        let header_style = if state.search.current_match() == Some(header_idx) {
+            model.theme.selected_style()
+        } else if state.search.is_match(header_idx) {
+            model.theme.accent_style().add_modifier(Modifier::BOLD)
+        } else {
+            model.theme.accent_style()
+        };
         lines.push(Line::from(Span::styled(
             format!("[{}]", section.title),
-            model.theme.accent_style(),
+            header_style,
         )));
         for entry in section.entries {
-            lines.push(Line::from(vec![
-                Span::styled(format!("  {:<16}", entry.key), model.theme.info_style()),
-                Span::styled(entry.description, model.theme.base_style()),
-            ]));
+            let idx = lines.len();
+            if state.search.current_match() == Some(idx) {
+                lines.push(Line::from(vec![
+                    Span::styled(format!("  {:<16}", entry.key), model.theme.selected_style()),
+                    Span::styled(entry.description, model.theme.selected_style()),
+                ]));
+            } else if state.search.is_match(idx) {
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        format!("  {:<16}", entry.key),
+                        model.theme.accent_style().add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        entry.description,
+                        model.theme.accent_style().add_modifier(Modifier::BOLD),
+                    ),
+                ]));
+            } else {
+                lines.push(Line::from(vec![
+                    Span::styled(format!("  {:<16}", entry.key), model.theme.info_style()),
+                    Span::styled(entry.description, model.theme.base_style()),
+                ]));
+            }
         }
         lines.push(Line::from(""));
     }
 
     let paragraph = Paragraph::new(lines).wrap(Wrap { trim: false });
-    let total_lines = paragraph.line_count(inner.width);
-    let max_scroll =
-        u16::try_from(total_lines.saturating_sub(usize::from(inner.height))).unwrap_or(u16::MAX);
+    let total_lines = paragraph.line_count(body_area.width);
+    let max_scroll = u16::try_from(total_lines.saturating_sub(usize::from(body_area.height)))
+        .unwrap_or(u16::MAX);
     state.max_scroll.set(max_scroll);
     let scroll = state.scroll.min(max_scroll);
 
-    frame.render_widget(paragraph.scroll((scroll, 0)), inner);
+    frame.render_widget(paragraph.scroll((scroll, 0)), body_area);
+    if let Some(bar_area) = search_area {
+        frame.render_widget(
+            Paragraph::new(state.search.render_bar(&model.theme)),
+            bar_area,
+        );
+    }
 }
 
 fn render_quit_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
@@ -757,7 +824,11 @@ pub fn render_which_key(frame: &mut Frame<'_>, model: &Model, area: Rect, prefix
                     && let Action::ShellShortcut(slot) = e.action
                     && let Some(cmd) = model.config.config.shell_shortcuts.get(&slot.to_string())
                 {
-                    super::fit::ellipsize(cmd, cmd_max)
+                    super::fit::ellipsize_for(
+                        cmd,
+                        cmd_max,
+                        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+                    )
                 } else {
                     e.description.to_owned()
                 };
@@ -1074,6 +1145,138 @@ mod tests {
         assert!(
             sep_row.ends_with(&"─".repeat(74)) && !sep_row.contains('╰'),
             "status-bar separator row 22 was overwritten by toast:\n{sep_row:?}\nfull:\n{text}"
+        );
+    }
+
+    #[test]
+    fn b29_quick_add_category_chip_has_no_extra_space_and_shows_syntax_hint() {
+        use super::render_quick_add;
+        use crate::quick_add::QuickAddState;
+        use muster_core::Context;
+
+        let model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::NoColor,
+            Instant::now(),
+        );
+        let mut qa = QuickAddState::new(false, Context::All, &[]);
+        qa.input = "Try quick add ^Hobby p1".to_owned();
+        qa.cursor = qa.input.len();
+        qa.reparse(
+            &model.workspaces,
+            &model.projects,
+            &model.categories,
+            &model.tags,
+            &model.tasks,
+            model.now_timestamp(),
+        );
+
+        let out = render_buffer(80, 24, |frame| {
+            render_quick_add(frame, &model, Rect::new(0, 0, 80, 24), &qa);
+        });
+        assert!(
+            out.contains("[^Hobby]"),
+            "expected [^Hobby] chip without space:\n{out}"
+        );
+        assert!(
+            !out.contains("[^ Hobby]"),
+            "unexpected [^ Hobby] chip with extra space:\n{out}"
+        );
+        assert!(
+            out.contains("[!1]"),
+            "expected [!1] priority chip from p1:\n{out}"
+        );
+        assert!(
+            out.contains("p0-p4"),
+            "expected concise syntax hint mentioning p0-p4:\n{out}"
+        );
+    }
+
+    #[test]
+    fn b29_filter_error_popup_fits_full_error_text() {
+        use super::render_inline_prompt;
+        use crate::tasks_state::{InlinePromptKind, InlinePromptState};
+
+        let model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::NoColor,
+            Instant::now(),
+        );
+        let prompt = InlinePromptState {
+            kind: InlinePromptKind::FilterTasks,
+            target_ids: Vec::new(),
+            input: "status:foo".to_owned(),
+            hint: "Error: invalid value `foo` for `status` at column 1: expected todo|next|in_progress|waiting|someday|done|cancelled|active".to_owned(),
+        };
+
+        for (w, h) in [(80, 24), (50, 30)] {
+            let out = render_buffer(w, h, |frame| {
+                render_inline_prompt(frame, &model, Rect::new(0, 0, w, h), &prompt);
+            });
+            let inner_text: String = out
+                .lines()
+                .filter(|l| l.contains('│'))
+                .map(|l| {
+                    l.trim()
+                        .trim_start_matches('│')
+                        .trim_end_matches('│')
+                        .trim()
+                })
+                .collect();
+            assert!(
+                inner_text.contains("todo|next|in_progress|waiting|someday|done|cancelled|active"),
+                "filter error popup truncated valid values at {w}x{h}:\n{out}"
+            );
+        }
+    }
+
+    #[test]
+    fn b34_palette_selected_row_has_visible_highlight_under_terminal_theme() {
+        use crate::model::{Message, Overlay};
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        use ratatui::style::{Color, Modifier};
+
+        let mut cfg = MusterConfig::default();
+        cfg.config.ui.theme = "terminal".to_owned();
+        let now = Instant::now();
+        let mut model = Model::new(cfg, None, ColorCapability::TrueColor, now);
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL)),
+            now,
+        );
+        let Overlay::CommandPalette(ref state) = model.overlay else {
+            panic!("expected CommandPalette overlay");
+        };
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal
+            .draw(|frame| {
+                super::render_command_palette(frame, &model, frame.area(), state);
+            })
+            .unwrap();
+        let buf = terminal.backend().buffer();
+
+        // Find the row containing the selected item's label and verify it has REVERSED or non-Black bg.
+        let selected_label = &state.active_items()[state.filtered[state.selected]].label;
+        let mut found_row = None;
+        for y in 0..24 {
+            let row_text: String = (0..80).map(|x| buf[(x, y)].symbol()).collect();
+            if let Some(col) = row_text.find(selected_label.as_str()) {
+                found_row = Some((y, col as u16));
+                break;
+            }
+        }
+        let (y, col) = found_row.expect("selected palette item should be rendered");
+        let cell = &buf[(col, y)];
+        assert!(
+            cell.modifier.contains(Modifier::REVERSED)
+                || (cell.bg != Color::Reset && cell.bg != Color::Black),
+            "selected palette row under terminal theme must have visible highlight (not bold-only), got fg={:?} bg={:?} mod={:?}",
+            cell.fg,
+            cell.bg,
+            cell.modifier
         );
     }
 }

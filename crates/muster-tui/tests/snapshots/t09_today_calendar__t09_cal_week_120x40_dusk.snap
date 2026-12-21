@@ -14,7 +14,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  , Settings           │07:30 │            │            │            │            │            │            │            
                       │08:00 │            │            │            │            │            │            │            
  WORKSPACES           │08:30 │            │            │            │            │            │            │            
-──────────────────────│09:00▸│            │▇▇ Standup (│            │            │            │            │            
+──────────────────────│09:00▸│            │▇▇ Standup  │            │            │            │            │            
  ◉ All                │09:30 │            │░░ Fix webho│            │            │            │            │            
  ● Personal           │10:00 │            │░░          │▇▇ Architect│            │            │            │            
  ● Acme Corp          │10:30 │            │            │▇▇          │            │            │            │            

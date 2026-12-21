@@ -6,8 +6,7 @@
 //! Every widget renders only from in-memory state; failures render inline inside their tile.
 
 use ansi_to_tui::IntoText as _;
-use muster_core::config::UiPreset;
-use muster_core::config::WidgetConfig;
+use muster_core::config::{IconSet, UiPreset, WidgetConfig};
 use muster_core::timeblock::format_duration_min;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
@@ -192,21 +191,28 @@ fn render_page_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         ));
         spans.push(Span::raw(" "));
     }
-    let hint = if model.home.editor.is_some() {
-        " LAYOUT EDITOR".to_owned()
-    } else if model.home.expanded {
-        format!(" {} expanded - enter/esc collapse", g.sep_dot())
-    } else {
-        format!(" {} [ ] pages  tab focus  enter open  e edit", g.sep_dot())
-    };
-    spans.push(Span::styled(hint, model.theme.muted_style()));
     if let HomeFileStatus::Invalid(_) = model.home.file_status {
         spans.push(Span::styled(
             "  ! home.toml invalid - default layout",
             model.theme.warn_style(),
         ));
     }
-    let line = super::fit::fit_line(Line::from(spans), usize::from(area.width));
+    let hint = if model.home.editor.is_some() {
+        " LAYOUT EDITOR".to_owned()
+    } else if model.home.expanded {
+        format!(" {} expanded - enter/esc collapse", g.sep_dot())
+    } else {
+        format!(
+            " {} [ ] pages  tab focus  enter open  e edit  / search",
+            g.sep_dot()
+        )
+    };
+    spans.push(Span::styled(hint, model.theme.muted_style()));
+    let line = super::fit::fit_line_for(
+        Line::from(spans),
+        usize::from(area.width),
+        model.glyphs.icon_set == IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(line), area);
 }
 
@@ -457,7 +463,7 @@ pub fn render_widget(
                 Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }),
                 inner,
             ),
-            None => body(frame, brief_lines(model), inner),
+            None => body(frame, brief_lines(model, inner.height), inner),
         },
         "agenda" => body(frame, agenda_lines(model, w), inner),
         "tasks" => body(frame, tasks_lines(model, w, inner.height), inner),
@@ -526,7 +532,7 @@ fn kv(model: &Model, key: &str, value: String, style: Style) -> Line<'static> {
     ])
 }
 
-fn brief_lines(model: &Model) -> Vec<Line<'static>> {
+fn brief_lines(model: &Model, height: u16) -> Vec<Line<'static>> {
     let b = data::brief(model);
     let mut lines = vec![Line::from(vec![
         Span::styled(
@@ -561,7 +567,7 @@ fn brief_lines(model: &Model) -> Vec<Line<'static>> {
     if b.new_external > 0 {
         lines.push(kv(
             model,
-            "New ext.",
+            "Captured",
             b.new_external.to_string(),
             model.theme.info_style(),
         ));
@@ -572,9 +578,10 @@ fn brief_lines(model: &Model) -> Vec<Line<'static>> {
         format!("{} completed yesterday", b.wins_yesterday),
         model.theme.ok_style(),
     ));
+    let remaining = usize::from(height).saturating_sub(lines.len());
     if b.top3.is_empty() {
         lines.push(muted(model, "Top 3: nothing open - `a` to add a task"));
-    } else {
+    } else if remaining > b.top3.len() {
         lines.push(muted(model, "Top 3:"));
         for (i, t) in b.top3.iter().enumerate() {
             lines.push(Line::from(vec![
@@ -582,6 +589,21 @@ fn brief_lines(model: &Model) -> Vec<Line<'static>> {
                 Span::styled(t.clone(), model.theme.base_style()),
             ]));
         }
+    } else if remaining >= 3 {
+        let show = remaining - 2;
+        lines.push(muted(model, "Top 3:"));
+        for (i, t) in b.top3.iter().take(show).enumerate() {
+            lines.push(Line::from(vec![
+                Span::styled(format!(" {}. ", i + 1), model.theme.accent_style()),
+                Span::styled(t.clone(), model.theme.base_style()),
+            ]));
+        }
+        lines.push(muted(model, format!(" +{} more", b.top3.len() - show)));
+    } else if remaining == 2 {
+        lines.push(muted(model, "Top 3:"));
+        lines.push(muted(model, format!(" +{} more", b.top3.len())));
+    } else if remaining == 1 {
+        lines.push(muted(model, format!("Top 3: +{} more", b.top3.len())));
     }
     lines
 }
@@ -599,7 +621,19 @@ fn agenda_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
                 model.theme.warn_style(),
             ),
         ])),
-        None => lines.push(muted(model, "Nothing else scheduled today")),
+        None => {
+            if let Some(running) = a.items.iter().find(|i| i.now) {
+                lines.push(Line::from(vec![
+                    Span::styled("Now: ", model.theme.muted_style()),
+                    Span::styled(
+                        model.display_text(&running.title),
+                        model.theme.accent_style().add_modifier(Modifier::BOLD),
+                    ),
+                ]));
+            } else {
+                lines.push(muted(model, "Nothing else scheduled today"));
+            }
+        }
     }
     if a.items.is_empty() {
         lines.push(muted(model, "No events or time blocks."));
@@ -612,7 +646,7 @@ fn agenda_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             lines.push(muted(model, item.date.strftime("%a %-d %b").to_string()));
             last_date = Some(item.date);
         }
-        let glyph = if item.is_event { "●" } else { "▪" };
+        let glyph = model.glyphs.schedule_item_glyph(item.is_event);
         let style = if item.now {
             model.theme.accent_style().add_modifier(Modifier::BOLD)
         } else if item.done {
@@ -758,16 +792,29 @@ fn focus_lines(model: &Model) -> Vec<Line<'static>> {
     lines
 }
 
-fn bar(width: usize, value: i64, max: i64) -> String {
+const ASCII_SPARKLINE_BARS: ratatui::symbols::bar::Set<'static> = ratatui::symbols::bar::Set {
+    full: "#",
+    seven_eighths: "#",
+    three_quarters: "=",
+    five_eighths: "=",
+    half: "-",
+    three_eighths: "-",
+    one_quarter: ".",
+    one_eighth: ".",
+    empty: " ",
+};
+
+fn bar(width: usize, value: i64, max: i64, ascii: bool) -> String {
     if width == 0 || max <= 0 {
         return String::new();
     }
     let filled = usize::try_from((value.clamp(0, max) * i64::try_from(width).unwrap_or(0)) / max)
         .unwrap_or(0);
+    let (full, empty) = if ascii { ("#", "-") } else { ("█", "░") };
     format!(
         "{}{}",
-        "█".repeat(filled),
-        "░".repeat(width - filled.min(width))
+        full.repeat(filled),
+        empty.repeat(width - filled.min(width))
     )
 }
 
@@ -795,6 +842,7 @@ fn render_capacity(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 bar_w,
                 c.today.planned_min,
                 c.today.available_min.max(c.today.planned_min).max(1),
+                model.glyphs.icon_set == IconSet::Ascii,
             ),
             if over {
                 model.theme.warn_style()
@@ -836,12 +884,13 @@ fn render_capacity(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 spark_area.width,
                 spark_area.height - label_h,
             );
-            frame.render_widget(
-                Sparkline::default()
-                    .data(&c.burndown)
-                    .style(model.theme.info_style()),
-                s,
-            );
+            let mut spark = Sparkline::default()
+                .data(&c.burndown)
+                .style(model.theme.info_style());
+            if model.glyphs.icon_set == IconSet::Ascii {
+                spark = spark.bar_set(ASCII_SPARKLINE_BARS);
+            }
+            frame.render_widget(spark, s);
             frame.render_widget(
                 Paragraph::new(muted(model, "burndown Mon..Sun")),
                 Rect::new(
@@ -883,7 +932,10 @@ fn stats_lines(model: &Model, width: u16) -> Vec<Line<'static>> {
     for (name, mins) in s.per_workspace.iter().take(5) {
         lines.push(Line::from(vec![
             Span::styled(format!("{:<10.10} ", name), model.theme.base_style()),
-            Span::styled(bar(bar_w, *mins, max), model.theme.accent_style()),
+            Span::styled(
+                bar(bar_w, *mins, max, model.glyphs.icon_set == IconSet::Ascii),
+                model.theme.accent_style(),
+            ),
             Span::styled(
                 format!(" {}", format_duration_min(*mins)),
                 model.theme.muted_style(),
@@ -1106,11 +1158,15 @@ fn render_system(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             .collect();
         let w = usize::from(area.width);
         let start = data.len().saturating_sub(w);
+        let mut spark = Sparkline::default()
+            .data(&data[start..])
+            .max(100)
+            .style(model.theme.info_style());
+        if model.glyphs.icon_set == IconSet::Ascii {
+            spark = spark.bar_set(ASCII_SPARKLINE_BARS);
+        }
         frame.render_widget(
-            Sparkline::default()
-                .data(&data[start..])
-                .max(100)
-                .style(model.theme.info_style()),
+            spark,
             Rect::new(area.x, area.y + text_h, area.width, area.height - text_h),
         );
     }
@@ -1376,29 +1432,43 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             continue;
         }
         let selected = i == ed.selected;
+        let title_text = w
+            .config
+            .title
+            .as_deref()
+            .unwrap_or(default_title(&w.config.kind));
+        let title = if selected {
+            format!(" {} {} ", model.glyphs.focus_marker(), title_text)
+        } else {
+            format!(" {title_text} ")
+        };
+        let border_set = if selected && model.glyphs.icon_set != muster_core::config::IconSet::Ascii
+        {
+            ratatui::symbols::border::THICK
+        } else {
+            model.glyphs.rounded_borders()
+        };
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_set(model.glyphs.rounded_borders())
+            .border_set(border_set)
             .border_style(if selected {
                 model.theme.accent_style().add_modifier(Modifier::BOLD)
             } else {
                 model.theme.border_style(false)
             })
             .title(Span::styled(
-                format!(
-                    " {} ",
-                    w.config
-                        .title
-                        .as_deref()
-                        .unwrap_or(default_title(&w.config.kind))
-                ),
+                title,
                 if selected {
                     model.theme.reversed_accent_style()
                 } else {
                     model.theme.base_style()
                 },
             ))
-            .style(model.theme.base_style());
+            .style(if selected {
+                model.theme.surface_style()
+            } else {
+                model.theme.base_style()
+            });
         let inner = block.inner(r);
         frame.render_widget(Clear, r);
         frame.render_widget(block, r);
@@ -1431,12 +1501,13 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     } else {
         SHORT_HINTS
     };
-    let mut foot = vec![super::fit::fit_line(
+    let mut foot = vec![super::fit::fit_line_for(
         Line::from(vec![
             Span::styled(" EDIT ", model.theme.reversed_accent_style()),
             Span::styled(hints, model.theme.muted_style()),
         ]),
         usize::from(footer.width),
+        model.glyphs.icon_set == IconSet::Ascii,
     )];
     let msg = ed.message.clone().unwrap_or_else(|| {
         ed.widgets.get(ed.selected).map_or_else(
@@ -1469,11 +1540,17 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     );
 
     if let Some(cursor) = ed.catalog {
-        render_catalog(frame, model, area, cursor);
+        render_catalog(frame, model, area, cursor, &ed.catalog_search);
     }
 }
 
-fn render_catalog(frame: &mut Frame<'_>, model: &Model, area: Rect, cursor: usize) {
+fn render_catalog(
+    frame: &mut Frame<'_>,
+    model: &Model,
+    area: Rect,
+    cursor: usize,
+    search: &crate::pane_search::PaneSearch,
+) {
     let cat = catalog();
     let h = (u16::try_from(cat.len()).unwrap_or(20) + 2).min(area.height);
     let w = 72.min(area.width);
@@ -1495,7 +1572,16 @@ fn render_catalog(frame: &mut Frame<'_>, model: &Model, area: Rect, cursor: usiz
     let inner = block.inner(popup);
     frame.render_widget(Clear, popup);
     frame.render_widget(block, popup);
-    let visible = usize::from(inner.height);
+    let (list_area, search_area) = if search.is_visible() && inner.height >= 2 {
+        let chunks = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Min(1), Constraint::Length(1)])
+            .split(inner);
+        (chunks[0], Some(chunks[1]))
+    } else {
+        (inner, None)
+    };
+    let visible = usize::from(list_area.height);
     let start = cursor.saturating_sub(visible.saturating_sub(1));
     // Kind column fits the longest kind (`github_notifications`) plus a gap.
     let kind_w = cat
@@ -1512,6 +1598,8 @@ fn render_catalog(frame: &mut Frame<'_>, model: &Model, area: Rect, cursor: usiz
         .map(|(i, e)| {
             let style = if i == cursor {
                 model.theme.selected_style()
+            } else if search.is_match(i) {
+                model.theme.accent_style().add_modifier(Modifier::BOLD)
             } else {
                 model.theme.base_style()
             };
@@ -1521,5 +1609,293 @@ fn render_catalog(frame: &mut Frame<'_>, model: &Model, area: Rect, cursor: usiz
             ])
         })
         .collect();
-    frame.render_widget(Paragraph::new(lines), inner);
+    frame.render_widget(Paragraph::new(lines), list_area);
+    if let Some(bar_area) = search_area {
+        frame.render_widget(Paragraph::new(search.render_bar(&model.theme)), bar_area);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::home::editor::LayoutEditorState;
+    use crate::home::presets::presets;
+    use crate::theme::ColorCapability;
+    use jiff::{SignedDuration, Timestamp};
+    use muster_core::{
+        DisplayId, ExternalRef, MusterConfig, Task, TaskStatus, Workspace, WorkspaceKind,
+    };
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use std::time::Instant;
+
+    fn test_model_with_workspace() -> (Model, muster_core::WorkspaceId) {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let ws = Workspace::new(
+            "Personal",
+            "personal",
+            WorkspaceKind::Personal,
+            None,
+            Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        model.workspaces.push(ws);
+        (model, ws_id)
+    }
+
+    fn add_open_task(model: &mut Model, ws_id: muster_core::WorkspaceId, num: u64, title: &str) {
+        let now = model.now_timestamp();
+        let mut t = Task::new(DisplayId::new(num).unwrap(), title, ws_id, now).unwrap();
+        t.status = TaskStatus::Next;
+        model.tasks.push(t);
+    }
+
+    fn render_to_lines(
+        width: u16,
+        height: u16,
+        f: impl FnOnce(&mut Frame<'_>, Rect),
+    ) -> Vec<String> {
+        let backend = TestBackend::new(width, height);
+        let mut term = Terminal::new(backend).unwrap();
+        term.draw(|frame| f(frame, frame.area())).unwrap();
+        let buf = term.backend().buffer();
+        (0..height)
+            .map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect::<String>())
+            .collect()
+    }
+
+    #[test]
+    fn b32_brief_top3_shows_overflow_marker_and_never_empty_header() {
+        let (mut model, ws_id) = test_model_with_workspace();
+        add_open_task(&mut model, ws_id, 1, "First urgent task");
+        add_open_task(&mut model, ws_id, 2, "Second urgent task");
+        add_open_task(&mut model, ws_id, 3, "Third urgent task");
+
+        // Height 5 inner: 4 header lines + 1 remaining line -> must not show empty "Top 3:"
+        let lines_h5 = render_to_lines(60, 5, |frame, area| {
+            body(frame, brief_lines(&model, area.height), area);
+        });
+        let joined_h5 = lines_h5.join("\n");
+        assert!(
+            !lines_h5.iter().any(|l| l.trim() == "Top 3:"),
+            "h=5 should not render empty Top 3: header:\n{joined_h5}"
+        );
+        assert!(
+            joined_h5.contains("+3 more"),
+            "h=5 should show +3 more overflow marker:\n{joined_h5}"
+        );
+
+        // Height 7 inner: 4 header lines + 3 remaining -> "Top 3:", " 1. ...", " +2 more"
+        let lines_h7 = render_to_lines(60, 7, |frame, area| {
+            body(frame, brief_lines(&model, area.height), area);
+        });
+        let joined_h7 = lines_h7.join("\n");
+        assert!(
+            joined_h7.contains("+2 more"),
+            "h=7 should show +2 more overflow marker:\n{joined_h7}"
+        );
+
+        // Height 8 inner: all 3 fit, no overflow marker
+        let lines_h8 = render_to_lines(60, 8, |frame, area| {
+            body(frame, brief_lines(&model, area.height), area);
+        });
+        let joined_h8 = lines_h8.join("\n");
+        assert!(
+            joined_h8.contains("Third urgent task") && !joined_h8.contains("more"),
+            "h=8 should show all 3 items without overflow:\n{joined_h8}"
+        );
+
+        // Daily driver preset at 120x40 and 80x24 must never show empty "Top 3:"
+        let daily_driver = presets()
+            .into_iter()
+            .find(|p| p.name == "Daily driver")
+            .expect("Daily driver preset");
+        model.config.home = daily_driver.home;
+        for (w, h) in [(120, 40), (80, 24)] {
+            let rendered = render_to_lines(w, h, |frame, area| {
+                render_home(frame, &model, area, Breakpoint::from_width(w));
+            });
+            for (idx, line) in rendered.iter().enumerate() {
+                if let Some(col) = line.find("Top 3:") {
+                    let after = &line[col + "Top 3:".len()..];
+                    let has_inline = after.contains("nothing open") || after.contains("more");
+                    let next_line_has_item = rendered
+                        .get(idx + 1)
+                        .is_some_and(|next| next.contains("1.") || next.contains("more"));
+                    assert!(
+                        has_inline || next_line_has_item,
+                        "Daily driver {w}x{h} should not show empty Top 3::\n{}",
+                        rendered.join("\n")
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn b32_agenda_running_block_does_not_say_nothing_else_scheduled() {
+        let (mut model, ws_id) = test_model_with_workspace();
+        let now = model.now_timestamp();
+        let mut task =
+            Task::new(DisplayId::new(1).unwrap(), "Deep work block", ws_id, now).unwrap();
+        task.start_at = Some(now.checked_sub(SignedDuration::from_mins(15)).unwrap());
+        task.end_at = Some(now.checked_add(SignedDuration::from_mins(45)).unwrap());
+        model.tasks.push(task);
+
+        let lines = agenda_lines(&model, &WidgetConfig::new("agenda", 0, 0, 4, 8));
+        let text: Vec<String> = lines
+            .iter()
+            .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect();
+        let joined = text.join("\n");
+        assert!(
+            !joined.contains("Nothing else scheduled today"),
+            "should not say Nothing else scheduled today above running block:\n{joined}"
+        );
+        assert!(
+            joined.contains("Now:") && joined.contains("Deep work block"),
+            "should show Now: <title> for running block:\n{joined}"
+        );
+    }
+
+    #[test]
+    fn b32_brief_captured_label_is_clear() {
+        let (mut model, ws_id) = test_model_with_workspace();
+        let now = model.now_timestamp();
+        let mut t = Task::new(
+            DisplayId::new(10).unwrap(),
+            "Captured from feed",
+            ws_id,
+            now,
+        )
+        .unwrap();
+        t.external_ref = Some(ExternalRef {
+            provider: "feed".to_owned(),
+            account_id: None,
+            id: "hn:123".to_owned(),
+            url: None,
+            synced_at: None,
+            remote_status: None,
+            remote_mapped: None,
+            assigned_to_me: false,
+        });
+        model.tasks.push(t);
+
+        let lines = brief_lines(&model, 12);
+        let joined: String = lines
+            .iter()
+            .map(|l| {
+                l.spans
+                    .iter()
+                    .map(|s| s.content.as_ref())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !joined.contains("New ext."),
+            "should not use cryptic 'New ext.' label:\n{joined}"
+        );
+        assert!(
+            joined.contains("Captured"),
+            "should use clear 'Captured' label:\n{joined}"
+        );
+    }
+
+    #[test]
+    fn b32_layout_editor_selected_widget_is_distinct() {
+        let (mut model, _) = test_model_with_workspace();
+        let widgets = vec![
+            WidgetConfig::new("brief", 0, 0, 8, 4),
+            WidgetConfig::new("agenda", 8, 0, 4, 8),
+        ];
+        model.home.editor = Some(LayoutEditorState::new(0, &widgets));
+
+        let backend = TestBackend::new(100, 30);
+        let mut term = Terminal::new(backend).unwrap();
+        term.draw(|frame| render_layout_editor(frame, &model, frame.area()))
+            .unwrap();
+        let buf = term.backend().buffer();
+        let first_row: String = (0..100).map(|x| buf[(x, 0)].symbol()).collect();
+        assert!(
+            first_row.contains(model.glyphs.focus_marker()),
+            "selected widget title should include focus marker: {first_row}"
+        );
+        assert!(
+            first_row.contains('┏') || first_row.contains('━'),
+            "selected widget should use thick border: {first_row}"
+        );
+    }
+
+    #[test]
+    fn b34_ascii_icon_mode_renders_pure_ascii_on_home() {
+        use crate::home::worker::SystemSample;
+        use crate::icons::Glyphs;
+
+        let (mut model, ws_id) = test_model_with_workspace();
+        model.glyphs = Glyphs::new(IconSet::Ascii);
+
+        let now = model.now_timestamp();
+        let mut t = Task::new(
+            DisplayId::new(10).unwrap(),
+            "Scheduled task for ascii check",
+            ws_id,
+            now,
+        )
+        .unwrap();
+        t.scheduled_for = Some(crate::tasks_state::ts_to_local_zoned(now).date());
+        t.estimate_min = Some(60);
+        model.tasks.push(t);
+
+        model.home.runtime.system = vec![
+            SystemSample {
+                cpu: 12.0,
+                mem_used: 4_000_000_000,
+                mem_total: 16_000_000_000,
+                battery: None,
+            },
+            SystemSample {
+                cpu: 58.0,
+                mem_used: 4_200_000_000,
+                mem_total: 16_000_000_000,
+                battery: None,
+            },
+            SystemSample {
+                cpu: 92.0,
+                mem_used: 4_500_000_000,
+                mem_total: 16_000_000_000,
+                battery: None,
+            },
+        ];
+
+        for widget in [
+            WidgetConfig::new("agenda", 0, 0, 4, 8),
+            WidgetConfig::new("capacity", 4, 0, 4, 8),
+            WidgetConfig::new("system", 8, 0, 4, 8),
+        ] {
+            let backend = TestBackend::new(40, 12);
+            let mut term = Terminal::new(backend).unwrap();
+            term.draw(|frame| {
+                super::render_widget(frame, &model, frame.area(), &widget, false);
+            })
+            .unwrap();
+            let buf = term.backend().buffer();
+            for y in 0..12 {
+                for x in 0..40 {
+                    let sym = buf[(x, y)].symbol();
+                    assert!(
+                        sym.is_ascii(),
+                        "non-ASCII symbol {sym:?} rendered in widget `{}` at ({x},{y})",
+                        widget.kind
+                    );
+                }
+            }
+        }
+    }
 }

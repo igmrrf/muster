@@ -7,44 +7,44 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  1 Home               │ Calendar · Month                                                                                
  2 Today              │ December 2026  v Year · [ ] period · T today · a add                                            
  3 Inbox              │ Mon          Tue          Wed          Thu          Fri          Sat          Sun               
- 4 Tasks              ││30          │ 1          │ 2          │ 3          │ 4          │ 5          │ 6                
- 5 Calendar           ││            │            │            │            │            │            │                  
- 6 Feeds              ││            │            │            │            │            │            │                  
- 7 Review             ││            │            │            │            │            │            │                  
- , Settings           ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
- WORKSPACES           ││ 7          │ 8          │ 9          │10          │11          │12          │13                
-──────────────────────││            │            │            │            │            │            │                  
- ◉ All                ││            │            │            │            │            │            │                  
- ● Personal           ││            │            │            │            │            │            │                  
- ● Acme Corp          ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││14          │15          │16          │17          │18          │19          │20                
-                      ││○1          │●6 ○3       │●2          │●1 ○1       │            │            │                  
-                      ││            │Release free│00:00 Deploy│Team offsite│            │            │                  
-                      ││            │09:00 Standu│10:00 Archit│            │            │            │                  
-                      ││            │09:30 Fix we│            │            │            │            │                  
-                      ││            │11:00 1:1 ch│            │            │            │            │                  
-                      ││21          │22          │23          │24          │25          │26          │27                
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││28          │29          │30          │31          │ 1          │ 2          │ 3                
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
-                      ││            │            │            │            │            │            │                  
+ 4 Tasks              │ 30          │ 1          │ 2          │ 3          │ 4          │ 5          │ 6                
+ 5 Calendar           │             │            │            │            │            │            │                  
+ 6 Feeds              │             │            │            │            │            │            │                  
+ 7 Review             │             │            │            │            │            │            │                  
+ , Settings           │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+ WORKSPACES           │  7          │ 8          │ 9          │10          │11          │12          │13                
+──────────────────────│             │            │            │            │            │            │                  
+ ◉ All                │             │            │            │            │            │            │                  
+ ● Personal           │             │            │            │            │            │            │                  
+ ● Acme Corp          │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │ 14          │15          │16          │17          │18          │19          │20                
+                      │ ○1          │●6 ○3       │●2          │●1 ○1       │            │            │                  
+                      │             │Release free│00:00 Deploy│Team offsite│            │            │                  
+                      │             │09:00 Standu│10:00 Archit│            │            │            │                  
+                      │             │09:30 Fix we│            │            │            │            │                  
+                      │             │11:00 1:1 ch│            │            │            │            │                  
+                      │ 21          │22          │23          │24          │25          │26          │27                
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │ 28          │29          │30          │31          │ 1          │ 2          │ 3                
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
+                      │             │            │            │            │            │            │                  
                       │                                                                                                 
                       │                                                                                                 
                       │ Tue 15 Dec: 6 event(s), 3 task(s) · enter open day · hjkl move                                  
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3672 fg #dce0e8 bg #1a1d26 -
-  414 fg #808898 bg #1a1d26 -
+ 3702 fg #dce0e8 bg #1a1d26 -
+  384 fg #808898 bg #1a1d26 -
   239 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
    63 fg #808898 bg #111318 -
@@ -59,4 +59,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     2 fg #111318 bg #7aa2f7 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 43bda5852590f8b8 --
+-- style runs (row, columns, style) hash 938d5ec719f46a36 --

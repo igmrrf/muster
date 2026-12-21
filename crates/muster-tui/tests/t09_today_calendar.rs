@@ -363,7 +363,7 @@ fn now_line_and_midnight_spanning_event() {
     m.focus = FocusPane::Secondary;
     let out = render(&m, 120, 40);
     assert!(out.contains("── now"), "{out}");
-    assert!(out.contains("Standup (Meet)"));
+    assert!(!out.contains("(Meet)"));
     // Deploy window 23:00-01:00 shows on both days, clipped at midnight.
     let (b15, _) = m.blocks_for_day(DAY);
     let d15 = b15.iter().find(|b| b.title == "Deploy window").unwrap();

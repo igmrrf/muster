@@ -131,18 +131,27 @@ impl Notifier for RecordingNotifier {
     }
 }
 
-/// `dev-fixtures` only: `MUSTER_NOTIFIER=stderr` swaps in [`StderrNotifier`].
-#[cfg(feature = "dev-fixtures")]
+/// Environment override for [`notifier_from_config`]:
+/// `MUSTER_NOTIFIER=none` disables notifications, `stderr` swaps in [`StderrNotifier`], and `log`
+/// swaps in [`LogNotifier`]. Works in both dev and release builds.
 pub const NOTIFIER_ENV: &str = "MUSTER_NOTIFIER";
 
-/// `dev-fixtures` only: posts nothing and writes one NSLog-style line per notification straight
-/// to fd 2, the way AppKit logs `ApplePersistence=NO` when a real desktop notification is
-/// posted. Sandboxes use it to check that the TUI keeps such writes off the screen.
-#[cfg(feature = "dev-fixtures")]
+/// Posts nothing and writes nothing (selected by `MUSTER_NOTIFIER=none`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoopNotifier;
+
+impl Notifier for NoopNotifier {
+    fn notify(&self, _notification: &Notification) -> Result<(), NotifyError> {
+        Ok(())
+    }
+}
+
+/// Posts nothing and writes one NSLog-style line per notification straight to fd 2, the way AppKit
+/// logs `ApplePersistence=NO` when a real desktop notification is posted. Sandboxes use it to
+/// check that the TUI keeps such writes off the screen.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StderrNotifier;
 
-#[cfg(feature = "dev-fixtures")]
 impl Notifier for StderrNotifier {
     fn notify(&self, notification: &Notification) -> Result<(), NotifyError> {
         use std::io::Write as _;
@@ -157,12 +166,21 @@ impl Notifier for StderrNotifier {
     }
 }
 
-/// Build the notifier selected by `[notifications].backend`.
+/// Build the notifier selected by `MUSTER_NOTIFIER` (if set) or `[notifications].backend`.
 #[must_use]
 pub fn notifier_from_config(cfg: &NotificationsConfig) -> Box<dyn Notifier> {
-    #[cfg(feature = "dev-fixtures")]
-    if std::env::var(NOTIFIER_ENV).ok().as_deref() == Some("stderr") {
-        return Box::new(StderrNotifier);
+    let env_val = std::env::var(NOTIFIER_ENV).ok();
+    notifier_from_env(env_val.as_deref(), cfg)
+}
+
+fn notifier_from_env(env_val: Option<&str>, cfg: &NotificationsConfig) -> Box<dyn Notifier> {
+    if let Some(val) = env_val {
+        match val.trim().to_ascii_lowercase().as_str() {
+            "none" | "off" => return Box::new(NoopNotifier),
+            "stderr" => return Box::new(StderrNotifier),
+            "log" => return Box::new(LogNotifier),
+            _ => {}
+        }
     }
     match cfg.backend {
         NotifierBackend::Desktop => Box::new(DesktopNotifier),
@@ -209,5 +227,22 @@ mod tests {
         assert!(NotificationKind::EventStart.coalescible());
         assert!(!NotificationKind::FocusEnd.coalescible());
         assert!(!NotificationKind::DailyBrief.coalescible());
+    }
+
+    #[test]
+    fn env_override_disables_desktop_notifications() {
+        let cfg = NotificationsConfig {
+            backend: NotifierBackend::Desktop,
+            ..NotificationsConfig::default()
+        };
+        let n = Notification {
+            kind: NotificationKind::MissedSummary,
+            title: "4 missed reminders".to_owned(),
+            body: "Test".to_owned(),
+        };
+        for mode in ["none", "NONE", "off", "stderr", "log"] {
+            let notifier = notifier_from_env(Some(mode), &cfg);
+            notifier.notify(&n).unwrap();
+        }
     }
 }

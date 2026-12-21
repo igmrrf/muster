@@ -15,7 +15,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 │07:30 │               │               │               │               │               │               │               │
 │08:00 │               │               │               │               │               │               │               │
 │08:30 │               │               │               │               │               │               │               │
-│09:00▸│               │▇▇ Standup (Mee│               │               │               │               │               │
+│09:00▸│               │▇▇ Standup     │               │               │               │               │               │
 │09:30 │               │░░ Fix webhook │               │               │               │               │               │
 │10:00 │               │░░             │╭▇ Architectur╮│               │               │               │               │
 │10:30 │               │               ││             ││               │               │               │               │

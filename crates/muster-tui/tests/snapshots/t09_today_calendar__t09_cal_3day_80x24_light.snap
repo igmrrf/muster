@@ -13,7 +13,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
  7 ◈ │07:30 │                     │                     │                       
  , ⚙ │08:00 │                     │                     │                       
      │08:30 │                     │                     │                       
-     │09:00▸│▇▇ Standup (Meet)    │                     │                       
+     │09:00▸│▇▇ Standup           │                     │                       
      │09:30 │░░ Fix webhook retry │                     │                       
      │10:00 │░░                   │▇▇ Architecture works│                       
      │10:30 │                     │▇▇                   │                       
@@ -34,10 +34,10 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
    63 fg #646e80 bg #f8f9fb -
    58 fg #2563eb bg #eceff4 bold
    36 fg #f8f9fb bg #2563eb bold
-   35 fg #38bdf8 bg #eceff4 -
+   35 fg #2b90be bg #eceff4 -
    19 fg #2563eb bg #eceff4 -
    17 fg #2563eb bg #f8f9fb bold
    15 fg #646e80 bg #eceff4 bold
    10 fg #cc2936 bg #eceff4 -
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash 4e925934a23cdf55 --
+-- style runs (row, columns, style) hash 755f30fa9a4833a1 --

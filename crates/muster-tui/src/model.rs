@@ -296,6 +296,7 @@ pub struct ContextSwitcherState {
 pub struct HelpState {
     pub scroll: u16,
     pub max_scroll: std::cell::Cell<u16>,
+    pub search: crate::pane_search::PaneSearch,
 }
 
 impl HelpState {
@@ -304,8 +305,26 @@ impl HelpState {
         Self {
             scroll: 0,
             max_scroll: std::cell::Cell::new(max_scroll),
+            search: crate::pane_search::PaneSearch::default(),
         }
     }
+}
+
+/// Plain-text help lines in render order, used for in-overlay `/` search.
+#[must_use]
+pub(crate) fn help_search_lines(keymap: &Keymap, screen: Screen) -> Vec<String> {
+    let mut lines = Vec::new();
+    for section in keymap.help_sections(screen) {
+        if section.entries.is_empty() {
+            continue;
+        }
+        lines.push(format!("[{}]", section.title));
+        for entry in section.entries {
+            lines.push(format!("  {:<16}{}", entry.key, entry.description));
+        }
+        lines.push(String::new());
+    }
+    lines
 }
 
 /// State of the Notifications modal.
@@ -512,6 +531,8 @@ pub struct Model {
     pub should_quit: bool,
     pub terminal_size: TerminalPaneSize,
     pub last_db_poll: Instant,
+    /// Task ID to keep selected after Today `<` / `>` due-date mutations.
+    pending_cursor_task_id: Option<TaskId>,
 
     /// Today timeline + local Calendar state and data (§6.3, §8.1).
     pub calendar: crate::calendar_state::CalendarUi,
@@ -604,6 +625,7 @@ impl Model {
             should_quit: false,
             terminal_size: TerminalPaneSize::Split,
             last_db_poll: now,
+            pending_cursor_task_id: None,
             calendar: crate::calendar_state::CalendarUi::default(),
             home: crate::home::HomeUiState::default(),
             feeds: crate::feeds::FeedsUiState::default(),
@@ -700,10 +722,22 @@ impl Model {
         }
     }
 
+    /// Whether the active `/` filter or saved view explicitly queries `status:`.
+    fn has_explicit_status_filter(&self) -> bool {
+        (self.views.filter_error.is_none() && self.text_filter.contains("status:"))
+            || (self.screen == Screen::Tasks
+                && self
+                    .active_view()
+                    .is_some_and(|v| v.query.contains("status:")))
+    }
+
     /// Tasks visible under the active [`Context`], trash toggle, project filter, and text filter.
     #[must_use]
     pub fn visible_tasks(&self) -> Vec<&Task> {
         let now = self.now_timestamp();
+        let hide_terminal = !self.show_trash
+            && !self.layout_active(TaskLayout::Board)
+            && !self.has_explicit_status_filter();
         let out: Vec<&Task> = self
             .tasks
             .iter()
@@ -714,6 +748,9 @@ impl Model {
                     }
                 } else {
                     if t.is_deleted() || t.is_deferred_at(now) {
+                        return false;
+                    }
+                    if hide_terminal && !t.status.is_open() {
                         return false;
                     }
                     if self.screen == Screen::Inbox && t.status != TaskStatus::Inbox {
@@ -1172,6 +1209,7 @@ impl Model {
                 self.visual_selected.clear();
                 self.push_toast(ToastLevel::Success, summary, now);
 
+                let preserve_id = self.pending_cursor_task_id.take();
                 let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
                 if let Some(tid) = created_task_id {
                     let is_subtask_of_open_detail = !open_detail
@@ -1198,11 +1236,16 @@ impl Model {
                             cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(tid)));
                         }
                     }
-                } else if let Some(d) = &mut self.detail
-                    && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
-                {
-                    d.sync_from_task(&task);
-                    cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                } else {
+                    if let Some(tid) = preserve_id {
+                        self.select_task(tid);
+                    }
+                    if let Some(d) = &mut self.detail
+                        && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                    {
+                        d.sync_from_task(&task);
+                        cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(task.id)));
+                    }
                 }
                 cmds.extend(self.refresh_time_overlays());
                 cmds
@@ -1593,6 +1636,9 @@ impl Model {
                 Vec::new()
             }
             Action::Filter => {
+                if self.screen == Screen::Home {
+                    return self.run_palette_command(PaletteCommand::StartSearch, now);
+                }
                 self.overlay = Overlay::InlinePrompt(InlinePromptState {
                     kind: InlinePromptKind::FilterTasks,
                     target_ids: Vec::new(),
@@ -1646,9 +1692,21 @@ impl Model {
                 vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
             }
             Action::ToggleRail => {
-                self.rail_collapsed = !self.rail_collapsed;
-                self.dirty = true;
-                Vec::new()
+                if self.preset == UiPreset::Rail {
+                    self.rail_collapsed = !self.rail_collapsed;
+                    self.dirty = true;
+                    Vec::new()
+                } else {
+                    let preset = format!("{:?}", self.preset).to_lowercase();
+                    self.push_toast(
+                        ToastLevel::Info,
+                        format!(
+                            "Sidebar toggle only applies to the rail preset (active: {preset})"
+                        ),
+                        now,
+                    );
+                    vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
+                }
             }
             Action::CyclePaneNext => {
                 self.focus = match self.focus {
@@ -1662,6 +1720,11 @@ impl Model {
                         }
                     }
                 };
+                if self.focus == FocusPane::Secondary
+                    && let Some(detail) = &mut self.detail
+                {
+                    detail.field_idx = 0;
+                }
                 self.dirty = true;
                 Vec::new()
             }
@@ -1677,6 +1740,11 @@ impl Model {
                     }
                     FocusPane::Secondary => FocusPane::Primary,
                 };
+                if self.focus == FocusPane::Secondary
+                    && let Some(detail) = &mut self.detail
+                {
+                    detail.field_idx = 0;
+                }
                 self.dirty = true;
                 Vec::new()
             }
@@ -2170,12 +2238,15 @@ impl Model {
 
     fn push_due_days(&mut self, delta: i64) -> Vec<EffectCmd> {
         let today = self.today_date();
+        let preserve_id = (self.screen == Screen::Today)
+            .then(|| self.selected_task().map(|t| t.id))
+            .flatten();
         let label = if delta > 0 {
             format!("Pushed due +{delta}d")
         } else {
             format!("Pulled due {delta}d")
         };
-        self.mutate_target_tasks(label, |t| {
+        let cmds = self.mutate_target_tasks(label, |t| {
             let base_date = t
                 .due_at
                 .map(|ts| ts_to_local_zoned(ts).date())
@@ -2185,7 +2256,9 @@ impl Model {
             {
                 t.due_at = Some(ts);
             }
-        })
+        });
+        self.pending_cursor_task_id = (!cmds.is_empty()).then_some(preserve_id).flatten();
+        cmds
     }
 
     fn snooze_days(&mut self, days: i64, summary: &str) -> Vec<EffectCmd> {
@@ -2607,6 +2680,18 @@ impl Model {
                 _ => Vec::new(),
             },
             Overlay::Help(help) => {
+                let outcome = help
+                    .search
+                    .handle_key(key, || help_search_lines(&self.keymap, self.screen));
+                if let crate::pane_search::SearchKeyOutcome::Consumed { jump_to } = outcome {
+                    if let Some(line_idx) = jump_to {
+                        help.scroll = u16::try_from(line_idx)
+                            .unwrap_or(u16::MAX)
+                            .min(help.max_scroll.get());
+                    }
+                    self.dirty = true;
+                    return Vec::new();
+                }
                 if matches!(key.code, KeyCode::Esc | KeyCode::Char('q'))
                     || self
                         .keymap
@@ -2779,6 +2864,13 @@ impl Model {
 
         // Handle inline confirm prompt for unknown @workspace / +project / ^category.
         if let Some(confirm) = qa.pending_confirm.clone() {
+            let confirm_mode = if confirm.open_detail {
+                QuickAddSaveMode::SaveAndOpenDetail
+            } else if confirm.keep_open {
+                QuickAddSaveMode::SaveAndKeepOpen
+            } else {
+                QuickAddSaveMode::SaveAndClose
+            };
             match key.code {
                 KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
                     match confirm.kind {
@@ -2788,31 +2880,14 @@ impl Model {
                         AutocompleteKind::Tag => {}
                     }
                     qa.pending_confirm = None;
-                    let mode = if confirm.open_detail {
-                        QuickAddSaveMode::SaveAndOpenDetail
-                    } else if confirm.keep_open {
-                        QuickAddSaveMode::SaveAndKeepOpen
-                    } else {
-                        QuickAddSaveMode::SaveAndClose
-                    };
-                    return self.try_submit_quick_add(*qa, mode, now);
+                    return self.try_submit_quick_add(*qa, confirm_mode, now);
                 }
                 KeyCode::Char('s') | KeyCode::Char('S') if confirm.suggestion.is_some() => {
                     if let Some(sug) = confirm.suggestion {
                         qa.apply_unresolved_suggestion(confirm.kind, &confirm.name, &sug);
                     }
                     qa.pending_confirm = None;
-                    qa.reparse(
-                        &self.workspaces,
-                        &self.projects,
-                        &self.categories,
-                        &self.tags,
-                        &self.tasks,
-                        self.now_timestamp(),
-                    );
-                    self.overlay = Overlay::QuickAdd(qa);
-                    self.dirty = true;
-                    return Vec::new();
+                    return self.try_submit_quick_add(*qa, confirm_mode, now);
                 }
                 KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
                     qa.pending_confirm = None;
@@ -3516,7 +3591,7 @@ impl Model {
             command: PaletteCommand::ToggleRail,
         });
         items.push(PaletteItem {
-            label: "Refresh Local Store".to_owned(),
+            label: "Sync / refresh now".to_owned(),
             category: "Action",
             hint: "R".to_owned(),
             command: PaletteCommand::RefreshNow,
@@ -4201,6 +4276,232 @@ quick_add = "q"
                 .any(|t| t.message.contains("Invalid date")),
             "unexpected Invalid date toast: {:?}",
             model.toasts
+        );
+    }
+
+    #[test]
+    fn b26_today_push_due_preserves_cursor_on_changed_task() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let today = jiff::civil::date(2026, 12, 21);
+        model.reference_now = date_time_to_timestamp(today, 10, 0);
+        let ws = Workspace::new(
+            "Work",
+            "work",
+            muster_core::WorkspaceKind::Company,
+            None,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        let ws_id = ws.id;
+        let yesterday = jiff::civil::date(2026, 12, 20);
+        let mut task_a = Task::new(
+            muster_core::DisplayId::new(1).unwrap(),
+            "Overdue A",
+            ws_id,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        task_a.due_at = date_to_eod_timestamp(yesterday);
+        let mut task_b = Task::new(
+            muster_core::DisplayId::new(2).unwrap(),
+            "Overdue B",
+            ws_id,
+            model.now_timestamp(),
+        )
+        .unwrap();
+        task_b.due_at = date_to_eod_timestamp(yesterday);
+        let id_a = task_a.id;
+
+        model.workspaces = vec![ws];
+        model.tasks = vec![task_a, task_b];
+        model.screen = Screen::Today;
+        model.focus = FocusPane::Primary;
+        model.selected_index = 0;
+        assert_eq!(model.selected_task().map(|t| t.id), Some(id_a));
+
+        // Press `>` to push Overdue A's due date from yesterday to today.
+        let cmds = model.update(Message::Key(key('>')), now);
+        let updated_tasks = cmds
+            .into_iter()
+            .find_map(|c| match c {
+                EffectCmd::Db(DbRequest::UpdateTasks { tasks, .. }) => Some(tasks),
+                _ => None,
+            })
+            .expect("expected DbRequest::UpdateTasks");
+        let mut next_tasks = model.tasks.clone();
+        for u in updated_tasks {
+            if let Some(slot) = next_tasks.iter_mut().find(|t| t.id == u.id) {
+                *slot = u;
+            }
+        }
+        let snap = StoreSnapshot {
+            workspaces: model.workspaces.clone(),
+            tasks: next_tasks,
+            ..Default::default()
+        };
+        model.update(
+            Message::Db(DbResponse::MutationApplied {
+                snapshot: snap,
+                undo_token: muster_store::UndoToken::new("u1"),
+                summary: "Pushed due +1d".to_owned(),
+                created_task_id: None,
+                open_detail: false,
+            }),
+            now,
+        );
+        assert_eq!(
+            model.selected_task().map(|t| t.id),
+            Some(id_a),
+            "cursor must stay on changed task after `>` in Today"
+        );
+
+        // Press `<` to pull it back to overdue; cursor must still stay on task A.
+        let cmds = model.update(Message::Key(key('<')), now);
+        let updated_tasks = cmds
+            .into_iter()
+            .find_map(|c| match c {
+                EffectCmd::Db(DbRequest::UpdateTasks { tasks, .. }) => Some(tasks),
+                _ => None,
+            })
+            .expect("expected DbRequest::UpdateTasks");
+        let mut next_tasks = model.tasks.clone();
+        for u in updated_tasks {
+            if let Some(slot) = next_tasks.iter_mut().find(|t| t.id == u.id) {
+                *slot = u;
+            }
+        }
+        let snap = StoreSnapshot {
+            workspaces: model.workspaces.clone(),
+            tasks: next_tasks,
+            ..Default::default()
+        };
+        model.update(
+            Message::Db(DbResponse::MutationApplied {
+                snapshot: snap,
+                undo_token: muster_store::UndoToken::new("u2"),
+                summary: "Pulled due -1d".to_owned(),
+                created_task_id: None,
+                open_detail: false,
+            }),
+            now,
+        );
+        assert_eq!(
+            model.selected_task().map(|t| t.id),
+            Some(id_a),
+            "cursor must stay on changed task after `<` in Today"
+        );
+    }
+
+    #[test]
+    fn b29_quick_add_s_accepts_fuzzy_suggestion_and_saves() {
+        let now = Instant::now();
+        let ts = Timestamp::from_second(1_797_325_200).unwrap();
+        let mut model = Model::new(MusterConfig::default(), None, ColorCapability::NoColor, now);
+        let ws = Workspace::new(
+            "Personal",
+            "personal",
+            muster_core::WorkspaceKind::Personal,
+            None,
+            ts,
+        )
+        .unwrap();
+        let cat = muster_core::Category {
+            id: muster_core::CategoryId::new(),
+            name: "Hobby".to_owned(),
+            color: None,
+            icon: None,
+            position: muster_core::DEFAULT_STEP,
+        };
+        model.workspaces = vec![ws];
+        model.categories = vec![cat];
+
+        // Open QuickAdd (`a`), type `Test ^Hoby`, press Enter -> prompts with suggestion `Hobby`.
+        model.update(Message::Key(key('a')), now);
+        for c in "Test ^Hoby".chars() {
+            model.update(Message::Key(key(c)), now);
+        }
+        let cmds = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(
+            cmds.is_empty(),
+            "first Enter should prompt for unknown category"
+        );
+        match &model.overlay {
+            Overlay::QuickAdd(qa) => {
+                let confirm = qa
+                    .pending_confirm
+                    .as_ref()
+                    .expect("expected pending_confirm");
+                assert_eq!(confirm.suggestion.as_deref(), Some("Hobby"));
+            }
+            other => panic!("expected QuickAdd, got {other:?}"),
+        }
+
+        // Pressing `s` should accept the suggestion AND save immediately.
+        let cmds = model.update(Message::Key(key('s')), now);
+        assert!(
+            matches!(model.overlay, Overlay::None),
+            "pressing `s` should close QuickAdd and save, got {:?}",
+            model.overlay
+        );
+        let sub = cmds
+            .into_iter()
+            .find_map(|c| match c {
+                EffectCmd::Db(DbRequest::CreateFromQuickAdd(s)) => Some(*s),
+                _ => None,
+            })
+            .expect("expected CreateFromQuickAdd after pressing `s`");
+        assert_eq!(sub.parsed.category.as_deref(), Some("Hobby"));
+    }
+
+    #[test]
+    fn b36_palette_refresh_entry_matches_docs() {
+        let model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let state = model.build_palette_state();
+        let refresh = state
+            .items
+            .iter()
+            .find(|i| i.command == PaletteCommand::RefreshNow)
+            .expect("RefreshNow palette item must exist");
+        assert_eq!(refresh.label, "Sync / refresh now");
+    }
+
+    #[test]
+    fn b33_ctrl_b_in_cockpit_does_not_silently_drop() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.preset = UiPreset::Cockpit;
+        let was_collapsed = model.rail_collapsed;
+
+        let ctrl_b = KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL);
+        let _ = model.update(Message::Key(ctrl_b), now);
+
+        assert_eq!(
+            model.rail_collapsed, was_collapsed,
+            "ctrl-b should not mutate rail_collapsed outside rail preset"
+        );
+        assert!(
+            model.toasts.iter().any(|t| t.message.contains("rail")),
+            "ctrl-b in Cockpit should show an informative toast instead of silently doing nothing; got: {:?}",
+            model.toasts.iter().map(|t| &t.message).collect::<Vec<_>>()
         );
     }
 }

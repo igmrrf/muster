@@ -5,24 +5,24 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Tasks                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Tasks (3)                                                                                               Detail                                                              
- 2 Today                  │  ◎ Renew passport                                                                                      #1 Renew passport                                                    
+ 2 Today                  │  ◎ Renew passport                                                                                        #1 Renew passport                                                  
  3 Inbox                  │    @personal · #1 · next                                                                                                                                                    
- 4 Tasks                  │  ◎ Plan weekend hike                                                                                   Status:    ◎ next                                                    
- 5 Calendar               │    @personal · #2 · next                                                                               Priority:  none                                                      
- 6 Feeds                  │  ◎ Write Q1 roadmap                                                                                    Workspace: @personal                                                 
- 7 Review                 │    @personal · #3 · next                                                                               Project:   -                                                         
- , Settings               │                                                                                                        Category:  -                                                         
-                          │                                                                                                        Due:       -                                                         
- WORKSPACES               │                                                                                                        Scheduled: -                                                         
-──────────────────────────│                                                                                                        Estimate:  -                                                         
- ◉ All                    │                                                                                                        Tags:      -                                                         
- ● Personal               │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
- ● Acme                   │                       ╭ Ask Muster · AI · fixture · Personal · 1 workspace excluded ─────────────────────────────────────╮ to set)                                          
+ 4 Tasks                  │  ◎ Plan weekend hike                                                                                     Status:    ◎ next                                                  
+ 5 Calendar               │    @personal · #2 · next                                                                                 Priority:  none                                                    
+ 6 Feeds                  │  ◎ Write Q1 roadmap                                                                                      Workspace: @personal                                               
+ 7 Review                 │    @personal · #3 · next                                                                                 Project:   -                                                       
+ , Settings               │                                                                                                          Category:  -                                                       
+                          │                                                                                                          Due:       -                                                       
+ WORKSPACES               │                                                                                                          Scheduled: -                                                       
+──────────────────────────│                                                                                                          Estimate:  -                                                       
+ ◉ All                    │                                                                                                          Tags:      -                                                       
+ ● Personal               │                                                                                                          Urgency:   0.0 (press i for breakdown)                             
+ ● Acme                   │                       ╭ Ask Muster · AI · fixture · Personal · 1 workspace excluded ─────────────────────────────────────╮er to set)                                        
                           │                       │Q what is next?                                                                                   │                                                  
-                          │                       │Next up: #2 Plan weekend hike                                                                     │to edit):                                         
+                          │                       │Next up: #2 Plan weekend hike                                                                     │r to edit):                                       
                           │                       │... streaming (esc cancels)                                                                       │                                                  
                           │                       │                                                                                                  │                                                  
-                          │                       │                                                                                                  │]:                                                
+                          │                       │                                                                                                  │dd]:                                              
                           │                       │                                                                                                  │                                                  
                           │                       │                                                                                                  │                                                  
                           │                       │                                                                                                  │                                                  
@@ -64,20 +64,20 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │3 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  7343 fg #181c24 bg #eceff4 -
- 3528 fg #181c24 bg #f8f9fb -
+ 3520 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
   282 fg #2563eb bg #eceff4 bold
   146 fg #646e80 bg #eceff4 -
-  104 fg #646e80 bg #f8f9fb -
+  106 fg #646e80 bg #f8f9fb -
    52 fg #c4cad6 bg #eceff4 -
    28 fg #2563eb bg #f8f9fb bold
    25 fg #181c24 bg #eceff4 bold
    20 fg #181c24 bg #f8f9fb bold
    19 fg #646e80 bg #eceff4 bold
    17 fg #b46e0c bg #f8f9fb -
-   11 fg #646e80 bg #f8f9fb bold
-    8 fg #1d70b8 bg #f8f9fb -
+   15 fg #646e80 bg #f8f9fb bold
+   10 fg #1d70b8 bg #f8f9fb -
     6 fg #b46e0c bg #eceff4 -
     4 fg #2563eb bg #eceff4 -
     1 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash 0a41822f3cda37f6 --
+-- style runs (row, columns, style) hash faa6d79842ffb959 --

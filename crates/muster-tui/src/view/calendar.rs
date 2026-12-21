@@ -96,12 +96,13 @@ fn period_line(model: &Model, width: u16) -> Line<'static> {
         " v {} {sep} [ ] period {sep} T today {sep} a add",
         model.calendar.view.next().label()
     );
-    super::fit::fit_line(
+    super::fit::fit_line_for(
         Line::from(vec![
             Span::styled(head, theme.accent_style()),
             Span::styled(hints, theme.muted_style()),
         ]),
         usize::from(width),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
     )
 }
 
@@ -237,8 +238,10 @@ fn render_month(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             let h = cell_h.min(area.bottom() - y);
             let rect = Rect::new(x, y, cell_w, h);
             cells.push((rect, d));
-            for r in 0..h {
-                put(buf, x, y + r, cg.col_sep, 1, theme.muted_style());
+            if wd > 0 {
+                for r in 0..h {
+                    put(buf, x, y + r, cg.col_sep, 1, theme.muted_style());
+                }
             }
             let in_month = d.month() == cursor.month();
             let num_style = if d == cursor {

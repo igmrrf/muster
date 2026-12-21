@@ -32,15 +32,16 @@ pub fn ellipsize_with(text: &str, max: usize, marker: &str) -> String {
     cut_with(text, max, marker)
 }
 
+/// [`ellipsize`] choosing `~` in ASCII icon mode and `…` otherwise.
+#[must_use]
+pub fn ellipsize_for(text: &str, max: usize, ascii: bool) -> String {
+    ellipsize_with(text, max, if ascii { "~" } else { ELLIPSIS })
+}
+
 /// The leading grapheme clusters of `text` that fit in `max` cells, with no marker.
 #[must_use]
 pub fn take_width(text: &str, max: usize) -> String {
     cut_with(text, max.saturating_add(1), "")
-}
-
-/// `text` cut to at most `max - 1` cells plus `…` (always marked, even if it would fit).
-fn cut(text: &str, max: usize) -> String {
-    cut_with(text, max, ELLIPSIS)
 }
 
 fn cut_with(text: &str, max: usize, marker: &str) -> String {
@@ -66,13 +67,25 @@ fn cut_with(text: &str, max: usize, marker: &str) -> String {
 /// that does not cut with `…` (in that span's style), and nothing after it.
 #[must_use]
 pub fn fit_line(line: Line<'static>, max: usize) -> Line<'static> {
+    fit_line_with(line, max, ELLIPSIS)
+}
+
+/// [`fit_line`] choosing `~` in ASCII icon mode and `…` otherwise.
+#[must_use]
+pub fn fit_line_for(line: Line<'static>, max: usize, ascii: bool) -> Line<'static> {
+    fit_line_with(line, max, if ascii { "~" } else { ELLIPSIS })
+}
+
+/// [`fit_line`] with a custom 1-cell `marker` (e.g. `~` for ASCII icon sets).
+#[must_use]
+pub fn fit_line_with(line: Line<'static>, max: usize, marker: &str) -> Line<'static> {
     let total: usize = line.spans.iter().map(|s| display_width(&s.content)).sum();
     if total <= max {
         return line;
     }
     let mut spans = Vec::with_capacity(line.spans.len());
     let mut used = 0;
-    // Whole spans are kept while one cell is left for the `…` that ends the line.
+    // Whole spans are kept while one cell is left for the marker that ends the line.
     for span in line.spans {
         let w = display_width(&span.content);
         if used + w < max {
@@ -80,7 +93,10 @@ pub fn fit_line(line: Line<'static>, max: usize) -> Line<'static> {
             spans.push(span);
             continue;
         }
-        spans.push(Span::styled(cut(&span.content, max - used), span.style));
+        spans.push(Span::styled(
+            cut_with(&span.content, max - used, marker),
+            span.style,
+        ));
         break;
     }
     Line {

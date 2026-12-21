@@ -199,18 +199,23 @@ pub fn today_footer_line(model: &Model, width: u16) -> Line<'static> {
             extra.push(Span::styled(" (o join)", theme.muted_style()));
         }
     }
-    // Prefer the full capacity text, then the compact one (80 columns); the selected-block
-    // summary is optional and only shown when it fits whole, so the footer never ends mid-word.
+    // At 80 columns or narrower, always use the compact form (`Cap 3h15m/9h45m · …`); on wider
+    // terminals prefer the full capacity text, falling back to compact if it wouldn't fit. The
+    // selected-block summary is optional and only shown when it fits whole.
     let width = usize::from(width);
     let with_extra = |base: &[Span<'static>]| -> Vec<Span<'static>> {
         base.iter().chain(extra.iter()).cloned().collect()
     };
-    let candidates = [
-        with_extra(&full),
-        full.clone(),
-        with_extra(&compact),
-        compact.clone(),
-    ];
+    let candidates = if width <= 80 {
+        vec![with_extra(&compact), compact.clone()]
+    } else {
+        vec![
+            with_extra(&full),
+            full,
+            with_extra(&compact),
+            compact.clone(),
+        ]
+    };
     let spans = candidates
         .into_iter()
         .find(|c| Line::from(c.clone()).width() <= width)
@@ -365,4 +370,30 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
     }
     drop(hit);
     frame.render_widget(Paragraph::new(out), area);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn b36_today_footer_uses_compact_form_at_80_cols() {
+        let model = Model::new(
+            muster_core::MusterConfig::default(),
+            None,
+            crate::theme::ColorCapability::TrueColor,
+            Instant::now(),
+        );
+        let line_80 = today_footer_line(&model, 80).to_string();
+        assert!(
+            line_80.starts_with(" Cap "),
+            "expected compact ' Cap ' form at 80 cols, got: {line_80:?}"
+        );
+        let line_120 = today_footer_line(&model, 120).to_string();
+        assert!(
+            line_120.starts_with(" Capacity: "),
+            "expected full ' Capacity: ' form at 120 cols, got: {line_120:?}"
+        );
+    }
 }

@@ -2,7 +2,7 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ PROJECTS (1) - ENTER/L TO OPEN ──────────────────────────────────────────────────────────────────────────────────────┐
 │ ● Acme                                                                                                               │
 │  > +Payments API  [░░░░░░░░░░░░] 0/2 (0%)                                                                            │
@@ -40,14 +40,14 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 4133 fg #dce0e8 bg #111318 -
-  306 fg #7aa2f7 bg #111318 bold
-  120 fg #808898 bg #1a1d26 -
-   96 fg #dce0e8 bg #1a1d26 -
-   78 fg #808898 bg #111318 -
+ 4121 fg #dce0e8 bg #111318 -
+  307 fg #7aa2f7 bg #111318 bold
+  127 fg #808898 bg #1a1d26 -
+   89 fg #808898 bg #111318 -
+   89 fg #dce0e8 bg #1a1d26 -
    50 fg #111318 bg #7aa2f7 bold
    17 fg #dce0e8 bg #1a1d26 bold
--- style runs (row, columns, style) hash ea65a96376be4df2 --
+-- style runs (row, columns, style) hash 81027e2895001152 --

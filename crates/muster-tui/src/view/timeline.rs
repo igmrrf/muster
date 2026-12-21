@@ -104,10 +104,14 @@ fn text_bg(s: Style) -> Style {
     }
 }
 
-/// Short title suffix: meeting marker for events, duration for task blocks.
+/// Short title suffix: Google Meet marker for events with a `meet.google.com` link,
+/// duration for task blocks.
 fn block_suffix(b: &TimelineBlock) -> String {
     if b.is_event() {
-        if b.meet_url.is_some() {
+        if b.meet_url
+            .as_deref()
+            .is_some_and(crate::opener::is_google_meet_url)
+        {
             " (Meet)".to_owned()
         } else {
             String::new()
@@ -341,16 +345,12 @@ pub fn render_time_grid(
             }
         }
 
-        // `── now ──` line.
-        if *date == today {
-            let r = (now_min - first).div_euclid(ROW_MINUTES);
-            if (0..visible_rows).contains(&r) {
-                let ry = y + u16::try_from(r).unwrap_or(0);
-                let mut line = format!("{}{} now ", cg.now, cg.now);
-                line.push_str(&cg.now.repeat(usize::from(cw)));
-                put(buf, cx, ry, &line, cw, theme.danger_style());
-            }
-        }
+        // Track which cells on the `now` row are occupied by block glyphs/text so
+        // `── now ──` can be drawn afterwards without being hidden or overdrawing text.
+        let now_row = (*date == today)
+            .then(|| (now_min - first).div_euclid(ROW_MINUTES))
+            .filter(|r| (0..visible_rows).contains(r));
+        let mut now_occupied = now_row.map(|_| vec![false; usize::from(cw)]);
 
         let (blocks, _) = &day_data[i];
         let mut drawn = Vec::new();
@@ -383,6 +383,8 @@ pub fn render_time_grid(
             let bento_card = model.preset == UiPreset::Bento && height >= 3 && bw >= 6;
             for r in v0..v1 {
                 let ry = y + u16::try_from(r).unwrap_or(0);
+                let rel_x = usize::from(bx - cx);
+                let rel_bw = usize::from(bw);
                 if bento_card {
                     let set = model.glyphs.rounded_borders();
                     let inner = bw - 2;
@@ -412,12 +414,41 @@ pub fn render_time_grid(
                         put(buf, bx + bw - 1, ry, set.top_right, 1, tstyle);
                         put(buf, bx + 1, ry, glyph, 1, gstyle);
                     }
+                    if Some(r) == now_row
+                        && let Some(occ) = now_occupied.as_deref_mut()
+                    {
+                        if r == v0 {
+                            let used = (3 + super::fit::display_width(&title) + 1).min(rel_bw);
+                            mark_occupied(occ, rel_x, rel_x + used);
+                            mark_occupied(occ, rel_x + rel_bw - 1, rel_x + rel_bw);
+                        } else if r + 1 == v1 {
+                            mark_occupied(occ, rel_x, rel_x + rel_bw);
+                        } else {
+                            mark_occupied(occ, rel_x, rel_x + 1);
+                            mark_occupied(occ, rel_x + rel_bw - 1, rel_x + rel_bw);
+                        }
+                    }
                     continue;
                 }
                 fill(buf, bx, ry, bw, " ", tstyle);
                 fill(buf, bx, ry, gw, glyph, gstyle);
                 if r == v0 && bw > 3 {
                     put(buf, bx + 3, ry, &title, bw - 3, tstyle);
+                }
+                if Some(r) == now_row
+                    && let Some(occ) = now_occupied.as_deref_mut()
+                {
+                    let used = if r == v0 && bw > 3 {
+                        let tw = super::fit::display_width(&title).min(usize::from(bw - 3));
+                        if tw > 0 {
+                            (3 + tw + 1).min(rel_bw)
+                        } else {
+                            usize::from(gw).saturating_add(1).min(rel_bw)
+                        }
+                    } else {
+                        usize::from(gw).saturating_add(1).min(rel_bw)
+                    };
+                    mark_occupied(occ, rel_x, rel_x + used);
                 }
             }
             drawn.push((
@@ -432,6 +463,11 @@ pub fn render_time_grid(
         }
         model.calendar.hit.borrow_mut().blocks.extend(drawn);
 
+        if let (Some(r), Some(occ)) = (now_row, now_occupied.as_deref()) {
+            let ry = y + u16::try_from(r).unwrap_or(0);
+            draw_now_line(buf, cx, ry, occ, cg, theme.danger_style());
+        }
+
         // Empty-day hint on the last row.
         if blocks.is_empty() && !multi && visible_rows > 2 {
             let ry = y + u16::try_from(visible_rows - 1).unwrap_or(0);
@@ -445,6 +481,48 @@ pub fn render_time_grid(
             );
         }
     }
+}
+
+fn mark_occupied(occ: &mut [bool], start: usize, end: usize) {
+    let lo = start.min(occ.len());
+    let hi = end.min(occ.len());
+    occ[lo..hi].fill(true);
+}
+
+fn draw_now_line(buf: &mut Buffer, cx: u16, ry: u16, occ: &[bool], cg: CalGlyphs, style: Style) {
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut idx = 0;
+    while idx < occ.len() {
+        if occ[idx] {
+            idx += 1;
+            continue;
+        }
+        let start = idx;
+        while idx < occ.len() && !occ[idx] {
+            idx += 1;
+        }
+        runs.push((start, idx - start));
+    }
+    let chosen = runs
+        .iter()
+        .copied()
+        .find(|&(_, len)| len >= 5)
+        .or_else(|| runs.iter().copied().max_by_key(|&(_, len)| len));
+    let Some((start, len)) = chosen else {
+        return;
+    };
+    let line = if len >= 7 {
+        format!("{}{} now {}", cg.now, cg.now, cg.now.repeat(len - 7))
+    } else if len == 6 {
+        format!("{}{} now", cg.now, cg.now)
+    } else if len == 5 {
+        format!("{} now", cg.now)
+    } else {
+        cg.now.repeat(len)
+    };
+    let x = cx + u16::try_from(start).unwrap_or(0);
+    let w = u16::try_from(len).unwrap_or(0);
+    put(buf, x, ry, &line, w, style);
 }
 
 /// Cockpit horizontal Today timeline: time runs left-to-right, overlaps stack as lanes.
@@ -614,6 +692,117 @@ pub fn render_horizontal_day(
             "No events - tab timeline, a add block",
             area.width,
             theme.muted_style(),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use jiff::civil::Time;
+    use muster_core::config::MusterConfig;
+    use muster_core::{DisplayId, Task, Workspace, WorkspaceKind};
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+    use crate::model::Screen;
+    use crate::theme::ColorCapability;
+    use crate::view::Breakpoint;
+    use crate::view::today::render_today;
+    use muster_core::timeblock::local_ts;
+
+    fn render_today_str(model: &Model, width: u16, height: u16) -> String {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        let bp = Breakpoint::from_width(width);
+        terminal
+            .draw(|f| render_today(f, model, f.area(), bp))
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        let mut out = String::new();
+        for y in 0..height {
+            for x in 0..width {
+                out.push_str(buf[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    #[test]
+    fn b26_now_line_draws_cleanly_over_blocks_and_at_80_cols() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let tz = &model.calendar.tz.clone();
+        let day = Date::new(2026, 12, 21).unwrap();
+        let ts_at = |h: i8, m: i8| local_ts(day, Time::new(h, m, 0, 0).unwrap(), tz).unwrap();
+        model.reference_now = Some(ts_at(12, 0));
+
+        let ws = Workspace::new("Work", "work", WorkspaceKind::Company, None, ts_at(9, 0)).unwrap();
+        let ws_id = ws.id;
+        model.workspaces = vec![ws];
+
+        // 1) At 120x40 with a single block covering `now` (11:30..13:00).
+        let mut t1 = Task::new(
+            DisplayId::new(1).unwrap(),
+            "Deep focus block",
+            ws_id,
+            ts_at(9, 0),
+        )
+        .unwrap();
+        t1.start_at = Some(ts_at(11, 30));
+        t1.end_at = Some(ts_at(13, 0));
+        model.tasks = vec![t1];
+        model.screen = Screen::Today;
+
+        let out_120 = render_today_str(&model, 120, 40);
+        let now_row_120 = out_120
+            .lines()
+            .find(|l| l.contains("12:00"))
+            .expect("12:00 row missing at 120x40");
+        assert!(
+            now_row_120.contains("now"),
+            "120x40 `now` label missing when a block covers 12:00:\n{now_row_120}"
+        );
+        assert!(
+            now_row_120.contains("░░"),
+            "120x40 block glyph missing on 12:00 row:\n{now_row_120}"
+        );
+
+        // 2) At 80x24 with overlapping blocks where lane 0 covers 12:00 and narrow lanes 1..3 end at 12:00.
+        let mut t2 =
+            Task::new(DisplayId::new(2).unwrap(), "Overlap A", ws_id, ts_at(9, 0)).unwrap();
+        t2.start_at = Some(ts_at(11, 30));
+        t2.end_at = Some(ts_at(12, 0));
+        let mut t3 =
+            Task::new(DisplayId::new(3).unwrap(), "Overlap B", ws_id, ts_at(9, 0)).unwrap();
+        t3.start_at = Some(ts_at(11, 30));
+        t3.end_at = Some(ts_at(12, 0));
+        let mut t4 =
+            Task::new(DisplayId::new(4).unwrap(), "Overlap C", ws_id, ts_at(9, 0)).unwrap();
+        t4.start_at = Some(ts_at(11, 30));
+        t4.end_at = Some(ts_at(12, 0));
+        model.tasks.extend([t2, t3, t4]);
+
+        let out_80 = render_today_str(&model, 80, 24);
+        let now_row_80 = out_80
+            .lines()
+            .find(|l| l.contains("12:00"))
+            .expect("12:00 row missing at 80x24");
+        assert!(
+            !now_row_80.contains("  ow"),
+            "80x24 `now` line overdrawn/mangled (`  ow`):\n{now_row_80}"
+        );
+        assert!(
+            now_row_80.contains("now"),
+            "80x24 `now` label missing:\n{now_row_80}"
         );
     }
 }

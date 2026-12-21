@@ -14,7 +14,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  , Settings           │07:30 │            │            │            │            │            │            │            
                       │08:00 │            │            │            │            │            │            │            
  WORKSPACES           │08:30 │            │            │            │            │            │            │            
-──────────────────────│09:00▸│            │▇▇ Standup (│            │            │            │            │            
+──────────────────────│09:00▸│            │▇▇ Standup  │            │            │            │            │            
  ◉ All                │09:30 │            │░░ Fix webho│            │            │            │            │            
  ● Personal           │10:00 │            │░░          │▇▇ Architect│            │            │            │            
  ● Acme Corp          │10:30 │            │            │▇▇          │            │            │            │            
@@ -51,11 +51,11 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    58 fg #2563eb bg #eceff4 bold
    53 fg #646e80 bg #eceff4 bold
    44 fg #c4cad6 bg #eceff4 -
-   34 fg #38bdf8 bg #eceff4 -
+   34 fg #2b90be bg #eceff4 -
    23 fg #f8f9fb bg #2563eb bold
    18 fg #2563eb bg #eceff4 -
    17 fg #2563eb bg #f8f9fb bold
    14 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     6 fg #cc2936 bg #eceff4 -
--- style runs (row, columns, style) hash 9969d7a0b6172a66 --
+-- style runs (row, columns, style) hash b9875aeab70f80fa --

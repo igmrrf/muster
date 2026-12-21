@@ -4,15 +4,15 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
 ---
  Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ Tasks (4)                                                                                       
+ 1 Home               │ Tasks (3)                                                                                       
  2 Today              │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                                                  
- 3 Inbox              │    @acme · #1 · +Payments API · #backend · #review · in_progress                                
+ 3 Inbox              │    @acme · #1 · +Payments API · ^Technical · #backend · #review · in_progress                   
  4 Tasks              │▌ ⊘ Deploy database migration  -1d                                                               
  5 Calendar           │    @acme · #2 · +Payments API · blocked                                                         
- 6 Feeds              │▎ ● Renew domain certificates                                                                    
- 7 Review             │    @personal · #3 · +Home Admin · done                                                          
- , Settings           │  ○ Add unit tests for jitter                                                                    
-                      │    @acme · #4 · +Payments API · todo                                                            
+ 6 Feeds              │  ○ Add unit tests for jitter                                                                    
+ 7 Review             │    @acme · #4 · +Payments API · todo                                                            
+ , Settings           │                                                                                                 
+                      │                                                                                                 
  WORKSPACES           │                                                                                                 
 ──────────────────────│                                                                                                 
  ◉ All                │                                                                                                 
@@ -43,10 +43,10 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3874 fg #dce0e8 bg #1a1d26 -
-  261 fg #dce0e8 bg #111318 -
+ 3929 fg #dce0e8 bg #1a1d26 -
+  236 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  207 fg #808898 bg #1a1d26 -
+  181 fg #808898 bg #1a1d26 -
    64 fg #808898 bg #111318 -
    44 fg #363c4a bg #1a1d26 -
    37 fg #dce0e8 bg #1a1d26 bold
@@ -55,9 +55,8 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 120, 40))"
    11 fg #808898 bg #1a1d26 bold
     9 fg #eb6f80 bg #1a1d26 -
     9 fg #ecb866 bg #1a1d26 -
-    7 fg #74b2e8 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
+    5 fg #74b2e8 bg #1a1d26 -
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
-    2 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash 677e8331c51106b4 --
+-- style runs (row, columns, style) hash e1207f917e36cf97 --

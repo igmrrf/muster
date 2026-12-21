@@ -37,7 +37,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
     6 fg #1d70b8 bg #f8f9fb -
     6 fg #b46e0c bg #f8f9fb -
     4 fg #22863a bg #f8f9fb -
-    4 fg #7aa2f7 bg #f8f9fb -
+    4 fg #6586cd bg #f8f9fb -
     1 fg #181c24 bg #eceff4 bold
     1 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash 69ccb778293d447c --
+-- style runs (row, columns, style) hash 491385222ec730a4 --

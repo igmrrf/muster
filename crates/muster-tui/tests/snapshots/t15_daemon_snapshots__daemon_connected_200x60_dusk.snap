@@ -5,27 +5,27 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster  [rail]           │ Tasks                                                                                                                                   ◉ All · ⟳ daemon · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Tasks (2)                                                                                               Detail                                                              
- 2 Today                  │  ◎ Review daemon PR                                                                                    #1 Review daemon PR                                                  
+ 2 Today                  │  ◎ Review daemon PR                                                                                      #1 Review daemon PR                                                
  3 Inbox (1)              │    @acme · #1 · next                                                                                                                                                        
- 4 Tasks                  │  ◇ Added from the CLI                                                                                  Status:    ◎ next                                                    
- 5 Calendar               │    @acme · #2 · inbox                                                                                  Priority:  none                                                      
- 6 Feeds                  │                                                                                                        Workspace: @acme                                                     
- 7 Review                 │                                                                                                        Project:   -                                                         
- , Settings               │                                                                                                        Category:  -                                                         
-                          │                                                                                                        Due:       -                                                         
- WORKSPACES               │                                                                                                        Scheduled: -                                                         
-──────────────────────────│                                                                                                        Estimate:  -                                                         
- ◉ All                    │                                                                                                        Tags:      -                                                         
- ● Acme Corp              │                                                                                                        Urgency:   0.0 (press i for breakdown)                               
-                          │                                                                                                        Repeat:    - (enter to set)                                          
+ 4 Tasks                  │  ◇ Added from the CLI                                                                                    Status:    ◎ next                                                  
+ 5 Calendar               │    @acme · #2 · inbox                                                                                    Priority:  none                                                    
+ 6 Feeds                  │                                                                                                          Workspace: @acme                                                   
+ 7 Review                 │                                                                                                          Project:   -                                                       
+ , Settings               │                                                                                                          Category:  -                                                       
+                          │                                                                                                          Due:       -                                                       
+ WORKSPACES               │                                                                                                          Scheduled: -                                                       
+──────────────────────────│                                                                                                          Estimate:  -                                                       
+ ◉ All                    │                                                                                                          Tags:      -                                                       
+ ● Acme Corp              │                                                                                                          Urgency:   0.0 (press i for breakdown)                             
+                          │                                                                                                          Repeat:    - (enter to set)                                        
                           │                                                                                                                                                                             
-                          │                                                                                                        Description (enter to edit):                                         
+                          │                                                                                                          Description (enter to edit):                                       
                           │                                                                                                          (empty)                                                            
                           │                                                                                                                                                                             
-                          │                                                                                                        Subtasks (0) [a add]:                                                
+                          │                                                                                                          Subtasks (0) [a add]:                                              
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
-                          │                                                                                                        Dependencies (0):                                                    
+                          │                                                                                                          Dependencies (0):                                                  
                           │                                                                                                          (none)                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -64,9 +64,9 @@ expression: "muster_tui :: snapshot :: styled(out)"
                           │2 open · 1 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  7180 fg #dce0e8 bg #1a1d26 -
- 3955 fg #dce0e8 bg #111318 -
+ 3953 fg #dce0e8 bg #111318 -
   406 fg #363c4a bg #111318 -
-  130 fg #808898 bg #111318 -
+  132 fg #808898 bg #111318 -
    66 fg #808898 bg #111318 bold
    66 fg #808898 bg #1a1d26 -
    52 fg #363c4a bg #1a1d26 -
@@ -79,4 +79,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     7 fg #dce0e8 bg #111318 bold
     2 fg #7aa2f7 bg #1a1d26 -
     2 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash d56b2844aa801756 --
+-- style runs (row, columns, style) hash 5c6c025efeccc8a7 --

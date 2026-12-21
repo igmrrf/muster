@@ -5,7 +5,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
 ╭ Muster · Mon 15 Dec 09:12 · ◉ All · ⟳ 2m ago ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ 1 Home   2 Today   3 Inbox   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                                                                                                                                              
+  Home  ▸News   · [ ] pages  tab focus  enter open  e edit  / search                                                                                                                                    
 ╭ ▸ Digest ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ai                                                                                                                                                                                                   │
 │   On-device AI inference on a laptop (HN)                                                                                                                                                            │
@@ -63,10 +63,10 @@ expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 0 open · 0 inbox                                                                                                                                                         @ ctx ctrl-k cmd ? help q quit 
 -- styles (cells) --
- 9367 fg #dce0e8 bg #111318 -
+ 9357 fg #dce0e8 bg #111318 -
  1241 fg #363c4a bg #111318 -
   511 fg #7aa2f7 bg #111318 bold
-  295 fg #808898 bg #111318 -
+  305 fg #808898 bg #111318 -
   215 fg #dce0e8 bg #111318 bold
   155 fg #74b2e8 bg #111318 -
   152 fg #dce0e8 bg #1a1d26 -
@@ -74,4 +74,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
    14 fg #111318 bg #7aa2f7 bold
    10 fg #7aa2f7 bg #1a1d26 bold
     8 fg #8ac492 bg #111318 -
--- style runs (row, columns, style) hash e0cb11419cf3b63a --
+-- style runs (row, columns, style) hash 02555ad3f2d8a15c --

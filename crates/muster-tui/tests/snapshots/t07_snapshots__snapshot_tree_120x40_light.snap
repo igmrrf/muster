@@ -4,20 +4,20 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
 ---
  Muster  [rail]       │ Tasks                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ Tasks (11) [Tree]                                                                               
+ 1 Home               │ Tasks (10) [Tree]                                                                               
  2 Today              │▾ +Payments API  (2)                                                                             
  3 Inbox (2)          │  ▾ ◐ Ship webhook retry backoff  #1 today                                                       
  4 Tasks              │    ▸ ○ Add unit tests for jitter  #4 [+1]                                                       
  5 Calendar           │    ⊘ Deploy database migration  #2 -1d                                                          
- 6 Feeds              │▾ +Home Admin  (2)                                                                               
- 7 Review             │    ● Renew domain certificates  #3                                                              
- , Settings           │    ◷ Waiting on vendor quote  #11                                                               
-                      │▾ No project  (5)                                                                                
- WORKSPACES           │    ◐ Review PR 482  #6                                                                          
-──────────────────────│    ◐ Pair on onboarding flow  #7                                                                
- ◉ All                │    ◎ Draft Q1 roadmap  #8                                                                       
- ● Personal           │    ◇ Call the bank about card  #9                                                               
- ● Acme Corp          │    ◇ Idea: weekly review template  #10                                                          
+ 6 Feeds              │▾ +Home Admin  (1)                                                                               
+ 7 Review             │    ◷ Waiting on vendor quote  #11                                                               
+ , Settings           │▾ No project  (5)                                                                                
+                      │    ◐ Review PR 482  #6                                                                          
+ WORKSPACES           │    ◐ Pair on onboarding flow  #7                                                                
+──────────────────────│    ◎ Draft Q1 roadmap  #8                                                                       
+ ◉ All                │    ◇ Call the bank about card  #9                                                               
+ ● Personal           │    ◇ Idea: weekly review template  #10                                                          
+ ● Acme Corp          │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
@@ -43,10 +43,10 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │10 open · 2 inbox                                                      ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3780 fg #181c24 bg #eceff4 -
+ 3815 fg #181c24 bg #eceff4 -
   372 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
-  143 fg #646e80 bg #eceff4 -
+  110 fg #646e80 bg #eceff4 -
    68 fg #2563eb bg #eceff4 bold
    64 fg #646e80 bg #f8f9fb -
    44 fg #c4cad6 bg #eceff4 -
@@ -58,5 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
     7 fg #1d70b8 bg #eceff4 -
     6 fg #cc2936 bg #eceff4 -
     4 fg #2563eb bg #eceff4 -
-    2 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash 8c4e9c008b8abacd --
+-- style runs (row, columns, style) hash b0b703e2729594f2 --

@@ -9,28 +9,28 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
  3 Inbox              │    @personal · #1 · todo                                                                        
  4 Tasks              │  ○ Draft Q1 report ↻ rolled 3×                                                                  
  5 Calendar           ╭ Detail [j/k field, enter edit, a subtask, i urgency, E $EDITOR] ─────────╮                      
- 6 Feeds              │#2 Draft Q1 report                                                        │                      
+ 6 Feeds              │▸ #2 Draft Q1 report                                                      │                      
  7 Review             │                                                                          │                      
- , Settings           │Status:    ○ todo                                                         │                      
-                      │Priority:  none                                                           │                      
- WORKSPACES           │Workspace: @personal                                                      │                      
-──────────────────────│Project:   -                                                              │                      
- ◉ All                │Category:  -                                                              │                      
- ● Personal           │Due:       -                                                              │                      
-                      │Scheduled: 2026-12-15                                                     │                      
-                      │Estimate:  -                                                              │                      
-                      │Tags:      -                                                              │                      
-                      │Urgency:   0.0 (press i for breakdown)                                    │                      
-                      │Repeat:    - (enter to set)                                               │                      
-                      │Rollover:  ↻ rolled 3× - flagged for Shutdown review                      │                      
+ , Settings           │  Status:    ○ todo                                                       │                      
+                      │  Priority:  none                                                         │                      
+ WORKSPACES           │  Workspace: @personal                                                    │                      
+──────────────────────│  Project:   -                                                            │                      
+ ◉ All                │  Category:  -                                                            │                      
+ ● Personal           │  Due:       -                                                            │                      
+                      │  Scheduled: Tue 15 Dec 2026                                              │                      
+                      │  Estimate:  -                                                            │                      
+                      │  Tags:      -                                                            │                      
+                      │  Urgency:   0.0 (press i for breakdown)                                  │                      
+                      │  Repeat:    - (enter to set)                                             │                      
+                      │  Rollover:  ↻ rolled 3× - flagged for Shutdown review                    │                      
                       │                                                                          │                      
-                      │Description (enter to edit):                                              │                      
+                      │  Description (enter to edit):                                            │                      
                       │  (empty)                                                                 │                      
                       │                                                                          │                      
-                      │Subtasks (0) [a add]:                                                     │                      
+                      │  Subtasks (0) [a add]:                                                   │                      
                       │  (none)                                                                  │                      
                       │                                                                          │                      
-                      │Dependencies (0):                                                         │                      
+                      │  Dependencies (0):                                                       │                      
                       │  (none)                                                                  │                      
                       │                                                                          │                      
                       │                                                                          │                      
@@ -44,10 +44,10 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  2023 fg #181c24 bg #eceff4 -
- 1893 fg #181c24 bg #f8f9fb -
+ 1889 fg #181c24 bg #f8f9fb -
   207 fg #2563eb bg #eceff4 bold
   206 fg #c4cad6 bg #f8f9fb -
-  129 fg #646e80 bg #f8f9fb -
+  131 fg #646e80 bg #f8f9fb -
    66 fg #646e80 bg #f8f9fb bold
    52 fg #b46e0c bg #f8f9fb -
    46 fg #646e80 bg #eceff4 -
@@ -56,8 +56,8 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
    27 fg #1d70b8 bg #f8f9fb -
    26 fg #b46e0c bg #eceff4 -
    22 fg #646e80 bg #eceff4 bold
-   14 fg #2563eb bg #f8f9fb bold
+   16 fg #2563eb bg #f8f9fb bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #1d70b8 bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 0c4735bc7533ee82 --
+-- style runs (row, columns, style) hash 86946fef66384704 --

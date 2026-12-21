@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                
+ 1 ⌂ │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit  / search      
  2 ☀ │ ▸ Daily Brief ───────────────────────────────────────────────────────────
  3 ◇ │ Good morning · Monday 15 December                                        
  4 ☑ │ Meetings   2 today, next 09:30 Standup                                   
@@ -29,8 +29,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 -- styles (cells) --
   618 fg #181c24 bg #eceff4 -
   468 fg #c4cad6 bg #f8f9fb -
-  318 fg #181c24 bg #f8f9fb -
-  225 fg #646e80 bg #f8f9fb -
+  308 fg #181c24 bg #f8f9fb -
+  235 fg #646e80 bg #f8f9fb -
   101 fg #2563eb bg #eceff4 bold
    87 fg #646e80 bg #eceff4 -
    40 fg #646e80 bg #f8f9fb bold
@@ -39,4 +39,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    13 fg #2563eb bg #f8f9fb bold
    10 fg #f8f9fb bg #2563eb bold
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash 347a9884832715af --
+-- style runs (row, columns, style) hash 2e9edd2cd7041661 --

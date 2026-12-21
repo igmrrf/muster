@@ -852,3 +852,15 @@ fn doctor_warns_about_config_that_is_not_in_force() {
     assert!(warn("home.toml keys", "page[0].widget[0].x"), "{v}");
     assert_eq!(before, tree_fingerprint(&sb.root), "doctor modified files");
 }
+
+#[test]
+fn ls_emits_hint_when_missing_colon_in_filter_operator() {
+    let sb = Sandbox::new();
+    let out = sb.run(&["ls", "due<2026-12-25"]);
+    assert_eq!(out.status.code(), Some(0));
+    let err = stderr(&out);
+    assert!(
+        err.contains("due:<2026-12-25"),
+        "expected hint pointing to due:<2026-12-25>, got stderr: {err:?}"
+    );
+}

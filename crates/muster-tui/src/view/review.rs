@@ -215,7 +215,11 @@ fn render_wizard(frame: &mut Frame<'_>, model: &Model, area: Rect, w: &Wizard) {
     let (lines, cursor_line) = if w.data.is_none() {
         (
             vec![Line::from(Span::styled(
-                "Loading…",
+                if model.glyphs.icon_set == muster_core::config::IconSet::Ascii {
+                    "Loading..."
+                } else {
+                    "Loading…"
+                },
                 model.theme.muted_style(),
             ))],
             None,
@@ -259,10 +263,16 @@ fn render_scrolled(
 fn render_clipped(frame: &mut Frame<'_>, model: &Model, mut lines: Vec<Line<'static>>, area: Rect) {
     let height = usize::from(area.height);
     if lines.len() > height && height > 0 {
+        let ascii = model.glyphs.icon_set == muster_core::config::IconSet::Ascii;
+        let more = if ascii {
+            "... (enter for the full summary)"
+        } else {
+            "… (enter for the full summary)"
+        };
         lines.truncate(height - 1);
         lines.push(muted(
             model,
-            truncate("… (enter for the full summary)", usize::from(area.width)),
+            super::fit::ellipsize_for(more, usize::from(area.width), ascii),
         ));
     }
     frame.render_widget(Paragraph::new(lines), area);
@@ -461,7 +471,11 @@ fn summary_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                 .as_ref()
                 .is_some_and(|o| o.kind == kind);
             let hint = if generating {
-                "Generating the summary…"
+                if model.glyphs.icon_set == muster_core::config::IconSet::Ascii {
+                    "Generating the summary..."
+                } else {
+                    "Generating the summary…"
+                }
             } else {
                 "Press enter to generate the summary (AI when configured, else the template)."
             };
@@ -502,7 +516,12 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                 lines.push(task_row(model, t, i == cur, width, task_chips(model, t)));
             }
             if let Some(p) = w.pending {
-                lines.push(muted(model, format!("{p}… waiting for the second key")));
+                let msg = if model.glyphs.icon_set == muster_core::config::IconSet::Ascii {
+                    format!("{p}... waiting for the second key")
+                } else {
+                    format!("{p}… waiting for the second key")
+                };
+                lines.push(muted(model, msg));
             }
         }
         1 => {
@@ -693,7 +712,15 @@ fn bucket_lines(
                 format!(" {:>6} ", format_tracked(b.secs)),
                 model.theme.accent_style(),
             ),
-            Span::styled("█".repeat(filled.max(1)), model.theme.ok_style()),
+            Span::styled(
+                if model.glyphs.icon_set == muster_core::config::IconSet::Ascii {
+                    "#"
+                } else {
+                    "█"
+                }
+                .repeat(filled.max(1)),
+                model.theme.ok_style(),
+            ),
         ]));
     }
     lines

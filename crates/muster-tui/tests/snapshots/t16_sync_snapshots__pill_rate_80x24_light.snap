@@ -4,13 +4,13 @@ expression: "muster_tui :: snapshot :: styled(out)"
 ---
  M   │ Tasks                                 ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ Tasks (3)                                                                
- 2 ☀ │  ● Fix login redirect                                                    
- 3 ◇ │    @acme · #1 · done                                                     
- 4 ☑ │  ◇ Review release notes                                                  
- 5 ▦ │    @acme · #2 · inbox                                                    
- 6 ▤ │  ◇ Plan sprint goals                                                     
- 7 ◈ │    @acme · #3 · inbox                                                    
+ 1 ⌂ │ Tasks (2)                                                                
+ 2 ☀ │  ◇ Review release notes                                                  
+ 3 ◇ │    @acme · #2 · inbox                                                    
+ 4 ☑ │  ◇ Plan sprint goals                                                     
+ 5 ▦ │    @acme · #3 · inbox                                                    
+ 6 ▤ │                                                                          
+ 7 ◈ │                                                                          
  , ⚙ │                                                                          
      │                                                                          
      │                                                                          
@@ -27,16 +27,15 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │──────────────────────────────────────────────────────────────────────────
      │2 open · 2 inbox · ⏸ Rate-limited (4m)          ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1418 fg #181c24 bg #eceff4 -
+ 1461 fg #181c24 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-   99 fg #646e80 bg #eceff4 -
-   90 fg #181c24 bg #f8f9fb -
+   76 fg #646e80 bg #eceff4 -
+   70 fg #181c24 bg #f8f9fb -
    66 fg #646e80 bg #f8f9fb -
+   20 fg #181c24 bg #eceff4 bold
    19 fg #b46e0c bg #f8f9fb -
-   18 fg #181c24 bg #eceff4 bold
    14 fg #2563eb bg #f8f9fb bold
    13 fg #2563eb bg #eceff4 bold
     5 fg #c4cad6 bg #eceff4 -
     4 fg #f8f9fb bg #2563eb bold
-    2 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash 02124646b9827e21 --
+-- style runs (row, columns, style) hash fff3f29e667903be --

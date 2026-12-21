@@ -79,6 +79,6 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    11 fg #808898 bg #1a1d26 bold
     9 fg #8ac492 bg #1a1d26 -
     3 fg #ecb866 bg #1a1d26 -
+    2 fg #3e64cb bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
-    2 fg blue bg #1a1d26 -
--- style runs (row, columns, style) hash 371f4f87da81c4ef --
+-- style runs (row, columns, style) hash 1abb3aafc7543fd7 --

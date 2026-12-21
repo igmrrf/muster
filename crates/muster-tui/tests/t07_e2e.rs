@@ -565,3 +565,32 @@ fn p15_move_with_unknown_project_refuses_and_keeps_project() {
     );
     assert_eq!(project_of("Has a project"), before, "project kept");
 }
+
+#[test]
+fn b30_triage_skipped_then_processed_counts_once() {
+    let (_dir, _path, mut model, db) = boot();
+    capture(&mut model, &db, "First");
+    capture(&mut model, &db, "Second");
+    send(&mut model, &db, key('3'));
+    send(&mut model, &db, key('T'));
+    assert!(model.triage_active());
+    assert_eq!(model.triage_current().unwrap().title, "First");
+
+    // Skip First, then process Second, then process First.
+    send(&mut model, &db, code(KeyCode::Right));
+    assert_eq!(model.triage_current().unwrap().title, "Second");
+    assert_eq!(model.views.triage.as_ref().unwrap().skipped, 1);
+
+    send(&mut model, &db, key('t'));
+    assert_eq!(model.triage_current().unwrap().title, "First");
+    assert_eq!(model.views.triage.as_ref().unwrap().processed, 1);
+    assert_eq!(model.views.triage.as_ref().unwrap().skipped, 1);
+
+    // Processing First must move it out of skipped so the session summary is 2 processed, 0 skipped.
+    send(&mut model, &db, key('t'));
+    let state = model.views.triage.as_ref().unwrap();
+    assert_eq!(state.processed, 2);
+    assert_eq!(state.skipped, 0);
+    let out = render(&model);
+    assert!(out.contains("2 processed, 0 skipped"), "{out}");
+}

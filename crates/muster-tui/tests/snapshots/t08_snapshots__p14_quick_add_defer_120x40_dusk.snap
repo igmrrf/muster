@@ -20,7 +20,7 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       ││Title: Renew passport                                                   │                       
                       ││[@personal] [due:2027-01-08] [defer:2026-12-21]                         │                       
                       ││                                                                        │                       
-                      ││                                                                        │                       
+                      ││Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
                       ││                                                                        │                       
@@ -43,11 +43,11 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │3 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3603 fg #dce0e8 bg #1a1d26 -
+ 3537 fg #dce0e8 bg #1a1d26 -
   278 fg #dce0e8 bg #111318 -
+  244 fg #808898 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
   215 fg #7aa2f7 bg #1a1d26 bold
-  178 fg #808898 bg #1a1d26 -
   116 fg #363c4a bg #1a1d26 -
    63 fg #808898 bg #111318 -
    45 fg #ecb866 bg #1a1d26 -
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render_buf(& m, 120, 40))"
     7 fg #dce0e8 bg #111318 bold
     2 fg #7aa2f7 bg #1a1d26 -
     1 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 7093425da50b5eff --
+-- style runs (row, columns, style) hash 7324a30835b54b77 --

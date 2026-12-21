@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit                                       
+ 1 Home               │ ▸Home   News   · [ ] pages  tab focus  enter open  e edit  / search                             
  2 Today              │ ▸ Daily Brief ─────────────────────────────────────────────────  Agenda ────────────────────────
  3 Inbox (1)          │ Good morning · Monday 15 December                                Nothing else scheduled today   
  4 Tasks              │ Meetings   0 today                                               No events or time blocks.      
@@ -12,7 +12,7 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
  6 Feeds              │ Wins       0 completed yesterday                                                                
  7 Review             │ Top 3:                                                                                          
  , Settings           │  1. Ship webhook retry backoff                                                                  
-                      │  2. Deploy database migration                                                                   
+                      │  +2 more                                                                                        
  WORKSPACES           │                                                                                                 
 ──────────────────────│ Next up ───────────────────────────────────────────────────────                                 
  ◉ All                │ ◐ Ship webhook retry backoff  @acme/core-api                                                    
@@ -43,13 +43,13 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │4 open · 1 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3144 fg #dce0e8 bg #1a1d26 -
-  684 fg #dce0e8 bg #111318 -
+ 3165 fg #dce0e8 bg #1a1d26 -
+  649 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  223 fg #808898 bg #1a1d26 -
+  231 fg #808898 bg #1a1d26 -
   196 fg #363c4a bg #1a1d26 -
-  113 fg #808898 bg #111318 -
-   90 fg #7aa2f7 bg #1a1d26 bold
+  123 fg #808898 bg #111318 -
+   86 fg #7aa2f7 bg #1a1d26 bold
    51 fg #808898 bg #1a1d26 bold
    21 fg #8ac492 bg #1a1d26 -
    13 fg #7aa2f7 bg #111318 bold
@@ -59,4 +59,4 @@ expression: "muster_tui::snapshot::styled(render_to_string(&model, 120, 40))"
     4 fg #7aa2f7 bg #1a1d26 -
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash 644b581986bfbdc8 --
+-- style runs (row, columns, style) hash ad4fd9eb1a084dc8 --

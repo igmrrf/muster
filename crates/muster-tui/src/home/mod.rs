@@ -588,6 +588,19 @@ impl Model {
         self.dirty = true;
         if let Some(cursor) = ed.catalog {
             let cat = catalog();
+            if let crate::pane_search::SearchKeyOutcome::Consumed { jump_to } =
+                ed.catalog_search.handle_key(key, || {
+                    cat.iter()
+                        .map(|e| format!("{} {}", e.kind, e.description))
+                        .collect::<Vec<_>>()
+                })
+            {
+                if let Some(idx) = jump_to {
+                    ed.catalog = Some(idx);
+                }
+                self.home.editor = Some(ed);
+                return Vec::new();
+            }
             match key.code {
                 KeyCode::Char('j') | KeyCode::Down => {
                     ed.catalog = Some((cursor + 1).min(cat.len().saturating_sub(1)));
@@ -598,12 +611,41 @@ impl Model {
                         ed.add(*entry);
                     }
                     ed.catalog = None;
+                    ed.catalog_search.clear();
                 }
-                KeyCode::Esc | KeyCode::Char('q') => ed.catalog = None,
+                KeyCode::Esc | KeyCode::Char('q') => {
+                    ed.catalog = None;
+                    ed.catalog_search.clear();
+                }
                 _ => {}
             }
             self.home.editor = Some(ed);
             return Vec::new();
+        }
+        {
+            let LayoutEditorState {
+                widget_search,
+                widgets,
+                ..
+            } = &mut ed;
+            if let crate::pane_search::SearchKeyOutcome::Consumed { jump_to } = widget_search
+                .handle_key(key, || {
+                    widgets.iter().map(|w| {
+                        format!(
+                            "{} {} {}",
+                            w.config.kind,
+                            w.config.title.as_deref().unwrap_or(""),
+                            w.config.view.as_deref().unwrap_or("")
+                        )
+                    })
+                })
+            {
+                if let Some(idx) = jump_to {
+                    ed.selected = idx;
+                }
+                self.home.editor = Some(ed);
+                return Vec::new();
+            }
         }
         match key.code {
             KeyCode::Tab => {

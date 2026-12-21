@@ -12,7 +12,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
    Boxes or blanks above? Switch Icons to unicode or ascii.                                                             
                                                                                                                         
  ┌ Live preview ──────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
- │ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 15 Dec 09:00    │ 
+ │ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 13│ 
  │┌ TASKS (4) ───────────────────────────────────────────────────────────────────────────────────────────────────────┐│ 
  ││ID    ST  PRI  TITLE                                                                         WS             URG   ││ 
  ││#1    ◐   !3   Learn Muster shortcuts                                                        @personal      0.0   ││ 
@@ -38,17 +38,17 @@ expression: "muster_tui :: snapshot :: styled(out)"
  ││                                                                                                                  ││ 
  ││                                                                                                                  ││ 
  │└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘│ 
- │ 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                          │ 
+ │ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                              │ 
  │ NORMAL   4 open · 1 inbox                                                                                     dusk │ 
  └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ 
  j/k row  h/l change  enter next  esc skip setup                                                                        
 -- styles (cells) --
- 3292 fg #dce0e8 bg #111318 -
-  600 fg #7aa2f7 bg #111318 bold
-  204 fg #808898 bg #1a1d26 -
-  195 fg #dce0e8 bg #1a1d26 -
-  173 fg #808898 bg #111318 -
+ 3280 fg #dce0e8 bg #111318 -
+  601 fg #7aa2f7 bg #111318 bold
+  207 fg #808898 bg #1a1d26 -
+  192 fg #dce0e8 bg #1a1d26 -
+  184 fg #808898 bg #111318 -
   157 fg #111318 bg #7aa2f7 bold
   144 fg #dce0e8 bg #1a1d26 bold
    35 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash cb92ba2f13948fb8 --
+-- style runs (row, columns, style) hash d3b59a17118b39c8 --

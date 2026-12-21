@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster setup  Step 1/4 · ● Appearance - ○ Workspaces - ○ Shell & setup - ○ First task                                                                                                                  
                                                                                                                                                                                                         
  Pick a look                                 ┌ Live preview ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ 
- > Preset < rail >  rail / bento / cockpit   │ Muster  [rail]       │ Tasks                                                                                        ◉ All · ⟳ local · Mon 15 Dec 09:00 │ 
+ > Preset < rail >  rail / bento / cockpit   │ Muster  [rail]       │ Tasks                                                                                        ◉ All · ⟳ local · Tue 15 Dec 09:00 │ 
    Theme  < light >  2/9                     │──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│ 
    Icons  < unicode >  nerd / unicode / ascii│ 1 Home               │ Tasks (4)                                                                                                                       │ 
    Sample ○ todo  ◎ next  ◐ doing  ◷ waiting │ 2 Today              │▍ ◐ Learn Muster shortcuts                                                                                                       │ 

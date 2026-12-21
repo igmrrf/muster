@@ -12,7 +12,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
    Boxes or blanks above? Switch Icons to unicode or ascii.                     
                                                                                 
  ┌ Live preview ──────────────────────────────────────────────────────────────┐ 
- │ M   │ Tasks                             ◉ All · ⟳ local · Mon 15 Dec 09:00 │ 
+ │ M   │ Tasks                             ◉ All · ⟳ local · Tue 15 Dec 09:00 │ 
  │─────│──────────────────────────────────────────────────────────────────────│ 
  │ 1 ⌂ │ Tasks (4)                                                            │ 
  │ 2 ☀ │▍ ◐ Learn Muster shortcuts                                            │ 

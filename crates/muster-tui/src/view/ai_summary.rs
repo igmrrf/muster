@@ -65,14 +65,22 @@ fn overlay_lines(model: &Model, o: &SummaryOverlay) -> Vec<Line<'static>> {
         )));
         out.push(Line::from(""));
     }
+    let ascii = model.glyphs.icon_set == muster_core::config::IconSet::Ascii;
     match &o.body {
         OverlayBody::Loading => out.push(Line::from(Span::styled(
-            format!("Preparing the {}…", o.kind.title().to_lowercase()),
+            format!(
+                "Preparing the {}{}",
+                o.kind.title().to_lowercase(),
+                if ascii { "..." } else { "…" }
+            ),
             muted,
         ))),
         OverlayBody::Streaming(text) => {
             out.extend(text_lines(model, text));
-            out.push(Line::from(Span::styled("▍", model.theme.accent_style())));
+            out.push(Line::from(Span::styled(
+                if ascii { "|" } else { "▍" },
+                model.theme.accent_style(),
+            )));
         }
         OverlayBody::Ai { text, .. } | OverlayBody::Template { text } => {
             out.extend(text_lines(model, text));

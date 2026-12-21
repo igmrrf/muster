@@ -2,7 +2,7 @@
 source: crates/muster-tui/tests/t26_snapshot_matrix.rs
 expression: "muster_tui :: snapshot :: styled(out)"
 ---
- MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  | ◉ All | ⟳ local | Mon 14 Dec 08:30        
+ MUSTER   1:HOME  2:TODAY  3:INBOX  4:TASKS  5:CALENDAR  6:FEEDS  7:REVIEW  ,:SET  | ◉ All | ⟳ local | Mon 14 Dec 08:30 
 ┌ SOURCES ─────────┐┌ ALL SOURCES · RANKED ────────────────────────┐┌ PREVIEW ─────────────────────────────────────────┐
 │ All sources     2││ ● A fast terminal UI toolkit                 ││ A fast terminal UI toolkit                       │
 │ Read later      0││   HN 400 · example.test · 1h                 ││ HN 400 · example.test · 1h                       │
@@ -40,18 +40,18 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                  ││                                              ││                                                  │
 └──────────────────┘└──────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
  enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane                                    
- 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
+ 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3620 fg #dce0e8 bg #111318 -
-  334 fg #808898 bg #111318 -
+ 3608 fg #dce0e8 bg #111318 -
+  345 fg #808898 bg #111318 -
   279 fg #363c4a bg #111318 -
-  209 fg #7aa2f7 bg #111318 bold
-  111 fg #808898 bg #1a1d26 -
-   96 fg #dce0e8 bg #1a1d26 -
+  210 fg #7aa2f7 bg #111318 bold
+  118 fg #808898 bg #1a1d26 -
+   89 fg #dce0e8 bg #1a1d26 -
    44 fg #dce0e8 bg #1a1d26 bold
    40 fg #111318 bg #7aa2f7 bold
    40 fg #dce0e8 bg #111318 bold
    18 fg #74b2e8 bg #111318 -
     9 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash f93f3168ffaaac7f --
+-- style runs (row, columns, style) hash 8b483e1e25c2c5b1 --

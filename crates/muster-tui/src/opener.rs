@@ -65,6 +65,26 @@ pub fn validate_open_url(raw: &str) -> Result<String, UrlOpenError> {
     Ok(url.to_owned())
 }
 
+/// Extract the lowercase host (without port or userinfo) of a valid `http://` or `https://` URL.
+#[must_use]
+pub fn url_host(raw: &str) -> Option<String> {
+    let url = validate_open_url(raw).ok()?;
+    let lower = url.to_ascii_lowercase();
+    let rest = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let hostport = authority.rsplit('@').next().unwrap_or("");
+    let host = hostport.split(':').next().unwrap_or("");
+    (!host.is_empty()).then(|| host.to_owned())
+}
+
+/// True when `raw` is a valid HTTP(S) URL whose exact host is `meet.google.com`.
+#[must_use]
+pub fn is_google_meet_url(raw: &str) -> bool {
+    url_host(raw).as_deref() == Some("meet.google.com")
+}
+
 /// Something that can open a validated URL.
 pub trait UrlOpener {
     /// Open `url` (already validated by [`validate_open_url`]).

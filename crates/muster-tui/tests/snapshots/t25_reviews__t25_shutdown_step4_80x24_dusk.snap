@@ -18,17 +18,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │In progress:                                                              
      │  - (none)                                                                
      │                                                                          
-     │Due / scheduled today:                                                    
-     │  - #1 Write report                                                       
-     │  - #2 Pay invoice                                                        
+     │Overdue:                                                                  
      │  - #3 Call plumber                                                       
+     │                                                                          
+     │Due / scheduled today:                                                    
      │… (enter for the full summary)                                            
      │enter show  r regenerate  y copy  n/N next/back                           
      │──────────────────────────────────────────────────────────────────────────
      │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1127 fg #dce0e8 bg #1a1d26 -
-  230 fg #dce0e8 bg #111318 -
+ 1156 fg #dce0e8 bg #1a1d26 -
+  201 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
   113 fg #808898 bg #1a1d26 -
    79 fg #363c4a bg #1a1d26 -
@@ -38,4 +38,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    15 fg #111318 bg #7aa2f7 bold
    15 fg #7aa2f7 bg #111318 bold
    13 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash c69bfe7b7f4419e9 --
+-- style runs (row, columns, style) hash 7c7252e29682bf76 --

@@ -5,55 +5,55 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Today                                                                                                                                    ◉ All · ⟳ local · Mon 14 Dec 08:30 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Proposal · Week · 14 Dec - 20 Dec                                                                   Unplaced (0)                                                            
- 2 Today                  │Mon 14 Dec  4 blocks 3h10m 3 events                                                                 Every candidate fits.                                                    
- 3 Inbox                  │  ▒▒ 09:40-10:25 Fix webhook retry 45m high                                                                                                                                  
- 4 Tasks                  │  ▒▒ 10:25-10:50 Review PR #482 25m high                                                            Selected #1 Fix webhook retry                                            
- 5 Calendar               │  ▒▒ 12:00-13:30 Write Q1 roadmap draft 1h30m medium                                                  Mon 14 09:40-10:25 · 45m high                                          
- 6 Feeds                  │  ▒▒ 15:30-16:00 Triage Sentry alerts ~30m? low                                                                                                                              
- 7 Review                 │Tue 15 Dec  1 block 4h 0 events                                                                     Focus cap                                                                
- , Settings               │  ▒▒ 09:00-13:00 Rewrite ledger 4h                                                                    Mon 14 @acme 3h10m / 6h                                                
-                          │Wed 16 Dec  0 blocks 0m 0 events                                                                      Tue 15 @acme 4h / 6h                                                   
- WORKSPACES               │Thu 17 Dec  0 blocks 0m 0 events                                                                                                                                             
-──────────────────────────│Fri 18 Dec  0 blocks 0m 0 events                                                                                                                                             
- ◉ All                    │Sat 19 Dec  0 blocks 0m 0 events                                                                                                                                             
- ● Acme                   │Sun 20 Dec  0 blocks 0m 0 events                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
-                          │                                                                                                                                                                             
+ 2 Today                  │      │Mon 14      │Tue 15      │Wed 16      │Thu 17      │Fri 18      │Sat 19      │Sun 20         Every candidate fits.                                                    
+ 3 Inbox                  │00:00 │            │            │            │            │            │            │                                                                                        
+ 4 Tasks                  │00:30 │            │            │            │            │            │            │               Selected #1 Fix webhook retry                                            
+ 5 Calendar               │01:00 │            │            │            │            │            │            │                 Mon 14 09:40-10:25 · 45m high                                          
+ 6 Feeds                  │01:30 │            │            │            │            │            │            │                                                                                        
+ 7 Review                 │02:00 │            │            │            │            │            │            │               Focus cap                                                                
+ , Settings               │02:30 │            │            │            │            │            │            │                 Mon 14 @acme 3h10m / 6h                                                
+                          │03:00 │            │            │            │            │            │            │                 Tue 15 @acme 4h / 6h                                                   
+ WORKSPACES               │03:30 │            │            │            │            │            │            │                                                                                        
+──────────────────────────│04:00 │            │            │            │            │            │            │                                                                                        
+ ◉ All                    │04:30 │            │            │            │            │            │            │                                                                                        
+ ● Acme                   │05:00 │            │            │            │            │            │            │                                                                                        
+                          │05:30 │            │            │            │            │            │            │                                                                                        
+                          │06:00 │            │            │            │            │            │            │                                                                                        
+                          │06:30 │            │            │            │            │            │            │                                                                                        
+                          │07:00 │            │            │            │            │            │            │                                                                                        
+                          │07:30 │            │            │            │            │            │            │                                                                                        
+                          │08:00 │            │            │            │            │            │            │                                                                                        
+                          │08:30 │            │            │            │            │            │            │                                                                                        
+                          │09:00 │▇▇ Standup  │▒▒ Rewrite l│            │            │            │            │                                                                                        
+                          │09:30 │▒▒ Fix webho│▒▒          │            │            │            │            │                                                                                        
+                          │10:00 │▒▒ Review PR│▒▒          │            │            │            │            │                                                                                        
+                          │10:30 │▒▒          │▒▒          │            │            │            │            │                                                                                        
+                          │11:00 │▇▇ 1:1 with │▒▒          │            │            │            │            │                                                                                        
+                          │11:30 │            │▒▒          │            │            │            │            │                                                                                        
+                          │12:00 │▒▒ Write Q1 │▒▒          │            │            │            │            │                                                                                        
+                          │12:30 │▒▒          │▒▒          │            │            │            │            │                                                                                        
+                          │13:00 │▒▒          │            │            │            │            │            │                                                                                        
+                          │13:30 │            │            │            │            │            │            │                                                                                        
+                          │14:00 │▇▇ Architect│            │            │            │            │            │                                                                                        
+                          │14:30 │▇▇          │            │            │            │            │            │                                                                                        
+                          │15:00 │            │            │            │            │            │            │                                                                                        
+                          │15:30 │▒▒ Triage Se│            │            │            │            │            │                                                                                        
+                          │16:00 │            │            │            │            │            │            │                                                                                        
+                          │16:30 │            │            │            │            │            │            │                                                                                        
+                          │17:00 │            │            │            │            │            │            │                                                                                        
+                          │17:30 │            │            │            │            │            │            │                                                                                        
+                          │18:00 │            │            │            │            │            │            │                                                                                        
+                          │18:30 │            │            │            │            │            │            │                                                                                        
+                          │19:00 │            │            │            │            │            │            │                                                                                        
+                          │19:30 │            │            │            │            │            │            │                                                                                        
+                          │20:00 │            │            │            │            │            │            │                                                                                        
+                          │20:30 │            │            │            │            │            │            │                                                                                        
+                          │21:00 │            │            │            │            │            │            │                                                                                        
+                          │21:30 │            │            │            │            │            │            │                                                                                        
+                          │22:00 │            │            │            │            │            │            │                                                                                        
+                          │22:30 │            │            │            │            │            │            │                                                                                        
+                          │23:00 │            │            │            │            │            │            │                                                                                        
+                          │23:30 │            │            │            │            │            │            │                                                                                        
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
@@ -63,19 +63,20 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │5 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10360 fg #181c24 bg #eceff4 -
+10061 fg #181c24 bg #eceff4 -
+  556 fg #646e80 bg #eceff4 -
+  522 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
-  402 fg #181c24 bg #f8f9fb -
-  198 fg #181c24 bg #f8f9fb bold
-  173 fg #2563eb bg #eceff4 bold+italic
-  118 fg #2563eb bg #eceff4 bold
-   93 fg #646e80 bg #eceff4 -
+   89 fg #2563eb bg #eceff4 bold
+   70 fg #646e80 bg #eceff4 bold
+   66 fg #2563eb bg #eceff4 bold+italic
    63 fg #646e80 bg #f8f9fb -
-   53 fg #f8f9fb bg #2563eb bold
    52 fg #c4cad6 bg #eceff4 -
-   34 fg #646e80 bg #eceff4 bold
+   38 fg #2563eb bg #eceff4 -
+   22 fg #f8f9fb bg #2563eb bold
    21 fg #22863a bg #eceff4 -
    14 fg #2563eb bg #f8f9fb bold
    11 fg #181c24 bg #eceff4 bold
-    2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash d67b60d7ffc3a943 --
+    7 fg #181c24 bg #f8f9fb bold
+    2 fg #2563eb bg #2563eb bold+italic
+-- style runs (row, columns, style) hash 204913d69b174eaa --

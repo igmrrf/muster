@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit                                       
+ 1 Home               │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit  / search                             
  2 Today              │ ▸ Digest ───────────────────────────────────────────────────────────────────────────────────────
  3 Inbox              │ ai                                                                                              
  4 Tasks              │   On-device AI inference on a laptop (HN)                                                       
@@ -17,7 +17,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ──────────────────────│ ● On-device AI inference on a laptop             ● Rust 1.99 is out                             
  ◉ All                │   HN 180  ✦ ai · blog.example · 5h                 This Week in Rust · news.example · 1d        
                       │ ● Widget: a fast terminal UI toolkit             ● Async closures in depth                      
-                      │   HN 412 · Lobsters 45 · GH Trending 120 · git…    This Week in Rust · news.example · 2d · saved
+                      │   HN 412 · Lobsters 45 · GH Trending 120 … · 3h    This Week in Rust · news.example · 2d · saved
                       │ ● Crypto moonshot weekly                                                                        
                       │   HN 20 · spam.example · 1h                                                                     
                       │ ● Building TUI layouts with constraints                                                         
@@ -44,17 +44,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  2890 fg #dce0e8 bg #1a1d26 -
-  581 fg #dce0e8 bg #111318 -
+  571 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   222 fg #dce0e8 bg #111318 bold
   204 fg #363c4a bg #1a1d26 -
   184 fg #808898 bg #1a1d26 -
   155 fg #74b2e8 bg #1a1d26 -
   136 fg #7aa2f7 bg #1a1d26 bold
-  113 fg #808898 bg #111318 -
+  123 fg #808898 bg #111318 -
    44 fg #808898 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
    10 fg #dce0e8 bg #1a1d26 bold
     8 fg #8ac492 bg #1a1d26 -
     6 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 6131b30e2e54ed6b --
+-- style runs (row, columns, style) hash d44534e656209955 --

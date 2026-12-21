@@ -112,6 +112,7 @@ fn b12_status_groups_sort_in_workflow_order() {
         .collect();
 
     let mut model = make_model(tasks, ws, now_ts);
+    model.set_filter_text("status:open or status:done or status:cancelled");
     model.group_by = GroupBy::Status;
 
     let keys: Vec<String> = model

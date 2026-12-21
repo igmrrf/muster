@@ -53,6 +53,8 @@ pub struct TimeUiState {
     pub dnd_engaged: bool,
     /// A work session start requested by this UI (its DND "on" was already emitted).
     pub focus_start_pending: bool,
+    /// Backdrop time-entries list kept visible while an add/edit time-entry prompt is open.
+    pub entries_backdrop: Option<TimeEntriesState>,
     /// Effects raised while applying a snapshot (drained after each DB response).
     pub pending_effects: Vec<EffectCmd>,
 }
@@ -729,6 +731,7 @@ impl Model {
 
     /// Open the time-entry list for `task_id` (`T` in the Detail pane).
     pub(crate) fn open_time_entries(&mut self, task_id: TaskId) -> Vec<EffectCmd> {
+        self.time.entries_backdrop = None;
         self.overlay = Overlay::TimeEntries(TimeEntriesState::new(task_id));
         self.dirty = true;
         vec![Self::focus_cmd(TimeRequest::LoadTaskEntries(task_id))]
@@ -794,6 +797,7 @@ impl Model {
                 KeyCode::Char('u') => self.execute_action(crate::keymap::Action::Undo, now),
                 KeyCode::Char('a') => {
                     let tid = state.task_id;
+                    self.time.entries_backdrop = Some(state.clone());
                     self.overlay = Overlay::InlinePrompt(InlinePromptState {
                         kind: InlinePromptKind::AddTimeEntry,
                         target_ids: vec![tid],
@@ -815,6 +819,7 @@ impl Model {
                         );
                         return Vec::new();
                     }
+                    self.time.entries_backdrop = Some(state.clone());
                     self.overlay = Overlay::InlinePrompt(InlinePromptState {
                         kind: InlinePromptKind::EditTimeEntry(entry.id),
                         target_ids: vec![entry.task_id],
@@ -886,8 +891,13 @@ impl Model {
         let Some(task_id) = prompt.target_ids.first().copied() else {
             return Vec::new();
         };
+        let backdrop_entries = self.time.entries_backdrop.take();
         let reopen = |m: &mut Self| {
-            m.overlay = Overlay::TimeEntries(TimeEntriesState::new(task_id));
+            m.overlay = Overlay::TimeEntries(
+                backdrop_entries
+                    .filter(|s| s.task_id == task_id)
+                    .unwrap_or_else(|| TimeEntriesState::new(task_id)),
+            );
             m.dirty = true;
         };
         let parsed = parse_time_entry_input(&prompt.input, self.today_date(), self.now_timestamp());

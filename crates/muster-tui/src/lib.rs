@@ -27,6 +27,7 @@ pub mod model;
 pub mod motion;
 pub mod onboarding;
 pub mod opener;
+pub mod pane_search;
 pub mod planner_ui;
 pub mod quick_add;
 pub mod recurrence_ui;

@@ -4,15 +4,15 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
 ---
  M   │ Tasks                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ Tasks (4)                                                                
+ 1 ⌂ │ Tasks (3)                                                                
  2 ☀ │▍ ◐ Ship webhook retry backoff  today ~45m [GH]                           
- 3 ╭ Quick-Add ─────────────────────────────────────────────────────────────╮   
+ 3 ╭ Quick-Add ─────────────────────────────────────────────────────────────╮rog
  4 │+ ebhook retries @acme +Payments #review #newtag !3 due:2026-12-20 ~45m_│   
  5 │────────────────────────────────────────────────────────────────────────│   
  6 │Title: Audit webhook retries                                            │   
  7 │[@acme] [+Payments] [!3] [due:2026-12-20] [~45m] [#review] [#newtag     │   
  , │+new]                                                                   │   
-   │                                                                        │   
+   │Syntax: @ws +proj #tag ^cat p0-p4/!1-!4 due:fri ~45m every:weekday      │   
    │                                                                        │   
    │                                                                        │   
    │                                                                        │   
@@ -27,11 +27,11 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
      │──────────────────────────────────────────────────────────────────────────
      │3 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1038 fg #dce0e8 bg #1a1d26 -
+  969 fg #dce0e8 bg #1a1d26 -
   216 fg #7aa2f7 bg #1a1d26 bold
+  163 fg #808898 bg #1a1d26 -
   160 fg #dce0e8 bg #111318 -
   157 fg #363c4a bg #111318 -
-   94 fg #808898 bg #1a1d26 -
    77 fg #363c4a bg #1a1d26 -
    64 fg #808898 bg #111318 -
    43 fg #ecb866 bg #1a1d26 -
@@ -40,4 +40,4 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, 80, 24))"
    14 fg #8ac492 bg #1a1d26 -
    13 fg #74b2e8 bg #1a1d26 -
     4 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash f8fdd11c36a90902 --
+-- style runs (row, columns, style) hash 55dfafa06d736b44 --
