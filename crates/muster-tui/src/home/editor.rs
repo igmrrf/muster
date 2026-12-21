@@ -88,6 +88,9 @@ pub struct LayoutEditorState {
     /// Last bounds / overlap message (shown in the editor footer).
     pub message: Option<String>,
     pub changed: bool,
+    /// Id of the entry toast that lists the editor keys; the footer hints stay hidden while
+    /// that toast is on screen so the keys are not shown twice.
+    pub hint_toast: Option<u64>,
 }
 
 impl LayoutEditorState {
@@ -111,6 +114,7 @@ impl LayoutEditorState {
             widget_search: PaneSearch::default(),
             message: None,
             changed: false,
+            hint_toast: None,
         }
     }
 

@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Calendar · Year                                                                                                                                                             
- 2 Today                  │ 2026  v 3-day · [ ] period · T today · a add                                                                                                                                
+ 2 Today                  │ 2026                                                                                                                                                                        
  3 Inbox                  │    Jan     Feb     Mar       Apr     May       Jun     Jul     Aug       Sep     Oct     Nov       Dec                                                                      
  4 Tasks                  │Mon   ········································································································                                                               
  5 Calendar               │      ··································································································▒▒····                                                               
@@ -59,18 +59,18 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │ Tue 15 Dec: 1 done, 1h20m focus · 2026: 2 done, 4h20m focus · enter month                                                                                                   
+                          │ Tue 15 Dec: 1 done, 1h20m focus · 2026: 2 done, 4h20m focus                                                                                                                 
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │6 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+                          │6 open · 0 inbox                                                                                 enter month  v 3-day  [ ] period  T today  a add  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10098 fg #dce0e8 bg #1a1d26 -
-  967 fg #808898 bg #1a1d26 -
+10151 fg #dce0e8 bg #1a1d26 -
+  914 fg #808898 bg #1a1d26 -
   406 fg #363c4a bg #111318 -
-  331 fg #dce0e8 bg #111318 -
-   63 fg #808898 bg #111318 -
+  281 fg #dce0e8 bg #111318 -
+  102 fg #808898 bg #111318 -
    52 fg #363c4a bg #1a1d26 -
+   28 fg #7aa2f7 bg #111318 bold
    26 fg #7aa2f7 bg #1a1d26 bold
-   17 fg #7aa2f7 bg #111318 bold
    14 fg #dce0e8 bg #1a1d26 bold
    11 fg #808898 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
@@ -78,4 +78,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
     2 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash 989bb096f5e01f61 --
+-- style runs (row, columns, style) hash 62e6fbe318d3115d --

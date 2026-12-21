@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
 ---
  Muster  [rail]       │ Home                                                   ◉ Acme Corp · ⟳ local · Tue 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ ▸Home   · expanded - enter/esc collapse                                                         
+ 1 Home               │ ▸Home   · expanded                                                                              
  2 Today              │ ▸ Daily Brief ──────────────────────────────────────────────────────────────────────────────────
  3 Inbox              │ Good morning · Tuesday 15 December                                                              
  4 Tasks              │ Meetings   0 today                                                                              
@@ -41,20 +41,20 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │1 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │1 open · 0 inbox                                   enter/esc collapse  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  3460 fg #dce0e8 bg #1a1d26 -
-  456 fg #dce0e8 bg #111318 -
+  457 fg #dce0e8 bg #111318 -
   356 fg #7aa2f7 bg #1a1d26 bold
   209 fg #363c4a bg #111318 -
-  101 fg #808898 bg #111318 -
   100 fg #808898 bg #1a1d26 -
+   91 fg #808898 bg #111318 -
    34 fg #363c4a bg #1a1d26 -
    27 fg #ecb866 bg #1a1d26 -
+   22 fg #7aa2f7 bg #111318 bold
    16 fg #dce0e8 bg #1a1d26 bold
-   13 fg #7aa2f7 bg #111318 bold
    11 fg #808898 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #111318 bg #7aa2f7 bold
     4 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash a4780190385ec63c --
+-- style runs (row, columns, style) hash 5560cf6f0901b199 --

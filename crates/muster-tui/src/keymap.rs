@@ -880,6 +880,9 @@ impl Keymap {
             (KeyScope::Calendar, "Calendar"),
             (KeyScope::Feeds, "Feeds"),
             (KeyScope::Lists, "Lists"),
+            (KeyScope::Proposal, "Proposal"),
+            (KeyScope::Triage, "Triage"),
+            (KeyScope::LayoutEditor, "Layout editor"),
         ] {
             if !shown_scopes.contains(&scope) {
                 let extra = if scope == KeyScope::Feeds {

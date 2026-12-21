@@ -1252,6 +1252,11 @@ impl Model {
             }
             DbResponse::UndoApplied { snapshot, summary } => {
                 self.apply_snapshot(snapshot);
+                // Name the redo key bound in `keys.toml` (B22), not a fixed `ctrl-r`.
+                let summary = match crate::view::global_key_label(self, Action::Redo) {
+                    Some(redo) => format!("{summary} - {redo} redo"),
+                    None => summary,
+                };
                 self.push_toast(ToastLevel::Info, summary, now);
                 let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
                 if let Some(d) = &mut self.detail

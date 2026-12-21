@@ -5,7 +5,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces  ▸Home layout   Sync   AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces  ▸Home layout   Sync   AI                        
  3 ◇ │                                                                          
  4 ☑ │ Layout presets                     Live preview  pages: Home, News       
  5 ▦ │▸Default                            Daily Brief ────────────  Agenda ─────
@@ -23,22 +23,22 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │                                                                          
-     │ j/k preview preset  enter apply  e open layout editor                    
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+     │6 open · 2 inbox      j/k preview preset  enter apply  h/l [ ] tab  ? help
 -- styles (cells) --
-  852 fg #181c24 bg #eceff4 -
-  365 fg #646e80 bg #eceff4 -
+  918 fg #181c24 bg #eceff4 -
+  299 fg #646e80 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-  157 fg #181c24 bg #f8f9fb -
+  131 fg #181c24 bg #f8f9fb -
    91 fg reset bg reset -
+   82 fg #646e80 bg #f8f9fb -
    68 fg #646e80 bg #eceff4 bold
-   64 fg #646e80 bg #f8f9fb -
    53 fg #c4cad6 bg #eceff4 -
    35 fg #2563eb bg #eceff4 bold
    31 fg #f8f9fb bg #2563eb bold
-   17 fg #2563eb bg #f8f9fb bold
+   25 fg #2563eb bg #f8f9fb bold
     9 fg #181c24 bg #eceff4 bold
     4 fg #1d70b8 bg #eceff4 -
     2 fg #b46e0c bg #eceff4 -
--- style runs (row, columns, style) hash afb3a0ba97e49104 --
+-- style runs (row, columns, style) hash 19c3706fa866ae54 --

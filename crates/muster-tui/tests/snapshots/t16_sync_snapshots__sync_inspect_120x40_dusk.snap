@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l or [ ] switch tab                      
+ 2 Today              │ Appearance   Workspaces   Home layout  ▸Sync   AI                                               
  3 Inbox (2)          │                                                                                                 
  4 Tasks              │ Accounts (2)                                                                                    
  5 Calendar           │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m                                     
@@ -39,21 +39,21 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │ r retry  R retry all  d discard  enter inspect  1 local  2 remote                               
+                      │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │2 open · 2 inbox · 🔑  fixture auth expired                             ctrl-k cmd  ? help  q quit
+                      │2 open · 2 inbox · 🔑  fixture auth expired   r retry  R retry all  d discard  h/l [ ] tab  ? help
 -- styles (cells) --
- 3456 fg #dce0e8 bg #1a1d26 -
-  479 fg #dce0e8 bg #111318 -
-  333 fg #808898 bg #1a1d26 -
+ 3545 fg #dce0e8 bg #1a1d26 -
+  453 fg #dce0e8 bg #111318 -
+  244 fg #808898 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
-   66 fg #808898 bg #111318 -
+   89 fg #808898 bg #111318 -
    44 fg #363c4a bg #1a1d26 -
    33 fg #111318 bg #7aa2f7 bold
    32 fg #ecb866 bg #1a1d26 -
    24 fg #808898 bg #1a1d26 bold
    22 fg #eb6f80 bg #111318 -
-   17 fg #7aa2f7 bg #111318 bold
+   20 fg #7aa2f7 bg #111318 bold
    14 fg #dce0e8 bg #1a1d26 bold
    14 fg #eb6f80 bg #1a1d26 -
    13 fg #7aa2f7 bg #1a1d26 bold
@@ -61,4 +61,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     7 fg #dce0e8 bg #111318 bold
     2 fg #7aa2f7 bg #1a1d26 -
     1 fg reset bg reset -
--- style runs (row, columns, style) hash cba9813f36e77873 --
+-- style runs (row, columns, style) hash 5fa6d289775ecf64 --

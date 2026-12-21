@@ -225,26 +225,22 @@ fn render_main(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint)
         rows[3],
     );
 
+    // One hint line: the screen's keys merged with the global keys, right of the status.
+    let status = status_bar_line(model);
+    // Keep at least two spaces between the status and the hints.
+    let room = usize::from(rows[4].width).saturating_sub(status.width() + 2);
+    let hints = super::hints::frame_hint_line(model, super::hints::GlobalSet::Rail, room, false);
     let footer_cols = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Min(10), Constraint::Length(26)])
+        .constraints([
+            Constraint::Min(0),
+            Constraint::Length(u16::try_from(hints.width()).unwrap_or(u16::MAX)),
+        ])
         .split(rows[4]);
     frame.render_widget(
-        Paragraph::new(status_bar_line(model)).style(model.theme.base_style()),
+        Paragraph::new(status).style(model.theme.base_style()),
         footer_cols[0],
     );
-    let hints = Line::from(vec![
-        Span::styled("ctrl-k", model.theme.accent_style()),
-        Span::styled(" cmd  ", model.theme.muted_style()),
-        Span::styled(
-            super::global_key_label(model, crate::keymap::Action::OpenHelp)
-                .unwrap_or_else(|| "?".to_owned()),
-            model.theme.accent_style(),
-        ),
-        Span::styled(" help  ", model.theme.muted_style()),
-        Span::styled("q", model.theme.accent_style()),
-        Span::styled(" quit", model.theme.muted_style()),
-    ]);
     frame.render_widget(
         Paragraph::new(hints)
             .alignment(ratatui::layout::Alignment::Right)

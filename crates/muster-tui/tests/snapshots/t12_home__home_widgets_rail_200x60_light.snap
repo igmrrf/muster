@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
 ---
  Muster  [rail]           │ Home                                                                                                                                    ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home                   │ ▸All   · [ ] pages  tab focus  enter open  e edit  / search                                                                                                                 
+ 1 Home                   │ ▸All                                                                                                                                                                        
  2 Today                  │ ▸ Daily Brief ──────────────────────────────────────────  Agenda ────────────────────────────────────────────────  Next up ─────────────────────────────────────────────────
  3 Inbox (2)              │ Good morning · Monday 15 December                         Next: Standup in 18m                                     ◐ Ship webhook retry backoff  @acme                      
  4 Tasks                  │ Meetings   2 today, next 09:30 Standup                      09:30 ● Standup                                        ◎ Review Q1 roadmap  @acme                               
@@ -61,21 +61,21 @@ expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │6 open · 2 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+                          │6 open · 2 inbox                                                                               [ ] pages  tab focus  enter open  e edit  / search  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  7235 fg #181c24 bg #eceff4 -
- 2165 fg #181c24 bg #f8f9fb -
+ 2166 fg #181c24 bg #f8f9fb -
   707 fg #c4cad6 bg #eceff4 -
   530 fg #2563eb bg #eceff4 bold
   425 fg #646e80 bg #eceff4 -
   406 fg #c4cad6 bg #f8f9fb -
   154 fg #646e80 bg #eceff4 bold
-  117 fg #646e80 bg #f8f9fb -
+  103 fg #646e80 bg #f8f9fb -
    86 fg #1d70b8 bg #eceff4 -
    54 fg #22863a bg #eceff4 -
    54 fg #b46e0c bg #eceff4 -
+   26 fg #2563eb bg #f8f9fb bold
    14 fg #cc2936 bg #eceff4 -
-   13 fg #2563eb bg #f8f9fb bold
    10 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     7 fg #646e80 bg #eceff4 crossed-out
@@ -83,4 +83,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 200, 60))"
     5 fg #f8f9fb bg #2563eb bold
     4 fg #2563eb bg #eceff4 -
     1 fg #b46e0c bg #eceff4 bold
--- style runs (row, columns, style) hash 6c0b04cbf8563392 --
+-- style runs (row, columns, style) hash ac7868901e1b416e --

@@ -44,11 +44,11 @@ expression: "muster_tui :: snapshot :: styled(out)"
  j/k row  h/l change  enter next  esc skip setup                                                                        
 -- styles (cells) --
  3280 fg #dce0e8 bg #111318 -
-  601 fg #7aa2f7 bg #111318 bold
+  600 fg #7aa2f7 bg #111318 bold
   207 fg #808898 bg #1a1d26 -
   192 fg #dce0e8 bg #1a1d26 -
-  184 fg #808898 bg #111318 -
+  185 fg #808898 bg #111318 -
   157 fg #111318 bg #7aa2f7 bold
   144 fg #dce0e8 bg #1a1d26 bold
    35 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash d3b59a17118b39c8 --
+-- style runs (row, columns, style) hash f9b4f5648592183d --

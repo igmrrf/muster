@@ -39,24 +39,24 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │                                                               ╭───────────────────────────────╮ 
                       │Selected #4 Review PR #482                                     │Rejected #1 Fix webhook retry  │ 
                       │  Mon 14 09:40-10:05 · 25m high                                ╰───────────────────────────────╯ 
-                      │ PROPOSAL  Day · 3 blocks · 2h25m  j/k · enter accept · x reject · w week · r AI · esc           
+                      │ PROPOSAL  Day · 3 blocks · 2h25m                                                                
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │5 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │5 open · 0 inbox     j/k select  enter accept  x reject  w week  r AI  esc cancel  ? help  q quit
 -- styles (cells) --
- 3503 fg #dce0e8 bg #1a1d26 -
-  290 fg #dce0e8 bg #111318 -
+ 3555 fg #dce0e8 bg #1a1d26 -
+  240 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  200 fg #808898 bg #1a1d26 -
+  148 fg #808898 bg #1a1d26 -
+  105 fg #808898 bg #111318 -
    99 fg #74b2e8 bg #1a1d26 -
    99 fg #7aa2f7 bg #1a1d26 bold+italic
    86 fg #7aa2f7 bg #1a1d26 -
    73 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
    50 fg #111318 bg #7aa2f7 bold
    44 fg #363c4a bg #1a1d26 -
    25 fg #808898 bg #1a1d26 bold
-   14 fg #7aa2f7 bg #111318 bold
+   22 fg #7aa2f7 bg #111318 bold
    11 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     2 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash 6cd9a0dda9f02e9c --
+-- style runs (row, columns, style) hash 26bbd40ce6306759 --

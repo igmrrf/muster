@@ -39,23 +39,23 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
+                      │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │0 open · 0 inbox     enter read  c comments  s save  a task  m mute  o open  tab/h/l pane  ? help
 -- styles (cells) --
  3057 fg #181c24 bg #eceff4 -
-  465 fg #181c24 bg #f8f9fb -
+  498 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
   200 fg #181c24 bg #f8f9fb bold
   193 fg #646e80 bg #eceff4 -
-  147 fg #646e80 bg #f8f9fb -
   143 fg #2563eb bg #eceff4 bold
   110 fg #1d70b8 bg #eceff4 -
+  104 fg #646e80 bg #f8f9fb -
   103 fg #c4cad6 bg #eceff4 -
    45 fg #181c24 bg #eceff4 bold
    40 fg #646e80 bg #eceff4 italic
    29 fg #646e80 bg #eceff4 bold
-   14 fg #2563eb bg #f8f9fb bold
+   24 fg #2563eb bg #f8f9fb bold
    12 fg #181c24 bg #f8f9fb underlined
     8 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash c92240505de86c3f --
+-- style runs (row, columns, style) hash 1adab6e96c3d5033 --

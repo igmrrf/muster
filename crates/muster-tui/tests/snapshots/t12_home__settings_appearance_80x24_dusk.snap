@@ -5,7 +5,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  M   │ Settings                             ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │▸Appearance   Workspaces   Home layout   Sync   AI    h/l switch          
+ 2 ☀ │▸Appearance   Workspaces   Home layout   Sync   AI                        
  3 ◇ │                                                                          
  4 ☑ │▸UI preset    [rail]  rail / bento / cockpit                              
  5 ▦ │ Theme        [dusk]  dusk, light, catppuccin, tokyo-night, ...           
@@ -23,18 +23,18 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │                                                                          
-     │ j/k select  enter/space cycle (live, saved to config.toml)               
+     │ Changes apply live and are saved to config.toml                          
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+     │6 open · 2 inbox        j/k select  enter/space cycle  h/l [ ] tab  ? help
 -- styles (cells) --
- 1017 fg #dce0e8 bg #1a1d26 -
-  362 fg #808898 bg #1a1d26 -
-  210 fg #dce0e8 bg #111318 -
+ 1040 fg #dce0e8 bg #1a1d26 -
+  339 fg #808898 bg #1a1d26 -
+  186 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-   64 fg #808898 bg #111318 -
+   74 fg #808898 bg #111318 -
    43 fg #7aa2f7 bg #1a1d26 bold
-   17 fg #7aa2f7 bg #111318 bold
+   31 fg #7aa2f7 bg #111318 bold
    16 fg #111318 bg #7aa2f7 bold
    14 fg #dce0e8 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 12774cccb58b10a4 --
+-- style runs (row, columns, style) hash a0aff35d6e1e3d06 --

@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  M   │ Settings                              ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces   Home layout  ▸Sync   AI                        
  3 ◇ │                                                                          
  4 ☑ │ Accounts (2)                                                             
  5 ▦ │ ● google/work  auth ok  last sync 30s ago                                
@@ -23,23 +23,23 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │                                                                          
      │                                                                          
      │                                                                          
-     │ r retry  R retry all  d discard  enter inspect  1 local  2 remote        
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │1 open · 0 inbox · ⚠ 2 sync errors              ctrl-k cmd  ? help  q quit
+     │1 open · 0 inbox · ⚠ 2 sync errors   r retry  1 local  h/l [ ] tab  ? help
 -- styles (cells) --
- 1089 fg #dce0e8 bg #1a1d26 -
-  281 fg #808898 bg #1a1d26 -
+ 1167 fg #dce0e8 bg #1a1d26 -
+  203 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-  151 fg #dce0e8 bg #111318 -
-   66 fg #808898 bg #111318 -
+  140 fg #dce0e8 bg #111318 -
+   75 fg #808898 bg #111318 -
    30 fg #7aa2f7 bg #1a1d26 bold
    27 fg #ecb866 bg #1a1d26 -
+   19 fg #7aa2f7 bg #111318 bold
    18 fg #8ac492 bg #1a1d26 -
-   17 fg #7aa2f7 bg #111318 bold
    15 fg #dce0e8 bg #1a1d26 bold
    15 fg #eb6f80 bg #111318 -
    13 fg #808898 bg #1a1d26 bold
    11 fg #eb6f80 bg #1a1d26 -
    10 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 0fad81ea20cafbec --
+-- style runs (row, columns, style) hash 258ad7c64df1ce6c --

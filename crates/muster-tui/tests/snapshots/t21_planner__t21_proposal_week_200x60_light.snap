@@ -59,24 +59,24 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │ PROPOSAL  Week · 5 blocks · 7h10m  j/k select · enter accept · x reject · w day · r AI · esc cancel                                                                         
+                          │ PROPOSAL  Week · 5 blocks · 7h10m                                                                                                                                           
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │5 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+                          │5 open · 0 inbox                                                                      j/k select  enter accept  x reject  w day  r AI  esc cancel  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10061 fg #181c24 bg #eceff4 -
-  556 fg #646e80 bg #eceff4 -
-  522 fg #181c24 bg #f8f9fb -
+10126 fg #181c24 bg #eceff4 -
+  491 fg #646e80 bg #eceff4 -
+  461 fg #181c24 bg #f8f9fb -
   406 fg #c4cad6 bg #f8f9fb -
+  110 fg #646e80 bg #f8f9fb -
    89 fg #2563eb bg #eceff4 bold
    70 fg #646e80 bg #eceff4 bold
    66 fg #2563eb bg #eceff4 bold+italic
-   63 fg #646e80 bg #f8f9fb -
    52 fg #c4cad6 bg #eceff4 -
    38 fg #2563eb bg #eceff4 -
+   28 fg #2563eb bg #f8f9fb bold
    22 fg #f8f9fb bg #2563eb bold
    21 fg #22863a bg #eceff4 -
-   14 fg #2563eb bg #f8f9fb bold
    11 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #2563eb bold+italic
--- style runs (row, columns, style) hash 204913d69b174eaa --
+-- style runs (row, columns, style) hash 31bec95c52f850a3 --

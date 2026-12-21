@@ -4,7 +4,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
 ---
  M   │ Inbox                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ Inbox (2) - T triage                                                     
+ 1 ⌂ │ Inbox (2)                                                                
  2 ☀ │  ◇ Sync notes                                                            
  3 ◇ │    @personal · #1 · inbox                                                
  4 ☑ │  ◇ Paint shelf                                                           
@@ -25,17 +25,17 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
      │                                                                          
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │2 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+     │2 open · 2 inbox                      T triage  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1245 fg #dce0e8 bg #1a1d26 -
+ 1256 fg #dce0e8 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-  160 fg #7aa2f7 bg #1a1d26 bold
+  149 fg #7aa2f7 bg #1a1d26 bold
   135 fg #808898 bg #1a1d26 -
-   85 fg #dce0e8 bg #111318 -
-   64 fg #808898 bg #111318 -
+   75 fg #dce0e8 bg #111318 -
+   73 fg #808898 bg #111318 -
    26 fg #ecb866 bg #1a1d26 -
-   14 fg #7aa2f7 bg #111318 bold
+   15 fg #7aa2f7 bg #111318 bold
    10 fg #dce0e8 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
     4 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash b0a4e3a17de77702 --
+-- style runs (row, columns, style) hash 12bf489c1a7a6f85 --

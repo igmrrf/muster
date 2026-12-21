@@ -501,7 +501,10 @@ fn p22_toast_does_not_cover_the_layout_editor_footer() {
         .lines()
         .find(|l| l.contains(" EDIT "))
         .unwrap_or_default();
-    assert!(foot.contains("hjkl move"), "footer row visible: {out}");
+    assert!(foot.contains("Cannot move"), "footer row visible: {out}");
+    // The editor keys are in the bottom hint line, also not covered by the toast.
+    let hints = out.lines().last().unwrap_or_default();
+    assert!(hints.contains("hjkl move"), "hint line visible: {out}");
     assert!(out.contains("Cannot move"), "editor message visible: {out}");
 }
 
@@ -514,7 +517,7 @@ fn p22_home_text_is_ellipsized_not_hard_clipped() {
         row.find(stem)
             .is_some_and(|i| row[i + stem.len()..].trim_end().is_empty())
     };
-    // Editor footer at 80 columns: the key hints end with a whole word.
+    // Editor key hints at 80 columns (bottom hint line): whole hints only.
     let mut m = fixture(UiPreset::Rail, "dusk");
     m.update(Message::Key(key('e')), Instant::now());
     m.toasts.clear();

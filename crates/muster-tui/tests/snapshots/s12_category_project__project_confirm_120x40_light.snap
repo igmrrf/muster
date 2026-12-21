@@ -4,7 +4,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ---
  Muster  [rail]       │ Inbox                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
- 1 Home               │ Inbox (2) - T triage                                                                            
+ 1 Home               │ Inbox (2)                                                                                       
  2 Today              │  ◇ Sync notes                                                                                   
  3 Inbox (2)          │    @personal · #1 · inbox                                                                       
  4 Tasks              │  ◇ Paint shelf                                                                                  
@@ -41,19 +41,19 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │2 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │2 open · 2 inbox                                             T triage  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3899 fg #181c24 bg #eceff4 -
+ 3910 fg #181c24 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
-  189 fg #181c24 bg #f8f9fb -
+  179 fg #181c24 bg #f8f9fb -
   139 fg #2563eb bg #eceff4 bold
   107 fg #646e80 bg #eceff4 -
-   64 fg #646e80 bg #f8f9fb -
+   73 fg #646e80 bg #f8f9fb -
    44 fg #c4cad6 bg #eceff4 -
    42 fg #b46e0c bg #eceff4 -
-   33 fg #646e80 bg #eceff4 bold
    26 fg #181c24 bg #eceff4 bold
-   14 fg #2563eb bg #f8f9fb bold
+   22 fg #646e80 bg #eceff4 bold
+   15 fg #2563eb bg #f8f9fb bold
     7 fg #181c24 bg #f8f9fb bold
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 9f11518ac0bbc451 --
+-- style runs (row, columns, style) hash 18516d862bc3068b --

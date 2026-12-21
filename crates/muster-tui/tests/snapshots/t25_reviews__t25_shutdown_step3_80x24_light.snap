@@ -23,22 +23,22 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │                                                                          
-     │a log time  e entries  u undo  n/N next/back                              
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
+     │13 open · 2 inbox     a log time  e entries  u undo  n/N next/back  ? help
 -- styles (cells) --
- 1094 fg #181c24 bg #eceff4 -
-  194 fg #646e80 bg #eceff4 -
+ 1140 fg #181c24 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-  158 fg #181c24 bg #f8f9fb -
+  154 fg #646e80 bg #eceff4 -
+  132 fg #181c24 bg #f8f9fb -
+   90 fg #646e80 bg #f8f9fb -
    79 fg #c4cad6 bg #eceff4 -
-   68 fg #2563eb bg #eceff4 bold
-   63 fg #646e80 bg #f8f9fb -
+   62 fg #2563eb bg #eceff4 bold
    21 fg #22863a bg #eceff4 -
    18 fg #1d70b8 bg #eceff4 bold
-   15 fg #2563eb bg #f8f9fb bold
+   14 fg #2563eb bg #f8f9fb bold
    12 fg #181c24 bg #eceff4 bold
    12 fg #181c24 bg #f8f9fb bold
    12 fg #f8f9fb bg #2563eb bold
     2 fg #b46e0c bg #eceff4 -
--- style runs (row, columns, style) hash 2d40518029866364 --
+-- style runs (row, columns, style) hash d69d82c2fc21ee34 --

@@ -3,9 +3,8 @@
 //! - In the Calendar 3-day and Week views, `c` cycles the overlapping blocks under the
 //!   cursor slot (`h` / `l` move by day there), and the footer shows `c next n/m` while more
 //!   than one block shares the slot.
-//! - At 80 columns the period line keeps whole hints: the `m move` / `+/- resize` hints
-//!   (also in the selected-block footer) are left out when they do not fit, instead of being
-//!   cut mid-word.
+//! - The Calendar keys sit in the one bottom hint line, which keeps whole hints only (a hint
+//!   that does not fit is left out, never cut mid-word); the period line has no hints.
 //!
 //! Snapshots at `80x24`, `120x40`, `200x60` x Dark (`dusk`) / Light on the default `rail`
 //! preset.
@@ -124,11 +123,12 @@ fn render_buf(model: &Model, width: u16, height: u16) -> String {
     out
 }
 
-/// The Calendar period line (the row under the panel title).
-fn period_line(out: &str) -> String {
+/// The one bottom hint line (Calendar keys merged with the global keys).
+fn hint_line(out: &str) -> String {
     out.lines()
-        .find(|l| l.contains("period"))
-        .expect("period line")
+        .rev()
+        .find(|l| l.contains("help"))
+        .expect("hint line")
         .to_owned()
 }
 
@@ -169,20 +169,24 @@ fn p126_footer_shows_the_overlap_position_only_when_blocks_overlap() {
 }
 
 #[test]
-fn p127_period_line_never_cuts_a_hint_at_80_columns() {
+fn p127_hint_line_never_cuts_a_hint_at_80_columns() {
     for view in [CalendarView::ThreeDay, CalendarView::Week] {
         let m = fixture("dusk", view);
         for (w, h) in [(80, 24), (120, 40)] {
-            let line = period_line(&render_buf(&m, w, h));
+            let out = render_buf(&m, w, h);
+            let line = hint_line(&out);
             let trimmed = line.trim_end();
             assert!(
-                trimmed.ends_with("a add"),
+                trimmed.ends_with("? help") || trimmed.ends_with("q quit"),
                 "{view:?} {w}x{h}: hints end on a whole word: {line:?}"
             );
-            assert!(!trimmed.contains("m move"), "{view:?} {w}x{h}: {line:?}");
+            // The selected block's keys come first: they are kept over the period keys.
+            assert!(trimmed.contains("m move"), "{view:?} {w}x{h}: {line:?}");
+            // No hint text in the period line (the row under the panel title).
             assert!(
-                !trimmed.contains("+/- resize"),
-                "{view:?} {w}x{h}: {line:?}"
+                !out.lines()
+                    .any(|l| l.contains("period") && !l.contains("help")),
+                "{view:?} {w}x{h}: period line has hints:\n{out}"
             );
         }
     }

@@ -22,20 +22,20 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │  - #5 Learn piano                                                        
      │                                                                          
      │By workspace:                                                             
+     │  - @personal: 2 done, 1h15m tracked                                      
      │… (enter for the full summary)                                            
-     │enter show  r regenerate  y copy  n finish  N back                        
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
+     │13 open · 2 inbox       enter show  r regenerate  n finish  N back  ? help
 -- styles (cells) --
- 1083 fg #dce0e8 bg #1a1d26 -
-  269 fg #dce0e8 bg #111318 -
+ 1099 fg #dce0e8 bg #1a1d26 -
+  281 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-  105 fg #808898 bg #1a1d26 -
+   86 fg #808898 bg #111318 -
    79 fg #363c4a bg #1a1d26 -
-   64 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
+   62 fg #808898 bg #1a1d26 -
+   55 fg #7aa2f7 bg #1a1d26 bold
    41 fg #8ac492 bg #1a1d26 -
+   16 fg #7aa2f7 bg #111318 bold
    15 fg #111318 bg #7aa2f7 bold
-   15 fg #7aa2f7 bg #111318 bold
    14 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash 1ae26d81946c5765 --
+-- style runs (row, columns, style) hash 16a77f96d815e903 --

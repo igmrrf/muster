@@ -64,14 +64,7 @@ fn render_tabs(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         spans.push(Span::styled(format!("{mark}{} ", tab.title()), style));
         spans.push(Span::raw(" "));
     }
-    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-    // Shorter hint when the full one would be clipped (five tabs at 80 columns).
-    let hint = if used + 23 <= area.width as usize {
-        "  h/l or [ ] switch tab"
-    } else {
-        "  h/l switch"
-    };
-    spans.push(Span::styled(hint, model.theme.muted_style()));
+    // Tab keys are in the bottom hint line (one hint line per screen).
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
@@ -110,22 +103,15 @@ fn render_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         ))
     } else if st.search.is_visible() {
         st.search.render_bar(&model.theme)
+    } else if st.tab == SettingsTab::Appearance {
+        // Keys are in the bottom hint line (one hint line per screen); this row says what
+        // a change does.
+        Line::from(Span::styled(
+            " Changes apply live and are saved to config.toml",
+            model.theme.muted_style(),
+        ))
     } else {
-        let hint = match st.tab {
-            SettingsTab::Appearance => {
-                " j/k select  enter/space cycle (live, saved to config.toml)"
-            }
-            SettingsTab::Workspaces if st.ws_field.is_some() => {
-                " j/k field  enter edit/cycle  esc back to list"
-            }
-            SettingsTab::Workspaces => " j/k select  enter edit fields  a add  r rename  # delete",
-            SettingsTab::HomeLayout => " j/k preview preset  enter apply  e open layout editor",
-            SettingsTab::Sync => {
-                " r retry  R retry all  d discard  enter inspect  1 local  2 remote"
-            }
-            SettingsTab::Ai => " t test request  + / - budget 1M  p always preview  r refresh",
-        };
-        Line::from(Span::styled(hint, model.theme.muted_style()))
+        Line::default()
     };
     frame.render_widget(Paragraph::new(line), area);
 }

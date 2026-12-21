@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Calendar · Month                                                                                
- 2 Today              │ December 2026  v Year · [ ] period · T today · a add                                            
+ 2 Today              │ December 2026                                                                                   
  3 Inbox              │ Mon          Tue          Wed          Thu          Fri          Sat          Sun               
  4 Tasks              │ 30          │ 1          │ 2          │ 3          │ 4          │ 5          │ 6                
  5 Calendar           │             │            │            │            │            │            │                  
@@ -39,19 +39,19 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │             │            │            │            │            │            │                  
                       │                                                                                                 
                       │                                                                                                 
-                      │ Tue 15 Dec: 6 event(s), 3 task(s) · enter open day · hjkl move                                  
+                      │ Tue 15 Dec: 6 event(s), 3 task(s)                                                               
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │6 open · 0 inbox    enter open day  hjkl move  v Year  [ ] period  T today  a add  ? help  q quit
 -- styles (cells) --
- 3702 fg #dce0e8 bg #1a1d26 -
-  384 fg #808898 bg #1a1d26 -
-  239 fg #dce0e8 bg #111318 -
+ 3769 fg #dce0e8 bg #1a1d26 -
+  317 fg #808898 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
-   63 fg #808898 bg #111318 -
+  188 fg #dce0e8 bg #111318 -
+  105 fg #808898 bg #111318 -
    44 fg #363c4a bg #1a1d26 -
    36 fg #7aa2f7 bg #1a1d26 bold
    32 fg #808898 bg #1a1d26 bold
-   17 fg #7aa2f7 bg #111318 bold
+   26 fg #7aa2f7 bg #111318 bold
    14 fg #74b2e8 bg #1a1d26 -
    14 fg #dce0e8 bg #1a1d26 bold
     8 fg #808898 bg #1a1d26 dim
@@ -59,4 +59,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     2 fg #111318 bg #7aa2f7 bold
     2 fg #38bdf8 bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 938d5ec719f46a36 --
+-- style runs (row, columns, style) hash bf48f6bf119b29e4 --

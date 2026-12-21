@@ -39,16 +39,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │23:00                                                               ││                                                │
 │23:30                                                               ││                                                │
 └────────────────────────────────────────────────────────────────────┘└────────────────────────────────────────────────┘
- PROPOSAL  Day · 3 blocks · 2h40m  j/k select · enter accept · x reject · w week · r AI · esc cancel                    
- 1-7 screens  , settings  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                  
+ PROPOSAL  Day · 3 blocks · 2h40m                                                                                       
+ j/k select  enter accept  x reject  w week  r AI  esc cancel  1-7 screens  , settings  @ context  ? help  q/Q quit     
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3636 fg #dce0e8 bg #111318 -
-  221 fg #7aa2f7 bg #111318 bold
-  184 fg #808898 bg #1a1d26 -
+ 3607 fg #dce0e8 bg #111318 -
+  222 fg #7aa2f7 bg #111318 bold
+  181 fg #808898 bg #111318 -
+  175 fg #dce0e8 bg #1a1d26 -
   154 fg #363c4a bg #111318 -
-  153 fg #808898 bg #111318 -
-  109 fg #dce0e8 bg #1a1d26 -
+  118 fg #808898 bg #1a1d26 -
    93 fg #111318 bg #7aa2f7 bold
    84 fg #7aa2f7 bg #111318 -
    82 fg #7aa2f7 bg #111318 bold+italic
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     9 fg #808898 bg #111318 bold
     5 fg #eb6f80 bg #111318 -
     2 fg #7aa2f7 bg #7aa2f7 bold+italic
--- style runs (row, columns, style) hash 400e0ff4ed14fd34 --
+-- style runs (row, columns, style) hash a640e477d0202c31 --

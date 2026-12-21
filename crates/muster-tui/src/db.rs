@@ -1473,7 +1473,8 @@ fn run_undo(
     let base = summary.strip_suffix(" - u undo").unwrap_or(&summary);
     Ok(DbResponse::UndoApplied {
         snapshot,
-        summary: format!("Undid: {base} - ctrl-r redo"),
+        // The model appends the bound redo key (`keys.toml`) to the toast.
+        summary: format!("Undid: {base}"),
     })
 }
 
@@ -1677,8 +1678,8 @@ mod tests {
                     "expected Undid prefix: {summary}"
                 );
                 assert!(
-                    summary.contains("ctrl-r redo"),
-                    "expected ctrl-r redo hint: {summary}"
+                    !summary.contains("redo"),
+                    "the worker leaves the redo key to the model: {summary}"
                 );
                 assert!(
                     !summary.contains("u undo"),

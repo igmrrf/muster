@@ -171,7 +171,10 @@ fn triage_actions_persist_undo_and_reach_inbox_zero() {
     capture(&mut model, &db, "Third capture");
     send(&mut model, &db, key('3'));
     assert_eq!(model.screen, Screen::Inbox);
-    assert!(render(&model).contains("Inbox (3) - T triage"));
+    // The title names the count; the `T triage` key is in the bottom hint line.
+    let out = render(&model);
+    assert!(out.contains("Inbox (3)"), "{out}");
+    assert!(out.contains("T triage"), "{out}");
     send(&mut model, &db, key('T'));
     assert!(model.triage_active());
     assert_eq!(model.triage_current().unwrap().title, "First capture");

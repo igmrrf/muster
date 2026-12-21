@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │  Home  ▸News   · [ ] pages  tab focus  enter open  e edit  / search      
+ 1 ⌂ │  Home  ▸News                                                             
  2 ☀ │ ▸ Digest ────────────────────────────────────────────────────────────────
  3 ◇ │ ai                                                                       
  4 ☑ │   On-device AI inference on a laptop (HN)                                
@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ GitHub Trending sample/termdraw · 2 unread                               
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
 -- styles (cells) --
   732 fg #dce0e8 bg #1a1d26 -
   394 fg #363c4a bg #111318 -
-  361 fg #dce0e8 bg #111318 -
-  221 fg #808898 bg #111318 -
+  384 fg #dce0e8 bg #111318 -
+  192 fg #808898 bg #111318 -
    94 fg #7aa2f7 bg #1a1d26 bold
    33 fg #808898 bg #111318 bold
    29 fg #ecb866 bg #1a1d26 -
    28 fg #808898 bg #1a1d26 -
-   13 fg #7aa2f7 bg #111318 bold
+   19 fg #7aa2f7 bg #111318 bold
    10 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash eb14b79bd7dfa159 --
+-- style runs (row, columns, style) hash 612509ac1dcdff81 --

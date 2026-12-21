@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Feeds                                ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ All sources  8 items · Ranked  · h/l panes  tab cycle                    
+ 1 ⌂ │ All sources  8 items · Ranked                                            
  2 ☀ │ Preview ─────────────────────────────────────────────────────────────────
  3 ◇ │ github.com · from cache                                                  
  4 ☑ │ Widget: a fast terminal UI toolkit                                       
@@ -23,20 +23,20 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │ [image: Widget demo]                                                     
      │                                                                          
      │                                                                          
-     │ enter read  c comments  s save  a task  m mute  o open  r refresh        
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox      enter read  c comments  s save  tab/h/l pane  ? help
 -- styles (cells) --
  1102 fg #dce0e8 bg #1a1d26 -
+  235 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-  172 fg #dce0e8 bg #111318 -
-  170 fg #808898 bg #111318 -
   132 fg #7aa2f7 bg #1a1d26 bold
+  100 fg #808898 bg #111318 -
    55 fg #808898 bg #1a1d26 -
    40 fg #808898 bg #1a1d26 italic
    29 fg #dce0e8 bg #111318 bold
+   21 fg #7aa2f7 bg #111318 bold
    17 fg #111318 bg #7aa2f7 bold
-   14 fg #7aa2f7 bg #111318 bold
    12 fg #dce0e8 bg #111318 underlined
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 60c4ce952556e57e --
+-- style runs (row, columns, style) hash 09ae1e4b3fb97788 --

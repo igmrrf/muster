@@ -21,6 +21,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       ││                                                               │╰──────────────────────────────╯
                       ││                                                               │┆       ┆       ┆       ┆       
                       ││                                                               │┆       ┆       ┆       ┆       
+                      ││                                                               │┆       ┆       ┆       ┆       
                       │╰───────────────────────────────────────────────────────────────╯┆       ┆       ┆       ┆       
                       │╭ GitHub Trending ──────────────────────────────╮╭ Feed ────────────────────────────────────────╮
                       ││github_trending · col 0 row 10                 ││feed · col 6 row 10                           │
@@ -38,23 +39,22 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
                       │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
                       │┆       ┆       ┆       ┆       ┆       ┆        ┆       ┆       ┆       ┆       ┆       ┆       
-                      │ EDIT  hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit                      
-                      │ Cannot move: another widget is in the way                                                       
+                      │ EDIT  Cannot move: another widget is in the way                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │6 open · 2 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │6 open · 2 inbox     hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit  ? help
 -- styles (cells) --
- 1892 fg #181c24 bg #f8f9fb -
- 1077 fg #181c24 bg #eceff4 -
-  773 fg #646e80 bg #f8f9fb -
-  660 fg #c4cad6 bg #f8f9fb -
+ 1905 fg #181c24 bg #f8f9fb -
+ 1049 fg #181c24 bg #eceff4 -
+  846 fg #646e80 bg #f8f9fb -
+  662 fg #c4cad6 bg #f8f9fb -
   128 fg #2563eb bg #eceff4 bold
-  112 fg #646e80 bg #eceff4 -
    44 fg #c4cad6 bg #eceff4 -
+   43 fg #646e80 bg #eceff4 -
    42 fg #b46e0c bg #eceff4 -
    27 fg #f8f9fb bg #2563eb bold
-   13 fg #2563eb bg #f8f9fb bold
+   22 fg #2563eb bg #f8f9fb bold
    11 fg #646e80 bg #eceff4 bold
    10 fg #181c24 bg #eceff4 bold
     7 fg #181c24 bg #f8f9fb bold
     4 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 81cd3fd8f920df0b --
+-- style runs (row, columns, style) hash 720aeec9a390a7e6 --

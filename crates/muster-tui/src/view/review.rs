@@ -24,8 +24,8 @@ const fn short_steps(kind: ReviewKind) -> [&'static str; 5] {
     }
 }
 
-/// Key hints per step.
-fn step_hints(kind: ReviewKind, step: usize) -> &'static [(&'static str, &'static str)] {
+/// Key hints per step (shown in the bottom hint line, see [`super::hints`]).
+pub(crate) fn step_hints(kind: ReviewKind, step: usize) -> &'static [(&'static str, &'static str)] {
     match (kind, step) {
         (ReviewKind::Shutdown, 0) => &[
             ("x", "done"),
@@ -79,18 +79,6 @@ fn step_hints(kind: ReviewKind, step: usize) -> &'static [(&'static str, &'stati
     }
 }
 
-fn hint_line(model: &Model, hints: &[(&str, &str)]) -> Line<'static> {
-    let mut spans = Vec::new();
-    for (k, label) in hints {
-        spans.push(Span::styled((*k).to_owned(), model.theme.accent_style()));
-        spans.push(Span::styled(
-            format!(" {label}  "),
-            model.theme.muted_style(),
-        ));
-    }
-    Line::from(spans)
-}
-
 /// Render the Review screen.
 pub fn render_review(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Breakpoint) {
     let title = model
@@ -134,20 +122,6 @@ fn render_picker(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         )));
         lines.push(Line::from(""));
     }
-    lines.push(hint_line(
-        model,
-        &[
-            ("s", "shutdown"),
-            ("w", "weekly"),
-            ("j/k", "move"),
-            ("enter", "start"),
-            ("b", "daily brief"),
-        ],
-    ));
-    lines.push(Line::from(Span::styled(
-        "Also grs / grw, or ctrl-k \"Shutdown review\" / \"Weekly review\".",
-        model.theme.muted_style(),
-    )));
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), area);
 }
 
@@ -176,13 +150,7 @@ fn progress_line(model: &Model, w: &Wizard) -> Line<'static> {
 }
 
 fn render_wizard(frame: &mut Frame<'_>, model: &Model, area: Rect, w: &Wizard) {
-    let hints = hint_line(model, step_hints(w.kind, w.step));
-    let hint_len: usize = hints.spans.iter().map(|s| s.content.chars().count()).sum();
-    let hint_height = if hint_len > usize::from(area.width.max(1)) {
-        2
-    } else {
-        1
-    };
+    // Step keys are in the bottom hint line (one hint line per screen).
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -190,7 +158,6 @@ fn render_wizard(frame: &mut Frame<'_>, model: &Model, area: Rect, w: &Wizard) {
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(1),
-            Constraint::Length(hint_height),
         ])
         .split(area);
     frame.render_widget(
@@ -235,7 +202,6 @@ fn render_wizard(frame: &mut Frame<'_>, model: &Model, area: Rect, w: &Wizard) {
     } else {
         render_scrolled(frame, lines, cursor_line, body);
     }
-    frame.render_widget(Paragraph::new(hints).wrap(Wrap { trim: false }), chunks[4]);
 }
 
 /// Render `lines`, scrolled so `cursor` stays visible.

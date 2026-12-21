@@ -59,24 +59,24 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │21:45                                                                                                                                      ╭───────────────────────────────╮ 
                           │22:00                                                                                                                                      │Rejected #1 Fix webhook retry  │ 
                           │22:15                                                                                                                                      ╰───────────────────────────────╯ 
-                          │ PROPOSAL  Day · 3 blocks · 2h25m  j/k select · enter accept · x reject · w week · r AI · esc cancel                                                                         
+                          │ PROPOSAL  Day · 3 blocks · 2h25m                                                                                                                                            
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │5 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+                          │5 open · 0 inbox                                                                     j/k select  enter accept  x reject  w week  r AI  esc cancel  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10182 fg #dce0e8 bg #1a1d26 -
-  460 fg #dce0e8 bg #111318 -
+10248 fg #dce0e8 bg #1a1d26 -
   406 fg #363c4a bg #111318 -
-  344 fg #808898 bg #1a1d26 -
+  398 fg #dce0e8 bg #111318 -
+  278 fg #808898 bg #1a1d26 -
+  111 fg #808898 bg #111318 -
   107 fg #7aa2f7 bg #1a1d26 bold+italic
    99 fg #74b2e8 bg #1a1d26 -
    94 fg #7aa2f7 bg #1a1d26 -
    73 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
    52 fg #111318 bg #7aa2f7 bold
    52 fg #363c4a bg #1a1d26 -
    34 fg #808898 bg #1a1d26 bold
-   14 fg #7aa2f7 bg #111318 bold
+   28 fg #7aa2f7 bg #111318 bold
    11 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     2 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash 6fa2327ffd749a15 --
+-- style runs (row, columns, style) hash e9c33e747e3b4f61 --

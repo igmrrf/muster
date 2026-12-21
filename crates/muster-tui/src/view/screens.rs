@@ -80,10 +80,9 @@ pub fn panel_block<'a>(model: &Model, title: String, focused: bool) -> Block<'a>
 
 fn render_inbox(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let mut title = format!("Inbox ({})", model.inbox_count());
+    // The `T triage` key is in the bottom hint line (one hint line per screen).
     if model.triage_active() {
         title.push_str(" - Triage");
-    } else if model.inbox_count() > 0 && !model.show_trash {
-        title.push_str(" - T triage");
     }
     if !model.text_filter.is_empty() {
         title.push_str(&format!(" [/{}]", model.text_filter));
@@ -165,7 +164,7 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let projects = model.visible_projects();
     let block = panel_block(
         model,
-        format!("Projects ({}) - enter/l to open", projects.len()),
+        format!("Projects ({})", projects.len()),
         model.focus == FocusPane::Primary,
     );
     let inner = block.inner(area);
