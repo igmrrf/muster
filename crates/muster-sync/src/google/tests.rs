@@ -1,8 +1,8 @@
 //! Google Calendar sync against a stateful fake Google served by `wiremock` and a real (temp)
-//! SQLite store (ticket 17 V1): OAuth refresh, two accounts' `syncToken` pulls, `410 Gone`,
-//! `visible` / `blocks_planner`, debounced `If-Match` writes, `412` conflicts with Keep Local /
-//! Keep Remote, every §8.2 lifecycle transition, organizer-only edits, no RRULE pushed, the
-//! ticket 21 planner rows, ICS subscriptions and per-provider cadences. No live network.
+//! SQLite store: OAuth refresh, two accounts' `syncToken` pulls, `410 Gone`, `visible` /
+//! `blocks_planner`, debounced `If-Match` writes, `412` conflicts with Keep Local / Keep
+//! Remote, every §8.2 lifecycle transition, organizer-only edits, no RRULE pushed, the planner
+//! rows, ICS subscriptions and per-provider cadences. No live network.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -1193,9 +1193,9 @@ async fn cross_account_move_migrates_future_blocks_only() {
     assert_eq!(home.requests("POST", "/events").await.len(), 1);
 }
 
-/// A-3 (ticket 26): blocks created before the account's first sync (no binding yet, so the
-/// write hook queued nothing) are pushed by that first sync, plain or `--full`, exactly once.
-/// Past blocks, cancelled blocks and blocks in unbound workspaces stay local.
+/// Blocks created before the account's first sync (no binding yet, so the write hook queued
+/// nothing) are pushed by that first sync, plain or `--full`, exactly once. Past blocks,
+/// cancelled blocks and blocks in unbound workspaces stay local.
 #[tokio::test]
 async fn a3_blocks_created_before_the_first_sync_are_pushed_once() {
     for full in [false, true] {
@@ -1442,7 +1442,8 @@ async fn planner_rows_are_not_duplicated_and_account_less_rows_are_adopted() {
         1,
         "one row, not two"
     );
-    // A pre-ticket-17 planner row (no account) is adopted on the next pull and pushed.
+    // A planner row queued before calendar sync existed (no account) is adopted on the next pull
+    // and pushed.
     env.store
         .connection()
         .execute(
@@ -1589,7 +1590,7 @@ async fn google_cadence_two_minutes_in_tui_ten_in_daemon() {
     assert_eq!(g.requests("GET", "/users/me/calendarList").await.len(), 2);
 }
 
-// ------------------------------------------------------------ ticket 28 P-66 / P-69
+// ------------------------------------------------------------ remote deletes and vanished blocks
 
 /// Shared setup: a pushed block, then a remote delete (tombstone) and a local move that is
 /// still pending when the pull runs.
@@ -1607,9 +1608,8 @@ async fn deleted_remotely_while_a_move_is_pending() -> (Google, Env, TaskId, Str
     (g, env, id, l.event_id)
 }
 
-/// P-66: a remote delete of a linked block while a local move is pending is a two-sided
-/// conflict (SPEC §8.2), not a silent unschedule. Keep Local re-creates the event at the local
-/// time.
+/// A remote delete of a linked block while a local move is pending is a two-sided conflict
+/// (SPEC §8.2), not a silent unschedule. Keep Local re-creates the event at the local time.
 #[tokio::test]
 async fn p66_remote_delete_with_a_pending_move_conflicts_and_keep_local_recreates() {
     let (g, mut env, id, old_event) = deleted_remotely_while_a_move_is_pending().await;
@@ -1645,8 +1645,8 @@ async fn p66_remote_delete_with_a_pending_move_conflicts_and_keep_local_recreate
     assert_eq!(task(&env.store, id).start_at, Some(t(7200)));
 }
 
-/// P-66 + P-69: Keep Remote on a remote delete re-reads the calendar; the full listing no
-/// longer has the event, so the task is unscheduled (not deleted) and the link dropped.
+/// Keep Remote on a remote delete re-reads the calendar; the full listing no longer has
+/// the event, so the task is unscheduled (not deleted) and the link dropped.
 #[tokio::test]
 async fn p66_remote_delete_with_a_pending_move_keep_remote_unschedules() {
     let (_g, mut env, id, _old) = deleted_remotely_while_a_move_is_pending().await;
@@ -1667,10 +1667,10 @@ async fn p66_remote_delete_with_a_pending_move_keep_remote_unschedules() {
     assert!(pending(&env.store).is_empty());
 }
 
-/// P-69: a linked block that vanished with no tombstone (here: deleted while the sync token
-/// was invalid, so the `410 Gone` resync lists the calendar without it) unschedules its task.
-/// A vanished block with a pending local move becomes a conflict instead (P-66), and a linked
-/// block outside the listed window is left alone.
+/// A linked block that vanished with no tombstone (here: deleted while the sync token was
+/// invalid, so the `410 Gone` resync lists the calendar without it) unschedules its task. A
+/// vanished block with a pending local move becomes a conflict instead, and a linked block
+/// outside the listed window is left alone.
 #[tokio::test]
 async fn p69_a_linked_block_missing_from_a_full_listing_unschedules_its_task() {
     let g = Google::start().await;
@@ -1708,9 +1708,9 @@ async fn p69_a_linked_block_missing_from_a_full_listing_unschedules_its_task() {
     assert_eq!(task(&env.store, far).start_at, Some(t(200 * 86_400)));
 }
 
-/// t28e R1-2 (P-69): a linked block that moved remotely out of the listed window is missing
-/// from the full listing but not deleted. The provider asks for the event and applies the
-/// move; only a block that is really gone (404 here) is unscheduled.
+/// A linked block that moved remotely out of the listed window is missing from the full
+/// listing but not deleted. The provider asks for the event and applies the move; only a
+/// block that is really gone (404 here) is unscheduled.
 #[tokio::test]
 async fn r1_2_a_block_moved_out_of_the_window_is_moved_not_unscheduled() {
     let g = Google::start().await;
@@ -1758,8 +1758,8 @@ async fn r1_2_a_block_moved_out_of_the_window_is_moved_not_unscheduled() {
     );
 }
 
-/// t28e R1-5 (P-66): Keep Local's forced PATCH sends `status: confirmed`, so a Google that
-/// accepts a PATCH of the deleted event restores it (same event, at the local time).
+/// Keep Local's forced PATCH sends `status: confirmed`, so a Google that accepts a
+/// PATCH of the deleted event restores it (same event, at the local time).
 #[tokio::test]
 async fn r1_5_keep_local_restores_an_event_google_lets_us_patch() {
     let (g, mut env, id, old_event) = deleted_remotely_while_a_move_is_pending().await;
@@ -1781,7 +1781,7 @@ async fn r1_5_keep_local_restores_an_event_google_lets_us_patch() {
     assert_eq!(ev["start"]["dateTime"], t(7200).to_string());
 }
 
-/// t28e R1-5 (P-66): a `200` whose event is still `cancelled` counts as gone, so Keep Local
+/// A `200` whose event is still `cancelled` counts as gone, so Keep Local
 /// creates the event again instead of keeping a link to a deleted event.
 #[tokio::test]
 async fn r1_5_keep_local_recreates_when_the_patched_event_stays_cancelled() {
@@ -1805,7 +1805,7 @@ async fn r1_5_keep_local_recreates_when_the_patched_event_stays_cancelled() {
     assert_eq!(ev["start"]["dateTime"], t(7200).to_string());
 }
 
-/// P-74: undo (and redo) of a block move that was already pushed queues the push again at once,
+/// Undo (and redo) of a block move that was already pushed queues the push again at once,
 /// so the event follows without waiting for the next pull's drift scan.
 #[tokio::test]
 async fn p74_undo_and_redo_of_a_pushed_move_repush_without_a_pull() {
@@ -1848,8 +1848,8 @@ async fn p74_undo_and_redo_of_a_pushed_move_repush_without_a_pull() {
     );
 }
 
-/// P-70: a calendar both accounts can see (same Google calendar id) is mirrored per account,
-/// but display read paths show each of its events once. A hidden copy never hides a visible
+/// A calendar both accounts can see (same Google calendar id) is mirrored per account, but
+/// display read paths show each of its events once. A hidden copy never hides a visible
 /// one.
 #[tokio::test]
 async fn p70_a_calendar_shared_by_two_accounts_shows_each_event_once() {
@@ -1887,7 +1887,7 @@ async fn p70_a_calendar_shared_by_two_accounts_shows_each_event_once() {
         .collect();
     assert_eq!(all.len(), 1, "{all:?}");
     assert!(all[0].visible, "the visible copy wins over the hidden one");
-    // The TUI snapshot's bounded window (P-10) dedupes the same way.
+    // The TUI snapshot's bounded window dedupes the same way.
     let windowed: Vec<_> = TimeBlocksRepo::list_events_between(conn, t(-86_400), t(86_400 * 400))
         .unwrap()
         .into_iter()

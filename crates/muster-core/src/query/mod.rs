@@ -356,7 +356,7 @@ impl IsFlag {
 }
 
 /// Provider ids an `ext:<name>` value matches, lowercased. Jira issues are stored under the
-/// `atlassian` provider id, so `ext:jira` and `ext:atlassian` match each other (ticket 28 P-102).
+/// `atlassian` provider id, so `ext:jira` and `ext:atlassian` match each other.
 #[must_use]
 pub fn ext_provider_ids(name: &str) -> Vec<String> {
     match name.to_ascii_lowercase().as_str() {

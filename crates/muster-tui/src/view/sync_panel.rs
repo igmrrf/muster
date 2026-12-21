@@ -1,4 +1,4 @@
-//! Settings → Sync panel and the status-bar sync pill (SPEC §9.4; ticket 16).
+//! Settings → Sync panel and the status-bar sync pill (SPEC §9.4).
 
 use muster_core::TaskId;
 use muster_core::config::IconSet;
@@ -174,7 +174,7 @@ pub fn render_sync_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
     }
 }
 
-/// Mirrored Google / ICS calendars with their `visible` / `blocks_planner` flags (ticket 17).
+/// Mirrored Google / ICS calendars with their `visible` / `blocks_planner` flags.
 /// Flags are set in `config.toml`; only `primary` and `Muster` are enabled by default.
 /// Short terminals get a one-line summary so the outbox line stays visible.
 fn calendar_lines(model: &Model, width: usize, compact: bool, top: &mut Vec<Line<'static>>) {

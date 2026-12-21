@@ -137,7 +137,7 @@ pub const NOTIFIER_ENV: &str = "MUSTER_NOTIFIER";
 
 /// `dev-fixtures` only: posts nothing and writes one NSLog-style line per notification straight
 /// to fd 2, the way AppKit logs `ApplePersistence=NO` when a real desktop notification is
-/// posted (P-31). Sandboxes use it to check that the TUI keeps such writes off the screen.
+/// posted. Sandboxes use it to check that the TUI keeps such writes off the screen.
 #[cfg(feature = "dev-fixtures")]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StderrNotifier;

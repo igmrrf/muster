@@ -1,4 +1,4 @@
-//! `muster auth github [account]` (SPEC §9.1, §14; ticket 18).
+//! `muster auth github [account]` (SPEC §9.1, §14).
 //!
 //! Sign-in reuses `gh auth token` for the default account when the GitHub CLI is signed in,
 //! otherwise reads a personal access token from stdin (hidden on a terminal). The token is

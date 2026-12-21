@@ -1,7 +1,7 @@
 //! Engine tests against the `fixture` provider served by `wiremock` and a real (temp) SQLite
 //! store: outbox FIFO, coalescing, debounce with an injected clock, the retry policy per status
 //! code, retry exhaustion, auth expiry, rate limits, conflicts, pull routing / merge / full
-//! reconcile, and secret redaction (SPEC §9, §9.4; ticket 16 V1).
+//! reconcile, and secret redaction (SPEC §9, §9.4).
 
 use std::sync::Arc;
 
@@ -710,7 +710,7 @@ fn pushed_ids(script: &Script) -> Vec<String> {
         .collect()
 }
 
-/// R1-1 regression: two drainers interleaving on one database (two inline `muster sync`, or
+/// Regression: two drainers interleaving on one database (two inline `muster sync`, or
 /// one next to the scheduler) send every op exactly once, in per-account FIFO order.
 #[tokio::test]
 async fn concurrent_drainers_send_each_op_once_in_fifo_order() {
@@ -848,7 +848,7 @@ impl Respond for LongRun {
     }
 }
 
-/// R2-1 regression: a run that spends longer than the drain lease on an earlier account still
+/// Regression: a run that spends longer than the drain lease on an earlier account still
 /// takes a live lease (and stamps its in-flight row) for the next one, so a second drainer
 /// starting mid-push skips the account instead of resetting the row and pushing it again.
 #[tokio::test]
@@ -923,7 +923,7 @@ async fn long_run_takes_a_live_lease_for_later_accounts() {
     }
 }
 
-/// R1-2: once the provider answers again (a successful pull), ops waiting out a 5xx/network
+/// Once the provider answers again (a successful pull), ops waiting out a 5xx/network
 /// backoff are sent in the same run instead of after their timer; the retry count is kept.
 #[tokio::test]
 async fn reconnect_flushes_ops_held_by_transient_backoff() {
@@ -943,7 +943,7 @@ async fn reconnect_flushes_ops_held_by_transient_backoff() {
     let op = &ops(&e.store)[0];
     assert_eq!(op.next_retry_at, Some(t(15)));
     assert_eq!(op.retries, 1);
-    // Ticket 28 P-63: only a network failure is a reconnect hold (a push-only 5xx keeps its
+    // Only a network failure is a reconnect hold (a push-only 5xx keeps its
     // backoff, see `p63_push_only_5xx_keeps_its_backoff_after_a_good_pull`).
     mark_network_error(&e.store, &op.id);
     // A scheduled (non-flush, non-manual) run before the retry time and inside the debounce
@@ -1002,7 +1002,7 @@ async fn reconnect_keeps_rate_limit_and_auth_holds() {
         rusqlite::params![op_id],
     )
     .unwrap();
-    // Ticket 28 P-63: the 503 hold is kept; a network failure is released.
+    // The 503 hold is kept; a network failure is released.
     assert_eq!(
         SyncRepo::release_backoff(conn, "fixture", "a", t(11)).unwrap(),
         0
@@ -1016,7 +1016,7 @@ async fn reconnect_keeps_rate_limit_and_auth_holds() {
     assert_eq!(ops(&e.store)[0].next_retry_at, None);
 }
 
-/// Record a transport failure as the op's last error (a reconnect hold, ticket 28 P-63).
+/// Record a transport failure as the op's last error (a reconnect hold).
 fn mark_network_error(store: &Store, op_id: &str) {
     store
         .connection()
@@ -1158,7 +1158,7 @@ impl LateEnv {
     }
 }
 
-/// R3-2: a scheduler tick drains and then syncs with the same tick `now`. When the drain spends
+/// A scheduler tick drains and then syncs with the same tick `now`. When the drain spends
 /// longer than the lease, the sync must still lease (and stamp in-flight rows) from the real
 /// time, so a second drainer starting mid-push skips the account instead of pushing again.
 #[tokio::test]
@@ -1208,7 +1208,7 @@ async fn drain_then_sync_with_one_stale_now_still_takes_a_live_lease() {
     assert_eq!((first, other), (2, 0));
 }
 
-/// R3-1: a `Retry-After` received 400 s into a run holds the op and the account for 60 s from
+/// A `Retry-After` received 400 s into a run holds the op and the account for 60 s from
 /// when the answer arrived, not from the run's start.
 #[tokio::test]
 async fn push_retry_after_counts_from_when_the_429_arrived() {
@@ -1221,7 +1221,7 @@ async fn push_retry_after_counts_from_when_the_429_arrived() {
     assert_eq!(l.b_rate_limited_until(), Some(t(480)));
 }
 
-/// R3-1: a 5xx received 400 s into a run backs off from when the answer arrived.
+/// A 5xx received 400 s into a run backs off from when the answer arrived.
 #[tokio::test]
 async fn push_backoff_counts_from_when_the_5xx_arrived() {
     let mut l = LateEnv::new(BAnswer::Unavailable, false).await;
@@ -1234,7 +1234,7 @@ async fn push_backoff_counts_from_when_the_5xx_arrived() {
     assert_eq!(b.next_retry_at, Some(t(425)));
 }
 
-/// R3-1: a pull `429` received 400 s into a run rate-limits the account from when it arrived.
+/// A pull `429` received 400 s into a run rate-limits the account from when it arrived.
 #[tokio::test]
 async fn pull_retry_after_counts_from_when_the_429_arrived() {
     let mut l = LateEnv::new(BAnswer::PullRateLimited, true).await;
@@ -1297,7 +1297,7 @@ fn status_of(store: &Store, id: muster_core::TaskId) -> TaskStatus {
         .status
 }
 
-/// R3-1: a close pushed from Muster is recorded on ack, so a later remote reopen is a change
+/// A close pushed from Muster is recorded on ack, so a later remote reopen is a change
 /// (the done task is no longer in the open linked set and the listing omits closed items).
 #[tokio::test]
 async fn acked_push_records_remote_status_so_a_remote_reopen_wins() {
@@ -1348,7 +1348,7 @@ async fn ack_without_status_keeps_the_last_synced_remote_status() {
     assert_eq!(remote_status(&e.store, id).as_deref(), Some("open"));
 }
 
-/// Fix-2 deferral + R3-1: a local done / cancel whose remote close reason differed is deferred
+/// Deferral and reopen: a local done / cancel whose remote close reason differed is deferred
 /// (cursor kept), then the ack records what was pushed, and a later remote reopen still wins.
 #[tokio::test]
 async fn deferred_close_with_a_different_reason_records_the_push_and_reopens() {
@@ -1416,9 +1416,9 @@ async fn deferred_close_with_a_different_reason_records_the_push_and_reopens() {
     assert_eq!(status_of(&e.store, done), TaskStatus::Todo);
 }
 
-// ------------------------------------------------------------ ticket 28 (batch d)
+// ------------------------------------------------------------ polish regressions
 
-/// P-55: a push that ends in a 409/412 conflict makes the run report errors (exit 3).
+/// A push that ends in a 409/412 conflict makes the run report errors (exit 3).
 #[tokio::test]
 async fn p55_conflict_counts_as_a_sync_error() {
     let script = Script::new(vec![ResponseTemplate::new(412)]);
@@ -1439,7 +1439,7 @@ fn dead_pid() -> u32 {
     pid
 }
 
-/// P-62: a live owner's drain lease is reported as `busy` (not `ok`); a lease left by a process
+/// A live owner's drain lease is reported as `busy` (not `ok`); a lease left by a process
 /// that no longer runs is reclaimed at once, with its abandoned in-flight op.
 #[tokio::test]
 async fn p62_live_lease_reports_busy_and_a_dead_owner_is_reclaimed() {
@@ -1482,7 +1482,7 @@ async fn p62_live_lease_reports_busy_and_a_dead_owner_is_reclaimed() {
     assert_eq!(ops(&e.store)[0].status, OutboxStatus::Completed);
 }
 
-/// P-63: a successful pull releases only ops held by a network error; an op backing off from a
+/// A successful pull releases only ops held by a network error; an op backing off from a
 /// push-only `5xx` (write API down, reads fine) keeps its backoff schedule.
 #[tokio::test]
 async fn p63_push_only_5xx_keeps_its_backoff_after_a_good_pull() {
@@ -1512,7 +1512,7 @@ async fn p63_push_only_5xx_keeps_its_backoff_after_a_good_pull() {
     assert_eq!(script.seen().len(), 1);
 }
 
-/// P-64: after a backward wall-clock step, a long-lived engine re-bases on the caller's `now`
+/// After a backward wall-clock step, a long-lived engine re-bases on the caller's `now`
 /// instead of stamping leases and Retry-After windows ahead by the step size.
 #[tokio::test]
 async fn p64_backward_wall_clock_step_rebases_the_engine_clock() {
@@ -1528,7 +1528,7 @@ async fn p64_backward_wall_clock_step_rebases_the_engine_clock() {
     assert_eq!(l.b_op().next_retry_at, Some(t(480)));
 }
 
-/// P-58: credentials are re-read on every sync run, so a token stored (or rotated) while the
+/// Credentials are re-read on every sync run, so a token stored (or rotated) while the
 /// daemon / TUI scheduler runs is used without a restart.
 #[tokio::test]
 async fn p58_a_token_stored_while_running_is_used_by_the_next_sync() {
@@ -1556,10 +1556,10 @@ async fn p58_a_token_stored_while_running_is_used_by_the_next_sync() {
     assert_eq!(r.accounts[0].state, "auth_missing", "{r:?}");
 }
 
-/// P-58 (review R1-1): the drain tick re-reads credentials too. An account expired with a held
-/// op is re-authorised while the daemon runs (new token in the secret store, `auth_state = ok`,
-/// as `muster auth <provider>` does); the next drain sends the held op with the new token and
-/// the account stays authorised, instead of failing it with the stale one.
+/// The drain tick re-reads credentials too. An account expired with a held op is re-authorised
+/// while the daemon runs (new token in the secret store, `auth_state = ok`, as
+/// `muster auth <provider>` does); the next drain sends the held op with the new token and the
+/// account stays authorised, instead of failing it with the stale one.
 #[tokio::test]
 async fn p58_a_token_rotated_while_running_is_used_by_the_next_drain() {
     use wiremock::matchers::header;
@@ -1626,7 +1626,7 @@ async fn p58_a_token_rotated_while_running_is_used_by_the_next_drain() {
     server.verify().await;
 }
 
-/// A [`SecretStore`] that counts `get` calls (P-58, review R2-1).
+/// A [`SecretStore`] that counts `get` calls.
 struct CountingStore {
     inner: MemoryStore,
     gets: std::sync::atomic::AtomicUsize,
@@ -1657,11 +1657,10 @@ impl SecretStore for CountingStore {
     }
 }
 
-/// P-58 (review R2-1): while an account is gated (`expired` here, `missing` below) and holds a
-/// queued op, the 1 s drain ticks read the secret store at most once per
-/// [`crate::engine::CREDENTIAL_RECHECK`] (60 s), not on every tick. A re-auth (`muster auth`
-/// stores the token, then sets `ok`) is still picked up by the very next tick, and the held op
-/// goes out with the new bearer.
+/// While an account is gated (`expired` here, `missing` below) and holds a queued op, the 1 s
+/// drain ticks read the secret store at most once per [`crate::engine::CREDENTIAL_RECHECK`]
+/// (60 s), not on every tick. A re-auth (`muster auth` stores the token, then sets `ok`) is
+/// still picked up by the very next tick, and the held op goes out with the new bearer.
 #[tokio::test]
 async fn p58_a_held_expired_account_reads_the_secret_store_at_most_once_a_minute() {
     use wiremock::matchers::header;
@@ -1742,8 +1741,8 @@ async fn p58_a_held_expired_account_reads_the_secret_store_at_most_once_a_minute
     server.verify().await;
 }
 
-/// P-58 (review R2-1): the same bound for an account whose credential is missing; `muster auth`
-/// (token stored, then `ok`) is used by the next tick even though the drain's gate keeps
+/// The same bound for an account whose credential is missing; `muster auth` (token
+/// stored, then `ok`) is used by the next tick even though the drain's gate keeps
 /// resetting the row to `missing` while it waits.
 #[tokio::test]
 async fn p58_a_held_missing_account_reads_the_secret_store_at_most_once_a_minute() {
@@ -1802,8 +1801,8 @@ async fn p58_a_held_missing_account_reads_the_secret_store_at_most_once_a_minute
     server.verify().await;
 }
 
-/// P-58 (t28d review R3-1): the outbox is FIFO per account, so a head op waiting out a retry
-/// backoff blocks the ops queued behind it. A later op that is already due must not make the
+/// The outbox is FIFO per account, so a head op waiting out a retry backoff blocks the ops
+/// queued behind it. A later op that is already due must not make the
 /// 1 s scheduler tick drain (`has_due_ops`) or read the secret store: every read is followed by
 /// a push attempt. Ticks run like the daemon's: drain only when `has_due_ops` says so.
 #[tokio::test]
@@ -1876,8 +1875,8 @@ async fn p58_a_head_op_in_backoff_blocks_ticks_and_secret_reads_behind_it() {
     );
 }
 
-/// P-58 (t28d review R3-1): a direct `drain` call (`R`, tests) during the head's backoff reads
-/// nothing either: "will push" follows the same FIFO head rule as the drain itself.
+/// A direct `drain` call (`R`, tests) during the head's backoff reads nothing
+/// either: "will push" follows the same FIFO head rule as the drain itself.
 #[tokio::test]
 async fn p58_a_direct_drain_during_the_heads_backoff_reads_no_secret() {
     let server = MockServer::start().await;
@@ -1920,10 +1919,10 @@ async fn p58_a_direct_drain_during_the_heads_backoff_reads_no_secret() {
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
-/// P-58 (t28d review R3-2): an account without a client (its provider is not in this build, or
-/// its config is invalid) cannot become usable through the secret store: every provider builds
-/// its client without a token, so only a config change (engine rebuild) helps. The scheduler
-/// tick skips it and no drain reads its token.
+/// An account without a client (its provider is not in this build, or its config is invalid)
+/// cannot become usable through the secret store: every provider builds its client without a
+/// token, so only a config change (engine rebuild) helps. The scheduler tick skips it and no
+/// drain reads its token.
 #[tokio::test]
 async fn p58_an_account_without_a_client_is_never_read_by_drains() {
     let server = MockServer::start().await;
@@ -1960,7 +1959,7 @@ async fn p58_an_account_without_a_client_is_never_read_by_drains() {
     assert_eq!(ops(&e.store)[0].status, OutboxStatus::Pending);
 }
 
-/// P-60: the full reconcile becomes due on its own after `full_reconcile_hours` (6 h): earlier
+/// The full reconcile becomes due on its own after `full_reconcile_hours` (6 h): earlier
 /// scheduled pulls stay incremental, and the due one runs the reconcile removals.
 #[tokio::test]
 async fn p60_full_reconcile_becomes_due_after_full_reconcile_hours() {
@@ -1988,7 +1987,7 @@ async fn p60_full_reconcile_becomes_due_after_full_reconcile_hours() {
     assert_eq!(status_of(&e.store, gone), TaskStatus::Cancelled);
 }
 
-/// P-56: undo after the status push was sent queues a compensating push instead of silently
+/// Undo after the status push was sent queues a compensating push instead of silently
 /// diverging from the remote; redo then re-queues the change.
 #[tokio::test]
 async fn p56_undo_after_the_push_was_sent_queues_a_compensating_push() {
@@ -2054,9 +2053,9 @@ fn record_pull(store: &Store, id: muster_core::TaskId, remote: &str, mapped: Tas
         .unwrap();
 }
 
-/// P-129: an undo's compensating push starts from the remote status a pull recorded after the
-/// last push was sent (the remote moved on since), not from that push's target. A pull older
-/// than the push still yields the push's target (P-56).
+/// An undo's compensating push starts from the remote status a pull recorded after the last
+/// push was sent (the remote moved on since), not from that push's target. A pull older than
+/// the push still yields the push's target.
 #[tokio::test]
 async fn p129_undo_starts_from_a_status_pulled_after_the_last_push() {
     let script = Script::new(vec![ok(), ok()]);
@@ -2108,9 +2107,9 @@ fn status_batch(
         .1
 }
 
-/// P-56 (review R1-2): undo of a status change that went out folded into a coalesced push
-/// (start, then done inside the debounce: one `todo → done` push) queues a push from what the
-/// remote now has (`done`) to the status the undo restores (`in_progress`).
+/// Undo of a status change that went out folded into a coalesced push (start, then done
+/// inside the debounce: one `todo → done` push) queues a push from what the remote now has
+/// (`done`) to the status the undo restores (`in_progress`).
 #[tokio::test]
 async fn p56_undo_of_a_coalesced_change_queues_a_compensating_push() {
     let script = Script::new(vec![ok()]);
@@ -2139,8 +2138,8 @@ async fn p56_undo_of_a_coalesced_change_queues_a_compensating_push() {
     assert_eq!(script.seen().last().unwrap()["kind"]["to"], "in_progress");
 }
 
-/// P-56 (review R1-2): undo of the last change of a run dropped as a net no-op (done, then back
-/// to todo inside the debounce: nothing pushed, the remote stays `todo`) queues `todo → done`.
+/// Undo of the last change of a run dropped as a net no-op (done, then back to todo inside the
+/// debounce: nothing pushed, the remote stays `todo`) queues `todo → done`.
 #[tokio::test]
 async fn p56_undo_inside_a_net_no_op_run_queues_a_compensating_push() {
     let script = Script::new(vec![ok()]);
@@ -2174,7 +2173,7 @@ async fn p56_undo_inside_a_net_no_op_run_queues_a_compensating_push() {
     assert_eq!(script.seen().last().unwrap()["kind"]["to"], "done");
 }
 
-/// P-56: undo of a change folded into a push that is still queued leaves a net push of what
+/// Undo of a change folded into a push that is still queued leaves a net push of what
 /// remains (the compensating row coalesces with the queued one), never the undone status.
 #[tokio::test]
 async fn p56_undo_of_a_change_merged_into_a_queued_push_sends_the_net_change() {
@@ -2227,8 +2226,8 @@ impl Respond for IssueRemote {
     }
 }
 
-/// P-56 (review R2-2): every compensating (undo) and redone push starts from the status last
-/// sent or queued for the task, not from the status recorded with the original change. Run
+/// Every compensating (undo) and redone push starts from the status last sent or queued for the
+/// task, not from the status recorded with the original change. Run
 /// `in_progress -> done -> todo` coalesced into one push, then undo twice and redo twice; after
 /// each drain the issue is closed exactly when the task is done. With the old `from`, the second
 /// undo pushed `todo -> in_progress` while the issue was closed, so it stayed closed.
@@ -2293,9 +2292,9 @@ fn linked_id(store: &Store, remote: &str) -> muster_core::TaskId {
         .unwrap()
 }
 
-/// P-103 (review R1-5): the first pull after the upgrade backfills `remote_mapped` on refs that
-/// predate it without an audited update or an "updated" count; the backfilled mapping still lets
-/// a later remote move back demote a local start.
+/// The first pull after the upgrade backfills `remote_mapped` on refs that predate it without an
+/// audited update or an "updated" count; the backfilled mapping still lets a later remote move
+/// back demote a local start.
 #[tokio::test]
 async fn p103_remote_mapped_backfill_is_not_an_update() {
     let server = MockServer::start().await;
@@ -2354,7 +2353,7 @@ async fn p103_remote_mapped_backfill_is_not_an_update() {
     assert_eq!(status_of(&e.store, id), TaskStatus::Todo);
 }
 
-/// P-103 (decision: remote change wins): a remote In Progress → To Do move demotes the local
+/// Remote change wins: a remote In Progress → To Do move demotes the local
 /// `in_progress`; an unchanged remote To Do still keeps a later local start.
 #[tokio::test]
 async fn p103_remote_move_back_to_todo_demotes_a_local_in_progress() {
@@ -2402,8 +2401,9 @@ impl Respond for AckStarted {
     }
 }
 
-/// P-103 trigger: `push_status = true`, `muster start` pushed (the ack records In Progress), then
-/// the issue is moved back to To Do remotely: the next pull demotes the task.
+/// Remote change wins, the reported trigger: `push_status = true`, `muster start` pushed (the ack
+/// records In Progress), then the issue is moved back to To Do remotely: the next pull demotes the
+/// task.
 #[tokio::test]
 async fn p103_pushed_start_then_remote_back_to_todo_demotes() {
     let server = MockServer::start().await;
@@ -2434,8 +2434,9 @@ async fn p103_pushed_start_then_remote_back_to_todo_demotes() {
     assert_eq!(status_of(&e.store, id), TaskStatus::Todo);
 }
 
-/// P-103 keeps the protection for local-only `next` / `someday` moves and for remote changes
-/// within the todo family (Backlog ↔ To Do) under a local start that was never pushed.
+/// Remote change wins, but keeps the protection for local-only `next` / `someday` moves and for
+/// remote changes within the todo family (Backlog ↔ To Do) under a local start that was never
+/// pushed.
 #[tokio::test]
 async fn p103_local_only_moves_and_same_family_changes_stay_protected() {
     let server = MockServer::start().await;
@@ -2473,7 +2474,7 @@ async fn p103_local_only_moves_and_same_family_changes_stay_protected() {
     assert_eq!(status_of(&e.store, r3), TaskStatus::Someday);
 }
 
-/// P-54: a 409/412 conflict is one problem: the conflicted op is listed and counted once (as
+/// A 409/412 conflict is one problem: the conflicted op is listed and counted once (as
 /// the conflict), not again as a failed op, so the pill reads `1 sync error`.
 #[tokio::test]
 async fn p54_conflict_is_counted_once_in_health_and_pill() {
@@ -2498,7 +2499,7 @@ async fn p54_conflict_is_counted_once_in_health_and_pill() {
     assert_eq!((health.pending, health.ops.len()), (1, 1));
 }
 
-/// P-65: the production drain clock counts time the machine slept (the wall-clock delta) when
+/// The production drain clock counts time the machine slept (the wall-clock delta) when
 /// the monotonic clock did not advance, and ignores a backward wall-clock step.
 #[test]
 fn p65_system_drain_clock_counts_sleep_and_ignores_backward_steps() {

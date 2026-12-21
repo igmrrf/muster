@@ -1,5 +1,5 @@
-//! Integration config checks that parse fine but do not do what the user expects (ticket 28
-//! P-71, P-76, P-84). `muster doctor` and `muster sync` print them as warnings; nothing here
+//! Integration config checks that parse fine but do not do what the user expects.
+//! `muster doctor` and `muster sync` print them as warnings; nothing here
 //! touches the network or the secret store.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,7 +36,7 @@ fn warnings_with(
     dev_overrides: bool,
 ) -> Vec<ConfigWarning> {
     let mut out = Vec::new();
-    // Workspace slug -> Google accounts that bind it (P-76).
+    // Workspace slug -> Google accounts that bind it.
     let mut binders: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (provider, integration) in &config.integrations {
         for (id, acct) in integration.accounts.iter().filter(|(_, a)| a.enabled) {
@@ -95,7 +95,7 @@ fn warnings_with(
     out
 }
 
-/// Endpoint keys a Google account sets that only `dev-fixtures` builds honour (P-71).
+/// Endpoint keys a Google account sets that only `dev-fixtures` builds honour.
 fn ignored_google_overrides(acct: &AccountConfig) -> Vec<&'static str> {
     let mut keys = Vec::new();
     if acct.base_url.is_some() {
@@ -125,7 +125,7 @@ fn google_bound_workspaces(acct: &AccountConfig, id: &str) -> Vec<String> {
     out
 }
 
-/// `(field, slug)` for every workspace an account routes items to (P-84).
+/// `(field, slug)` for every workspace an account routes items to.
 fn workspace_refs(provider: &str, id: &str, acct: &AccountConfig) -> Vec<(String, String)> {
     let mut out = Vec::new();
     if let Some(slug) = &acct.default_workspace {
@@ -173,7 +173,7 @@ mod tests {
         }
     }
 
-    /// P-71: a release build names the Google endpoint overrides it ignores; a dev-fixtures
+    /// A release build names the Google endpoint overrides it ignores; a dev-fixtures
     /// build (which honours them) says nothing.
     #[test]
     fn p71_release_build_warns_about_ignored_google_overrides() {
@@ -190,7 +190,7 @@ mod tests {
         assert!(warnings_with(&cfg, None, true).is_empty());
     }
 
-    /// P-76: two Google accounts binding one workspace are both named, whatever their order.
+    /// Two Google accounts binding one workspace are both named, whatever their order.
     #[test]
     fn p76_two_google_accounts_claiming_one_workspace_warn() {
         let cfg = config(&[
@@ -209,7 +209,7 @@ mod tests {
         assert_eq!(warnings_with(&cfg, None, true).len(), 2);
     }
 
-    /// P-84: a `default_workspace` or rule naming a workspace missing from the database is
+    /// A `default_workspace` or rule naming a workspace missing from the database is
     /// reported (items fall back to `personal`); known workspaces are fine.
     #[test]
     fn p84_routing_to_a_config_only_workspace_warns() {

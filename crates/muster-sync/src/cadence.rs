@@ -1,4 +1,4 @@
-//! Per-provider pull cadences (SPEC §8.2, §9.4; ticket 17).
+//! Per-provider pull cadences (SPEC §8.2, §9.4).
 //!
 //! The scheduler job runs at the shortest configured interval; the engine then pulls only the
 //! accounts whose own interval elapsed. Resolution order for an account's interval:

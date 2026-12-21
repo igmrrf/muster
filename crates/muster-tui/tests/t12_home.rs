@@ -1,4 +1,4 @@
-//! Ticket 12: Home widget grid, Productivity / Ambient widgets, Layout Editor, Settings.
+//! Home widget grid, Productivity / Ambient widgets, Layout Editor, Settings.
 //!
 //! Headless `Model::update` tests (page switching, focus, enter targets, async scheduling,
 //! editor bounds + `home.toml` write-back, Settings persistence + workspace CRUD against a temp
@@ -266,7 +266,7 @@ fn with_page(mut model: Model, page: HomePageConfig) -> Model {
 }
 
 // ---------------------------------------------------------------------------
-// AC1: pages, focus, enter targets, responsive degrade, invalid home.toml
+// Pages, focus, enter targets, responsive degrade, invalid home.toml
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -303,7 +303,7 @@ fn ac1_tab_cycles_widget_focus_in_reading_order() {
     assert_eq!(m.screen, Screen::Home, "tab never leaves Home");
 }
 
-/// P-11: a real terminal sends shift-tab as `BackTab` with `SHIFT` (crossterm); focus must move back.
+/// A real terminal sends shift-tab as `BackTab` with `SHIFT` (crossterm); focus must move back.
 #[test]
 fn p11_shift_tab_from_a_real_terminal_moves_home_focus_back() {
     let now = Instant::now();
@@ -408,7 +408,7 @@ fn ac1_invalid_home_toml_falls_back_with_warning() {
     assert!(out.contains("home.toml invalid - default layout"));
 }
 
-/// P-21: focus is not shown by colour alone. The focused tile title, the active Home page, the
+/// Focus is not shown by colour alone. The focused tile title, the active Home page, the
 /// active Settings tab and the selected Settings rows carry a `▸` marker (`>` with ASCII
 /// icons), which `tab` / `]` / `j` move.
 #[test]
@@ -483,8 +483,8 @@ fn p21_focus_and_selection_have_a_marker_besides_colour() {
     );
 }
 
-/// P-22 (verify part, R2-3): at 80x24 a toast does not cover the layout editor's footer (key
-/// hints and the `Cannot move` / `No room for …` message); it sits above it.
+/// At 80x24 a toast does not cover the layout editor's footer (key hints and
+/// the `Cannot move` / `No room for …` message); it sits above it.
 #[test]
 fn p22_toast_does_not_cover_the_layout_editor_footer() {
     let mut m = fixture(UiPreset::Rail, "dusk");
@@ -500,7 +500,7 @@ fn p22_toast_does_not_cover_the_layout_editor_footer() {
     assert!(out.contains("Cannot move"), "editor message visible: {out}");
 }
 
-/// P-22: Home text that does not fit ends with `…` instead of being cut mid-word: the 80-column
+/// Home text that does not fit ends with `…` instead of being cut mid-word: the 80-column
 /// editor footer, the unknown-widget hint, the Settings glyph legend and a long toast.
 #[test]
 fn p22_home_text_is_ellipsized_not_hard_clipped() {
@@ -577,7 +577,7 @@ fn ac1_every_breakpoint_and_preset_renders_without_panic() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: widget data mapping and async scheduling (no network blocking)
+// Widget data mapping and async scheduling (no network blocking)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -764,7 +764,7 @@ fn ac2_widget_errors_render_inline() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3: Layout Editor
+// Layout Editor
 // ---------------------------------------------------------------------------
 
 const COMMENTED_HOME: &str = r#"# My hand-written dashboard (keep me)
@@ -899,7 +899,7 @@ fn ac3_editor_creates_missing_home_toml_and_refuses_invalid_one() {
 }
 
 // ---------------------------------------------------------------------------
-// AC4: Settings
+// Settings
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -1253,8 +1253,8 @@ fn assert_config_matches_db(db_path: &Path, config_path: &Path, keep: &[&str]) {
     }
 }
 
-/// R1-1 regression: an edit that reorders the Settings workspace list (reparent, un-parent,
-/// rename) must leave the cursor on the same workspace, so the next field edit hits it and not
+/// Regression: an edit that reorders the Settings workspace list (reparent, un-parent, rename)
+/// must leave the cursor on the same workspace, so the next field edit hits it and not
 /// whatever row it used to occupy.
 #[test]
 fn ac4_settings_workspace_edits_follow_the_workspace_after_reorder() {
@@ -1355,7 +1355,7 @@ const COMMENTED_CONFIG: &str = "# My muster config - keep this comment\n[ui]\npr
 [workspaces.personal]\nkind = \"personal\"\nai = true\n\n\
 # hand-written, not in the DB\n[workspaces.archive]\nkind = \"company\"\nai = false\n";
 
-/// R1-2: Settings workspace create / edit / reparent / rename / delete (and undo) is mirrored to
+/// Settings workspace create / edit / reparent / rename / delete (and undo) is mirrored to
 /// `config.toml` `[workspaces.<slug>]` with comments and foreign tables kept, agreeing with SQLite
 /// after every step.
 #[test]
@@ -1441,7 +1441,7 @@ fn ac4_settings_workspace_crud_mirrors_config_toml() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R2-1 regression: deleting a workspace in Settings and pressing `u` gives back the user's
+/// Regression: deleting a workspace in Settings and pressing `u` gives back the user's
 /// `[workspaces.<slug>]` table exactly — the `ai_provider` privacy pin, comments, key order and
 /// position — not just the keys Muster mirrors (also across redo / undo again).
 #[test]
@@ -1518,8 +1518,8 @@ ai_provider = \"ollama\" # privacy pin\nkind = \"company\" # set by Settings\n\n
     db.send(DbRequest::Shutdown);
 }
 
-/// P-26: a child workspace's `inherit (…)` labels show what it resolves to through its parent
-/// (here a client under a product: AI on, the product's work hours), not its own kind default.
+/// A child workspace's `inherit (…)` labels show what it resolves to through its parent (here
+/// a client under a product: AI on, the product's work hours), not its own kind default.
 #[test]
 fn p26_settings_inherit_labels_follow_the_parent() {
     let dir = tempfile::tempdir().unwrap();
@@ -1553,7 +1553,7 @@ fn p26_settings_inherit_labels_follow_the_parent() {
     db.send(DbRequest::Shutdown);
 }
 
-/// P-25: undo lives in memory, so a launch drops the deleted-table record a previous session left
+/// Undo lives in memory, so a launch drops the deleted-table record a previous session left
 /// behind (it could never be restored); deletes and undo in the new session still work.
 #[test]
 fn p25_launch_clears_the_stale_workspace_trash_record() {
@@ -1592,8 +1592,8 @@ toml = \"[workspaces.zeta]\\nai_provider = \\\"ollama\\\"\\n\"\n",
     db.send(DbRequest::Shutdown);
 }
 
-/// R2-2 regression: creating a workspace whose slug has a hand-written config table (no DB row)
-/// seeds the row from it — `ai = false` stays off — and leaves the table untouched; a table that
+/// Regression: creating a workspace whose slug has a hand-written config table (no DB row) seeds
+/// the row from it — `ai = false` stays off — and leaves the table untouched; a table that
 /// Settings could not represent faithfully makes Settings pick another slug instead.
 #[test]
 fn ac4_settings_create_over_handwritten_table_keeps_user_values() {
@@ -1629,7 +1629,7 @@ ai = false # never send Client Q to AI\nai_provider = \"ollama\"\n\n\
     db.send(DbRequest::Shutdown);
 }
 
-/// P-24: a hand-written table whose `parent` is itself a child workspace cannot seed a create
+/// A hand-written table whose `parent` is itself a child workspace cannot seed a create
 /// (ADR-0001 allows one level of nesting), so Settings picks `<slug>-2` instead of failing.
 #[test]
 fn p24_handwritten_nested_parent_falls_back_to_next_slug() {
@@ -1663,7 +1663,7 @@ fn p24_handwritten_nested_parent_falls_back_to_next_slug() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-2 failure path: an unparsable `config.toml` refuses the workspace change up front, so
+/// Failure path: an unparsable `config.toml` refuses the workspace change up front, so
 /// SQLite and config.toml never drift; the user gets a status toast, not a panic.
 #[test]
 fn ac4_settings_workspace_change_refused_when_config_toml_is_broken() {
@@ -1682,7 +1682,7 @@ fn ac4_settings_workspace_change_refused_when_config_toml_is_broken() {
             .unwrap()
             .is_none()
     );
-    // R2-2: the cause comes first and names config.toml, not its full path.
+    // The cause comes first and names config.toml, not its full path.
     let toast = m
         .toasts
         .iter()
@@ -1701,7 +1701,7 @@ fn ac4_settings_workspace_change_refused_when_config_toml_is_broken() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R2-2: a workspace change refused because config.toml does not load shows the cause (file,
+/// A workspace change refused because config.toml does not load shows the cause (file,
 /// line and parser message) in the toast at 80 and 120 columns, not a long path.
 #[test]
 fn refusal_toast_shows_the_cause_at_80_and_120_columns() {
@@ -1746,7 +1746,7 @@ fn refusal_toast_shows_the_cause_at_80_and_120_columns() {
     db.send(DbRequest::Shutdown);
 }
 
-/// R1-2 failure path: a `config.toml` write that fails after SQLite changed is a status toast, and
+/// Failure path: a `config.toml` write that fails after SQLite changed is a status toast, and
 /// the missed change is mirrored on the next reload once the file is writable again.
 #[cfg(unix)]
 #[test]
@@ -1796,7 +1796,7 @@ fn ac4_failed_workspace_mirror_write_is_retried_on_next_reload() {
 }
 
 // ---------------------------------------------------------------------------
-// AC5: snapshots
+// Snapshots
 // ---------------------------------------------------------------------------
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (200, 60)];
@@ -1916,7 +1916,7 @@ fn snapshot_settings() {
     }
 }
 
-/// Ticket 28 P-79: all-day items (holidays, trips) are not meetings: the Daily Brief counts
+/// All-day items (holidays, trips) are not meetings: the Daily Brief counts
 /// timed events only, and never picks an all-day item as the next meeting.
 #[test]
 fn p79_brief_does_not_count_all_day_events_as_meetings() {

@@ -1,4 +1,4 @@
-//! Ticket 09 (V2): time-block create / move / resize persistence and undo on a temp SQLite file.
+//! Time-block create / move / resize persistence and undo on a temp SQLite file.
 
 use jiff::{SignedDuration, Timestamp};
 use muster_core::{

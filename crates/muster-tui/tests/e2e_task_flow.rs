@@ -1,5 +1,5 @@
 //! Headless scripted E2E tests driving `Model`/`update` + `DbWorker` against a temp SQLite DB,
-//! plus `$EDITOR` front-matter round-trip and `!1`–`!9` shell shortcut tests (AC1–AC4).
+//! plus `$EDITOR` front-matter round-trip and `!1`–`!9` shell shortcut tests.
 
 use std::fs;
 use std::time::{Duration, Instant};

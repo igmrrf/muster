@@ -70,7 +70,7 @@ pub enum QuickAddWarning {
     },
     /// A bare month name equal to the current month (`due:dec` typed in December, after the
     /// 1st) rolled to the 1st of that month next year, almost a year out, while the user most
-    /// likely meant this month (t28 R1-2).
+    /// likely meant this month.
     MonthRolledToNextYear {
         /// The date prefix, e.g. `"due:"`.
         token: String,
@@ -346,7 +346,7 @@ pub fn parse_quick_add(
     let mut warnings: Vec<QuickAddWarning> = Vec::new();
     let mut has_ambiguity = false;
 
-    // An empty description (`Task //`) is `None`; the `//` marker keeps its span (ticket 27 F-08).
+    // An empty description (`Task //`) is `None`; the `//` marker keeps its span.
     let description = lexed.description.and_then(|(desc, start, end)| {
         spans.push(TokenSpan {
             kind: TokenKind::Description,
@@ -694,7 +694,7 @@ pub fn parse_quick_add(
                         RecurrenceMode::Fixed
                     };
                     let candidates = collect_greedy_candidates(rest, words, i + 1);
-                    // Out-of-range `month on <D>` (F-05): warn and consume only that phrase.
+                    // Out-of-range `month on <D>`: warn and consume only that phrase.
                     if let Some(consumed) = recurrence::invalid_month_on_len(&candidates) {
                         let end = words[i + consumed - 1].end;
                         warnings.push(QuickAddWarning::UnrecognisedRecurrence {
@@ -808,7 +808,7 @@ pub fn parse_quick_add(
             date::make_zoned(block_date, tb.start_time, ctx.now.time_zone()),
             date::make_zoned(block_date, tb.end_time, ctx.now.time_zone()),
         ) {
-            // DST gap (F-06): a nonexistent local time shifts forward; tell the user.
+            // DST gap: a nonexistent local time shifts forward; tell the user.
             for (requested, resolved) in [(tb.start_time, &start), (tb.end_time, &end)] {
                 if resolved.time() != requested {
                     has_ambiguity = true;
@@ -840,7 +840,7 @@ pub fn parse_quick_add(
         spans.push(span);
     }
 
-    // Pass 3: Normalize title and reject empty titles (AC4, F33).
+    // Pass 3: Normalize title and reject empty titles (F33).
     let title = title_words
         .iter()
         .map(|w| w.text.as_str())

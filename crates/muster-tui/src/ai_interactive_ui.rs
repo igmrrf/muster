@@ -1,8 +1,8 @@
-//! Interactive AI in the TUI (SPEC §10.1, §10.2; ticket 24): **Parse with AI** (`ctrl-a` in
-//! Quick-add), **AI re-roll** (`r` in Proposal mode), **Task breakdown** (`B` on a task) and
+//! Interactive AI in the TUI (SPEC §10.1, §10.2): **Parse with AI** (`ctrl-a` in Quick-add),
+//! **AI re-roll** (`r` in Proposal mode), **Task breakdown** (`B` on a task) and
 //! **Ask Muster** (`?` query in the Command Palette).
 //!
-//! Every call reuses ticket 22's pipeline unchanged: this module loads fresh usage / consent
+//! Every call reuses the shared AI pipeline unchanged: this module loads fresh usage / consent
 //! rows *and* the feature's own data (the period's events, FTS5 hits) through the DB worker
 //! ([`InteractiveDbOp`]), runs [`muster_ai::session::prepare`] on exactly that data, adds the
 //! feature question, and opens the shared [`AiDialog`] (consent → budget → preview → send).
@@ -17,7 +17,7 @@
 //!   transaction;
 //! - ask: the answer streams into the Ask modal; its history lives in memory only.
 //!
-//! Calendar events follow P-99 (ticket 23's shared mechanism): each request names the
+//! Calendar events follow the summaries' shared mechanism: each request names the
 //! [`EventWindow`] of its own period (plan: the proposal span's local days; ask: ±14 days
 //! around now; parse / breakdown: none), the DB worker loads the events overlapping it into
 //! [`LoadedData::events`], and `prepare()` never sees the Calendar screen's loaded range.
@@ -63,7 +63,7 @@ pub const ASK_FTS_SCAN: usize = 2000;
 
 /// Ask's FTS5 hits that may be offered to `prepare()`: tasks of `eligible` workspaces and
 /// visible events of `eligible` workspaces, at most [`ASK_FTS_HITS`] of each. The filter runs
-/// before the cap, so excluded matches never crowd out eligible ones (P-110, P-111).
+/// before the cap, so excluded matches never crowd out eligible ones.
 #[must_use]
 pub fn eligible_fts_hits(
     tasks: &[Task],
@@ -182,7 +182,7 @@ impl AskModal {
     }
 }
 
-/// Ticket 24 state (one field on [`Model`]).
+/// Interactive AI state (one field on [`Model`]).
 #[derive(Debug, Clone, Default)]
 pub struct InteractiveUi {
     /// Waiting for [`InteractiveDbOp::Load`] (`seq`, purpose).
@@ -281,7 +281,7 @@ fn load(
     let mut event_hits: Vec<Event> = Vec::new();
     let mut tasks: Vec<Task> = Vec::new();
     if let Some(q) = fts {
-        // Not capped to the sent count here: Ask filters by eligibility first (P-110).
+        // Not capped to the sent count here: Ask filters by eligibility first.
         tasks = TasksRepo::search_fts(conn, q, false)?
             .into_iter()
             .take(ASK_FTS_SCAN)
@@ -525,7 +525,7 @@ impl Model {
     }
 
     fn interactive_busy(&self) -> bool {
-        // A ticket 23 summary stream owns the AI worker without a dialog (as `ai_open_request`).
+        // A summary stream owns the AI worker without a dialog (as `ai_open_request`).
         self.ai.dialog.is_some()
             || self.ai_summary.running.is_some()
             || self.ai.pending.is_some()
@@ -694,7 +694,7 @@ impl Model {
             }
         };
         self.ai.data = data.ai.clone();
-        // Another AI request (a summary, ticket 23) started while this one loaded: never
+        // Another AI request (a summary) started while this one loaded: never
         // replace its dialog or stream.
         if self.ai.dialog.is_some()
             || self.ai_summary.running.is_some()
@@ -1052,7 +1052,7 @@ impl Model {
                     Ok(mut task) => {
                         // Only names that were offered: an unknown workspace falls back to the
                         // checked target, an unknown project is dropped.
-                        // P-108: an explicit `@workspace` is kept over the reply's.
+                        // An explicit `@workspace` is kept over the reply's.
                         let (target, explicit) = self.parse_target(&text).unzip();
                         task.restrict_to(
                             &self.parse_catalog(scope),

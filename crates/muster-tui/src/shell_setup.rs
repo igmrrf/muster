@@ -421,7 +421,7 @@ fn extra_definition_files(env: &ShellEnv) -> Vec<PathBuf> {
 /// If `line` defines `mr` (alias or function), return its target (`muster`, `myrepos`, `?`).
 /// Functions (`mr() {`, `mr () {`, `function mr`, fish `function mr`) report `function`.
 /// Each command of the line is checked (split on `;`, `&&`, `||` and `|` outside quotes), so a
-/// definition after another command counts too (P-30).
+/// definition after another command counts too.
 fn mr_definition_target(line: &str) -> Option<String> {
     command_segments(line)
         .into_iter()
@@ -778,7 +778,7 @@ mod tests {
         );
     }
 
-    /// P-30: alias options, several aliases on one line, and a definition after another
+    /// Alias options, several aliases on one line, and a definition after another
     /// command are detected, so `alias mr=muster` is never appended over them.
     #[test]
     fn p30_uncommon_mr_definition_forms_are_detected() {

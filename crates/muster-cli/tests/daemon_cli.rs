@@ -1,4 +1,4 @@
-//! Ticket 15 CLI tests: `muster daemon` as a real process in sandboxed XDG dirs (V2/V3-style).
+//! CLI tests: `muster daemon` as a real process in sandboxed XDG dirs.
 //!
 //! The daemon only ever sees a feeds.toml with no remote sources (or a 127.0.0.1 fixture), a
 //! fake `launchctl` script, and a temp LaunchAgents dir: no network, no real launchd.
@@ -68,7 +68,7 @@ impl Sandbox {
             .env("MUSTER_LAUNCHCTL", self.root.join("fake-launchctl"))
             .env("TZ", "UTC")
             .env("PATH", "/usr/bin:/bin")
-            // P-128: a daemon started by a test exits when its parent (this harness) dies,
+            // A daemon started by a test exits when its parent (this harness) dies,
             // also when the harness is SIGKILLed and the kill-on-drop guard cannot run.
             .env("MUSTER_EXIT_WITH_PARENT", "1");
         c
@@ -109,9 +109,9 @@ impl Sandbox {
 }
 
 /// A `muster daemon start` child that is always stopped when the test ends, also when an
-/// assertion fails first (ticket 28 review R2-3): `std::process::Child` does not kill on drop, so
-/// a failed test used to leave the daemon running against its deleted temp dir. Declared after
-/// its [`Sandbox`], it drops (and is killed) before the temp dir is removed.
+/// assertion fails first: `std::process::Child` does not kill on drop, so a failed test used
+/// to leave the daemon running against its deleted temp dir. Declared after its [`Sandbox`],
+/// it drops (and is killed) before the temp dir is removed.
 struct Daemon(Child);
 
 impl std::ops::Deref for Daemon {
@@ -201,9 +201,9 @@ fn pid_alive(pid: u32) -> bool {
         .is_ok_and(|s| s.success())
 }
 
-/// Ticket 28 P-128: a daemon started with `MUSTER_EXIT_WITH_PARENT=1` shuts down cleanly when
-/// its parent is SIGKILLed (the test-harness case, where no drop guard can run). The parent here
-/// is a `sh` that starts the daemon in the background; the test kills it with `-KILL`.
+/// A daemon started with `MUSTER_EXIT_WITH_PARENT=1` shuts down cleanly when its parent is
+/// SIGKILLed (the test-harness case, where no drop guard can run). The parent here is a `sh`
+/// that starts the daemon in the background; the test kills it with `-KILL`.
 #[test]
 fn p128_daemon_exits_when_its_sigkilled_parent_dies() {
     let sb = Sandbox::new();
@@ -586,7 +586,7 @@ fn invalid_config_fails_in_foreground_but_does_not_respawn_under_launchd() {
     assert!(!sb.sock().exists());
 }
 
-/// Ticket 28 P-49: `muster plan --apply` with nothing to plan writes nothing, so it does not
+/// `muster plan --apply` with nothing to plan writes nothing, so it does not
 /// fan a `db_changed{cli}` out to every TUI; a real write still does.
 #[test]
 fn p49_plan_apply_with_nothing_to_plan_does_not_notify() {

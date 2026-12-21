@@ -1,4 +1,4 @@
-//! Ticket 28 batch a: store regressions (migration order P-08, trash restore lineage P-07).
+//! Store regressions (migration order, trash restore lineage).
 
 use muster_store::migrations::{APPLIED_MIGRATIONS_TABLE, Migration, apply_migrations};
 use muster_store::{MIGRATIONS, Store};
@@ -14,7 +14,7 @@ fn table_exists(store: &Store, name: &str) -> bool {
         .unwrap()
 }
 
-/// P-08: a lower-numbered migration that lands after a higher one (a parallel branch merged
+/// A lower-numbered migration that lands after a higher one (a parallel branch merged
 /// later) is still applied; `user_version` stays at the highest version.
 #[test]
 fn p08_lower_version_merged_later_is_applied() {
@@ -67,7 +67,7 @@ fn p08_lower_version_merged_later_is_applied() {
     );
 }
 
-/// P-08: the real migration list applies every slot in order on a fresh database and records
+/// The real migration list applies every slot in order on a fresh database and records
 /// each one; a database from before the bookkeeping table is backfilled, not re-migrated.
 #[test]
 fn p08_real_migrations_are_recorded_and_legacy_databases_backfill() {
@@ -94,7 +94,7 @@ fn p08_real_migrations_are_recorded_and_legacy_databases_backfill() {
 }
 
 // ---------------------------------------------------------------------------
-// P-105 / P-90: effective AI setting changes on a workspace update.
+// Effective AI setting changes on a workspace update.
 // ---------------------------------------------------------------------------
 
 use jiff::Timestamp;
@@ -141,7 +141,7 @@ fn update(store: &mut Store, w: &Workspace) {
         .unwrap();
 }
 
-/// P-105: `inherit (on)` -> explicit `on` (NULL -> 1) is an effective no-op and keeps the
+/// `inherit (on)` -> explicit `on` (NULL -> 1) is an effective no-op and keeps the
 /// cached summaries; a real flip still purges them.
 #[test]
 fn p105_effective_noop_ai_change_keeps_cached_summaries() {
@@ -169,7 +169,7 @@ fn p105_effective_noop_ai_change_keeps_cached_summaries() {
     assert_eq!(cached(&store), 0);
 }
 
-/// P-90 (a): turning a workspace's effective `ai` off removes it from every stored grant, so
+/// Turning a workspace's effective `ai` off removes it from every stored grant, so
 /// turning it back on asks for consent again; untouched workspaces keep their grant.
 #[test]
 fn p90_ai_off_revokes_the_workspace_from_stored_consent() {
@@ -206,7 +206,7 @@ fn p90_ai_off_revokes_the_workspace_from_stored_consent() {
 }
 
 // ---------------------------------------------------------------------------
-// P-07: restoring a trashed completed instance keeps its series lineage.
+// Restoring a trashed completed instance keeps its series lineage.
 // ---------------------------------------------------------------------------
 
 use jiff::civil::{Date, Time};
@@ -276,7 +276,7 @@ fn p07_restored_done_instance_keeps_its_series_id() {
 }
 
 // ---------------------------------------------------------------------------
-// P-114: waiting age / someday staleness survive unrelated edits and undo.
+// Waiting age / someday staleness survive unrelated edits and undo.
 // ---------------------------------------------------------------------------
 
 use muster_core::Context;
@@ -346,8 +346,8 @@ fn p114_status_age_is_not_reset_by_an_edit_or_an_undo() {
     assert_eq!(w[0].days, 2);
 }
 
-/// t28 R1-3: once the daemon prunes `audit_log` (90 days), a long-waiting task's status rows
-/// are gone. Its age is then the lower bound `90d+`, not the age since creation (700 days).
+/// Once the daemon prunes `audit_log` (90 days), a long-waiting task's status rows are
+/// gone. Its age is then the lower bound `90d+`, not the age since creation (700 days).
 #[test]
 fn p114_pruned_status_rows_give_a_lower_bound_not_the_creation_age() {
     let mut store = Store::open_in_memory().unwrap();

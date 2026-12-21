@@ -1,4 +1,4 @@
-//! Linear work sync (SPEC §9.2; ticket 19).
+//! Linear work sync (SPEC §9.2).
 //!
 //! One [`LinearProvider`] per `[integrations.linear.accounts.<id>]`, talking GraphQL to
 //! `https://api.linear.app/graphql` with a personal API key sent as `Authorization: <KEY>` (no

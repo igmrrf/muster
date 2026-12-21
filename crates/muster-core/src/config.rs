@@ -521,9 +521,9 @@ impl HomeConfig {
 
     /// Keys of `[[page]]` and `[[page.widget]]` tables in `home.toml` text that no field
     /// reads, as `page[0].widget[2].x`. Parsing ignores them silently, so a typo such as `x`
-    /// for `col` would otherwise leave the widget at column 0 with no message (ticket 28
-    /// P-85). The keys stay in the file: the layout editor round-trips them untouched. Text
-    /// that is not valid TOML gives an empty list (the parse error is reported instead).
+    /// for `col` would otherwise leave the widget at column 0 with no message. The keys stay
+    /// in the file: the layout editor round-trips them untouched. Text that is not valid
+    /// TOML gives an empty list (the parse error is reported instead).
     #[must_use]
     pub fn unknown_keys(content: &str) -> Vec<String> {
         let Ok(doc) = content.parse::<toml::Table>() else {
@@ -727,11 +727,11 @@ pub const NEWS_WIDGET_KINDS: [&str; 6] = [
     "digest",
 ];
 
-/// Work-integration widget kinds rendered from the GitHub sync cache (ticket 18).
+/// Work-integration widget kinds rendered from the GitHub sync cache.
 pub const GITHUB_WIDGET_KINDS: [&str; 3] = ["github_inbox", "github_notifications", "repo_pulse"];
-/// Work-integration widget kinds rendered from the Linear sync cache (ticket 19).
+/// Work-integration widget kinds rendered from the Linear sync cache.
 pub const LINEAR_WIDGET_KINDS: [&str; 1] = ["linear"];
-/// Jira work-integration widget kind, rendered from the Jira sync cache (ticket 20).
+/// Jira work-integration widget kind, rendered from the Jira sync cache.
 pub const JIRA_WIDGET_KINDS: [&str; 1] = ["jira"];
 
 impl WidgetConfig {
@@ -1331,8 +1331,8 @@ settings = ""
         );
     }
 
-    /// Ticket 28 P-85: unknown `[[page.widget]]` (and `[[page]]`) keys are listed, known
-    /// keys are not, and every field `WidgetConfig` serialises is a known key.
+    /// Unknown `[[page.widget]]` (and `[[page]]`) keys are listed, known keys
+    /// are not, and every field `WidgetConfig` serialises is a known key.
     #[test]
     fn p85_home_toml_unknown_widget_keys_are_reported() {
         let text = r#"

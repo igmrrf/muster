@@ -1,9 +1,9 @@
-//! Ticket 17 fix R1-1: provider all-day events (Google `start.date`, ICS `VALUE=DATE`) are stored
-//! at UTC midnight. Every display path (Calendar, Today, Home agenda, proposal) treats them as
-//! date-only with the planner's rule, so a Dec 19 holiday shows on Sat 19 only, whatever the
-//! zone. Zones are injected through `model.calendar.tz` (New York, Tokyo, UTC). Snapshots: the
-//! Calendar 3-day view in New York at `80x24`, `120x40`, `200x60` x `dusk` / `light`, plus
-//! Tokyo and UTC at `120x40` `dusk`.
+//! Provider all-day events (Google `start.date`, ICS `VALUE=DATE`) are stored at UTC midnight.
+//! Every display path (Calendar, Today, Home agenda, proposal) treats them as date-only with
+//! the planner's rule, so a Dec 19 holiday shows on Sat 19 only, whatever the zone. Zones are
+//! injected through `model.calendar.tz` (New York, Tokyo, UTC). Snapshots: the Calendar 3-day
+//! view in New York at `80x24`, `120x40`, `200x60` x `dusk` / `light`, plus Tokyo and UTC at
+//! `120x40` `dusk`.
 
 use std::time::Instant;
 
@@ -77,7 +77,7 @@ fn fixture(zone: &str, theme: &str) -> Model {
         utc_midnight(SUN),
         true,
     );
-    // Local shape (ticket 09): [local midnight, next local midnight) on Sun 20.
+    // Local shape: [local midnight, next local midnight) on Sun 20.
     let local = event(
         &ws,
         "Local offsite",
@@ -229,7 +229,7 @@ tz_snap!(all_day_utc_120x40_dusk, "UTC", "dusk", 120, 40);
 
 #[test]
 fn read_only_refusal_toast_shows_the_plain_reason() {
-    // R1-9: the store refuses an edit of a read-only event; the toast drops the error chain.
+    // The store refuses an edit of a read-only event; the toast drops the error chain.
     let mut m = fixture("UTC", "dusk");
     let _ = m.update(
         muster_tui::Message::Db(muster_tui::DbResponse::Error(

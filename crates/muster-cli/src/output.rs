@@ -79,7 +79,7 @@ pub struct Lookups {
     pub projects: HashMap<ProjectId, Project>,
     pub categories: HashMap<CategoryId, Category>,
     pub tags: HashMap<TagId, Tag>,
-    /// Remote badges by external id (`PR ✓ acme/web#7`; GitHub widget cache, ticket 18).
+    /// Remote badges by external id (`PR ✓ acme/web#7`; GitHub widget cache).
     pub badges: HashMap<String, String>,
 }
 

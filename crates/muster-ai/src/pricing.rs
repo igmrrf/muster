@@ -83,7 +83,7 @@ pub const BUILTIN_PRICES: &[(&str, AiPriceStatic)] = &[
     (
         "claude-haiku-5-5",
         // Input and output are Anthropic API rates; the cache-read rate (0.01) is an
-        // estimate, not from a published source (P-94). Override with `[ai.prices]`.
+        // estimate, not from a published source. Override with `[ai.prices]`.
         AiPriceStatic::new(0.10, 0.50, 0.01, ANTHROPIC_AS_OF),
     ),
     (

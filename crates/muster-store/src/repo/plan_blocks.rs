@@ -45,7 +45,7 @@ pub struct ApplyReport {
 pub struct OutboxRow {
     pub id: String,
     pub provider: String,
-    /// Account within the provider (`None` = the provider's default account; ticket 16).
+    /// Account within the provider (`None` = the provider's default account).
     #[serde(default)]
     pub account_id: Option<String>,
     pub entity_type: String,
@@ -91,7 +91,7 @@ impl PlanBlocksRepo {
             let task = TasksRepo::update(batch, &task)?;
             report.written += 1;
             // The task update above already queued (or touched) the push through the bound
-            // account's time-block hook (ticket 17); do not queue a second, account-less row.
+            // account's time-block hook; do not queue a second, account-less row.
             if crate::repo::calendar_sync::CalendarSyncRepo::open_op_for(
                 batch.tx(),
                 "google",
@@ -194,7 +194,7 @@ pub(crate) fn insert_outbox_raw(conn: &Connection, row: &OutboxRow) -> Result<()
 /// Re-insert an outbox row from its audit snapshot (redo).
 ///
 /// When the row is still there (it was already sent, so undo kept it and queued a reverse
-/// push), the change is queued again as a new row (ticket 28 P-56).
+/// push), the change is queued again as a new row.
 pub(crate) fn reinsert_outbox(conn: &Connection, snapshot_json: &str) -> Result<(), StoreError> {
     let mut row: OutboxRow = serde_json::from_str(snapshot_json)?;
     let exists: bool = conn.query_row(
@@ -210,7 +210,7 @@ pub(crate) fn reinsert_outbox(conn: &Connection, snapshot_json: &str) -> Result<
         && let Some(remote) = last_outgoing_status(conn, &row)?
     {
         // Push from what the remote has (or will have once its queue drains) after earlier
-        // undos and redos, not the `from` recorded when the change was first made (P-56, R2-2).
+        // undos and redos, not the `from` recorded when the change was first made.
         let mut payload: serde_json::Value = serde_json::from_str(&row.payload_json)?;
         if remote == payload["to"] {
             return Ok(()); // The remote already has the redone status.
@@ -227,11 +227,11 @@ pub(crate) fn reinsert_outbox(conn: &Connection, snapshot_json: &str) -> Result<
 ///
 /// When that newest row was already sent and a pull recorded the remote's status after it
 /// (`external_ref.synced_at` later than the row's completion, with a mapped status), the remote
-/// moved on since the push, so the pulled status wins (ticket 28 P-129).
+/// moved on since the push, so the pulled status wins.
 ///
 /// Compensating pushes (undo) and redone pushes use it as their `from`, so a second undo or a
 /// redo never claims a status the remote no longer has. That matters to providers that act on
-/// the `from` (GitHub reopens an issue only when `from` is closed; ticket 28 P-56, review R2-2).
+/// the `from` (GitHub reopens an issue only when `from` is closed).
 fn last_outgoing_status(
     conn: &Connection,
     row: &OutboxRow,
@@ -313,9 +313,9 @@ fn fresh_stamp(conn: &Connection) -> Result<String, StoreError> {
 /// or `in_flight`), a row folded into another push by coalescing (`coalesced into <keep>`), and a
 /// row of a coalesced run that was dropped as a net no-op. Undo then keeps the row and, when the
 /// remote's status differs from the one the undo restores, queues a status push from the
-/// former to the latter, so the remote follows the undo instead of silently diverging (ticket 28
-/// P-56). Other operations, and status rows never sent (pending, failed, or skipped by
-/// configuration), are deleted as before.
+/// former to the latter, so the remote follows the undo instead of silently diverging. Other
+/// operations, and status rows never sent (pending, failed, or skipped by configuration), are
+/// deleted as before.
 pub(crate) fn delete_outbox_raw(conn: &Connection, id: &str) -> Result<(), StoreError> {
     use crate::repo::sync::OP_STATUS;
     if requeue_sent_calendar_push(conn, id)? {
@@ -348,7 +348,7 @@ pub(crate) fn delete_outbox_raw(conn: &Connection, id: &str) -> Result<(), Store
         let payload: serde_json::Value = serde_json::from_str(&row.payload_json)?;
         if let Some(after) = remote_status_after(conn, &payload, &status, last_error.as_deref())? {
             // What the remote has now: the newest status row sent or queued for this task
-            // (earlier undos and redos included, R2-2), else what this row left it at.
+            // (earlier undos and redos included), else what this row left it at.
             let remote = last_outgoing_status(conn, &row)?.unwrap_or(after);
             // The row's own `from` is the status the undo restores (a coalesced keep row keeps
             // its first op's `from`, which is its own).
@@ -373,11 +373,11 @@ pub(crate) fn delete_outbox_raw(conn: &Connection, id: &str) -> Result<(), Store
 
 /// Undo of a calendar push that was already sent (`in_flight`, or `completed` without a note):
 /// keep the row and queue the push again, so the remote event follows the undo at once
-/// instead of at the next pull's drift scan (ticket 28 P-74, with P-56). A time-block or plain
-/// event push reads the current task or event when it runs, so the new row pushes the restored
-/// state. A sent cross-account block delete queues a time-block push for the same account,
-/// which re-creates the block if the restored task is scheduled there. Returns `false` for
-/// other rows, which the caller handles as before.
+/// instead of at the next pull's drift scan (as for status pushes). A time-block or plain event
+/// push reads the current task or event when it runs, so the new row pushes the restored state. A
+/// sent cross-account block delete queues a time-block push for the same account, which
+/// re-creates the block if the restored task is scheduled there. Returns `false` for other
+/// rows, which the caller handles as before.
 fn requeue_sent_calendar_push(conn: &Connection, id: &str) -> Result<bool, StoreError> {
     use crate::repo::calendar_sync::{OP_DELETE_TIME_BLOCK, OP_UPSERT_EVENT};
     let row = conn

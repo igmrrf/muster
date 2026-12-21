@@ -3,8 +3,8 @@
 //! The pure planner in `muster-core` computes ghost blocks from the in-memory store snapshot on
 //! the UI thread (no I/O). Proposal mode is modal: `j`/`k` select a ghost block, `x` rejects it,
 //! `w` toggles Day ↔ Week, `enter` writes every block in one undoable SQLite batch through the
-//! DB worker (`u` removes them all), `r` asks AI for a validated re-roll (ticket 24), and `esc`
-//! discards the proposal without writing anything.
+//! DB worker (`u` removes them all), `r` asks AI for a validated re-roll, and `esc` discards the
+//! proposal without writing anything.
 
 use std::collections::HashSet;
 use std::time::Instant;
@@ -237,7 +237,7 @@ impl Model {
         state.rejected.insert(block.task_id);
         state.proposal.reject(block.task_id);
         if !state.ai_rerolled {
-            // Re-plan the freed time (P-42), as `w` does; an AI re-roll keeps its layout.
+            // Re-plan the freed time, as `w` does; an AI re-roll keeps its layout.
             let (span, rejected) = (state.span, state.rejected.clone());
             let proposal = self.compute_proposal(span, &rejected);
             if let Some(state) = self.planner.proposal.as_mut() {

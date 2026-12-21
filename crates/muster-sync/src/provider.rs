@@ -185,9 +185,9 @@ pub trait Provider: Send + Sync {
         true
     }
 
-    /// Providers that mirror into their own tables (calendars and events, ticket 17) run their
-    /// whole pull here and return the number of remote items seen. `None` (the default) means
-    /// the engine calls [`Provider::pull`] and merges the items into tasks.
+    /// Providers that mirror into their own tables (calendars and events) run their whole
+    /// pull here and return the number of remote items seen. `None` (the default) means the
+    /// engine calls [`Provider::pull`] and merges the items into tasks.
     async fn pull_store(
         &self,
         _store: &mut muster_store::Store,

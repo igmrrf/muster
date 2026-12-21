@@ -318,9 +318,9 @@ impl WorkspacesRepo {
             .transpose()?;
         let linked_accounts_json = serde_json::to_string(&next.linked_accounts)?;
 
-        // P-105: an update that leaves every affected workspace's effective `ai` and
-        // `ai_provider` as they were (e.g. `inherit (on)` -> `on`) keeps the cached summaries
-        // that the raw-column trigger (migration 0016) deletes.
+        // An update that leaves every affected workspace's effective `ai` and `ai_provider`
+        // as they were (e.g. `inherit (on)` -> `on`) keeps the cached summaries that the
+        // raw-column trigger (migration 0016) deletes.
         let keep = if ai_change.changed {
             Vec::new()
         } else {

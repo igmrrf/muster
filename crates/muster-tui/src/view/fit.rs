@@ -1,4 +1,4 @@
-//! Fit text into a fixed number of terminal cells with a visible `…` when it is cut (P-22).
+//! Fit text into a fixed number of terminal cells with a visible `…` when it is cut.
 //!
 //! Widths are measured per grapheme cluster, the way ratatui draws them, so emoji presentation
 //! sequences (`⚠️` with VS16) and ZWJ emoji count as the 2 cells they occupy and are never split.
@@ -92,7 +92,7 @@ pub fn fit_line(line: Line<'static>, max: usize) -> Line<'static> {
 
 /// Draw symbols that carry VS16 without it: a text-default symbol (`⚠️` = U+26A0 U+FE0F, `✔️`,
 /// `❤️`) in its bare 1-cell form followed by the blank cell ratatui already reserved, and a
-/// 2-cell emoji (`😀️`) without the redundant selector (t28b R2-2).
+/// 2-cell emoji (`😀️`) without the redundant selector.
 ///
 /// ratatui measures such a sequence as 2 cells and, to help terminals that leave its trailing
 /// cell dirty, re-emits that trailing cell right after the emoji without moving the cursor. The
@@ -179,9 +179,9 @@ mod tests {
         assert_eq!(fit_line(line, 6).spans[0].content, " EDIT…");
     }
 
-    /// R2-2 (t28b): a text-default symbol with VS16 (`⚠️`) is drawn as its bare 1-cell form plus
-    /// the blank cell after it, so ratatui never emits the hidden trailing cell right after the
-    /// emoji (which terminals then print one column too far right, leaving stray glyphs).
+    /// A text-default symbol with VS16 (`⚠️`) is drawn as its bare 1-cell form plus the blank
+    /// cell after it, so ratatui never emits the hidden trailing cell right after the emoji
+    /// (which terminals then print one column too far right, leaving stray glyphs).
     #[test]
     fn r2_2_vs16_text_symbols_become_one_cell_with_a_blank() {
         use ratatui::buffer::Buffer;

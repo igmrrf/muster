@@ -99,7 +99,7 @@ fn concurrent_first_open_of_fresh_database_migrates_once() {
     }
 }
 
-/// Ticket 28 P-48: opening an up-to-date, seeded database only reads, so a read-only command
+/// Opening an up-to-date, seeded database only reads, so a read-only command
 /// (`muster ls`) does not queue behind another process holding the write lock.
 #[test]
 fn p48_open_of_a_migrated_database_does_not_wait_for_the_write_lock() {

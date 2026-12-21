@@ -1,5 +1,5 @@
-//! Ticket 12: `weather` widget Open-Meteo client and the background widget worker, exercised
-//! against `wiremock` only (success, HTTP 5xx, offline, cache hit, stale fallback) plus the
+//! `weather` widget Open-Meteo client and the background widget worker, exercised against
+//! `wiremock` only (success, HTTP 5xx, offline, cache hit, stale fallback) plus the
 //! `command` widget timeout. Zero live network calls.
 
 use std::time::Duration;

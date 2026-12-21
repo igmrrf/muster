@@ -1,6 +1,6 @@
 //! Sync engine persistence: the per-account FIFO `sync_outbox`, account health
 //! (`sync_accounts`), pull cursors (`sync_cursors`) and two-sided conflicts (`sync_conflicts`)
-//! (SPEC §9, §9.4; ticket 16).
+//! (SPEC §9, §9.4).
 //!
 //! Outbox rows enqueued by a user's local write (a status change on a linked External task) are
 //! audited in that write's batch, so `u` (undo) also drops the queued push. Everything the sync
@@ -269,7 +269,7 @@ pub struct SyncHealth {
     pub pending: usize,
     pub in_flight: usize,
     pub failed: usize,
-    /// Mirrored Google / ICS calendars with their flags (ticket 17).
+    /// Mirrored Google / ICS calendars with their flags.
     #[serde(default)]
     pub calendars: Vec<crate::repo::calendar_sync::CalendarRow>,
 }
@@ -698,7 +698,7 @@ impl SyncRepo {
 
     /// [`Self::record_pushed_remote_status`] plus the local status the provider's status map
     /// gives that remote state (`external_ref.remote_mapped`), so a later remote move back
-    /// (In Progress → To Do) is recognised as a real change (ticket 28 P-103).
+    /// (In Progress → To Do) is recognised as a real change.
     pub fn record_pushed_remote_state(
         conn: &Connection,
         task_id: &str,
@@ -1005,9 +1005,9 @@ impl SyncRepo {
     /// Reconnect: the account answered a request again, so pending ops waiting out a network
     /// (transport) error backoff become due now (their retry count is kept). Ops backing off
     /// from a `5xx` keep their schedule: a successful pull says reads work, not that the write
-    /// API recovered (ticket 28 P-63). Ops held by a rate-limit window or an auth-expired
-    /// account are left alone. `updated_at` is kept, so the debounce does not restart. Returns
-    /// the rows released.
+    /// API recovered. Ops held by a rate-limit window or an auth-expired account are left
+    /// alone. `updated_at` is kept, so the debounce does not restart. Returns the rows
+    /// released.
     pub fn release_backoff(
         conn: &Connection,
         provider: &str,
@@ -1316,8 +1316,7 @@ impl SyncRepo {
     /// Snapshot for the Sync panel, status pill and CLI.
     pub fn health(conn: &Connection) -> Result<SyncHealth, StoreError> {
         let accounts = Self::list_accounts(conn)?;
-        // A failed op paused by an open conflict is shown (and counted) once, as the conflict
-        // (ticket 28 P-54).
+        // A failed op paused by an open conflict is shown (and counted) once, as the conflict.
         let not_conflicted =
             "NOT (status = 'failed' AND id IN (SELECT outbox_id FROM sync_conflicts
                  WHERE resolved_at IS NULL AND outbox_id IS NOT NULL))";

@@ -1,5 +1,5 @@
-//! Review screen (`7` / `gr`): the picker and the Shutdown / Weekly review wizards
-//! (ticket 25). The summary steps show the text captured from the ticket 23 overlay.
+//! Review screen (`7` / `gr`): the picker and the Shutdown / Weekly review wizards. The summary
+//! steps show the text captured from the summary overlay.
 
 use muster_core::Task;
 use muster_store::TimeBucket;
@@ -255,7 +255,7 @@ fn render_scrolled(
 }
 
 /// Render pre-wrapped summary `lines` from the top; when they do not fit, the last row says
-/// so instead of silently clipping (P-113): `enter` opens the scrollable overlay.
+/// so instead of silently clipping: `enter` opens the scrollable overlay.
 fn render_clipped(frame: &mut Frame<'_>, model: &Model, mut lines: Vec<Line<'static>>, area: Rect) {
     let height = usize::from(area.height);
     if lines.len() > height && height > 0 {
@@ -270,11 +270,11 @@ fn render_clipped(frame: &mut Frame<'_>, model: &Model, mut lines: Vec<Line<'sta
 
 /// Greedy word wrap of `text` to `width` columns; every row keeps the line's leading indent.
 ///
-/// Every pass consumes at least one char, so it always terminates (P-113 / R1-1). The indent
-/// is kept only while it leaves at least half the row for text; a wider indent (e.g. an AI
-/// reply line with 80 leading spaces) is dropped. A word longer than the room left is
-/// hard-split. Every row fits in `width` columns, except a single char wider than the whole
-/// row (a wide char at `width` 1), which gets a row of its own. `width` 0 yields no rows.
+/// Every pass consumes at least one char, so it always terminates. The indent is kept only
+/// while it leaves at least half the row for text; a wider indent (e.g. an AI reply line
+/// with 80 leading spaces) is dropped. A word longer than the room left is hard-split. Every
+/// row fits in `width` columns, except a single char wider than the whole row (a wide char
+/// at `width` 1), which gets a row of its own. `width` 0 yields no rows.
 fn wrap_text(text: &str, width: usize) -> Vec<String> {
     let cols = |s: &str| Span::raw(s).width();
     if width == 0 {
@@ -308,7 +308,7 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
             row_cols = 0;
         }
         // The word starts a fresh row; split it wherever the room runs out. Splits fall between
-        // grapheme clusters, measured as drawn: `⚠️` (VS16) and ZWJ emoji are 2 cells (R2-1).
+        // grapheme clusters, measured as drawn: `⚠️` (VS16) and ZWJ emoji are 2 cells.
         for g in unicode_segmentation::UnicodeSegmentation::graphemes(word, true) {
             let g_cols = cols(g);
             if !row.is_empty() && row_cols + g_cols > room {
@@ -437,7 +437,7 @@ fn summary_lines(model: &Model, w: &Wizard, width: u16) -> Body {
     match &w.summary {
         Some(s) => {
             // The label takes at most two rows: when the `(why …)` detail does not fit in two,
-            // only the short label is shown (the overlay shows the full reason, P-113).
+            // only the short label is shown (the overlay shows the full reason).
             let full = wrap_text(&s.label, width);
             let label_rows = match s.label.split_once(" (") {
                 Some((short, _)) if full.len() > 2 => vec![truncate(short, width)],
@@ -891,8 +891,8 @@ mod tests {
         assert_eq!(squash(&rows.concat()), squash(text), "rows {rows:?}");
     }
 
-    /// R2-1 (t28b, fixed in batch c): emoji presentation sequences (`⚠️` = U+26A0 U+FE0F, ZWJ
-    /// sequences) are measured as the 2 cells they draw, so a dense run is split to fit.
+    /// Emoji presentation sequences (`⚠️` = U+26A0 U+FE0F, ZWJ sequences) are measured
+    /// as the 2 cells they draw, so a dense run is split to fit.
     #[test]
     fn r2_1_vs16_and_zwj_emoji_rows_fit() {
         for text in ["⚠\u{fe0f}".repeat(60), "👩\u{200d}💻".repeat(40)] {
@@ -975,7 +975,7 @@ mod tests {
     /// and every width 0..=90, `wrap_text` terminates, every row fits and no content is lost.
     #[test]
     fn r1_1_wrap_text_always_terminates_and_rows_fit() {
-        // R2-1 (batch c): VS16 and ZWJ emoji sequences are in the alphabet too.
+        // VS16 and ZWJ emoji sequences are in the alphabet too.
         let alphabet: Vec<char> = "abcdefghij  \t日é\u{301}-./⚠\u{fe0f}👩\u{200d}💻"
             .chars()
             .collect();

@@ -1,5 +1,5 @@
-//! GitHub Home widgets (SPEC §7.2; ticket 18), rendered only from the SQLite cache the GitHub
-//! sync fills (`github_items`, `github_notifications`, `github_repo_pulse`):
+//! GitHub Home widgets (SPEC §7.2), rendered only from the SQLite cache the GitHub sync fills
+//! (`github_items`, `github_notifications`, `github_repo_pulse`):
 //!
 //! - `github_inbox`: review requests, assigned issues / PRs, mentions and my PRs with failing
 //!   CI, each with its `PR ✓/✗/●` or `issue` badge;
@@ -358,7 +358,7 @@ fn pulse_lines(model: &Model, width: u16, height: u16) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     let two_line = width < 60;
     // Every metric and its delta padded to the widest value across the repos, so the `issues`
-    // and `PRs` columns line up row to row (ticket 28 P-82).
+    // and `PRs` columns line up row to row.
     let cells: Vec<[String; 6]> = by
         .values()
         .filter_map(|samples| Some((samples.first()?, samples.last()?)))

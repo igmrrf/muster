@@ -1,4 +1,4 @@
--- 0008: Background scheduler job-run log (SPEC §6.8, §13.2; ADR-0004/0007; ticket 15).
+-- 0008: Background scheduler job-run log (SPEC §6.8, §13.2; ADR-0004/0007).
 --
 -- Every scheduled job run by the lease holder (`muster daemon` or the lease-holding TUI) is
 -- claimed here before it starts. The claim is a single conditional INSERT, so even two processes

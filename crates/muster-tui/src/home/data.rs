@@ -169,7 +169,7 @@ pub fn brief(model: &Model) -> BriefData {
         _ => "Good evening",
     };
     let agenda = agenda(model, 1);
-    // Meetings are timed events: all-day items (holidays, trips) are not counted (P-79).
+    // Meetings are timed events: all-day items (holidays, trips) are not counted.
     let events: Vec<&AgendaItem> = agenda
         .items
         .iter()

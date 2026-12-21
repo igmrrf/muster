@@ -211,7 +211,7 @@ fn stop_focus_entry(batch: &mut BatchTx<'_>, task_id: TaskId) -> Result<(), Stor
     Ok(())
 }
 
-/// Re-align focus-session state with `time_entries` after an undo / redo (review R1-2).
+/// Re-align focus-session state with `time_entries` after an undo / redo.
 ///
 /// Session countdown state is not part of the `AuditLog`, so replaying a batch that stopped or
 /// started a focus entry can leave the two out of step. Runs inside the undo / redo

@@ -1,4 +1,4 @@
--- Ticket 13: feed engine state (conditional GET, backoff, config identity) and per-source item
+-- Feed engine state (conditional GET, backoff, config identity) and per-source item
 -- metadata for canonical-URL deduplication (SPEC §7.3).
 
 -- Stable config identity (`hn:top`, `rss:<url>`, `releases:owner/repo`, ...) and fetcher state.

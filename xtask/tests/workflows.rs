@@ -1,7 +1,7 @@
 //! Static checks on `.github/workflows/*.yml` for mistakes actionlint does not catch.
 //!
 //! - A step's `if:` is evaluated before that step's own `env:`, so `env.X` in a step condition is
-//!   always empty when `X` is defined only in the same step. (Ticket 26 review 1, R1-1: the tap
+//!   always empty when `X` is defined only in the same step. (The tap
 //!   update was gated on a step-level `TAP_TOKEN` and could never run.)
 //! - Steps that publish (`gh release create`, `git push`) must require a real tag push
 //!   (`github.event_name == 'push'`), so a manual run on a tag ref never publishes.

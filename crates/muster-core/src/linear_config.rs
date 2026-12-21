@@ -1,4 +1,4 @@
-//! Typed settings of Linear accounts (SPEC §9.2; ticket 19), read from the provider extras of
+//! Typed settings of Linear accounts (SPEC §9.2), read from the provider extras of
 //! `[integrations.linear.accounts.<id>]`.
 //!
 //! Linear workflow states map to Muster statuses by their state `type` (`triage` / `backlog` /

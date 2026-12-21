@@ -1,5 +1,5 @@
-//! Ticket 24 V1: the interactive features (`parse`, `plan`, `breakdown`, `ask`) end to end
-//! through the real `session::prepare` → wiremock (JSON / SSE) → decode path, with a custom
+//! The interactive features (`parse`, `plan`, `breakdown`, `ask`) end to end through the
+//! real `session::prepare` → wiremock (JSON / SSE) → decode path, with a custom
 //! `openai_compat` provider (`auth = "none"`, loopback). Covers the happy paths, the plan
 //! fallbacks (schema-invalid, refusal, timeout, unknown / rejected / excluded task, dropped
 //! block, invariant violations) and request-body privacy (excluded titles absent, `Busy`

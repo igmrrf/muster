@@ -1,5 +1,4 @@
-//! Scope-keyed cache of AI-written summaries (`ai_summaries`; migration 0016, ticket 23,
-//! SPEC §10.2).
+//! Scope-keyed cache of AI-written summaries (`ai_summaries`; migration 0016, SPEC §10.2).
 //!
 //! One row per `(kind, period, sorted included workspace ids)`. Only AI output is stored
 //! (deterministic templates are rebuilt from local data). A trigger on `workspaces` deletes every
@@ -56,8 +55,8 @@ fn parse_ids(key: &str) -> Result<Vec<WorkspaceId>, StoreError> {
 pub(crate) type RawSummaryRow = [String; 7];
 
 impl AiSummariesRepo {
-    /// Raw rows whose scope includes any of `ids` (P-105: kept across a workspace update that
-    /// leaves every affected workspace's *effective* `ai` / `ai_provider` unchanged, which the
+    /// Raw rows whose scope includes any of `ids` (kept across a workspace update that leaves
+    /// every affected workspace's *effective* `ai` / `ai_provider` unchanged, which the
     /// raw-column trigger would otherwise purge).
     pub(crate) fn stash_scoped(
         conn: &Connection,

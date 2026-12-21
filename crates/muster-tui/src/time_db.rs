@@ -1,4 +1,4 @@
-//! DB-worker side of Focus mode, time tracking, reports and reminders (ticket 10).
+//! DB-worker side of Focus mode, time tracking, reports and reminders.
 //!
 //! Runs on the dedicated SQLite worker thread; never on the UI thread (SPEC §13.2).
 
@@ -89,8 +89,8 @@ pub enum TimeResponse {
 }
 
 /// Before a new timer auto-stops a running `space` timer on another task, move that task from
-/// `in_progress` back to `todo`, so its next `space` restarts the timer in one press (review
-/// R1-3). Tasks listed in `skip` are being toggled by the same batch and are left alone.
+/// `in_progress` back to `todo`, so its next `space` restarts the timer in one press. Tasks
+/// listed in `skip` are being toggled by the same batch and are left alone.
 pub(crate) fn release_auto_stopped_task(
     batch: &mut BatchTx<'_>,
     next_task: TaskId,
@@ -203,7 +203,7 @@ pub(crate) fn handle_time_request(store: &mut Store, req: TimeRequest) -> Result
             let summary = "Updated time entry - u undo".to_owned();
             entry_mutation(store, summary, |b| {
                 // An edit changes times and note only: a focus (or timer) entry keeps its
-                // source, whichever screen the edit came from (P-115).
+                // source, whichever screen the edit came from.
                 if let Some(existing) = TimeEntriesRepo::get(b.tx(), entry.id)? {
                     entry.source = existing.source;
                 }

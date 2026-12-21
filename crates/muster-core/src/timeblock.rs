@@ -140,10 +140,10 @@ pub fn local_date(ts: Timestamp, tz: &TimeZone) -> Date {
 
 /// Civil `[first, end)` dates covered by an all-day event spanning `[start, end)`.
 ///
-/// All-day events have two stored shapes: local midnight (created in Muster, ticket 09) and
-/// UTC midnight (provider date-only values: Google `start.date`, ICS `VALUE=DATE`). A start that
-/// falls on local midnight in `tz` uses local dates; anything else is read as UTC dates, so a
-/// provider holiday stays on its own civil day in every zone. The span is at least one day.
+/// All-day events have two stored shapes: local midnight (created in Muster) and UTC midnight
+/// (provider date-only values: Google `start.date`, ICS `VALUE=DATE`). A start that falls on
+/// local midnight in `tz` uses local dates; anything else is read as UTC dates, so a provider
+/// holiday stays on its own civil day in every zone. The span is at least one day.
 #[must_use]
 pub fn all_day_dates(start: Timestamp, end: Timestamp, tz: &TimeZone) -> (Date, Date) {
     let local = start.to_zoned_datetime(tz.clone());
@@ -557,7 +557,7 @@ mod tests {
                 &tz,
                 d.tomorrow().unwrap()
             ));
-            // Local shape (ticket 09), two days long.
+            // Local shape, two days long.
             let ls = local_ts(d, Time::midnight(), &tz).unwrap();
             let le = local_ts(date(2026, 12, 21), Time::midnight(), &tz).unwrap();
             assert_eq!(

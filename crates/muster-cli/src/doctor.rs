@@ -204,7 +204,7 @@ pub fn collect_with_secrets(
             .map(|_| ())
             .map_err(|e| e.to_string())
     }));
-    // Keys nothing reads (a typo like `x` for `col` is otherwise silent; ticket 28 P-85).
+    // Keys nothing reads (a typo like `x` for `col` is otherwise silent).
     if let Ok(text) = fs::read_to_string(paths.home_file()) {
         let unknown = HomeConfig::unknown_keys(&text);
         if !unknown.is_empty() {
@@ -349,7 +349,7 @@ pub fn collect_with_secrets(
     });
 
     out.extend(secret_checks(paths, secrets));
-    // AI credentials, per-feature routing and this month's budget (ticket 22).
+    // AI credentials, per-feature routing and this month's budget.
     out.extend(crate::ai::doctor_checks(paths, lookup, secrets));
 
     for name in AI_KEY_VARS {
@@ -384,8 +384,8 @@ pub fn collect_with_secrets(
 }
 
 /// Integration accounts whose config parses but does not do what it says: release-ignored
-/// Google endpoint overrides (P-71), two Google accounts binding one workspace (P-76), routing
-/// to a workspace missing from the database (P-84). Read-only; no secrets, no network.
+/// Google endpoint overrides, two Google accounts binding one workspace, routing to a
+/// workspace missing from the database. Read-only; no secrets, no network.
 fn integration_checks(paths: &MusterPaths) -> Vec<Check> {
     config_warnings(paths)
         .into_iter()
@@ -394,7 +394,7 @@ fn integration_checks(paths: &MusterPaths) -> Vec<Check> {
 }
 
 /// The config warnings of [`integration_checks`], also printed by `muster sync` when it is
-/// delegated to the daemon (t28e R1-7). Reads `config.toml` and the DB read-only.
+/// delegated to the daemon. Reads `config.toml` and the DB read-only.
 pub(crate) fn config_warnings(
     paths: &MusterPaths,
 ) -> Vec<muster_sync::config_check::ConfigWarning> {
@@ -504,7 +504,7 @@ fn secret_checks(paths: &MusterPaths, secrets: &dyn SecretStore) -> Vec<Check> {
                 continue;
             }
             if provider == "ics" {
-                // Read-only ICS subscriptions need no credential (ticket 17).
+                // Read-only ICS subscriptions need no credential.
                 out.push(check(
                     "accounts",
                     name,
@@ -648,7 +648,7 @@ pub fn render(checks: &[Check]) -> (Output, bool) {
     let (ok, warn, fail) = (count(Status::Ok), count(Status::Warn), count(Status::Fail));
     let mut lines = vec!["muster doctor (read-only; secrets redacted)".to_owned()];
     let mut group = "";
-    // The name column fits the longest check name (`credential openrouter`, P-91).
+    // The name column fits the longest check name (`credential openrouter`).
     let width = checks
         .iter()
         .map(|c| c.name.chars().count())
@@ -685,7 +685,7 @@ pub fn render(checks: &[Check]) -> (Output, bool) {
 mod tests {
     use super::*;
 
-    /// P-91: the detail column starts at the same offset on every row, even when a check name
+    /// The detail column starts at the same offset on every row, even when a check name
     /// (`credential openrouter`) is longer than the old fixed 18-column field.
     #[test]
     fn p91_detail_column_is_aligned_for_long_check_names() {

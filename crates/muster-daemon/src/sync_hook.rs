@@ -1,4 +1,4 @@
-//! Job 1 wiring: the [`SyncHook`] backed by `muster-sync`'s [`SyncEngine`] (ticket 16).
+//! Job 1 wiring: the [`SyncHook`] backed by `muster-sync`'s [`SyncEngine`].
 //!
 //! Built from `config.toml` `[integrations.*]` and the process' secret store
 //! ([`muster_sync::default_store`]: the macOS Keychain in release builds). The scheduler calls

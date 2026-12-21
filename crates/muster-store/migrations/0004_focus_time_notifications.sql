@@ -1,5 +1,5 @@
 -- 0004: Focus sessions, single active timer invariant, and notification de-duplication
--- (SPEC §6.8, §11 #1, #2; ticket 10).
+-- (SPEC §6.8, §11 #1, #2).
 
 -- ---------------------------------------------------------------------------
 -- Single active timer: at most one `time_entries` row may have `end_at IS NULL`.

@@ -5,7 +5,7 @@
 //! `completions <shell> --install` call, so these tests cover the installer itself: checksum
 //! verification, layout, modes, idempotency, `--no-shell`, target selection and error paths. The
 //! real binary's conflict-aware `mr` handling is covered by the muster-cli shell setup tests and
-//! the sandboxed release-tarball run recorded for ticket 26.
+//! a sandboxed release-tarball run.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;

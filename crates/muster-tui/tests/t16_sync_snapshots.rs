@@ -1,5 +1,5 @@
-//! Ticket 16 `insta` snapshots and journeys: Settings → Sync (list and inspect) and every status
-//! pill state (syncing / errors / rate-limited / auth expired; hidden when healthy) at `80x24`,
+//! `insta` snapshots and journeys: Settings → Sync (list and inspect) and every status pill
+//! state (syncing / errors / rate-limited / auth expired; hidden when healthy) at `80x24`,
 //! `120x40`, `200x60` x Dark (`dusk`) / Light on the default `rail` preset, plus the `,` → Sync
 //! key journey and the single-toast rule driven through `Model::update`.
 

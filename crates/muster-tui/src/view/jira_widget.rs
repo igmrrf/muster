@@ -1,6 +1,6 @@
-//! Home `jira` widget (SPEC §7.2; ticket 20): my open issues from the account's widget JQL
-//! and the active sprint's progress, rendered from the cache each Jira sync writes. `sources`
-//! in `home.toml` limits it to some Atlassian account ids (default: every account).
+//! Home `jira` widget (SPEC §7.2): my open issues from the account's widget JQL and the
+//! active sprint's progress, rendered from the cache each Jira sync writes. `sources` in
+//! `home.toml` limits it to some Atlassian account ids (default: every account).
 
 use muster_core::config::WidgetConfig;
 use ratatui::style::{Modifier, Style};

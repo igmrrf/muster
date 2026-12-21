@@ -1,4 +1,4 @@
-//! Google Calendar two-way sync (SPEC §8.2; ticket 17).
+//! Google Calendar two-way sync (SPEC §8.2).
 //!
 //! - [`oauth`]: BYO Desktop client, PKCE + loopback sign-in, token refresh.
 //! - [`GoogleProvider`]: the [`Provider`] for one Google account. Its pull mirrors
@@ -622,7 +622,7 @@ impl GoogleProvider {
                 }
                 // ...and for this calendar's linked time blocks inside the listed window: one
                 // that vanished with no tombstone (after `410 Gone`, or a missed delete) is a
-                // remote delete too (ticket 28 P-69).
+                // remote delete too.
                 let (from, to) = (
                     shift(now, -days(WINDOW_PAST_DAYS)),
                     shift(now, days(WINDOW_FUTURE_DAYS)),
@@ -635,7 +635,7 @@ impl GoogleProvider {
                         .collect();
                 // Missing from the listing is not proof of a delete: the event may have moved
                 // out of the window. Ask for it: 404/410 or `cancelled` is a delete; otherwise
-                // it is applied as a move (t28e R1-2).
+                // it is applied as a move.
                 for l in gone {
                     let one = format!("{path}/{}", enc(&l.event_id));
                     match self.call(token, Method::GET, &one, &[], None, None).await {
@@ -856,11 +856,11 @@ impl GoogleProvider {
     }
 
     /// The linked block's event is gone remotely (a `cancelled` tombstone, or absent from an
-    /// authoritative full listing, P-69). With no local push queued, unschedule the task (never
+    /// authoritative full listing). With no local push queued, unschedule the task (never
     /// delete or cancel it) and drop the link. With a local push pending, it is a two-sided
-    /// change (SPEC §8.2): pause the push as a conflict instead of dropping the local move
-    /// (ticket 28 P-66). Keep Local re-creates the event; Keep Remote re-reads the calendar,
-    /// whose full listing then unschedules the task.
+    /// change (SPEC §8.2): pause the push as a conflict instead of dropping the local move.
+    /// Keep Local re-creates the event; Keep Remote re-reads the calendar, whose full listing
+    /// then unschedules the task.
     fn remote_tombstone(
         &self,
         store: &mut Store,
@@ -987,8 +987,8 @@ impl GoogleProvider {
             }
         }
         // Blocks that were never pushed: created before this account's first sync, when no
-        // binding existed and the write hook queued nothing (ticket 26 A-3). Pushed blocks
-        // have a link, so they are never queued twice.
+        // binding existed and the write hook queued nothing. Pushed blocks have a link, so
+        // they are never queued twice.
         for task_id in
             CalendarSyncRepo::unlinked_blocks_for_account(conn, PROVIDER, &self.account_id, now)?
         {
@@ -1160,7 +1160,7 @@ impl GoogleProvider {
                 "end": { "dateTime": end.to_string() },
             });
             if change.force {
-                // Keep Local after a remote delete (P-66): if Google accepts a PATCH of the
+                // Keep Local after a remote delete: if Google accepts a PATCH of the
                 // cancelled event, this restores it instead of editing a deleted event.
                 body["status"] = json!("confirmed");
             }
@@ -1200,7 +1200,7 @@ impl GoogleProvider {
                 Err(ProviderError::Http {
                     status: 404 | 410, ..
                 }) if change.force => {
-                    // Keep Local on a block deleted remotely (P-66): drop the dead link and
+                    // Keep Local on a block deleted remotely: drop the dead link and
                     // create the event again below.
                     CalendarSyncRepo::delete_link_for(
                         store.connection(),

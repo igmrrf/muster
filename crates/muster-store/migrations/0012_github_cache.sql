@@ -1,4 +1,4 @@
--- 0012: GitHub widget caches (SPEC §7.2, §9.1; ticket 18).
+-- 0012: GitHub widget caches (SPEC §7.2, §9.1).
 --
 -- Tasks for GitHub work items live in `tasks` (linked through `external_ref_json`, keyed by the
 -- item's GraphQL node id). These tables only cache what the Home widgets and badges need and

@@ -1,5 +1,4 @@
-//! `muster sync [provider] [--full] [--status]` and `muster auth status` (SPEC §9.4, §14;
-//! ticket 16).
+//! `muster sync [provider] [--full] [--status]` and `muster auth status` (SPEC §9.4, §14).
 //!
 //! - `muster sync` delegates to a running daemon over IPC; otherwise it runs the sync engine
 //!   inline (pull, then an immediate outbox flush). Exit `3` when an account ends in an error
@@ -47,7 +46,7 @@ fn configured(config: &MusterConfig) -> Vec<(String, String, bool, Option<String
     out
 }
 
-/// Optional GitHub side data the last pulls skipped, per account (ticket 18): the account
+/// Optional GitHub side data the last pulls skipped, per account: the account
 /// synced, but e.g. its token cannot read notifications.
 fn github_skips(store: &Store) -> BTreeMap<String, Vec<GithubSkip>> {
     let mut out: BTreeMap<String, Vec<GithubSkip>> = BTreeMap::new();
@@ -63,8 +62,8 @@ fn report_lines(report: &SyncReport) -> Vec<String> {
         .iter()
         .map(|a| {
             let mut line = format!("{}/{}: {}", a.provider, a.account_id, a.state);
-            // Calendar providers mirror events, which the task counts do not cover
-            // (ticket 28 P-73): report the events listed instead of `+0 new, 0 updated`.
+            // Calendar providers mirror events, which the task counts do not cover: report the
+            // events listed instead of `+0 new, 0 updated`.
             let mirrors_events = matches!(
                 a.provider.as_str(),
                 muster_sync::google::PROVIDER | muster_sync::ics::PROVIDER
@@ -152,7 +151,7 @@ pub fn run_inline(
         report.accounts.len()
     )];
     lines.extend(report_lines(&report).into_iter().map(|l| format!("  {l}")));
-    // Config that parses but is not in force (ticket 28 P-71, P-76, P-84).
+    // Config that parses but is not in force.
     let workspaces: std::collections::BTreeSet<String> =
         muster_store::WorkspacesRepo::list(store.connection())?
             .into_iter()
@@ -226,7 +225,7 @@ pub fn delegated_output(
             )
         }));
     }
-    // The same config warnings as the inline path (t28e R1-7).
+    // The same config warnings as the inline path.
     lines.extend(
         warnings
             .iter()
@@ -290,7 +289,7 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
         .collect();
 
     let skips = github_skips(&store);
-    // Live outbox drain leases: another process is sending this account's ops (P-62).
+    // Live outbox drain leases: another process is sending this account's ops.
     let leases: BTreeMap<(String, String), (String, Timestamp)> =
         SyncRepo::live_drain_locks(store.connection(), now)?
             .into_iter()
@@ -444,7 +443,7 @@ pub fn status(paths: &MusterPaths, daemon_connected: bool) -> Result<Output, Cli
     ))
 }
 
-/// Mirrored calendars (Google / ICS) with their flags, for `muster sync --status` (ticket 17).
+/// Mirrored calendars (Google / ICS) with their flags, for `muster sync --status`.
 fn calendar_lines(health: &SyncHealth, lines: &mut Vec<String>) -> Vec<serde_json::Value> {
     if health.calendars.is_empty() {
         return Vec::new();
@@ -509,7 +508,7 @@ pub fn auth_status(
     for (provider, id, enabled, label) in cfg {
         let key = token_key(&provider, &id);
         let credential = match secrets.get(&key) {
-            // Read-only ICS subscriptions need no credential (ticket 17).
+            // Read-only ICS subscriptions need no credential.
             _ if provider == "ics" => "not needed",
             Ok(Some(s)) if !s.is_empty() => "present",
             Ok(_) => "missing",
@@ -562,7 +561,7 @@ mod tests {
         }
     }
 
-    /// Ticket 28 P-73: calendar accounts report the events they listed, not task counts that
+    /// Calendar accounts report the events they listed, not task counts that
     /// are always `+0 new, 0 updated`; task providers keep the task counts.
     #[test]
     fn p73_calendar_accounts_report_events_not_task_counts() {
@@ -589,7 +588,7 @@ mod tests {
         assert!(lines.iter().take(2).all(|l| !l.contains("new,")));
     }
 
-    /// t28e R1-7: `muster sync` delegated to the daemon prints (and `--json` carries) the same
+    /// `muster sync` delegated to the daemon prints (and `--json` carries) the same
     /// config warnings as the inline run.
     #[test]
     fn r1_7_delegated_sync_prints_the_config_warnings() {

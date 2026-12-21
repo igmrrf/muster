@@ -1,4 +1,4 @@
-//! Shared external-work sync framework (SPEC §9, §9.4; ticket 16).
+//! Shared external-work sync framework (SPEC §9, §9.4).
 //!
 //! - [`provider`]: the [`Provider`] trait every integration implements plus its value types.
 //! - [`mapping`]: ordered first-match workspace routing and the Inbox `auto_accept` rule.
@@ -9,8 +9,8 @@
 //! - [`status`]: the status-bar pill and single-toast state machine.
 //!
 //! Real providers (GitHub, Linear, Jira, Google Calendar) plug in through
-//! `engine::build_client` (tickets 17–20). The `fixture` provider used by tests and runtime
-//! checks only exists with the non-default `dev-fixtures` feature.
+//! `engine::build_client`. The `fixture` provider used by tests and runtime checks only
+//! exists with the non-default `dev-fixtures` feature.
 
 pub mod apply;
 pub mod atlassian;

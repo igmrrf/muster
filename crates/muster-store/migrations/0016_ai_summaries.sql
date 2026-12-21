@@ -1,4 +1,4 @@
--- Ticket 23: scope-keyed cache of AI-written summaries (SPEC §10.2 "Prompt caching & local
+-- Scope-keyed cache of AI-written summaries (SPEC §10.2 "Prompt caching & local
 -- output caching").
 --
 -- The 0001 `summaries` table has no scope key and no `brief` / `digest` kinds, so AI output

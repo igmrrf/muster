@@ -137,7 +137,7 @@ impl AiTask {
     /// before sending), and a project that was not offered for the final workspace is dropped.
     ///
     /// `explicit` means the user typed `@workspace` (it is `fallback`): the reply may not move
-    /// the capture to another workspace, even an eligible one (P-108).
+    /// the capture to another workspace, even an eligible one.
     pub fn restrict_to(&mut self, catalog: &Catalog, fallback: Option<&str>, explicit: bool) {
         let offered = |ws: &str| {
             catalog
@@ -485,7 +485,7 @@ mod tests {
         let mut t = task(Some("acme"), None);
         t.restrict_to(&cat, None, false);
         assert_eq!(t.workspace, None);
-        // P-108: an explicit `@side` wins over an offered workspace in the reply, and the
+        // An explicit `@side` wins over an offered workspace in the reply, and the
         // reply's project of the other workspace is dropped.
         let mut t = task(Some("Personal"), Some("home"));
         t.restrict_to(&cat, Some("side"), true);

@@ -324,7 +324,7 @@ impl TimeEntriesRepo {
         };
         running.end = Some(batch.now().max(running.start));
         let stopped = Self::update(batch, &running)?;
-        // Ticket 20: queue a worklog push for linked tasks (`push_worklogs = true`).
+        // Queue a worklog push for linked tasks (`push_worklogs = true`).
         crate::repo::worklogs::WorklogsRepo::on_entry_stopped(batch, &stopped)?;
         Ok(Some(stopped))
     }

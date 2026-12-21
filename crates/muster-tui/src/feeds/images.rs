@@ -1,8 +1,8 @@
 //! Optional inline article images in the Feeds reader preview (SPEC §7.3).
 //!
 //! - **Detection** runs once at startup, after the alternate screen is entered (cleared again
-//!   before the first paint, so a terminal that prints the query leaves nothing in the shell,
-//!   R1T-1) and before the event loop reads stdin ([`probe_terminal_graphics`]), inside crossterm
+//!   before the first paint, so a terminal that prints the query leaves nothing in the shell)
+//!   and before the event loop reads stdin ([`probe_terminal_graphics`]), inside crossterm
 //!   raw mode (so the pristine termios is what is
 //!   restored at exit, even when the query times out); replies that arrive after the timeout are
 //!   dropped from the key stream by [`ProbeReplyFilter`]. It is skipped (text fallback) when `[ui] images = false`,
@@ -62,7 +62,7 @@ pub enum ProbeSkip {
     DumbTerminal,
     Multiplexer,
     /// A terminal known to have no graphics protocol (Terminal.app): querying it only costs a
-    /// round trip, and it prints the Kitty query instead of answering it (R1T-1).
+    /// round trip, and it prints the Kitty query instead of answering it.
     NoGraphics,
 }
 
@@ -194,10 +194,10 @@ pub const PROBE_REPLY_MAX_KEYS: usize = 256;
 /// Kitty graphics reply is an APC string (`ESC _ G… ESC \`), which crossterm decodes as `alt-_`,
 /// printable keys and `alt-\`. The filter buffers a burst that starts with `alt-_` (APC),
 /// `alt-]` (OSC) or `alt-P` (DCS), or with a bare Esc followed by a plain `_`, `]` or `P` (a reply
-/// split after ESC on a slow link, P-37), and drops it when it ends with ST (`alt-\`) or BEL. A
-/// real Esc press is therefore delayed by up to [`PROBE_REPLY_GAP`] inside the window. Anything
-/// else (a slow gap, a non-printable key, an over-long burst) replays the buffered keys unchanged,
-/// so a real `alt-_` press is only delayed by [`PROBE_REPLY_GAP`], never lost. Active for
+/// split after ESC on a slow link), and drops it when it ends with ST (`alt-\`) or BEL. A real Esc
+/// press is therefore delayed by up to [`PROBE_REPLY_GAP`] inside the window. Anything else (a
+/// slow gap, a non-printable key, an over-long burst) replays the buffered keys unchanged, so a
+/// real `alt-_` press is only delayed by [`PROBE_REPLY_GAP`], never lost. Active for
 /// [`PROBE_REPLY_WINDOW`] after a probe that queried the terminal.
 #[derive(Debug, Default)]
 pub struct ProbeReplyFilter {
@@ -225,7 +225,7 @@ impl ProbeReplyFilter {
         let mut out = self.flush_stale(now);
         let armed = self.armed_until.is_some_and(|until| now <= until);
         if self.pending.is_empty() {
-            // A bare Esc may be the first half of a reply split after ESC (P-37).
+            // A bare Esc may be the first half of a reply split after ESC.
             if armed && (is_reply_introducer(&key) || is_bare_esc(&key)) {
                 self.pending.push(key);
                 self.last = Some(now);
@@ -535,7 +535,7 @@ mod tests {
                 Err(ProbeSkip::Multiplexer)
             );
         }
-        // R1T-1: Terminal.app has no graphics protocol; tmux inside it is still a multiplexer.
+        // Terminal.app has no graphics protocol; tmux inside it is still a multiplexer.
         assert_eq!(
             probe_gate(
                 true,
@@ -687,7 +687,7 @@ mod tests {
         assert_eq!(imgs.rows_for("item", url, 60), None);
     }
 
-    // ---- R2-1: probe termios guard and late-reply filter ----
+    // ---- probe termios guard and late-reply filter ----
 
     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use std::time::Instant;
@@ -753,7 +753,8 @@ mod tests {
     fn r2_1_late_kitty_reply_is_dropped_not_dispatched_as_keys() {
         let t0 = Instant::now();
         let mut f = ProbeReplyFilter::new(true, t0);
-        // The reviewer's 3 s late reply (Kitty OK; DA1/cell-size/DSR never reach the filter).
+        // A 3 s late reply seen in manual testing (Kitty OK; DA1/cell-size/DSR never reach the
+        // filter).
         let late = decode("\x1b_Gi=31;OK\x1b\\");
         assert!(feed(&mut f, &late, t0 + Duration::from_secs(3)).is_empty());
         assert!(!f.is_pending());
@@ -807,7 +808,7 @@ mod tests {
         assert_eq!(out[0], alt_us);
     }
 
-    /// P-37: a slow link splits the reply after ESC, so crossterm emits a bare `Esc` and then
+    /// A slow link splits the reply after ESC, so crossterm emits a bare `Esc` and then
     /// plain `_`, `G`, … keys. The filter still recognises and drops the reply.
     #[test]
     fn p37_reply_split_after_esc_is_dropped() {
@@ -832,7 +833,7 @@ mod tests {
         }
     }
 
-    /// P-37: a real Esc press is only delayed by the burst gap, never lost or reordered.
+    /// A real Esc press is only delayed by the burst gap, never lost or reordered.
     #[test]
     fn p37_real_esc_is_replayed() {
         let t0 = Instant::now();
@@ -860,10 +861,10 @@ mod tests {
         assert_eq!(off.push(esc, at), vec![esc]);
     }
 
-    /// P-38: termios regression through a real pty with a silent peer. Runs the probe in a child
-    /// process under `script(1)` and compares `stty -g` before and after. `#[ignore]`d: it needs
-    /// `script` and takes the probe timeout. CI runs it in its own step (`.github/workflows/ci.yml`,
-    /// "Probe termios regression"); locally: `cargo test -p muster-tui --lib -- --ignored p38`.
+    /// Termios regression through a real pty with a silent peer. Runs the probe in a child process
+    /// under `script(1)` and compares `stty -g` before and after. `#[ignore]`d: it needs `script`
+    /// and takes the probe timeout. CI runs it in its own step (`.github/workflows/ci.yml`, "Probe
+    /// termios regression"); locally: `cargo test -p muster-tui --lib -- --ignored p38`.
     #[test]
     #[ignore = "spawns script(1) with a pty; run explicitly"]
     fn p38_probe_restores_termios_on_a_silent_pty() {

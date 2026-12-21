@@ -1,4 +1,4 @@
-//! Snapshot-test support: a style digest for rendered buffers (P-35).
+//! Snapshot-test support: a style digest for rendered buffers.
 //!
 //! insta snapshots of the TUI store the screen's symbols. On their own they cannot tell the
 //! `dusk` and `light` themes apart, so a theme or highlight regression would pass. Test render
@@ -6,7 +6,7 @@
 //! in [`styled`], which appends the buffer's [`style_digest`]: every distinct
 //! foreground / background / modifier combination with the number of cells drawn in it, and a
 //! hash of where each style is drawn (per-row runs), so a highlight that moves to other cells of
-//! the same count still changes the snapshot (t28c R1-3).
+//! the same count still changes the snapshot.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(styled("ab".to_owned()), "ab", "taken once");
     }
 
-    /// t28c R1-3: a highlight of the same size on another row or column changes the digest,
+    /// A highlight of the same size on another row or column changes the digest,
     /// while the same drawing gives the same digest.
     #[test]
     fn r1_3_moved_highlight_changes_the_digest() {

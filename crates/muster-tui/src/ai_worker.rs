@@ -1,6 +1,6 @@
-//! Background worker for AI requests (ticket 22). The UI thread sends [`AiJob`]s and drains
-//! [`AiEvent`]s; requests run on a private current-thread Tokio runtime, stream deltas back as
-//! they arrive, and stop at once when the job's [`CancelToken`] fires (`esc`).
+//! Background worker for AI requests. The UI thread sends [`AiJob`]s and drains [`AiEvent`]s;
+//! requests run on a private current-thread Tokio runtime, stream deltas back as they arrive,
+//! and stop at once when the job's [`CancelToken`] fires (`esc`).
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};

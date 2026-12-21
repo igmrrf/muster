@@ -1,4 +1,4 @@
-//! Transactional Undo / Redo engine backed by `audit_log` batch IDs (AC3).
+//! Transactional Undo / Redo engine backed by `audit_log` batch IDs.
 
 use jiff::Timestamp;
 use muster_core::{
@@ -173,7 +173,7 @@ pub fn undo(
 
     records.reverse();
     // The prefix marks inverse rows as an undo, so readers can tell an undo from a user
-    // change (review ages, P-114).
+    // change (review ages).
     let undo_batch_id = format!("{UNDO_BATCH_PREFIX}{}", Ulid::generate());
 
     for rec in &records {

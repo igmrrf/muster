@@ -1,4 +1,4 @@
-//! Ticket 07 view state & transitions: §6.5 query filtering (`/` live filter, smart lists, saved
+//! View state & transitions: §6.5 query filtering (`/` live filter, smart lists, saved
 //! views), Tasks layouts (List / Board / Tree, SPEC §6.4), Inbox Triage mode (§11 #3), global
 //! FTS5 palette search, and best-effort mouse click/drag on the Board.
 //!
@@ -166,7 +166,7 @@ pub struct BoardHitMap {
     pub cards: Vec<(Rect, usize, usize)>,
 }
 
-/// Ticket 07 state carried by [`Model`].
+/// Query, saved-view and layout state carried by [`Model`].
 #[derive(Debug, Clone, Default)]
 pub struct TaskViewState {
     pub layout: TaskLayout,
@@ -1202,8 +1202,8 @@ impl Model {
     // Action routing
     // -----------------------------------------------------------------------
 
-    /// Handle Ticket 07 actions (and layout-specific variants of list actions). Returns `None`
-    /// to fall through to the generic handler in `model.rs`.
+    /// Handle query, saved-view and layout actions (and layout-specific variants of list actions).
+    /// Returns `None` to fall through to the generic handler in `model.rs`.
     pub(crate) fn execute_view_action(
         &mut self,
         action: Action,

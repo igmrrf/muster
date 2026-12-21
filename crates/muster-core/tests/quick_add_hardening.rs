@@ -1,6 +1,6 @@
-//! Regression tests for the ticket 04 audit follow-up (ticket 27): parser panics in the
-//! `interim` fallback (F-01), title words swallowed or misdated (F-02, F-04), silent invalid
-//! `month on <D>` (F-05), DST-gap time blocks (F-06), and the minor behaviours in F-08.
+//! Regression tests for the quick-add parser audit follow-up: parser panics in the `interim`
+//! fallback, title words swallowed or misdated, silent invalid `month on <D>`, DST-gap time blocks,
+//! and a few minor behaviours.
 
 use jiff::ZonedDateTime;
 use jiff::civil::{Date, Time};
@@ -94,7 +94,7 @@ fn parse_every_keystroke(input: &str) {
     }
 }
 
-/// Run one F-01 trigger behind every date prefix, char by char, then check the final parse.
+/// Run one panic trigger behind every date prefix, char by char, then check the final parse.
 fn check_trigger(value: &str, title: &str, expected: impl Fn(&str) -> Resolved) {
     for prefix in DATE_PREFIXES {
         let input = format!("Task {prefix}{value}");
@@ -112,7 +112,7 @@ fn check_trigger(value: &str, title: &str, expected: impl Fn(&str) -> Resolved) 
 }
 
 // ============================================================================
-// AC1 / F-01: no interim panics, under every date prefix, typed char by char
+// No interim panics, under every date prefix, typed char by char
 // ============================================================================
 
 #[test]
@@ -177,7 +177,7 @@ fn f01_uppercase_identifier_after_hour_mid_title() {
 }
 
 // ============================================================================
-// AC2 / F-02: interim fallback stops at the first non-date word
+// Interim fallback stops at the first non-date word
 // ============================================================================
 
 #[test]
@@ -234,7 +234,7 @@ fn f02_bare_number_after_prefix_is_not_a_year() {
 }
 
 // ============================================================================
-// AC2 / F-04: alias layer consumes the whole date phrase
+// Alias layer consumes the whole date phrase
 // ============================================================================
 
 #[test]
@@ -274,7 +274,7 @@ fn f04_bare_date_with_split_meridiem_time() {
 }
 
 // ============================================================================
-// AC4 / F-05: invalid `month on <D>` warns instead of silently falling back
+// Invalid `month on <D>` warns instead of silently falling back
 // ============================================================================
 
 #[test]
@@ -318,7 +318,7 @@ fn f05_valid_month_days_still_parse() {
 }
 
 // ============================================================================
-// AC4 / F-06: DST spring-forward gap in a time block warns
+// DST spring-forward gap in a time block warns
 // ============================================================================
 
 fn new_york_ctx(y: i16, m: i8, d: i8) -> QuickAddContext {
@@ -350,7 +350,7 @@ fn f06_time_block_in_dst_gap_warns() {
         p.warnings[0].to_string(),
         "Local time 2027-03-14 02:00 does not exist (DST change); using 03:00"
     );
-    // R1-4: the shifted block is flagged as ambiguous for the preview.
+    // The shifted block is flagged as ambiguous for the preview.
     assert!(p.has_ambiguity);
 }
 
@@ -364,7 +364,7 @@ fn f06_time_block_outside_dst_gap_has_no_warning() {
 }
 
 // ============================================================================
-// F-08: minor behaviours (fixed or characterised as accepted)
+// Minor behaviours (fixed or characterised as accepted)
 // ============================================================================
 
 #[test]
@@ -420,7 +420,7 @@ fn f08_accepted_cross_midnight_block_stays_literal() {
 }
 
 // ============================================================================
-// Review R1-1: time before an `interim`-only date phrase (`due:9am next week`)
+// Time before an `interim`-only date phrase (`due:9am next week`)
 // ============================================================================
 
 /// Time-first values whose date part only `interim` understands, under every date prefix,
@@ -488,7 +488,7 @@ fn r1_1_time_then_bare_unit_keeps_unit_in_title() {
 }
 
 // ============================================================================
-// Review R1-2 / R1-5: `<weekday> last week`, `at` between date phrase and time
+// `<weekday> last week`, `at` between date phrase and time
 // ============================================================================
 
 #[test]

@@ -64,9 +64,9 @@ pub enum InlinePromptKind {
     FilterTasks,
     /// Detail "Repeat" field: set / change / clear the recurrence rule (§6.7).
     SetRecurrence,
-    /// Manual time entry for the target task (ticket 10).
+    /// Manual time entry for the target task.
     AddTimeEntry,
-    /// Edit an existing time entry (ticket 10).
+    /// Edit an existing time entry.
     EditTimeEntry(muster_core::TimeEntryId),
     SaveView,
     EditViewQuery,
@@ -260,7 +260,7 @@ pub fn format_relative_due(task: &Task, now: Timestamp) -> Option<(String, bool)
 
     let label = if !task.due_has_time {
         // A date-only due is a civil date: count local calendar days, not elapsed seconds, so
-        // a due two days out reads `in 2d` in the morning too (ticket 28 P-100).
+        // a due two days out reads `in 2d` in the morning too.
         let days = (ts_to_local_zoned(due).date() - ts_to_local_zoned(now).date()).get_days();
         match days {
             d if d < 0 => format!("-{}d", -d),
@@ -344,8 +344,8 @@ mod relative_due_tests {
         t
     }
 
-    /// Ticket 28 P-100: a date-only due is labelled by civil days in the local zone, not by
-    /// elapsed seconds: on Sat 19 Dec at 06:01, a due of Mon 21 Dec is 2 days out, not `tom`.
+    /// A date-only due is labelled by civil days in the local zone, not by elapsed seconds:
+    /// on Sat 19 Dec at 06:01, a due of Mon 21 Dec is 2 days out, not `tom`.
     #[test]
     fn p100_date_only_due_two_days_out_in_the_morning_is_not_tomorrow() {
         let now = date_time_to_timestamp(date(2026, 12, 19), 6, 1).unwrap();

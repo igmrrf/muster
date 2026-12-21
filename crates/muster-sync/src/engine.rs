@@ -33,9 +33,9 @@ const DRAIN_LEASE: Duration = STALE_IN_FLIGHT;
 /// Completed rows are kept this long for inspection, then pruned.
 const COMPLETED_RETENTION: Duration = Duration::from_secs(7 * 24 * 3600);
 /// While an account is gated as `expired` or `missing` and holds a queued op, the outbox drain
-/// re-reads its token from the secret store at most this often (ticket 28 P-58, review R2-1).
-/// A re-auth through `muster auth` (token stored, then `auth_state = ok`) is picked up by the
-/// next drain tick without waiting for this.
+/// re-reads its token from the secret store at most this often. A re-auth through
+/// `muster auth` (token stored, then `auth_state = ok`) is picked up by the next drain tick
+/// without waiting for this.
 pub const CREDENTIAL_RECHECK: Duration = Duration::from_secs(60);
 
 /// What a drain would do first for one account ([`SyncEngine::next_drain_step`]).
@@ -69,8 +69,7 @@ pub trait DrainClock: Send {
 /// On macOS `Instant` is `CLOCK_UPTIME_RAW`, which stops while the machine sleeps, so a drain
 /// interrupted by sleep would stamp leases and in-flight rows behind wall time (possibly born
 /// expired). The elapsed time is therefore the larger of the monotonic and the wall-clock
-/// deltas since creation; a backward wall-clock step falls back to the monotonic one
-/// (ticket 28 P-65).
+/// deltas since creation; a backward wall-clock step falls back to the monotonic one.
 #[derive(Debug)]
 pub struct SystemDrainClock {
     mono: std::time::Instant,
@@ -135,7 +134,7 @@ pub struct AccountHandle {
     unavailable: Option<String>,
     has_credential: bool,
     /// SHA-256 of the token the client was built with (`None` = no token), so a sync run can
-    /// tell a stored, rotated or removed credential from the one in use (ticket 28 P-58).
+    /// tell a stored, rotated or removed credential from the one in use.
     token_digest: Option<[u8; 32]>,
 }
 
@@ -193,8 +192,8 @@ impl AccountHandle {
 /// label) into `sync_accounts` when they differ from the stored row, without credentials or
 /// network. Local writes read the push flags from that row, so callers run this before a write
 /// (CLI write commands, TUI start): a `push_status` flip in `config.toml` then applies to the
-/// next status change instead of only after the next sync (ticket 28 P-86). Returns the rows
-/// written; an up-to-date database is only read.
+/// next status change instead of only after the next sync. Returns the rows written; an
+/// up-to-date database is only read.
 pub fn mirror_account_settings(
     config: &Config,
     store: &Store,
@@ -233,7 +232,7 @@ pub fn mirror_account_settings(
 
 /// Build a provider client for `provider` (`None` with the reason when this build lacks it).
 ///
-/// Tickets 17–20 add `github`, `linear`, `atlassian` and `google` arms here.
+/// The `github`, `linear`, `atlassian` and `google` providers have their arms here.
 fn build_client(
     provider: &str,
     account_id: &str,
@@ -275,8 +274,8 @@ fn build_client(
 
 /// What the provider client of account `account_id` can push (status, comments, worklogs),
 /// built from its config without a token or network, so callers can refuse an op at queue
-/// time instead of failing at push time (ticket 28 P-83). `Err` names why no client could be
-/// built (provider not in this build, invalid config).
+/// time instead of failing at push time. `Err` names why no client could be built
+/// (provider not in this build, invalid config).
 pub fn account_capabilities(
     provider: &str,
     account_id: &str,
@@ -419,7 +418,7 @@ pub struct SyncEngine {
     /// handles).
     secrets: Option<Arc<dyn SecretStore>>,
     /// Per account index: [`DrainClock`] reading of the last secret-store read (none = when the
-    /// engine was built) and the `auth_state` the last drain saw (P-58, R2-1).
+    /// engine was built) and the `auth_state` the last drain saw.
     credential_seen: std::collections::HashMap<usize, (Duration, Option<AuthState>)>,
 }
 
@@ -505,10 +504,10 @@ impl SyncEngine {
 
     /// Re-read account `idx`'s token and rebuild its client when the credential was stored,
     /// rotated or removed since it was built, so a long-lived engine (daemon, TUI scheduler)
-    /// never keeps an `auth_missing` account or a stale token until restart (ticket 28 P-58).
-    /// An unchanged account keeps its client (and its in-memory caches). Shared by
-    /// [`Self::sync`] (every account) and [`Self::drain`] (accounts with queued ops), so a
-    /// re-auth while the daemon runs is used by the next outbox tick, not only the next pull.
+    /// never keeps an `auth_missing` account or a stale token until restart. An unchanged
+    /// account keeps its client (and its in-memory caches). Shared by [`Self::sync`] (every
+    /// account) and [`Self::drain`] (accounts with queued ops), so a re-auth while the daemon
+    /// runs is used by the next outbox tick, not only the next pull.
     fn refresh_credential(&mut self, idx: usize) {
         let Some(secrets) = self.secrets.clone() else {
             return;
@@ -568,7 +567,7 @@ impl SyncEngine {
     /// write leases, in-flight stamps or retry windows that are already in the past. A `now`
     /// before the previous run's start can only come from a backward wall-clock step (manual
     /// change, NTP): the engine re-bases on it instead of stamping ahead of wall time by the
-    /// step until restart (ticket 28 P-64).
+    /// step until restart.
     fn start_run(&mut self, now: Timestamp) -> Timestamp {
         let (previous_start, _) = self.run_start;
         let start = if now >= previous_start {
@@ -580,9 +579,9 @@ impl SyncEngine {
         start
     }
 
-    /// The run's `now` plus the time spent in the run so far (sleep included, P-65).
-    /// Drain-lease and in-flight stamps use this so a run longer than [`DRAIN_LEASE`] never
-    /// writes an already-expired lease.
+    /// The run's `now` plus the time spent in the run so far (sleep included). Drain-lease
+    /// and in-flight stamps use this so a run longer than [`DRAIN_LEASE`] never writes an
+    /// already-expired lease.
     fn clock_now(&self) -> Timestamp {
         let (now, mark) = self.run_start;
         add(now, self.clock.elapsed().saturating_sub(mark))
@@ -774,19 +773,19 @@ impl SyncEngine {
         Ok(report)
     }
 
-    /// P-58: a re-auth while this engine runs is used by the next drain, without reading the
-    /// secret store (Keychain) on every tick (review R2-1). The account's `auth_state` is read
-    /// first, and the token only when something can have changed:
+    /// A re-auth while this engine runs is used by the next drain, without reading the secret
+    /// store (Keychain) on every tick. The account's `auth_state` is read first, and the token
+    /// only when something can have changed:
     ///
     /// - an idle account (no queued op) is never read;
     /// - an account whose `auth_state` just became `ok` (re-auth: `muster auth` stores the token
     ///   before it sets `ok`, so reading the state first is race-free) is read once;
     /// - an account that can send is read once per drain that will push an op: the account's
     ///   FIFO head after coalescing is due (see [`Self::next_drain_step`]), so a head waiting
-    ///   out a retry backoff blocks reads for the ops behind it (review R3-1);
+    ///   out a retry backoff blocks reads for the ops behind it;
     /// - an account gated as `missing` or `expired` is read at most once per
     ///   [`CREDENTIAL_RECHECK`]; a rate-limited one is not read;
-    /// - an account with no client is never read: no token can make it usable (review R3-2).
+    /// - an account with no client is never read: no token can make it usable.
     fn drain_refresh_credential(
         &mut self,
         store: &Store,
@@ -816,7 +815,7 @@ impl SyncEngine {
         let read = if !a.available() {
             // No client: its provider is not in this build or its config is invalid. Every
             // provider builds its client without a token, so no secret can fix it; only a
-            // config change (engine rebuild) does (t28d review R3-2).
+            // config change (engine rebuild) does.
             false
         } else if reauthorised {
             true
@@ -835,9 +834,9 @@ impl SyncEngine {
 
     /// Whether a scheduled (debounced) drain at `now` has work: some account's FIFO head is due
     /// (cheap check for ticks). Uses the drain's own FIFO rule ([`Self::next_drain_step`]), so a
-    /// head op waiting out a retry backoff keeps the tick idle even when a later op is due
-    /// (t28d review R3-1). Accounts without a client are skipped: a drain cannot send for them
-    /// and no secret-store read can change that (review R3-2).
+    /// head op waiting out a retry backoff keeps the tick idle even when a later op is due.
+    /// Accounts without a client are skipped: a drain cannot send for them and no secret-store
+    /// read can change that.
     pub fn has_due_ops(&self, store: &Store, now: Timestamp) -> Result<bool, StoreError> {
         for (idx, a) in self.accounts.iter().enumerate() {
             if !a.available() {
@@ -861,7 +860,7 @@ impl SyncEngine {
     /// ops are taken in order until one waits on a retry backoff or the debounce. An op the
     /// drain completes without sending (push disabled, capability missing) does not stop the
     /// walk. Shared by [`Self::has_due_ops`] and the credential re-read, so neither runs ahead
-    /// of what the drain will actually send (t28d review R3-1).
+    /// of what the drain will actually send.
     fn next_drain_step(
         &self,
         idx: usize,
@@ -1026,7 +1025,7 @@ impl SyncEngine {
             SyncRepo::get_cursor(store.connection(), &provider, &account_id)?.map(Cursor)
         };
         ar.full = full;
-        // Calendar providers mirror into their own tables (ticket 17).
+        // Calendar providers mirror into their own tables.
         let own = match self.accounts[idx].client.as_ref() {
             Some(c) => c.pull_store(store, full, now).await,
             None => return Ok(false),
@@ -1221,8 +1220,8 @@ impl SyncEngine {
         let current = self.clock_now();
         SyncRepo::reset_stale_in_flight(conn, sub(current, STALE_IN_FLIGHT), current)?;
         // A drainer that died (SIGKILL, Ctrl-C of `muster sync`) no longer blocks the account
-        // until its lease expires: take its lease back and requeue its in-flight op (ticket 28
-        // P-62). Done before the empty-queue check, since that op is all it may have left.
+        // until its lease expires: take its lease back and requeue its in-flight op. Done
+        // before the empty-queue check, since that op is all it may have left.
         if let Some((holder, _)) = SyncRepo::drain_holder(conn, &provider, &account_id)?
             && holder != self.drain_owner
             && owner_is_dead(&holder)
@@ -1370,7 +1369,7 @@ impl SyncEngine {
                         change.remote_id.as_deref(),
                     ) {
                         // The remote now sits in a state the provider chose for the pushed
-                        // local status, so that status is its mapping (ticket 28 P-103).
+                        // local status, so that status is its mapping.
                         let mapped = match &change.kind {
                             ChangeKind::Status { to, .. } => Some(*to),
                             _ => None,

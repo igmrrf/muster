@@ -1,5 +1,5 @@
 //! Focus mode (`f`), timer-aware state, manual `TimeEntry` editing, weekly time report and
-//! reminder polling for the TUI model (SPEC §6.8, §11 #1–#2, §13.2; ticket 10).
+//! reminder polling for the TUI model (SPEC §6.8, §11 #1–#2, §13.2).
 //!
 //! Kept separate from `model.rs`: this module adds an `impl Model` block with the focus and
 //! time-tracking behaviour, wired into the Elm `update` loop by small hooks.
@@ -49,7 +49,7 @@ pub struct TimeUiState {
     /// Focus-end key already polled immediately when the countdown hit zero.
     pub focus_end_polled: Option<String>,
     /// A work session is (or was last observed) active, so the optional DND "off" shortcut is
-    /// still owed when it ends, whichever path ends it (review R1-1).
+    /// still owed when it ends, whichever path ends it.
     pub dnd_engaged: bool,
     /// A work session start requested by this UI (its DND "on" was already emitted).
     pub focus_start_pending: bool,
@@ -353,10 +353,10 @@ impl Model {
         }
 
         let notify_cfg = &self.config.config.notifications;
-        // Only the scheduler-lease holder polls reminders every 30 s; with a daemon, it notifies
-        // (ticket 15). The TUI running a focus session polls once at its end whatever the lease,
-        // so the focus-end notification is not up to 30 s late in a second TUI or next to the
-        // daemon; `notification_log` claims keep it to one delivery (ticket 28 P-50).
+        // Only the scheduler-lease holder polls reminders every 30 s; with a daemon, it notifies.
+        // The TUI running a focus session polls once at its end whatever the lease, so the
+        // focus-end notification is not up to 30 s late in a second TUI or next to the
+        // daemon; `notification_log` claims keep it to one delivery.
         if notify_cfg.enabled {
             let mut poll = self.daemon.lease_held
                 && self
@@ -442,7 +442,7 @@ impl Model {
         })];
         if kind == FocusKind::Work {
             self.time.focus_start_pending = true;
-            // Switching tasks mid-session (P-32): DND is already on, so do not run "on" again.
+            // Switching tasks mid-session: DND is already on, so do not run "on" again.
             if !self.time.dnd_engaged {
                 cmds.extend(self.dnd(true));
             }
@@ -452,7 +452,7 @@ impl Model {
 
     /// `f`: open the Focus view on the selected task. Re-attaches when the active session is
     /// on that task (or no task is selected); otherwise starts a work session on it,
-    /// auto-stopping any other running timer or session (AC1, review R1-4).
+    /// auto-stopping any other running timer or session.
     pub(crate) fn toggle_focus(&mut self, now: Instant) -> Vec<EffectCmd> {
         let target = self
             .detail
@@ -1003,10 +1003,10 @@ mod tests {
         assert_eq!((s, Some(e), n), (entry.start, entry.end, entry.note));
     }
 
-    /// Ticket 28 P-50: the TUI that runs a focus session asks for the focus-end notification as
-    /// soon as the countdown reaches zero, even without the scheduler lease (a second TUI, or
-    /// any TUI while the daemon runs); `notification_log` claims keep it to one delivery.
-    /// Periodic reminder polling stays with the lease holder.
+    /// The TUI that runs a focus session asks for the focus-end notification as soon as the
+    /// countdown reaches zero, even without the scheduler lease (a second TUI, or any TUI
+    /// while the daemon runs); `notification_log` claims keep it to one delivery. Periodic
+    /// reminder polling stays with the lease holder.
     #[test]
     fn p50_focus_end_polls_once_without_the_lease() {
         let mut m = Model::new(

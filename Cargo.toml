@@ -47,10 +47,10 @@ async-trait = "0.1.92"
 tui-textarea-2 = "0.14.1"
 tui-big-text = "0.8.10"
 notify-rust = "4.19.0"
-# Credentials (ticket 16): macOS Keychain via keyring-core + the Apple native store (SPEC §13.2).
+# Credentials: macOS Keychain via keyring-core + the Apple native store (SPEC §13.2).
 keyring-core = { version = "1.1.0", default-features = false }
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
-# Google Calendar OAuth PKCE (ticket 17): S256 challenge, base64url, verifier/state randomness.
+# Google Calendar OAuth PKCE: S256 challenge, base64url, verifier/state randomness.
 sha2 = "0.10.9"
 base64 = "0.22.1"
 getrandom = "0.3.4"
@@ -71,19 +71,19 @@ tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt", "reg
 tracing-appender = "0.2.6"
 ulid = { version = "3.0.0", features = ["serde"] }
 tempfile = "3.27.0"
-# Safe fd 2 redirection while the TUI owns the screen (P-31) and tty hang-up polling (t28c
-# R1-5). Already in the graph via crossterm.
+# Safe fd 2 redirection while the TUI owns the screen and tty hang-up polling. Already in the graph
+# via crossterm.
 rustix = { version = "1.1.6", default-features = false, features = ["std", "stdio", "event", "termios"] }
 proptest = "1.6.0"
 rrule = "0.14.0"
-# Diacritic folding for the in-memory `text:` filter (ticket 28, P-06): NFC, then an ASCII letter
-# plus exactly one combining mark folds to the letter (like FTS5 `unicode61` remove_diacritics=1).
+# Diacritic folding for the in-memory `text:` filter: NFC, then an ASCII letter plus exactly one
+# combining mark folds to the letter (like FTS5 `unicode61` remove_diacritics=1).
 unicode-normalization = "0.1.26"
-# Home widgets (ticket 12): system sampler, ANSI command output, HTTP mocks for tests
+# Home widgets: system sampler, ANSI command output, HTTP mocks for tests
 sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
 ansi-to-tui = "9.0.0"
 wiremock = "0.6.5"
-# Feeds reader inline images (ticket 14): terminal graphics (Kitty/Sixel/iTerm2) + decoders
+# Feeds reader inline images: terminal graphics (Kitty/Sixel/iTerm2) + decoders
 ratatui-image = { version = "12.0.0", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 

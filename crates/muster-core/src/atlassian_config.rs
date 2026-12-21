@@ -1,5 +1,5 @@
-//! Typed settings of Atlassian / Jira Cloud accounts (SPEC §9.3; ticket 20), read from the
-//! provider extras of `[integrations.atlassian.accounts.<id>]`.
+//! Typed settings of Atlassian / Jira Cloud accounts (SPEC §9.3), read from the provider
+//! extras of `[integrations.atlassian.accounts.<id>]`.
 //!
 //! ```toml
 //! [integrations.atlassian.accounts.work]

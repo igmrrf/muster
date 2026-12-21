@@ -1,6 +1,7 @@
-//! Ticket 07 store tests: query -> SQL compiler (bound parameters only, injection-safe), FTS5
-//! text + global search, the 11 seeded smart lists, SavedView persistence, and a differential
-//! property test proving SQL results == `muster_core::Query::matches` (SPEC §6.5, §11 #9).
+//! Store tests for saved views and search: query -> SQL compiler (bound parameters only,
+//! injection-safe), FTS5 text + global search, the 11 seeded smart lists, SavedView persistence,
+//! and a differential property test proving SQL results == `muster_core::Query::matches` (SPEC
+//! §6.5, §11 #9).
 
 use std::collections::BTreeSet;
 
@@ -303,8 +304,8 @@ fn rich_fixture() -> Fx {
     fx
 }
 
-/// Ticket 28 P-102: Jira issues are stored under the `atlassian` provider id, so `ext:jira`
-/// and `ext:atlassian` must match them (and each other), in SQL and in memory alike.
+/// Jira issues are stored under the `atlassian` provider id, so `ext:jira` and
+/// `ext:atlassian` must match them (and each other), in SQL and in memory alike.
 #[test]
 fn p102_ext_jira_matches_atlassian_linked_tasks() {
     let mut fx = rich_fixture();
@@ -323,14 +324,14 @@ fn p102_ext_jira_matches_atlassian_linked_tasks() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: migrations & seeded smart lists
+// Migrations & seeded smart lists
 // ---------------------------------------------------------------------------
 
 #[test]
 fn seeded_smart_lists_match_core_definitions_exactly() {
     let store = Store::open_in_memory().unwrap();
     assert_eq!(store.user_version().unwrap(), LATEST_VERSION);
-    // v2 seeds the smart lists; later tickets' migrations (v3, v4, ...) may follow it.
+    // v2 seeds the smart lists; later migrations (v3, v4, ...) may follow it.
     // LATEST_VERSION is the highest registered version, so it is >= 2.
     assert_eq!(
         muster_store::MIGRATIONS.iter().map(|m| m.version).max(),
@@ -534,7 +535,7 @@ fn query_operators_return_correct_rows_via_sql_and_memory() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: injection safety
+// Injection safety
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -619,7 +620,7 @@ fn fts_query_builders_quote_tokens() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: global FTS5 search (tasks, feed items, events)
+// Global FTS5 search (tasks, feed items, events)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -702,7 +703,7 @@ fn global_search_spans_tasks_events_and_feed_items() {
 }
 
 // ---------------------------------------------------------------------------
-// AC2: custom SavedView create / edit / persist
+// Custom SavedView create / edit / persist
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -801,7 +802,7 @@ fn query_tasks_sorts_by_view_sort_key() {
 // Differential property test: SQL == in-memory evaluator
 // ---------------------------------------------------------------------------
 
-/// Ticket 28 P-06: the in-memory evaluator (TUI `/` filter) folds diacritics like FTS5
+/// The in-memory evaluator (TUI `/` filter) folds diacritics like FTS5
 /// `unicode61`, so `text:cafe` and `text:café` select the same rows in both paths.
 #[test]
 fn p06_text_filter_folds_diacritics_like_fts5() {
@@ -823,8 +824,8 @@ fn p06_text_filter_folds_diacritics_like_fts5() {
     }
 }
 
-/// Ticket 28 P-06 (review-2 R2-1): non-Latin exact-text queries find their task in SQL (FTS5) and
-/// in memory alike; only Latin letters with one diacritic fold, as in `unicode61`.
+/// Non-Latin exact-text queries find their task in SQL (FTS5) and in memory alike;
+/// only Latin letters with one diacritic fold, as in `unicode61`.
 #[test]
 fn p06_non_latin_text_matches_the_same_in_sql_and_memory() {
     let mut fx = Fx::new();
@@ -865,11 +866,11 @@ fn p06_non_latin_text_matches_the_same_in_sql_and_memory() {
     }
 }
 
-/// Ticket 28 P-117 (characterisation of the documented difference in docs/queries.md): Latin
-/// Extended-D capitals added after Unicode 6.1 (U+A796–U+A7F5, e.g. `Ꞗ`) are case-folded by the
-/// `/` filter but not by FTS5 `unicode61`. The query is lower-cased before it reaches FTS5, so a
-/// lower-case title matches either spelling in both paths; a title stored with the capital is
-/// found only by the `/` filter.
+/// Characterisation of the documented difference in docs/queries.md: Latin Extended-D capitals
+/// added after Unicode 6.1 (U+A796–U+A7F5, e.g. `Ꞗ`) are case-folded by the `/` filter but not
+/// by FTS5 `unicode61`. The query is lower-cased before it reaches FTS5, so a lower-case title
+/// matches either spelling in both paths; a title stored with the capital is found only by the
+/// `/` filter.
 #[test]
 fn p117_post_unicode_6_1_latin_capitals_fold_only_in_memory() {
     let mut fx = Fx::new();
@@ -1184,9 +1185,9 @@ fn differential_fixture_is_non_trivial() {
     });
 }
 
-/// R2-1 regression (SPEC §6.1): a date-only due is overdue from 00:00 local the next day, a
-/// timed due once `due_at < now`. Checked through `query_tasks` (SQL) in a UTC+1 zone, across
-/// the local-midnight boundary, and against the in-memory evaluator.
+/// Regression (SPEC §6.1): a date-only due is overdue from 00:00 local the next day, a timed
+/// due once `due_at < now`. Checked through `query_tasks` (SQL) in a UTC+1 zone, across the
+/// local-midnight boundary, and against the in-memory evaluator.
 #[test]
 fn overdue_smart_list_honours_due_has_time_via_sql() {
     let mut fx = Fx::new();

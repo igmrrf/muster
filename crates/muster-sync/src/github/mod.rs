@@ -1,4 +1,4 @@
-//! GitHub work integration (SPEC §9.1; ticket 18).
+//! GitHub work integration (SPEC §9.1).
 //!
 //! **Pull.** Search queries `is:open assignee:@me`, `is:open is:pr author:@me` and
 //! `is:open is:pr review-requested:@me` (plus `is:open mentions:@me` when
@@ -128,7 +128,7 @@ struct State {
     #[serde(default)]
     prs: Vec<(String, String, u64)>,
     /// Node ids each query returned on its last `200`. A query answering `304` still reports
-    /// them, so its reasons and membership are not lost on a mixed pull (ticket 28 P-80).
+    /// them, so its reasons and membership are not lost on a mixed pull.
     #[serde(default)]
     ids: BTreeMap<String, Vec<String>>,
 }
@@ -298,7 +298,7 @@ impl GitHubProvider {
             }
         }
         // Page 1's `ETag` says nothing about later pages: keep it only for a one-page result,
-        // so a longer query is fetched in full every time (ticket 28 P-80).
+        // so a longer query is fetched in full every time.
         Ok(Some((items, first_etag.filter(|_| pages == 1))))
     }
 
@@ -309,7 +309,7 @@ impl GitHubProvider {
 
     /// [`Self::resolve`] plus the ids GitHub reports as `NOT_FOUND` (an error whose `path` is
     /// `["nodes", <index>]`). A null node for any other reason (`FORBIDDEN` before SAML SSO is
-    /// authorised, a node `from_node` cannot read) is not reported (t28e R1-3).
+    /// authorised, a node `from_node` cannot read) is not reported.
     async fn resolve_noting_missing(
         &self,
         ids: &[String],
@@ -543,8 +543,8 @@ impl Provider for GitHubProvider {
         // Queries that answered `304`: their last item ids still hold.
         let mut unchanged: Vec<&str> = Vec::new();
         for (name, query) in self.queries() {
-            // An ETag with no cached ids (a cursor from before P-80) cannot answer a `304`
-            // with this query's items: ask once without it (t28e R1-6).
+            // An ETag with no cached ids (a cursor written before ids were cached) cannot answer a
+            // `304` with this query's items: ask once without it.
             let etag = if full || !state.ids.contains_key(name) {
                 None
             } else {
@@ -575,7 +575,7 @@ impl Provider for GitHubProvider {
             }
         }
         // An item a changed query returned keeps the reasons of the unchanged (`304`) queries
-        // that still list it, so `authored` / `review_requested` survive a mixed pull (P-80).
+        // that still list it, so `authored` / `review_requested` survive a mixed pull.
         let mut known_unchanged: HashSet<String> = HashSet::new();
         for name in &unchanged {
             for id in state.ids.get(*name).into_iter().flatten() {
@@ -599,7 +599,7 @@ impl Provider for GitHubProvider {
                 .linked
                 .lock()
                 .map(|l| {
-                    // Ids an unchanged query still returns are known: no lookup (P-80).
+                    // Ids an unchanged query still returns are known: no lookup.
                     l.iter()
                         .filter(|id| {
                             !id.is_empty()
@@ -636,8 +636,8 @@ impl Provider for GitHubProvider {
                 match self.resolve_noting_missing(&recheck).await {
                     Ok((found, not_found)) => {
                         // An id GitHub reports as NOT_FOUND is gone for good: mark it terminal
-                        // so later full pulls stop looking it up (ticket 28 P-81). Other nulls
-                        // (FORBIDDEN, unreadable) are looked up again next time (t28e R1-3).
+                        // so later full pulls stop looking it up. Other nulls (FORBIDDEN,
+                        // unreadable) are looked up again next time.
                         gone = not_found;
                         items.extend(found);
                     }

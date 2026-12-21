@@ -1,4 +1,4 @@
-//! Keep stray stderr output off the TUI screen (P-31).
+//! Keep stray stderr output off the TUI screen.
 //!
 //! macOS frameworks write diagnostics straight to file descriptor 2. The best-known case is the
 //! `muster[pid] ApplePersistence=NO` line that AppKit logs when `notify-rust` posts the first

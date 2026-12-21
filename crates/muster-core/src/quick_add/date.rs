@@ -174,7 +174,7 @@ const INTERIM_MAX_WORDS: usize = 4;
 /// identifiers it inspects are shorter than 16 bytes, so this doubles as a panic guard.
 const INTERIM_MAX_WORD_BYTES: usize = 16;
 
-/// `interim` fallback for prefixed date values (§6.1 greedy rule, ticket 27 F-01/F-02).
+/// `interim` fallback for prefixed date values (§6.1 greedy rule).
 ///
 /// - Only the leading run of date-vocabulary words is considered, so the value stops at the
 ///   first non-date word and title words are never swallowed.
@@ -196,7 +196,7 @@ fn parse_interim_fallback(words: &[&str], now: &ZonedDateTime) -> Option<(Parsed
             continue;
         }
         // A bare month name is the 1st of its next occurrence (`interim` picks this
-        // year's, which may have passed; P-03).
+        // year's, which may have passed).
         if len == 1
             && let Some(month) = parse_month(words[0])
         {
@@ -220,7 +220,7 @@ fn parse_interim_fallback(words: &[&str], now: &ZonedDateTime) -> Option<(Parsed
             ));
         }
         // A date-only phrase may still be followed by a clock time outside the vocabulary
-        // run, e.g. `next week at 9am` (R1-5): combine them like the alias layer does.
+        // run, e.g. `next week at 9am`: combine them like the alias layer does.
         return finish_date_with_optional_time(parsed.date(), &words[len..], len, now.time_zone());
     }
 
@@ -237,7 +237,7 @@ fn interim_parse(words: &[&str], now: &ZonedDateTime) -> Option<ZonedDateTime> {
     // Defensive layer: `interim` asserts on some inputs. The vocabulary gate and lowercasing
     // above avoid every known trigger; a panic here must still never reach the caller (TUI).
     // The process panic hook still runs first; `catch_unwind_guarded` marks the thread so the
-    // TUI's hook leaves the terminal alone for this caught panic (P-20).
+    // TUI's hook leaves the terminal alone for this caught panic.
     crate::panic_guard::catch_unwind_guarded(move || {
         interim::parse_date_string(&candidate, now, interim::Dialect::Us).ok()
     })
@@ -291,7 +291,7 @@ fn is_interim_vocab(word: &str) -> bool {
     }
     // Plain numbers and numeric dates (`2026`, `12/20`, `12/20/2026`, `20.12.2026`). A dotted
     // numeric needs three parts: `12.20`, `3.14` or `1.5` are decimals, not dates, and
-    // `interim` would read them as clock times (P-01).
+    // `interim` would read them as clock times.
     lower.bytes().any(|b| b.is_ascii_digit())
         && lower
             .bytes()
@@ -389,9 +389,9 @@ fn parse_muster_alias(
     // B. Prefixed-only aliases: `<time> <date>`, `+<N><d|w|h|m>`, `eod`, `eow`, `eom`, `noon`
     if allow_prefixed_aliases {
         // Time-first order (`5pm tomorrow`, `9am next week`): combine the time with a following
-        // date-only phrase, from the alias layer or else the `interim` fallback (R1-1; `interim`
-        // itself ignores every token after a time). A bare time with no date-only phrase after it
-        // falls through to `interim` (today at that time).
+        // date-only phrase, from the alias layer or else the `interim` fallback (`interim` itself
+        // ignores every token after a time). A bare time with no date-only phrase after it falls
+        // through to `interim` (today at that time).
         if let Some((time, time_len)) = parse_time_words(words)
             && let Some((date_dt, date_len)) = {
                 let rest = &words[time_len..];
@@ -774,7 +774,7 @@ fn candidate_has_explicit_time(words: &[&str]) -> bool {
 
 /// The month word of a prefixed value that is a bare month equal to `today`'s month and so
 /// rolled to the 1st of that month next year (`due:dec` typed on 19 December gives
-/// 2027-12-01), for an ambiguity warning (t28 R1-2). A month with a day number (`dec 1`) is an
+/// 2027-12-01), for an ambiguity warning. A month with a day number (`dec 1`) is an
 /// explicit date and does not warn; on the 1st the bare month resolves to today.
 pub(crate) fn rolled_current_month<'a>(
     consumed: &[&'a str],
@@ -793,8 +793,8 @@ pub(crate) fn rolled_current_month<'a>(
     })
 }
 
-/// Date words a prefixed value left unused that the user most likely meant as part of it
-/// (P-02, P-03), for an ambiguity warning:
+/// Date words a prefixed value left unused that the user most likely meant as part of it, for
+/// an ambiguity warning:
 ///
 /// - a time-only value followed by date vocabulary (`due:9am next week 5pm` resolves to today
 ///   09:00 and keeps `next week 5pm` in the title);

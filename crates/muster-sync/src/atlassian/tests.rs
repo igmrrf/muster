@@ -1,5 +1,5 @@
 //! Jira Cloud sync against a stateful fake Atlassian served by `wiremock` and a real (temp)
-//! SQLite store (ticket 20 V1): the three auth modes side by side with `_edge/tenant_info` and
+//! SQLite store: the three auth modes side by side with `_edge/tenant_info` and
 //! `accessible-resources` discovery, 3LO refresh-token rotation under concurrent refreshes,
 //! `/search/jql` token pagination with the overlapping `updated` cursor and `reconcileIssues`,
 //! the 6 h full reconcile, the status map with overrides, transitions, ADF comments and
@@ -498,7 +498,7 @@ fn tok_store(id: &str, token: &str) -> Arc<dyn SecretStore> {
 
 // -------------------------------------------------------------------------- tests
 
-/// AC1: three accounts with the three auth modes sync side by side; scoped tokens route through
+/// Three accounts with the three auth modes sync side by side; scoped tokens route through
 /// `/ex/jira/{cloudId}` after `tenant_info` discovery (cached), classic tokens hit the site
 /// directly, 3LO discovers its sites through `accessible-resources`.
 #[tokio::test]
@@ -660,7 +660,7 @@ async fn three_auth_modes_coexist_with_discovery() {
     }
 }
 
-/// AC1: an explicit `cloud_id` skips discovery; a missing API token is a missing credential.
+/// An explicit `cloud_id` skips discovery; a missing API token is a missing credential.
 #[tokio::test]
 async fn cloud_id_override_and_missing_credential() {
     let (server, fake) = fake().await;
@@ -696,7 +696,7 @@ async fn cloud_id_override_and_missing_credential() {
     );
 }
 
-/// AC2: two refreshes racing on an expired access token (two threads, two provider instances,
+/// Two refreshes racing on an expired access token (two threads, two provider instances,
 /// one shared file store) rotate the refresh token exactly once and both get a valid token;
 /// the stored refresh token is the newest one.
 #[test]
@@ -819,7 +819,7 @@ async fn oauth_3lo_sign_in_on_the_fixed_callback() {
     );
 }
 
-/// AC3: token pagination, the 5-minute overlapping `updated` cursor in the user's time zone,
+/// Token pagination, the 5-minute overlapping `updated` cursor in the user's time zone,
 /// `reconcileIssues` for recently pushed issues, and the periodic full reconcile.
 #[tokio::test]
 async fn search_paginates_overlaps_the_cursor_and_reconciles() {
@@ -922,9 +922,9 @@ async fn search_paginates_overlaps_the_cursor_and_reconciles() {
     assert_eq!(report.accounts[0].pulled, Some(5));
 }
 
-/// AC3: `statusCategory` mapping + per-project overrides; local GTD moves survive pulls that
-/// do not change the remote status; a full reconcile closes linked issues that left the filter
-/// (done remotely -> done, deleted -> cancelled).
+/// `statusCategory` mapping + per-project overrides; local GTD moves survive pulls that do not
+/// change the remote status; a full reconcile closes linked issues that left the filter (done
+/// remotely -> done, deleted -> cancelled).
 #[tokio::test]
 async fn status_map_overrides_and_gtd_preservation() {
     let (server, fake) = fake().await;
@@ -1082,7 +1082,7 @@ fn set_status(e: &mut Env, id: TaskId, to: TaskStatus, at: i64) {
         .unwrap();
 }
 
-/// AC4: a status push GETs the transitions and POSTs the matching one; with no match the op
+/// A status push GETs the transitions and POSTs the matching one; with no match the op
 /// fails cleanly listing the available transitions (no retry, no POST).
 #[tokio::test]
 async fn status_push_matches_a_transition_or_lists_the_available_ones() {
@@ -1127,7 +1127,7 @@ async fn status_push_matches_a_transition_or_lists_the_available_ones() {
     assert_eq!(health.accounts[0].auth_state, AuthState::Ok);
 }
 
-/// AC4: explicit comments are sent as valid ADF.
+/// Explicit comments are sent as valid ADF.
 #[tokio::test]
 async fn comment_push_sends_valid_adf() {
     let (_server, fake, mut e) = push_env(false, false).await;
@@ -1175,9 +1175,9 @@ fn track(e: &mut Env, task: TaskId, start: i64, secs: i64) -> muster_core::TimeE
     entry.id
 }
 
-/// AC4: timer stop (>= 60 s) queues one worklog rounded up to the minute; the remote id is
-/// stored on the entry so re-syncs and the explicit action never send it twice; short entries
-/// are not pushed; 400 / 403 (time tracking disabled) fail at once without retry and without
+/// Timer stop (>= 60 s) queues one worklog rounded up to the minute; the remote id is stored
+/// on the entry so re-syncs and the explicit action never send it twice; short entries are
+/// not pushed; 400 / 403 (time tracking disabled) fail at once without retry and without
 /// expiring the account's auth.
 #[tokio::test]
 async fn worklog_push_is_idempotent_rounded_and_terminal_on_400_403() {
@@ -1310,7 +1310,7 @@ async fn unauthorized_pull_expires_auth_without_leaking() {
     assert!(err.contains("[REDACTED]"), "{err}");
 }
 
-// ----------------------------------------------------------- pushed status recorded (R1-1)
+// ----------------------------------------------------------- pushed status recorded
 
 async fn sync_full(env: &mut Env, at: i64) -> crate::SyncReport {
     env.engine
@@ -1513,7 +1513,7 @@ async fn comment_push_keeps_the_recorded_remote_status() {
     );
 }
 
-/// R1-2: worklogs are only queued for Jira-linked tasks; another provider's `push_worklogs`
+/// Worklogs are only queued for Jira-linked tasks; another provider's `push_worklogs`
 /// queues nothing (it would fail every op).
 #[tokio::test]
 async fn worklogs_are_only_queued_for_jira_tasks() {
@@ -1556,10 +1556,9 @@ async fn worklogs_are_only_queued_for_jira_tasks() {
     assert_eq!(queued(&e, "github"), 0);
 }
 
-/// Ticket 28 P-103 (decision: remote change wins), the item's trigger: `push_status = true`,
-/// `muster start` on a To Do issue is pushed (In Progress recorded), then the issue is moved
-/// back to To Do remotely: the next pull, and a full one, demote the task to `todo`. The
-/// revert is not pushed back.
+/// Remote change wins, the reported trigger: `push_status = true`, `muster start` on a To Do
+/// issue is pushed (In Progress recorded), then the issue is moved back to To Do remotely:
+/// the next pull, and a full one, demote the task to `todo`. The revert is not pushed back.
 #[tokio::test]
 async fn p103_remote_back_to_to_do_demotes_a_pushed_start() {
     let (_server, fake, mut e) = push_env(true, false).await;
@@ -1585,9 +1584,9 @@ async fn p103_remote_back_to_to_do_demotes_a_pushed_start() {
     assert_eq!(posts, 1, "the remote revert is not pushed back");
 }
 
-/// Ticket 28 P-101: the process dies after Jira answered `201` to a worklog but before the
-/// worklog id was stored. The retried op finds the worklog it created (its comment carries the
-/// time entry marker) instead of posting it a second time, and stores that id.
+/// The process dies after Jira answered `201` to a worklog but before the worklog id was
+/// stored. The retried op finds the worklog it created (its comment carries the time entry
+/// marker) instead of posting it a second time, and stores that id.
 #[tokio::test]
 async fn p101_a_retried_worklog_after_a_crash_is_not_posted_twice() {
     let (_server, fake, mut e) = push_env(false, true).await;

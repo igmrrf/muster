@@ -203,11 +203,11 @@ pub fn apply_migrations(
 }
 
 /// Read-only: whether `conn` needs no migration (used by `Store::open` to skip the
-/// write-locked migration pass, ticket 28 P-48). Must stay in step with [`apply_migrations`]'s
-/// notion of "pending": `user_version` is at [`LATEST_VERSION`] **and** every registered
-/// migration is recorded in [`APPLIED_MIGRATIONS_TABLE`] (a lower slot merged late is pending
-/// even at the latest version, P-08). A database without the bookkeeping table answers `false`,
-/// so the locked path backfills it once.
+/// write-locked migration pass). Must stay in step with [`apply_migrations`]'s notion of
+/// "pending": `user_version` is at [`LATEST_VERSION`] **and** every registered migration is
+/// recorded in [`APPLIED_MIGRATIONS_TABLE`] (a lower slot merged late is pending even at the
+/// latest version). A database without the bookkeeping table answers `false`, so the locked
+/// path backfills it once.
 pub fn is_current(conn: &Connection) -> Result<bool, StoreError> {
     if current_user_version(conn)? != LATEST_VERSION {
         return Ok(false);
@@ -233,7 +233,7 @@ pub fn is_current(conn: &Connection) -> Result<bool, StoreError> {
 mod tests {
     use super::*;
 
-    /// P-48 x P-08: the read-only fast path sees a registered slot that is not recorded as
+    /// The read-only fast path sees a registered slot that is not recorded as
     /// applied (merged after a higher one) as pending, like the runner does.
     #[test]
     fn is_current_follows_the_applied_migrations_bookkeeping() {

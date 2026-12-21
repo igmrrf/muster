@@ -1,4 +1,4 @@
-//! Atlassian multi-account registry (SPEC §9.3; ticket 20): `atlassian_accounts` (one row per
+//! Atlassian multi-account registry (SPEC §9.3): `atlassian_accounts` (one row per
 //! `[integrations.atlassian.accounts.<id>]`) and their discovered `atlassian_sites` (`cloud_id`,
 //! `site_url`, products / scopes), plus the Home `jira` widget cache.
 //!

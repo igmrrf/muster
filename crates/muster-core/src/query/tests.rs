@@ -339,7 +339,7 @@ fn query_relative_dates_resolve_against_today() {
 fn query_eow_agrees_with_quick_add_eow_alias() {
     use crate::quick_add::{QuickAddContext, parse_quick_add};
     // One morning on every weekday of a week: quick-add `due:eow` must land on
-    // the date that `due:<=eow` / `due:eow` resolve to (R1-3).
+    // the date that `due:<=eow` / `due:eow` resolve to.
     for day in 14..=20 {
         let today = date(2026, 12, day);
         let now = today
@@ -570,15 +570,15 @@ fn query_text_matching_follows_fts_token_semantics() {
         text_tokens("Héllo, wörld_42!"),
         vec!["héllo", "wörld", "42"]
     );
-    // P-06: only the in-memory matcher folds; the FTS builders' tokens stay unfolded.
+    // Only the in-memory matcher folds; the FTS builders' tokens stay unfolded.
     assert_eq!(
         folded_text_tokens("Héllo, wörld_42!"),
         vec!["hello", "world", "42"]
     );
 }
 
-/// Ticket 28 P-06: the in-memory `text:` match (the TUI `/` filter) folds diacritics both ways,
-/// including a mark typed as a separate combining code point, and keeps non-Latin scripts.
+/// The in-memory `text:` match (the TUI `/` filter) folds diacritics both ways, including
+/// a mark typed as a separate combining code point, and keeps non-Latin scripts.
 #[test]
 fn p06_text_match_folds_diacritics_both_ways() {
     assert!(text_matches("cafe", "café menu"));
@@ -592,8 +592,8 @@ fn p06_text_match_folds_diacritics_both_ways() {
     assert!(text_matches("istanbul", "İstanbul trip"));
 }
 
-/// Ticket 28 P-06 (review-2 R2-1): only Latin letters with one diacritic fold, like FTS5
-/// `unicode61` with `remove_diacritics=1`; every other script keeps its distinct letters.
+/// Only Latin letters with one diacritic fold, like FTS5 `unicode61` with
+/// `remove_diacritics=1`; every other script keeps its distinct letters.
 #[test]
 fn p06_fold_is_latin_only_like_unicode61() {
     assert_eq!(
@@ -1148,7 +1148,7 @@ fn task_is_overdue_at_matches_spec_rule() {
     assert!(!task.is_overdue_at(now, today, &tz), "no due date");
 }
 
-/// Ticket 28 P-102: `ext:jira` matches tasks linked through the `atlassian` provider id (how
+/// `ext:jira` matches tasks linked through the `atlassian` provider id (how
 /// Jira issues are stored), and `ext:atlassian` matches the reverse.
 #[test]
 fn p102_ext_jira_is_an_alias_of_atlassian() {

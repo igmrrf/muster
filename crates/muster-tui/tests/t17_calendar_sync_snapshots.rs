@@ -1,4 +1,4 @@
-//! Ticket 17 `insta` snapshots: Settings → Sync with Google / ICS calendar rows (enabled, opt-in,
+//! `insta` snapshots: Settings → Sync with Google / ICS calendar rows (enabled, opt-in,
 //! hidden, read-only) and a Google time-block conflict, plus the Today timeline honouring
 //! `visible = false` (hidden calendars still block the planner but are not drawn), at `80x24`,
 //! `120x40`, `200x60` x Dark (`dusk`) / Light on the default `rail` preset.

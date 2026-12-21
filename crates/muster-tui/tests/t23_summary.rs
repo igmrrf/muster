@@ -1,9 +1,9 @@
-//! Ticket 23 TUI: the Brief overlay (`b`), the Home `brief` / `digest` widgets and the summary
-//! flow driven through `Model::update` with a fake env and in-memory secrets (the AI and DB
+//! AI summaries in the TUI: the Brief overlay (`b`), the Home `brief` / `digest` widgets and the
+//! summary flow driven through `Model::update` with a fake env and in-memory secrets (the AI and DB
 //! workers are not started: their answers are fed in as messages). `insta` snapshots of the
 //! overlay (streaming, done, template) and the cached Home widgets at `80x24`, `120x40`,
-//! `200x60` x `dusk` / `light` on the default `rail` preset. Also the P-99 regression: AI
-//! payloads use the request's own event window, never the Calendar screen's loaded range.
+//! `200x60` x `dusk` / `light` on the default `rail` preset. Also a regression: AI payloads
+//! use the request's own event window, never the Calendar screen's loaded range.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -123,7 +123,7 @@ fn fixture(theme: &str) -> Model {
     )
     .unwrap();
     t3.status = TaskStatus::Todo;
-    // The Calendar screen has a far-away range loaded (P-99).
+    // The Calendar screen has a far-away range loaded.
     let calendar = muster_tui::calendar_state::CalendarData {
         events: vec![event(personal.id, "FAR-FUTURE offsite", 90 * 86_400, 60)],
         ..Default::default()
@@ -354,7 +354,7 @@ fn esc_cancels_the_stream_and_shows_the_template() {
     assert!(cmds.is_empty());
 }
 
-/// R1-5: `esc` (or `enter`) while the overlay still shows "Preparing…" drops the queued
+/// `esc` (or `enter`) while the overlay still shows "Preparing…" drops the queued
 /// request, so the late `AiDbOp::Load` result sends nothing.
 #[test]
 fn esc_while_preparing_drops_the_pending_request() {
@@ -387,9 +387,9 @@ fn esc_while_preparing_drops_the_pending_request() {
     }
 }
 
-/// P-107: a summary overlay replaced by another summary while the first one's usage /
-/// consent load is pending: the first request is dropped unsent (the `ai_db_result` guard),
-/// even though `ai.pending` still holds it.
+/// A summary overlay replaced by another summary while the first one's usage / consent load
+/// is pending: the first request is dropped unsent (the `ai_db_result` guard), even though
+/// `ai.pending` still holds it.
 #[test]
 fn replaced_overlay_while_loading_drops_the_first_request() {
     let mut m = fixture("dusk");

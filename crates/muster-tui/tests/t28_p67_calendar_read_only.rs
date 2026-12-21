@@ -1,7 +1,7 @@
-//! Ticket 28 P-67: the Calendar mode bar and selected-block footer offer `m move` and
-//! `+/- resize` only for blocks the user can change. A read-only event (an ICS subscription,
-//! a read-only calendar, or another person's invite) shows `read-only` instead. Snapshots at
-//! `80x24`, `120x40`, `200x60` x Dark (`dusk`) / Light on the default `rail` preset.
+//! The Calendar mode bar and selected-block footer offer `m move` and `+/- resize` only for
+//! blocks the user can change. A read-only event (an ICS subscription, a read-only calendar,
+//! or another person's invite) shows `read-only` instead. Snapshots at `80x24`, `120x40`,
+//! `200x60` x Dark (`dusk`) / Light on the default `rail` preset.
 
 use std::time::Instant;
 
@@ -126,8 +126,8 @@ fn p67_read_only_event_hides_move_and_resize_hints() {
     assert!(out.contains("+/- resize"), "{out}");
 }
 
-/// t28e R1-4: `m`, `+` and `-` on a read-only event are refused at once with the Read-only
-/// toast: no Move mode, no edit sent. On the user's own event `m` still enters Move mode.
+/// `m`, `+` and `-` on a read-only event are refused at once with the Read-only toast: no
+/// Move mode, no edit sent. On the user's own event `m` still enters Move mode.
 #[test]
 fn r1_4_move_and_resize_keys_are_refused_on_a_read_only_event() {
     let key = |c: char| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);

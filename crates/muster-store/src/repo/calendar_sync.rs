@@ -1,5 +1,5 @@
-//! Calendar sync persistence (SPEC §8.2; ticket 17): mirrored Google / ICS calendars and their
-//! events, the workspace -> account binding, and the 0..1 task time-block links.
+//! Calendar sync persistence (SPEC §8.2): mirrored Google / ICS calendars and their events,
+//! the workspace -> account binding, and the 0..1 task time-block links.
 //!
 //! The sync engine writes calendars, events, links and bindings directly (operational mirror
 //! state, outside the undo history). User writes reach this module through two hooks:
@@ -483,7 +483,7 @@ impl CalendarSyncRepo {
 
     /// Ids of events the user cannot move, resize or delete (the rule of `guard_event_edit`):
     /// ICS subscriptions, read-only calendars, and invites the user does not organise. The TUI
-    /// hides the move / resize hints for them (ticket 28 P-67).
+    /// hides the move / resize hints for them.
     pub fn read_only_event_ids(conn: &Connection) -> Result<HashSet<EventId>, StoreError> {
         let mut stmt = conn.prepare(&format!(
             "SELECT e.id FROM events e LEFT JOIN calendars c ON c.id = e.calendar_id
@@ -797,7 +797,7 @@ impl CalendarSyncRepo {
         Ok(true)
     }
 
-    /// Assign `account_id` to `provider` outbox rows queued without one (ticket 21's planner
+    /// Assign `account_id` to `provider` outbox rows queued without one (the planner's
     /// rows): rows whose task workspace binds to this account, or every row when
     /// `default_account` is set (the provider's first account).
     pub fn backfill_null_accounts(

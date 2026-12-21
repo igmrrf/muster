@@ -63,7 +63,7 @@ const SUBSCRIBER_QUEUE: usize = 256;
 
 /// A subscribed client. Events go through a bounded queue drained by its own writer thread, so
 /// a client that stops reading never stalls a broadcast, or the `notify_changed` reply that
-/// triggered it, under the hub mutex (ticket 28 P-51).
+/// triggered it, under the hub mutex.
 struct Subscriber {
     id: u64,
     queue: std::sync::mpsc::SyncSender<String>,
@@ -460,7 +460,7 @@ fn serve_client(
     hub: &Hub,
     shutdown: &AtomicBool,
 ) -> io::Result<()> {
-    // P-135: a client that wrote its request and closed at once makes these fail with EINVAL
+    // A client that wrote its request and closed at once makes these fail with EINVAL
     // on macOS; the buffered request is still read and handled.
     set_timeout_unless_closed(stream.set_read_timeout(Some(POLL)))?;
     set_timeout_unless_closed(stream.set_write_timeout(Some(WRITE_TIMEOUT)))?;
@@ -532,10 +532,9 @@ mod tests {
         }
     }
 
-    /// Ticket 26 P-135 (P-121 on the server side): a client writes a request and shuts the
-    /// connection down before `serve_client` sets its socket timeouts. macOS
-    /// `setsockopt(SO_RCVTIMEO)` then fails with EINVAL; the buffered request must still be
-    /// handled instead of dropped.
+    /// The same EINVAL race on the server side: a client writes a request and shuts the connection
+    /// down before `serve_client` sets its socket timeouts. macOS `setsockopt(SO_RCVTIMEO)` then
+    /// fails with EINVAL; the buffered request must still be handled instead of dropped.
     #[test]
     fn p135_request_buffered_before_the_client_closed_is_still_handled() {
         let (server_side, client_side) = UnixStream::pair().unwrap();
@@ -561,8 +560,8 @@ mod tests {
         );
     }
 
-    /// Ticket 28 P-51: a subscriber that stops reading never stalls a broadcast (or the
-    /// `notify_changed` reply that triggers it); it is dropped once its queue overflows.
+    /// A subscriber that stops reading never stalls a broadcast (or the `notify_changed`
+    /// reply that triggers it); it is dropped once its queue overflows.
     #[test]
     fn p51_a_subscriber_that_never_reads_does_not_stall_broadcasts() {
         let hub = Hub::default();

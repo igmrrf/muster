@@ -1,17 +1,18 @@
-//! AI surfaces in the TUI (SPEC §10.2; ticket 22): the one-time **consent dialog**, the
-//! compact **scope pill** (`AI · <Provider> · <Scope> · N excluded`), the `ctrl-p` **payload
-//! preview** (exact redacted request), the **budget** banner / soft stop with "Allow once",
-//! and **Settings → AI** (credentials, routing, monthly usage, budget, `t` test request).
+//! AI surfaces in the TUI (SPEC §10.2): the one-time **consent dialog**, the compact **scope
+//! pill** (`AI · <Provider> · <Scope> · N excluded`), the `ctrl-p` **payload preview** (exact
+//! redacted request), the **budget** banner / soft stop with "Allow once", and **Settings →
+//! AI** (credentials, routing, monthly usage, budget, `t` test request).
 //!
 //! Every call goes through [`muster_ai::session::prepare`]; the dialog then walks
 //! consent → budget gate → (preview) → running (streamed, `esc` cancels) → done, and the usage
-//! row / consent grant are persisted through the DB worker ([`AiDbOp`]). Feature tickets
-//! (23, 24) start their calls with [`Model::ai_open`] or [`Model::ai_open_request`].
+//! row / consent grant are persisted through the DB worker ([`AiDbOp`]). The AI features
+//! (summaries, interactive) start their calls with [`Model::ai_open`] or
+//! [`Model::ai_open_request`].
 //!
-//! Calendar events are loaded per request (P-99, ticket 23): every request names the
-//! [`EventWindow`] of its own period, the DB worker loads exactly the events overlapping it
-//! ([`AiDbResult::events`]) and [`session::prepare`] receives those, never whatever range the
-//! Calendar screen last displayed. [`Model::ai_open`] uses today's local day.
+//! Calendar events are loaded per request: every request names the [`EventWindow`] of its own
+//! period, the DB worker loads exactly the events overlapping it ([`AiDbResult::events`]) and
+//! [`session::prepare`] receives those, never whatever range the Calendar screen last
+//! displayed. [`Model::ai_open`] uses today's local day.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -64,7 +65,7 @@ pub struct AiRequest {
     pub title: String,
     /// Events overlapping this window are loaded and offered to the payload; `None` = none.
     pub window: Option<EventWindow>,
-    /// Ticket 23 summaries: payload rebuilt from the snapshot, reply shown in the summary
+    /// Summaries: payload rebuilt from the snapshot, reply shown in the summary
     /// overlay, template fallback when nothing is sent.
     pub summary: Option<crate::ai_summary_ui::SummaryHook>,
 }
@@ -73,7 +74,7 @@ pub struct AiRequest {
 #[derive(Debug, Clone, PartialEq)]
 pub enum AiDbOp {
     /// Read usage + consent; `start` = then prepare the pending call with the events
-    /// overlapping `window` (P-99).
+    /// overlapping `window`.
     Load {
         start: bool,
         window: Option<EventWindow>,
@@ -197,9 +198,9 @@ pub struct AiDialog {
     pub allow_once: bool,
     pub previewed: bool,
     pub cancel: CancelToken,
-    /// Ticket 23: a summary call (handed to the summary overlay once it is sent).
+    /// A summary call (handed to the summary overlay once it is sent).
     pub summary: Option<crate::ai_summary_ui::SummaryHook>,
-    /// Largest preview scroll that still shows text, written by the last render (P-92).
+    /// Largest preview scroll that still shows text, written by the last render.
     /// `u16::MAX` until the preview was drawn once.
     pub preview_max_scroll: std::cell::Cell<u16>,
     /// Workspace list generation the request was prepared under
@@ -353,7 +354,7 @@ impl Model {
         })
     }
 
-    /// Start an AI request with its own event window (P-99). Returns no commands while another
+    /// Start an AI request with its own event window. Returns no commands while another
     /// AI dialog or summary stream is active.
     pub fn ai_open_request(&mut self, req: AiRequest) -> Vec<EffectCmd> {
         if self.ai.dialog.is_some() || self.ai_summary.running.is_some() {
@@ -386,7 +387,7 @@ impl Model {
         if res.start
             && let Some(req) = self.ai.pending.take()
         {
-            // A summary whose overlay was closed meanwhile is dropped unsent (R1-5).
+            // A summary whose overlay was closed meanwhile is dropped unsent.
             if req
                 .summary
                 .as_ref()
@@ -419,13 +420,13 @@ impl Model {
                 context: &self.active_context,
                 context_label: &label,
                 tasks: &self.tasks,
-                // P-99: only the events of this request's own window.
+                // Only the events of this request's own window.
                 events,
                 grants: &self.ai.data.grants,
                 month_usage: &self.ai.data.month_usage,
                 trigger: Trigger::OnDemand,
                 allow_once: false,
-                // P-97: excluded time blocks in the same window become `Busy`.
+                // Excluded time blocks in the same window become `Busy`.
                 limits: Limits {
                     busy_window: window.map(|w| (w.from, w.to)),
                     ..Limits::default()
@@ -467,7 +468,7 @@ impl Model {
         cmds
     }
 
-    /// Keep the dialog, or hand a sent summary call to the summary overlay (ticket 23).
+    /// Keep the dialog, or hand a sent summary call to the summary overlay.
     fn ai_keep_dialog(&mut self, d: AiDialog) {
         if d.summary.is_some() && matches!(d.stage, AiStage::Running { .. }) {
             self.summary_handoff(d);
@@ -531,7 +532,7 @@ impl Model {
         self.dirty = true;
         let mut cmds = Vec::new();
         let mut keep = true;
-        // Why a summary call ends without sending (template fallback; ticket 23).
+        // Why a summary call ends without sending (template fallback).
         let mut not_sent = None;
         let ctrl_p = is_ctrl_p(&key);
         match &mut d.stage {
@@ -553,7 +554,7 @@ impl Model {
                         .collect::<Vec<_>>();
                     let provider = d.prepared.route.spec.id.clone();
                     // Optimistic: later calls in this session do not re-prompt. Merge like
-                    // the store does (P-90), so a narrower call keeps the wider grant.
+                    // the store does, so a narrower call keeps the wider grant.
                     let granted_at = self.now_timestamp();
                     match self
                         .ai

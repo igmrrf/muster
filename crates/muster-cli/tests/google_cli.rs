@@ -1,8 +1,8 @@
-//! Ticket 17 CLI tests (V2): `muster auth google` with the fake browser opener against a local
-//! fake Google (consent redirect, PKCE code exchange), then `muster sync google` and
-//! `muster sync --status` with the stored credential; config validation of the calendar
-//! settings. Real processes, sandboxed XDG dirs, the dev file secret store; never the Keychain,
-//! a real browser or a real endpoint.
+//! CLI tests: `muster auth google` with the fake browser opener against a local fake Google
+//! (consent redirect, PKCE code exchange), then `muster sync google` and `muster sync --status`
+//! with the stored credential; config validation of the calendar settings. Real processes,
+//! sandboxed XDG dirs, the dev file secret store; never the Keychain, a real browser or a real
+//! endpoint.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
@@ -307,7 +307,7 @@ fn ics_subscriptions_need_no_credential() {
 
 #[test]
 fn auth_help_and_man_page_document_google_sign_in() {
-    // AC5 (R1-3): `muster --help`, `muster auth --help` and the committed muster(1) page all
+    // `muster --help`, `muster auth --help` and the committed muster(1) page all
     // describe `muster auth google` and `--client-json`.
     let sb = Sandbox::new("");
     let out = sb.run(&["auth", "--help"]);

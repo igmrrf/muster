@@ -163,7 +163,7 @@ fn pair(name: &str, reason: &str) -> (String, String) {
     (name.to_owned(), reason.to_owned())
 }
 
-/// AC1: an `ai_provider` pin written by hand applies to an existing workspace and its child:
+/// An `ai_provider` pin written by hand applies to an existing workspace and its child:
 /// excluded under another provider, included under the pinned one; removing the key clears it.
 #[test]
 fn handwritten_ai_provider_pin_applies_and_clears() {
@@ -199,7 +199,7 @@ fn handwritten_ai_provider_pin_applies_and_clears() {
     assert_eq!(sb.audit("ai_provider"), 2);
 }
 
-/// AC2: `ai` and `kind` edited by hand apply on the next command; unchanged values write no
+/// `ai` and `kind` edited by hand apply on the next command; unchanged values write no
 /// audit rows; an invalid kind is a stderr warning and leaves the row as it was.
 #[test]
 fn handwritten_ai_and_kind_apply_and_invalid_kind_warns() {
@@ -251,7 +251,7 @@ fn handwritten_ai_and_kind_apply_and_invalid_kind_warns() {
     assert_eq!(sb.row("acme"), vec!["client|0|NULL"]);
 }
 
-/// AC3: `add --create` builds a new workspace from its hand-written table, or as a top-level
+/// `add --create` builds a new workspace from its hand-written table, or as a top-level
 /// `company` workspace with AI off when there is none, and writes the config table.
 #[test]
 fn add_create_uses_the_table_or_company_with_ai_off() {

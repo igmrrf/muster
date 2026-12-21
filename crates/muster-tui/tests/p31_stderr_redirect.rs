@@ -1,4 +1,4 @@
-//! P-31: while the TUI owns the alternate screen, raw writes to fd 2 (as macOS NSLog makes when a
+//! While the TUI owns the alternate screen, raw writes to fd 2 (as macOS NSLog makes when a
 //! desktop notification is posted) go to the log sink, not to the terminal.
 //!
 //! This file holds a single test, so its process-wide fd 2 swaps cannot race another test.

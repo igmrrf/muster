@@ -1,5 +1,5 @@
 //! Mirror of Settings → Workspaces changes into `config.toml` `[workspaces.<slug>]` (SPEC §5.3,
-//! §10.2; ticket 12 AC4).
+//! §10.2).
 //!
 //! SQLite stays the system of record for workspaces. Every time the workspace list in a fresh
 //! snapshot differs from the previous one (Settings create / update / delete, `u` undo / redo of
@@ -756,7 +756,7 @@ ai_provider = \"ollama\" # unknown to Settings, kept\n";
         assert!(check_writable("[workspaces]\nacme = 1\n").is_err());
     }
 
-    /// R2-1 regression: delete + undo puts the user's table back byte for byte — keys Muster does
+    /// Regression: delete + undo puts the user's table back byte for byte — keys Muster does
     /// not own (the `ai_provider` privacy pin), comments, key order, and its place in the file.
     #[test]
     fn delete_then_undo_restores_the_table_verbatim() {
@@ -855,7 +855,7 @@ kind = \"company\" # kind comment\nai = false\n\n\
         assert_eq!(DeletedTables::parse("not toml ["), DeletedTables::default());
     }
 
-    /// R2-2: a hand-written table under the new slug seeds the row (values win) or, when it holds
+    /// A hand-written table under the new slug seeds the row (values win) or, when it holds
     /// something Settings would rewrite, makes the slug unavailable.
     #[test]
     fn handwritten_table_seeds_or_conflicts() {
@@ -1009,9 +1009,9 @@ kind = \"company\" # kind comment\nai = false\n\n\
         assert!(!gone.contains("MixCase"), "{gone}");
     }
 
-    /// R2-1: with tables that differ only in case, the mirror writes into the table the
-    /// reconcile reads first (exact key, else byte order), wherever it sits in the file, and a
-    /// new workspace is not seeded from either.
+    /// With tables that differ only in case, the mirror writes into the table the reconcile
+    /// reads first (exact key, else byte order), wherever it sits in the file, and a new
+    /// workspace is not seeded from either.
     #[test]
     fn duplicate_case_tables_mirror_into_the_reconcile_table() {
         let text = "[workspaces.Twin]\nkind = \"personal\"\nai = false\n\n\

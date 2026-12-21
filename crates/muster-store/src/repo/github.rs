@@ -1,5 +1,5 @@
-//! GitHub widget caches (migration 0012; ticket 18): pulled items with their PR / CI badges,
-//! the last fetched notifications and the daily repo-pulse samples.
+//! GitHub widget caches (migration 0012): pulled items with their PR / CI badges, the last
+//! fetched notifications and the daily repo-pulse samples.
 //!
 //! The GitHub provider gathers these during a pull and the sync engine persists them right after
 //! applying the pull ([`GithubRepo::persist`]). The Home widgets (`github_inbox`,
@@ -180,7 +180,7 @@ pub struct GithubCacheUpdate {
     pub side: Vec<(String, Option<String>)>,
     /// Node ids of closed linked tasks that GitHub no longer resolves (deleted, transferred,
     /// no longer visible): their `remote_status` becomes `deleted`, a terminal state, so full
-    /// pulls stop looking them up (ticket 28 P-81).
+    /// pulls stop looking them up.
     pub gone: Vec<String>,
 }
 

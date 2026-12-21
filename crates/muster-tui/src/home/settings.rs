@@ -32,9 +32,9 @@ pub enum SettingsTab {
     Appearance,
     Workspaces,
     HomeLayout,
-    /// Sync accounts, conflicts and outbox recovery (ticket 16).
+    /// Sync accounts, conflicts and outbox recovery.
     Sync,
-    /// AI providers, routing, usage and budget (ticket 22).
+    /// AI providers, routing, usage and budget.
     Ai,
 }
 
@@ -214,7 +214,7 @@ const fn weekday_name(day: Weekday) -> &'static str {
 }
 
 /// The schedule's days: `Daily` for all 7, a range such as `Mon-Fri` or `Sat-Sun` when they are
-/// consecutive, otherwise a list such as `Mon,Wed,Fri` (t28c R1-4).
+/// consecutive, otherwise a list such as `Mon,Wed,Fri`.
 fn days_label(h: &WorkHours) -> String {
     let days: Vec<Weekday> = h.days.keys().copied().collect();
     if days.len() == 7 {
@@ -632,7 +632,7 @@ impl Model {
                     .and_then(|p| std::fs::read_to_string(p).ok())
                     .unwrap_or_default();
                 // Only a top-level workspace can be a parent (ADR-0001 allows one level of
-                // nesting), so a table naming a child as parent is a conflict (P-24).
+                // nesting), so a table naming a child as parent is a conflict.
                 let parent_exists = |p: &str| {
                     self.workspaces
                         .iter()
@@ -985,7 +985,7 @@ mod tests {
         assert!(parse_work_hours("25:00-26:00").is_err());
     }
 
-    /// t28c R1-4: a 7-day schedule reads `Daily`, other day sets name their days, never
+    /// A 7-day schedule reads `Daily`, other day sets name their days, never
     /// `custom`.
     #[test]
     fn r1_4_work_hours_label_names_the_days() {

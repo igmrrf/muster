@@ -117,8 +117,8 @@ impl DetailState {
     }
 }
 
-/// The description editor for `text`. Long lines soft-wrap at word boundaries (P-131): the
-/// widget's default (`WrapMode::None`) scrolled one long line sideways instead. Wrapping is
+/// The description editor for `text`. Long lines soft-wrap at word boundaries: the widget's
+/// default (`WrapMode::None`) scrolled one long line sideways instead. Wrapping is
 /// render-only, so [`DetailState::description_text`] returns the typed text without soft
 /// breaks; an oversized word (or a CJK run without spaces) splits at grapheme boundaries.
 fn description_editor(text: &str) -> TextArea<'static> {

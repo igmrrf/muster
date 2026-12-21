@@ -1,5 +1,5 @@
 //! `TestBackend` + `insta` snapshot harness and headless behavioral integration tests
-//! covering AC1–AC5 (SPEC §12.1, §13.5).
+//! (SPEC §12.1, §13.5).
 
 use std::time::Instant;
 
@@ -131,7 +131,7 @@ fn render_to_string(model: &Model, width: u16, height: u16) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// AC5: `insta` snapshots — `80x24`, `120x40`, `200x60` x Dark/Light (`rail`)
+// `insta` snapshots — `80x24`, `120x40`, `200x60` x Dark/Light (`rail`)
 //      plus `bento` and `cockpit` smoke snapshots
 // ---------------------------------------------------------------------------
 
@@ -241,7 +241,7 @@ fn snapshot_cockpit_120x40_smoke() {
 }
 
 // ---------------------------------------------------------------------------
-// AC1, AC3, AC4: Rendered-buffer behavioral verification
+// Rendered-buffer behavioral verification
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -356,7 +356,7 @@ fn ac3_ascii_mode_renders_zero_non_ascii_characters_across_all_presets() {
 
 #[test]
 fn r1_1_settings_navigation_cycles_all_rows_with_jk_and_arrows() {
-    // Ticket 12: Settings now has tabs; the Appearance tab keeps the live j/k + enter/space rows
+    // Settings now has tabs; the Appearance tab keeps the live j/k + enter/space rows
     // (preset, theme, icons, animations, scramble).
     let now = Instant::now();
     let mut model = fixture_model(

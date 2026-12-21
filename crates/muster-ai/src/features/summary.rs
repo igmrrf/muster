@@ -1,4 +1,4 @@
-//! The four streaming text features of SPEC §10.1 (ticket 23): **Daily Brief** (`brief`),
+//! The four streaming text features of SPEC §10.1: **Daily Brief** (`brief`),
 //! **Daily / Standup summary** (`summary`), **Weekly summary** (`weekly`) and **Feed digest**
 //! (`digest`).
 //!
@@ -547,7 +547,7 @@ pub fn finalize(prepared: &mut Prepared, data: &SummaryData) {
     };
     let mut limits = limits(kind);
     if kind != SummaryKind::Digest {
-        // P-97: time blocks of excluded tasks in the calendar window reach the payload only
+        // Time blocks of excluded tasks in the calendar window reach the payload only
         // as anonymous `Busy` intervals (the guard never describes them).
         limits.busy_window = Some((data.period.events_from, data.period.events_to));
         tasks.extend(
@@ -559,7 +559,7 @@ pub fn finalize(prepared: &mut Prepared, data: &SummaryData) {
     }
     let mut payload = privacy::build_payload(&prepared.scope, &tasks, events, limits);
     if kind == SummaryKind::Digest {
-        // Feeds are not workspace data: the digest sends no workspace names (R1-6).
+        // Feeds are not workspace data: the digest sends no workspace names.
         payload.workspaces.clear();
     }
     let sent: HashSet<&str> = payload.tasks.iter().map(|t| t.id.as_str()).collect();

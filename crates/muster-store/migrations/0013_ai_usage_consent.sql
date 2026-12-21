@@ -1,4 +1,4 @@
--- Ticket 22: AI usage accounting and one-time consent (SPEC §10.2).
+-- AI usage accounting and one-time consent (SPEC §10.2).
 --
 -- `ai_usage` (created in 0001) gains normalized cache-read tokens and whether the row counts
 -- toward the monthly cloud budget (local `auth = "none"` providers such as ollama are logged

@@ -1,5 +1,5 @@
-//! Ticket 26 P-132: in the Calendar Month and Year views `c` (cycle overlapping blocks, which
-//! only applies to the 3-day / Week time grids) shows a hint instead of the generic
+//! In the Calendar Month and Year views `c` (cycle overlapping blocks, which only
+//! applies to the 3-day / Week time grids) shows a hint instead of the generic
 //! "Action `CycleOverlap` registered for upcoming screen" toast, and changes nothing.
 
 use std::time::Instant;

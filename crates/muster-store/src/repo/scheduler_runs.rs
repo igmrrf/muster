@@ -1,4 +1,4 @@
-//! Background scheduler job-run log (`scheduler_runs`, migration 0008; ticket 15).
+//! Background scheduler job-run log (`scheduler_runs`, migration 0008).
 //!
 //! The lease holder claims a run before starting a job. [`SchedulerRunsRepo::claim`] is a
 //! single conditional `INSERT`, so a job claimed by one process inside a cadence window cannot
@@ -82,7 +82,7 @@ impl SchedulerRunsRepo {
     /// Like [`Self::claim`], but first closes runs of `job` still `running` that started before
     /// `stale_before` (their process stopped mid-call and never recorded a finish): they are
     /// marked `error` with detail [`INTERRUPTED_DETAIL`] and no longer count against the
-    /// window, so the job is claimed again (P-106).
+    /// window, so the job is claimed again.
     pub fn claim_reclaiming_stale(
         conn: &Connection,
         job: &str,
@@ -123,7 +123,7 @@ impl SchedulerRunsRepo {
     }
 
     /// Start an unconditional `running` row for work done outside the scheduler (a TUI feed
-    /// worker's scheduled refresh), finished later with [`Self::finish`] (ticket 28 P-53).
+    /// worker's scheduled refresh), finished later with [`Self::finish`].
     pub fn start(
         conn: &Connection,
         job: &str,

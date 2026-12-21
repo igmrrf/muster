@@ -1,4 +1,4 @@
-//! TUI side of the optional daemon (SPEC §13.2; ADR-0004, ADR-0007; ticket 15).
+//! TUI side of the optional daemon (SPEC §13.2; ADR-0004, ADR-0007).
 //!
 //! A background [`DaemonLink`] thread:
 //!
@@ -11,7 +11,7 @@
 //! - yields the lease as soon as a daemon is reachable and reclaims it when the daemon goes away;
 //! - forwards `notify_changed` after local writes and manual `R` / `r` refreshes to the daemon;
 //! - runs `R` / Settings → Sync retries as an immediate integration sync: over IPC when a daemon
-//!   runs, else in-process (also in a TUI that does not hold the lease; ticket 16, 28 P-59).
+//!   runs, else in-process (also in a TUI that does not hold the lease).
 //!
 //! Without a daemon, other TUIs keep polling `PRAGMA data_version` every ~2 s (the model's
 //! existing tick), so multiple TUIs stay in sync either way.
@@ -186,7 +186,7 @@ fn open_in_process(paths: &MusterPaths, config: &MusterConfig, holder: &str) -> 
         Box::new(NetworkFeedRefresher),
         holder,
     )
-    // Ticket 23: `ai.brief_on_launch` / `ai.digest_auto` (None unless enabled).
+    // `ai.brief_on_launch` / `ai.digest_auto` (None unless enabled).
     .with_ai(
         muster_daemon::ai_jobs::AiTriggers::from_config(config)
             .map(|t| t.with_config_file(paths.config_file())),
@@ -196,7 +196,7 @@ fn open_in_process(paths: &MusterPaths, config: &MusterConfig, holder: &str) -> 
 
 /// Before the lease leaves this TUI: close an in-flight background AI run as interrupted, so
 /// the next holder (usually the daemon) generates the brief at once instead of after the
-/// 15-minute stale rule (ticket 28 P-130).
+/// 15-minute stale rule.
 fn abandon_background_ai(in_process: Option<&mut InProcess>) {
     if let Some(ip) = in_process {
         let _ = ip.scheduler.abandon_ai(&ip.store);
@@ -271,7 +271,7 @@ fn run_link(
 ) {
     let sock = paths.socket_file();
     // Push flags edited in config.toml since the last sync apply to this session's status
-    // changes at once (ticket 28 P-86).
+    // changes at once.
     if let Ok(store) = Store::open(paths.db_file())
         && let Err(e) = muster_sync::engine::mirror_account_settings(
             &config.config,
@@ -314,8 +314,8 @@ fn run_link(
                     } else {
                         // No daemon: sync here, like `muster sync`, whether or not this TUI
                         // holds the scheduler lease. A non-holder used to report success
-                        // without syncing anywhere (ticket 28 P-59); the per-account drain
-                        // lease keeps a concurrent holder from sending an op twice.
+                        // without syncing anywhere; the per-account drain lease keeps a
+                        // concurrent holder from sending an op twice.
                         if in_process.is_none() {
                             in_process = open_in_process(paths, config, &holder);
                         }
@@ -411,7 +411,7 @@ fn run_link(
 }
 
 impl Model {
-    /// Apply one [`LinkEvent`] (ticket 15).
+    /// Apply one [`LinkEvent`].
     pub fn handle_daemon_event(&mut self, ev: LinkEvent, now: Instant) -> Vec<EffectCmd> {
         match ev {
             LinkEvent::Status {
@@ -695,8 +695,8 @@ mod tests {
         false
     }
 
-    /// Ticket 28 P-59: `R` in a TUI that does not hold the lease (another TUI does, no daemon)
-    /// runs the sync itself, like `muster sync`, instead of reporting a sync that never ran.
+    /// `R` in a TUI that does not hold the lease (another TUI does, no daemon) runs the sync
+    /// itself, like `muster sync`, instead of reporting a sync that never ran.
     #[test]
     fn p59_sync_in_a_non_holder_tui_runs_instead_of_reporting_success() {
         let dir = tempfile::tempdir().unwrap();

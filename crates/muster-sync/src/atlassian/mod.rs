@@ -1,4 +1,4 @@
-//! Atlassian multi-account auth and Jira Cloud sync (SPEC §9.3; ticket 20).
+//! Atlassian multi-account auth and Jira Cloud sync (SPEC §9.3).
 //!
 //! - [`client`]: injectable endpoints, the three auth modes (`scoped_api_token` via
 //!   `api.atlassian.com/ex/jira/{cloudId}`, `classic_api_token` directly against the site,
@@ -1006,7 +1006,7 @@ impl JiraProvider {
                 .unwrap_or(now)
         });
         // The comment names the time entry, so a retry after a crash between Jira's `201` and
-        // storing the worklog id can find the worklog instead of posting it twice (P-101).
+        // storing the worklog id can find the worklog instead of posting it twice.
         let marker = w.entry.map(worklog_marker);
         if w.recheck
             && let Some(marker) = marker.as_deref()
@@ -1060,7 +1060,7 @@ impl JiraProvider {
     }
 
     /// The id of a worklog on `issue` started from a minute before `started` whose comment
-    /// carries `marker`, if Jira has one (P-101).
+    /// carries `marker`, if Jira has one.
     async fn find_worklog(
         &self,
         base: &str,
@@ -1131,7 +1131,7 @@ impl JiraProvider {
             None
         };
         // A row sent before (more than this attempt) may have reached Jira although its id was
-        // never stored: look for it before posting again (P-101).
+        // never stored: look for it before posting again.
         let retried = SyncRepo::get_op(store.connection(), &change.outbox_id)?
             .is_some_and(|op| op.attempts > 1);
         let mut change = change.clone();
@@ -1159,7 +1159,7 @@ struct WorklogPush<'a> {
     recheck: bool,
 }
 
-/// The time-entry marker a worklog comment carries (P-101).
+/// The time-entry marker a worklog comment carries.
 fn worklog_marker(entry: &str) -> String {
     format!("muster entry {entry}")
 }

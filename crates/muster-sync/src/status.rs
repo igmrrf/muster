@@ -89,7 +89,7 @@ pub fn pill_state(health: &SyncHealth, now: Timestamp, running: bool) -> PillSta
         .filter_map(|a| a.rate_limited_at(now))
         .min()
     {
-        // Round up: a window with less than a second left reads `(1s)`, never `(0s)` (P-57).
+        // Round up: a window with less than a second left reads `(1s)`, never `(0s)`.
         let ms = until.as_millisecond() - now.as_millisecond();
         return PillState::RateLimited {
             secs: ((ms + 999) / 1000).max(1),
@@ -232,7 +232,7 @@ mod tests {
         assert!(tr.observe(&PillState::Errors(1)).is_some());
     }
 
-    /// Ticket 28 P-57: a window with less than a second left reads `(1s)`, never `(0s)`, and
+    /// A window with less than a second left reads `(1s)`, never `(0s)`, and
     /// a closed window is not rate-limited.
     #[test]
     fn p57_sub_second_rate_limit_rounds_up_and_a_closed_window_hides() {

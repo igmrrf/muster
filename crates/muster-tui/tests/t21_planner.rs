@@ -1,6 +1,6 @@
-//! Ticket 21: planner Proposal mode (`P` / `j` `k` / `x` / `w` / `enter` / `esc` / `r`), `S`,
-//! atomic accept + undo through the real DB worker against a temp SQLite file (verified with
-//! direct SQL queries), and `insta` snapshots for Day, Week and the Unplaced drawer.
+//! Planner Proposal mode (`P` / `j` `k` / `x` / `w` / `enter` / `esc` / `r`), `S`, atomic
+//! accept + undo through the real DB worker against a temp SQLite file (verified with direct
+//! SQL queries), and `insta` snapshots for Day, Week and the Unplaced drawer.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -210,7 +210,7 @@ fn last_toast(m: &Model) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// AC3: Proposal mode state machine (pure model)
+// Proposal mode state machine (pure model)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -314,7 +314,7 @@ fn esc_discards_and_writes_nothing() {
 fn enter_emits_one_atomic_apply_request_and_r_requests_an_ai_reroll() {
     let mut m = day_fixture("dusk", IconSet::Unicode);
     press(&mut m, key('P'));
-    // `r` (ticket 24) only loads data for the AI re-roll: it never writes.
+    // `r` only loads data for the AI re-roll: it never writes.
     let cmds = press(&mut m, key('r'));
     assert!(matches!(
         cmds.as_slice(),
@@ -388,7 +388,7 @@ fn ascii_icons_render_only_ascii_in_proposal_mode() {
 }
 
 // ---------------------------------------------------------------------------
-// AC3/AC4: accept + undo and `S` through the real DB worker (temp SQLite file)
+// Accept + undo and `S` through the real DB worker (temp SQLite file)
 // ---------------------------------------------------------------------------
 
 struct TempDb(PathBuf);
@@ -534,7 +534,7 @@ fn accept_writes_atomically_undo_removes_all_and_s_bypasses_cap() {
 }
 
 // ---------------------------------------------------------------------------
-// AC5: snapshots (Day, Week, Unplaced drawer) x 80x24 / 120x40 / 200x60 x dusk / light
+// Snapshots (Day, Week, Unplaced drawer) x 80x24 / 120x40 / 200x60 x dusk / light
 // ---------------------------------------------------------------------------
 
 fn proposal_day(theme: &str) -> Model {
@@ -595,7 +595,7 @@ snaps! {
 }
 
 // ---------------------------------------------------------------------------
-// Ticket 28 batch b
+// Polish regressions
 // ---------------------------------------------------------------------------
 
 /// Personal workspace (Mon 18:30-21:30, 2h cap): Alpha 45m, Beta 30m, Gamma 60m.
@@ -625,7 +625,7 @@ fn cap_fixture() -> Model {
     m
 }
 
-/// P-42: `x` re-plans the freed time, so a task blocked by the cap can take it.
+/// `x` re-plans the freed time, so a task blocked by the cap can take it.
 #[test]
 fn p42_x_replans_the_freed_time() {
     let mut m = cap_fixture();
@@ -652,7 +652,7 @@ fn p42_x_replans_the_freed_time() {
     assert!(st.selected < st.proposal.blocks.len());
 }
 
-/// P-43: `S` on a task whose open prerequisite has no block warns (the block is still written).
+/// `S` on a task whose open prerequisite has no block warns (the block is still written).
 #[test]
 fn p43_s_warns_when_an_open_prerequisite_is_unscheduled() {
     let mut m = cap_fixture();
@@ -677,7 +677,7 @@ fn p43_s_warns_when_an_open_prerequisite_is_unscheduled() {
         })
         .expect("SetTimeBlock");
     assert!(summary.contains(" - needs #1 first - u undo"), "{summary}");
-    // R1-5: the whole result toast, `u undo` included, fits an 80-column terminal.
+    // The whole result toast, `u undo` included, fits an 80-column terminal.
     m.push_toast(ToastLevel::Success, summary, Instant::now());
     let out = render(&m, 80, 24);
     assert!(
@@ -686,7 +686,7 @@ fn p43_s_warns_when_an_open_prerequisite_is_unscheduled() {
     );
 }
 
-/// P-46: a toast never covers the Proposal mode bar (its key hints stay readable).
+/// A toast never covers the Proposal mode bar (its key hints stay readable).
 #[test]
 fn p46_toast_sits_above_the_proposal_bar() {
     for (w, h) in [(120u16, 40u16), (80, 24), (200, 60)] {
@@ -716,7 +716,7 @@ fn p46_toast_sits_above_the_proposal_bar() {
     }
 }
 
-/// P-46 snapshots: Proposal mode after `x` with its toast lifted above the mode bar.
+/// Snapshots: Proposal mode after `x` with its toast lifted above the mode bar.
 fn proposal_after_reject(theme: &str) -> Model {
     let mut m = day_fixture(theme, IconSet::Unicode);
     press(&mut m, key('P'));

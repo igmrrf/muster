@@ -1,7 +1,7 @@
-//! Budget, consent and usage logging through the real store (ticket 22 AC4, AC2): weighted
-//! cloud budget with `cache_read_tokens × 0.1`, 80 % warning, 100 % soft stop with "Allow
-//! once", local `ollama` logged in `ai_usage` but excluded from the cap, consent triggers from
-//! stored grants, and a full prepare → send (wiremock) → usage row round trip.
+//! Budget, consent and usage logging through the real store: weighted cloud budget with
+//! `cache_read_tokens × 0.1`, 80 % warning, 100 % soft stop with "Allow once", local `ollama`
+//! logged in `ai_usage` but excluded from the cap, consent triggers from stored grants, and a
+//! full prepare → send (wiremock) → usage row round trip.
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;

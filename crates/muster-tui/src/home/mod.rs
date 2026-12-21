@@ -48,8 +48,8 @@ pub struct HomePaths {
     pub home_file: Option<PathBuf>,
     pub config_file: Option<PathBuf>,
     /// Record of `[workspaces.<slug>]` tables removed by workspace deletes (state dir), so `u`
-    /// undo restores them verbatim. Cleared at launch, because undo does not survive a restart
-    /// (P-25). `None` keeps the record in memory.
+    /// undo restores them verbatim. Cleared at launch, because undo does not survive a restart.
+    /// `None` keeps the record in memory.
     pub workspace_trash_file: Option<PathBuf>,
 }
 
@@ -77,9 +77,9 @@ pub struct WidgetRuntime {
     pub last_clock_minute: i64,
     /// GitHub widget cache (items, notifications, repo pulse) from the last snapshot.
     pub github: muster_store::GithubCache,
-    /// Linear issues cache read by the `linear` widget (ticket 19).
+    /// Linear issues cache read by the `linear` widget.
     pub linear: muster_store::LinearCache,
-    /// Jira widget cache (ticket 20) from the last store snapshot.
+    /// Jira widget cache from the last store snapshot.
     pub jira: jira::JiraCache,
 }
 
@@ -122,7 +122,7 @@ pub fn load_home_file(path: &Path) -> (HomeConfig, HomeFileStatus) {
     }
 }
 
-/// Warning for keys of a loaded `home.toml` that nothing reads (ticket 28 P-85): a typo such
+/// Warning for keys of a loaded `home.toml` that nothing reads: a typo such
 /// as `x` for `col` is otherwise ignored silently.
 fn unknown_home_keys_message(path: &Path, status: &HomeFileStatus) -> Option<String> {
     if !matches!(status, HomeFileStatus::Loaded) {
@@ -237,8 +237,8 @@ impl Model {
     /// Set where deleted `[workspaces.<slug>]` tables are recorded for undo, at launch.
     ///
     /// Undo lives in memory, so a record left by an earlier session can never be restored: it is
-    /// removed here instead of piling up stale copies of deleted config (P-25). Another TUI that
-    /// is still open keeps its own in-memory copy and writes it back on its next delete.
+    /// removed here instead of piling up stale copies of deleted config. Another TUI that is
+    /// still open keeps its own in-memory copy and writes it back on its next delete.
     pub fn set_workspace_trash_file(&mut self, path: Option<PathBuf>) {
         if let Some(file) = &path {
             let _ = std::fs::remove_file(file);
@@ -755,7 +755,7 @@ mod tests {
         );
     }
 
-    /// Ticket 28 P-85: a loaded `home.toml` with an unknown widget key raises a warning toast
+    /// A loaded `home.toml` with an unknown widget key raises a warning toast
     /// naming it; a clean file raises none.
     #[test]
     fn p85_unknown_widget_key_in_home_toml_warns_on_load() {

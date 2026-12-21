@@ -1,5 +1,5 @@
-//! Ticket 13 CLI tests: `muster feed` run as a real process against sandboxed XDG dirs and a
-//! local fixture HTTP server on 127.0.0.1 (std threads only; no internet, no async runtime here).
+//! CLI tests: `muster feed` run as a real process against sandboxed XDG dirs and a local fixture
+//! HTTP server on 127.0.0.1 (std threads only; no internet, no async runtime here).
 
 use std::collections::HashMap;
 use std::fs;
@@ -435,9 +435,9 @@ fn refresh_where_every_source_fails_exits_3_and_keeps_cache() {
     assert!(v.as_array().unwrap().iter().all(|s| s["fail_count"] == 1));
 }
 
-/// Regression (review R1-1): re-importing our own OPML export with `releases` and arXiv enabled
-/// must not duplicate their URLs into `[[custom]]`, and a duplicate URL must never surface as a raw
-/// SQLite error or leave feeds.toml in a state that breaks later `sync-config` / `import`.
+/// Regression: re-importing our own OPML export with `releases` and arXiv enabled must not
+/// duplicate their URLs into `[[custom]]`, and a duplicate URL must never surface as a raw SQLite
+/// error or leave feeds.toml in a state that breaks later `sync-config` / `import`.
 #[test]
 fn opml_export_reimport_with_releases_and_arxiv_round_trips_cleanly() {
     let server = fixture_server();
@@ -538,7 +538,7 @@ fn assert_comment_above_first_header(text: &str, key: &str, block: &[&str]) {
     assert_eq!(&lines[idx - block.len()..idx], block, "{text}");
 }
 
-/// R2-1: export-config and OPML import on the seeded default feeds.toml must not duplicate the
+/// Export-config and OPML import on the seeded default feeds.toml must not duplicate the
 /// template's commented example blocks once per `[[mute]]` / `[[custom]]` entry.
 #[test]
 fn writes_to_the_seeded_default_feeds_toml_keep_each_template_comment_once() {
@@ -645,7 +645,7 @@ fn writes_to_the_seeded_default_feeds_toml_keep_each_template_comment_once() {
     assert_eq!(fs::read_to_string(sb.feeds_toml()).unwrap(), text);
 }
 
-/// R3-1: on the seeded default feeds.toml, the template comment blocks survive the whole mute and
+/// On the seeded default feeds.toml, the template comment blocks survive the whole mute and
 /// custom lifecycle (add 2, remove the first, remove all, re-add), once each at every step; the
 /// file re-parses and a second export-config is always a no-op.
 #[test]

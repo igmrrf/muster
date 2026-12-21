@@ -1,8 +1,8 @@
-//! Wire-adapter contract tests (ticket 22 AC1): every adapter (`anthropic`, `openai_compat`,
-//! `gemini`) against `wiremock` SSE + JSON fixtures — streaming deltas, structured JSON with
-//! fence stripping, `FinishReason` normalization, auth headers, cancellation, idle timeouts and
-//! the single jittered retry on `429` / `529` / `5xx` (never on `400` / `401` / `403`).
-//! Zero live network: every request goes to a loopback mock.
+//! Wire-adapter contract tests: every adapter (`anthropic`, `openai_compat`, `gemini`) against
+//! `wiremock` SSE + JSON fixtures — streaming deltas, structured JSON with fence stripping,
+//! `FinishReason` normalization, auth headers, cancellation, idle timeouts and the single
+//! jittered retry on `429` / `529` / `5xx` (never on `400` / `401` / `403`). Zero live network:
+//! every request goes to a loopback mock.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

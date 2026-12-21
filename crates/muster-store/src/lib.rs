@@ -98,7 +98,7 @@ impl Store {
     ///
     /// The migration check and the seed each take the write lock (`BEGIN IMMEDIATE`), so they
     /// run only when a plain read shows there is work to do: opening an up-to-date, seeded
-    /// database never queues behind another process's write (ticket 28 P-48).
+    /// database never queues behind another process's write.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
         let mut store = Self::open_unmigrated(path)?;
         if !store.is_ready()? {

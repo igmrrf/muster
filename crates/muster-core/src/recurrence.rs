@@ -367,7 +367,7 @@ impl RRuleRecurrence {
                 let days = i64::from(span.get_days());
                 // One whole period less for weekly rules: the `rrule` crate's first week starts
                 // at `DTSTART` (a partial week), where `BYSETPOS` would pick another day, so
-                // that partial week must fall before `start` (t28e R2-2).
+                // that partial week must fall before `start`.
                 let back = if freq == "WEEKLY" { step } else { 0 };
                 let shift = days - days % step - back;
                 if shift <= 0 {
@@ -501,8 +501,8 @@ impl Recurrence for RRuleRecurrence {
     }
 }
 
-/// The form of a canonical rule that the `rrule` crate evaluates as RFC 5545 means it
-/// (t28e R2-1). The crate gets `BYDAY` with ordinals wrong in two cases:
+/// The form of a canonical rule that the `rrule` crate evaluates as RFC 5545 means it. The
+/// crate gets `BYDAY` with ordinals wrong in two cases:
 ///
 /// - Outside `MONTHLY` and `YEARLY` (and in `YEARLY` with `BYWEEKNO`), RFC 5545 forbids
 ///   ordinals, and the crate ignores the ordinal days (`WEEKLY;BYDAY=1MO` matches every day).
@@ -653,7 +653,7 @@ pub fn describe_rrule(rrule: &str) -> String {
     let Ok(rule) = normalize_rrule(rrule) else {
         return rrule.to_owned();
     };
-    // P-125: describe a weekly or daily rule as the evaluator runs it (ordinals dropped,
+    // Describe a weekly or daily rule as the evaluator runs it (ordinals dropped,
     // `WEEKLY;BYDAY=1MO` is every Monday); the fallback still shows the rule as written.
     if rule.contains("FREQ=WEEKLY") || rule.contains("FREQ=DAILY") {
         let evaluated = evaluation_rule(&rule);
@@ -712,7 +712,7 @@ fn describe_canonical(rule: &str) -> String {
             let _ = write!(out, " on day {d}");
         }
         ("MONTHLY", Some(days), None) => {
-            // `1MO` → "the 1st Mon"; a plain day in a mix (`1MO,TU`, P-125) → "every Tue".
+            // `1MO` → "the 1st Mon"; a plain day in a mix (`1MO,TU`) → "every Tue".
             let mut labels = Vec::new();
             let mut any_ordinal = false;
             for pos in days.split(',') {
@@ -934,8 +934,8 @@ mod tests {
         );
     }
 
-    /// Ticket 28 P-77 (t28e R1-1): expanding a window from a re-anchored start gives exactly
-    /// the dates a scan from the original anchor gives, for every frequency and interval.
+    /// Expanding a window from a re-anchored start gives exactly the dates a scan from
+    /// the original anchor gives, for every frequency and interval.
     #[test]
     fn p77_window_expansion_matches_a_scan_from_the_anchor() {
         let rules = [
@@ -954,11 +954,11 @@ mod tests {
             "FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO",
             "FREQ=DAILY;COUNT=9000",
             "FREQ=WEEKLY;UNTIL=20270115T235959Z",
-            // t28e R2-2: `BYSETPOS` in a weekly rule, from a mid-week anchor.
+            // `BYSETPOS` in a weekly rule, from a mid-week anchor.
             "FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=2",
             "FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=1",
             "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR;BYSETPOS=-1;WKST=SU",
-            // t28e R2-1: mixed ordinal and plain `BYDAY`.
+            // Mixed ordinal and plain `BYDAY`.
             "FREQ=MONTHLY;BYDAY=1MO,TU",
             "FREQ=YEARLY;BYMONTH=1;BYDAY=1MO,FR",
             "FREQ=WEEKLY;BYDAY=1MO,TU",
@@ -990,7 +990,7 @@ mod tests {
         }
     }
 
-    /// P-77: a daily series anchored past the old scan limit still expands, and the scan from
+    /// A daily series anchored past the old scan limit still expands, and the scan from
     /// the anchor (kept for `COUNT` rules) is never needed for open-ended ones.
     #[test]
     fn p77_series_anchored_centuries_ago_expand_in_the_window() {
@@ -1002,7 +1002,7 @@ mod tests {
         assert_eq!(got.dates[0], start);
     }
 
-    /// P-77: a valid rule that never matches stops at the `rrule` loop limit and says so; a
+    /// A valid rule that never matches stops at the `rrule` loop limit and says so; a
     /// rule that simply has no date in the window does not.
     #[test]
     fn p77_a_never_matching_rule_is_reported_as_runaway() {
@@ -1037,8 +1037,8 @@ mod tests {
         assert_eq!(got.dates.len(), 5);
     }
 
-    /// t28e R2-2: a weekly `BYSETPOS` rule picks the same day of each week in the window as
-    /// a scan from its anchor; the re-anchored partial first week stays before the window.
+    /// A weekly `BYSETPOS` rule picks the same day of each week in the window as a scan
+    /// from its anchor; the re-anchored partial first week stays before the window.
     #[test]
     fn r2_2_weekly_bysetpos_has_no_wrong_day_at_the_window_start() {
         // The 2nd of Mon/Wed/Fri is the Wednesday, from Wed 12 March 2014.
@@ -1059,8 +1059,8 @@ mod tests {
         assert!(!got.runaway);
     }
 
-    /// t28e R2-1: `BYDAY` that mixes ordinal and plain days is evaluated as RFC 5545 means
-    /// it, so it is never a runaway scan; ordinals outside monthly and yearly rules are
+    /// `BYDAY` that mixes ordinal and plain days is evaluated as RFC 5545 means it, so
+    /// it is never a runaway scan; ordinals outside monthly and yearly rules are
     /// dropped.
     #[test]
     fn r2_1_mixed_ordinal_and_plain_byday_expands() {
@@ -1351,8 +1351,8 @@ mod tests {
         );
     }
 
-    /// Ticket 28 P-125: rules the evaluator normalises (ordinals in weekly rules, mixed
-    /// ordinal and plain days in monthly rules) are described as they repeat, not printed raw.
+    /// Rules the evaluator normalises (ordinals in weekly rules, mixed ordinal and plain days
+    /// in monthly rules) are described as they repeat, not printed raw.
     #[test]
     fn p125_describe_uses_the_normalised_rule() {
         assert_eq!(describe_rrule("FREQ=WEEKLY;BYDAY=1MO"), "weekly on Mon");

@@ -120,7 +120,7 @@ impl Glyphs {
     }
 
     /// Marker in front of the focused tile title, the active page / tab and the selected Settings
-    /// row, so focus is never shown by colour alone (SPEC §12.3, P-21).
+    /// row, so focus is never shown by colour alone (SPEC §12.3).
     #[must_use]
     pub const fn focus_marker(self) -> &'static str {
         match self.icon_set {

@@ -1,5 +1,5 @@
 //! AI usage accounting (`ai_usage`) and one-time consent records (`ai_consent`; migration 0013,
-//! ticket 22, SPEC §10.2). Rows hold token counts and provider / model / feature names only —
+//! SPEC §10.2). Rows hold token counts and provider / model / feature names only —
 //! never prompts, payloads or keys.
 
 use jiff::Timestamp;
@@ -140,7 +140,7 @@ impl AiRepo {
         Ok(out)
     }
 
-    /// Remove `workspace_ids` from every provider's grant (P-90: a workspace whose effective
+    /// Remove `workspace_ids` from every provider's grant (a workspace whose effective
     /// `ai` turned off must be consented again when it is turned back on, SPEC §10.2).
     /// Returns the number of grants changed.
     pub fn revoke_consent_workspaces(

@@ -1,6 +1,6 @@
-//! Ticket 07 headless E2E: `Model` + real `DbWorker` on a temp SQLite file. Board `H`/`L`
-//! persistence + undo, Triage actions + undo + inbox zero, smart lists, custom SavedView
-//! create / edit / rename / delete (+ undo) persisted across reopen, and palette FTS5 search.
+//! Headless E2E: `Model` + real `DbWorker` on a temp SQLite file. Board `H`/`L` persistence +
+//! undo, Triage actions + undo + inbox zero, smart lists, custom SavedView create / edit /
+//! rename / delete (+ undo) persisted across reopen, and palette FTS5 search.
 
 use std::time::{Duration, Instant};
 
@@ -186,7 +186,7 @@ fn triage_actions_persist_undo_and_reach_inbox_zero() {
     assert_eq!(db_status(&path, "First capture"), Some(TaskStatus::Inbox));
     assert_eq!(model.triage_current().unwrap().title, "First capture");
     assert!(model.triage_active(), "undo stays in triage");
-    // R1-2: undo takes the item back off the processed count.
+    // Undo takes the item back off the processed count.
     assert_eq!(
         model.views.triage.as_ref().unwrap().processed,
         0,
@@ -442,7 +442,7 @@ fn palette_global_search_hits_tasks_through_fts5() {
     assert!(model.detail.is_some(), "task hit opens the detail pane");
 }
 
-/// R2-1 regression (SPEC §6.1): in the TUI, the Overdue smart list and the red due label honour
+/// Regression (SPEC §6.1): in the TUI, the Overdue smart list and the red due label honour
 /// `due_has_time`. A date-only due today is in Today (label `today`, not overdue) until 00:00
 /// local the next day; a timed due is overdue once it passes.
 #[test]
@@ -513,7 +513,7 @@ fn overdue_smart_list_honours_date_only_dues_until_local_midnight() {
     );
 }
 
-/// P-15: triage `m` with an unknown `+project` refuses with a warning; the project is kept.
+/// Triage `m` with an unknown `+project` refuses with a warning; the project is kept.
 #[test]
 fn p15_move_with_unknown_project_refuses_and_keeps_project() {
     let (_dir, path, mut model, db) = boot();

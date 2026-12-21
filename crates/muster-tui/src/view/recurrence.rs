@@ -23,7 +23,7 @@ pub fn preview_line(model: &Model, label: &str, dates: &[Date]) -> Line<'static>
 }
 
 /// The preview wrapped to `width` columns with a hanging indent under the first date, breaking
-/// only between dates (P-16), so a continuation never starts at column 0 or splits a date.
+/// only between dates, so a continuation never starts at column 0 or splits a date.
 #[must_use]
 pub fn preview_lines(model: &Model, label: &str, dates: &[Date], width: u16) -> Vec<Line<'static>> {
     let today = model.today_date();

@@ -1,5 +1,5 @@
-//! Home `jira` widget data (SPEC §7.2; ticket 20): the per-account cache that each Jira sync
-//! writes to `atlassian_widget_cache` (open issues from the account's widget JQL plus sprint
+//! Home `jira` widget data (SPEC §7.2): the per-account cache that each Jira sync writes to
+//! `atlassian_widget_cache` (open issues from the account's widget JQL plus sprint
 //! progress), loaded with every store snapshot so the widget renders offline.
 
 use jiff::Timestamp;

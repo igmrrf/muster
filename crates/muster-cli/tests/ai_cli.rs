@@ -1,8 +1,8 @@
-//! Ticket 22 CLI tests: `muster auth ai [provider] [--no-verify]` and the `muster doctor` AI
-//! section, run as real processes with a cleared environment (explicit fake keys only),
-//! sandboxed XDG dirs, the dev file secret store (`MUSTER_SECRET_STORE=file:`) and a loopback
-//! server standing in for a custom OpenAI-compatible provider. Never the Keychain, never a
-//! real endpoint, never the real AI key env vars.
+//! CLI tests: `muster auth ai [provider] [--no-verify]` and the `muster doctor` AI section,
+//! run as real processes with a cleared environment (explicit fake keys only), sandboxed XDG
+//! dirs, the dev file secret store (`MUSTER_SECRET_STORE=file:`) and a loopback server
+//! standing in for a custom OpenAI-compatible provider. Never the Keychain, never a real
+//! endpoint, never the real AI key env vars.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};

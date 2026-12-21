@@ -1,5 +1,5 @@
 //! Settings → AI tab and the AI dialog (consent, budget soft stop, `ctrl-p` payload preview,
-//! streamed reply) with its scope pill title (SPEC §10.2; ticket 22).
+//! streamed reply) with its scope pill title (SPEC §10.2).
 
 use muster_ai::budget::{BudgetLevel, human_tokens};
 use muster_ai::credentials::CredentialSource;
@@ -68,7 +68,7 @@ fn trunc(s: &str, max: usize) -> String {
 
 /// Settings → AI.
 pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
-    // One-column left inset, like the Sync tab and the tab header row (P-98).
+    // One-column left inset, like the Sync tab and the tab header row.
     let area = Rect::new(
         area.x.saturating_add(1).min(area.right()),
         area.y,
@@ -392,7 +392,7 @@ pub fn render_ai_dialog(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         .wrap(Wrap { trim: false });
     let mut scroll = scroll;
     if matches!(d.stage, AiStage::Preview { .. }) {
-        // P-92: never scroll past the last line; the key handler clamps to this value.
+        // Never scroll past the last line; the key handler clamps to this value.
         let total = u16::try_from(para.line_count(body_area.width)).unwrap_or(u16::MAX);
         let max = total.saturating_sub(body_area.height);
         d.preview_max_scroll.set(max);

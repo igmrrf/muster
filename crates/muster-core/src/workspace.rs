@@ -279,7 +279,7 @@ impl Workspace {
         self.parent_id.is_none()
     }
 
-    /// Resolve effective `work_hours`, `ai_enabled`, and `ai_provider` (§5.3, AC2).
+    /// Resolve effective `work_hours`, `ai_enabled`, and `ai_provider` (§5.3).
     ///
     /// - Top-level workspace (`parent == None`): uses explicit overrides if set, otherwise falls
     ///   back to `self.kind` defaults (`company`/`client` -> `ai_enabled = false`,
@@ -352,7 +352,7 @@ pub fn validate_slug(raw: &str) -> Result<String, DomainError> {
     Ok(normalized)
 }
 
-/// Enforce ADR-0001 two-level workspace nesting invariant (AC1).
+/// Enforce ADR-0001 two-level workspace nesting invariant.
 ///
 /// Rejects:
 /// - Self-parenting (`workspace.parent_id == Some(workspace.id)`)
@@ -415,7 +415,7 @@ pub enum Context {
 }
 
 impl Context {
-    /// Return the set of workspace IDs included by this context (AC2).
+    /// Return the set of workspace IDs included by this context.
     #[must_use]
     pub fn included_workspace_ids(&self, workspaces: &[Workspace]) -> HashSet<WorkspaceId> {
         match self {
@@ -433,7 +433,7 @@ impl Context {
         }
     }
 
-    /// Return `true` if `workspace_id` is visible under this context (AC2).
+    /// Return `true` if `workspace_id` is visible under this context.
     #[must_use]
     pub fn matches(&self, workspace_id: WorkspaceId, workspaces: &[Workspace]) -> bool {
         match self {

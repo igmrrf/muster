@@ -1,7 +1,7 @@
-//! Job 1 (integration sync & outbox flush) tests for ticket 16 (V2): pull cadence per role with
-//! an injected clock, the per-tick debounced drain, and `sync` over IPC delegating to the real
-//! engine hook with the `fixture` provider served by a local `wiremock` server. Temp dirs only;
-//! the in-memory secret store; no Keychain, no real network.
+//! Job 1 (integration sync & outbox flush) tests: pull cadence per role with an injected clock,
+//! the per-tick debounced drain, and `sync` over IPC delegating to the real engine hook with
+//! the `fixture` provider served by a local `wiremock` server. Temp dirs only; the in-memory
+//! secret store; no Keychain, no real network.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -357,7 +357,7 @@ impl SyncHook for SlowDrainHook {
     }
 }
 
-/// R3-2: the tick's sync run starts from the clock after the drain, not the tick's start.
+/// The tick's sync run starts from the clock after the drain, not the tick's start.
 #[test]
 fn tick_runs_the_sync_at_the_time_after_the_drain() {
     let dir = tempfile::tempdir().unwrap();
@@ -462,7 +462,7 @@ fn linked_done(store: &mut Store, account: &str, remote_id: &str, at: Timestamp)
         .unwrap();
 }
 
-/// R3-2 end to end: a scheduler tick whose drain spends longer than the drain lease (400 s on
+/// End to end: a scheduler tick whose drain spends longer than the drain lease (400 s on
 /// `alpha`) then runs the scheduled sync, which pushes `beta`'s op (released from backoff by
 /// the good pull). A concurrent drainer (an inline `muster sync`) starting mid-push at the
 /// real time must see a live lease and skip, so every op reaches the provider once.
@@ -517,7 +517,7 @@ fn long_tick_drain_then_sync_pushes_each_op_once_with_a_concurrent_drainer() {
     linked_done(&mut store, "alpha", "a1", t0);
     linked_done(&mut store, "beta", "b1", t0);
     // b1 waits out a network-error backoff; the scheduled sync's good pull releases it (a 5xx
-    // backoff keeps its schedule, ticket 28 P-63).
+    // backoff keeps its schedule).
     store
         .connection()
         .execute(
@@ -574,7 +574,7 @@ fn long_tick_drain_then_sync_pushes_each_op_once_with_a_concurrent_drainer() {
     drop(server);
 }
 
-/// Ticket 17: a hook reporting a shorter per-provider cadence (Google: 2 min in the TUI,
+/// A hook reporting a shorter per-provider cadence (Google: 2 min in the TUI,
 /// 10 min in the daemon) drives the sync job's interval; the `[daemon]` cadence stays the cap.
 struct CadenceHook {
     calls: Calls,

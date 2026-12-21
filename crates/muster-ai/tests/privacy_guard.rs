@@ -1,7 +1,7 @@
-//! Privacy guard leak tests (ticket 22 AC3) through the real `session::prepare` path: no
-//! `ai = false` or mismatched-`ai_provider` titles / notes / workspace names, no local paths,
-//! no attendee emails, no credentials ever reach the serialized request (or the preview), and
-//! excluded `blocks_planner` events appear only as opaque `"Busy"` start/end intervals.
+//! Privacy guard leak tests through the real `session::prepare` path: no `ai = false` or
+//! mismatched-`ai_provider` titles / notes / workspace names, no local paths, no attendee
+//! emails, no credentials ever reach the serialized request (or the preview), and excluded
+//! `blocks_planner` events appear only as opaque `"Busy"` start/end intervals.
 
 use jiff::Timestamp;
 use muster_ai::budget::Trigger;
@@ -291,7 +291,7 @@ fn prompt_orders_stable_system_first_and_volatile_context_last() {
     };
 }
 
-/// R1-2: adversarial local paths. Each case: the text containing the path, and the path's
+/// Adversarial local paths. Each case: the text containing the path, and the path's
 /// segments (usernames, folders, file names) that must never reach the provider.
 const PATH_CASES: [(&str, &[&str]); 19] = [
     (
@@ -334,7 +334,7 @@ const PATH_CASES: [(&str, &[&str]); 19] = [
         "/Users/Jos\u{e9} Garc\u{ed}a/\u{65e5}\u{672c}/\u{1f389}.txt",
         &["Jos\u{e9}", "Garc\u{ed}a", "\u{65e5}\u{672c}", "\u{1f389}"],
     ),
-    // P-87: a folder name with `, ` or `. `, and a bracketed path holding its own brackets.
+    // A folder name with `, ` or `. `, and a bracketed path holding its own brackets.
     (
         "/Users/someone/HR/Alpha, Commaleak Contracts/offerseg.pdf",
         &["Commaleak", "Contracts", "offerseg"],
@@ -405,7 +405,7 @@ fn adversarial_local_paths_never_reach_the_provider() {
     }
 }
 
-/// R1-1 regression through the real payload path: multi-byte titles, notes, event titles and
+/// Regression through the real payload path: multi-byte titles, notes, event titles and
 /// workspace names (em dash, CJK, emoji, combining marks) are redacted without a panic.
 #[test]
 fn non_ascii_text_is_prepared_without_panicking() {
@@ -447,7 +447,7 @@ fn non_ascii_text_is_prepared_without_panicking() {
     assert_eq!(p.payload.workspaces, ["P\u{2014}\u{65e5}\u{1f389}e\u{301}"]);
 }
 
-/// AC3 guard with adversarial content: `ai = false` and provider-pinned workspaces whose
+/// Privacy guard with adversarial content: `ai = false` and provider-pinned workspaces whose
 /// titles, notes and events hold multi-byte text and paths are still dropped entirely, for a
 /// cloud provider and for local `ollama`, without a panic.
 #[test]
@@ -490,7 +490,7 @@ fn excluded_workspaces_with_adversarial_text_stay_out() {
                     assert!(!text.contains(leaked), "leaked `{leaked}` to anthropic");
                 }
                 // acme board + pinned call + labs standup + 2 new blocking events; the two new
-                // events share 10:00-10:30 and merge into one interval (P-89).
+                // events share 10:00-10:30 and merge into one interval.
                 assert_eq!(p.payload.busy.len(), 4);
             }
             Some(_) => {
@@ -505,8 +505,8 @@ fn excluded_workspaces_with_adversarial_text_stay_out() {
 }
 
 // ---------------------------------------------------------------------------
-// Ticket 28 batch a: Busy shaping (P-89), hidden calendars (P-95), transparent / cancelled
-// excluded events (P-96) and excluded time blocks (P-97).
+// Busy shaping, hidden calendars, transparent / cancelled excluded events and
+// excluded time blocks.
 // ---------------------------------------------------------------------------
 
 use muster_ai::privacy::{BUSY_GRANULARITY_SECS, build_payload};
@@ -532,7 +532,7 @@ fn busy_pairs(payload: &muster_ai::privacy::ContextPayload) -> Vec<(String, Stri
         .collect()
 }
 
-/// P-89: Busy intervals are rounded to 15 minutes, merged when they overlap or touch, and
+/// Busy intervals are rounded to 15 minutes, merged when they overlap or touch, and
 /// capped at `max_events`, so odd exact times and meeting counts are not revealed.
 #[test]
 fn p89_busy_intervals_are_rounded_merged_and_capped() {
@@ -569,7 +569,7 @@ fn p89_busy_intervals_are_rounded_merged_and_capped() {
     assert_eq!(payload.busy.len(), limits.max_events);
 }
 
-/// P-95: hidden-calendar events of an eligible workspace are never described: a blocking one
+/// Hidden-calendar events of an eligible workspace are never described: a blocking one
 /// becomes an anonymous `Busy`, a non-blocking one is omitted. Plan assist keeps them (user
 /// decision) through `include_hidden_events`.
 #[test]
@@ -628,7 +628,7 @@ fn p95_hidden_calendar_events_are_masked_unless_plan_keeps_them() {
     }
 }
 
-/// P-96: transparent and cancelled events of an excluded workspace do not block time, so
+/// Transparent and cancelled events of an excluded workspace do not block time, so
 /// they are not sent as `Busy` (same rule as the planner's `Event::blocks_time`).
 #[test]
 fn p96_transparent_or_cancelled_excluded_events_are_not_busy() {
@@ -651,9 +651,9 @@ fn p96_transparent_or_cancelled_excluded_events_are_not_busy() {
     assert_eq!(payload.busy.len(), 1, "{:?}", payload.busy);
 }
 
-/// P-97: a time block of an excluded task inside the request window becomes an anonymous
-/// `Busy` interval; its title never leaves; blocks outside the window or without a window
-/// are not sent.
+/// A time block of an excluded task inside the request window becomes an anonymous `Busy`
+/// interval; its title never leaves; blocks outside the window or without a window are
+/// not sent.
 #[test]
 fn p97_excluded_time_blocks_become_busy_inside_the_window() {
     let (w, scope) = scope_world();

@@ -1,5 +1,5 @@
-//! Ticket 11 CLI integration tests: every local command run as a real process against sandboxed
-//! XDG dirs and a sandbox HOME / ZDOTDIR (never the user's real config, data, or shell rc).
+//! CLI integration tests: every local command run as a real process against sandboxed XDG
+//! dirs and a sandbox HOME / ZDOTDIR (never the user's real config, data, or shell rc).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -155,8 +155,8 @@ fn existing_config_is_kept_and_db_bootstraps() {
     assert!(sb.config_dir().join("feeds.toml").is_file());
 }
 
-/// Carry-over (t28a): `muster add` prints the quick-add parser warnings that the TUI preview
-/// shows, in the human output and as a `warnings` array in `--json`; `--preview` shows them too.
+/// Carry-over: `muster add` prints the quick-add parser warnings that the TUI preview shows, in
+/// the human output and as a `warnings` array in `--json`; `--preview` shows them too.
 #[test]
 fn add_prints_quick_add_parser_warnings() {
     let sb = Sandbox::new();
@@ -186,7 +186,7 @@ fn add_prints_quick_add_parser_warnings() {
     );
 }
 
-/// Ticket 28 P-123: `add --preview` prints the local due time when the text sets one.
+/// `add --preview` prints the local due time when the text sets one.
 #[test]
 fn p123_add_preview_prints_the_due_time() {
     let sb = Sandbox::new();
@@ -526,7 +526,7 @@ fn cal_and_summary_template_mode() {
     assert_eq!(v["mode"], "template");
     assert_eq!(v["period"], "daily");
     assert!(v["text"].as_str().unwrap().contains("#2 Wrap up"));
-    // Weekly adds "Slipped" (ticket 23): completed, slipped, by workspace, in progress.
+    // Weekly adds "Slipped": completed, slipped, by workspace, in progress.
     for (flag, n) in [("--weekly", 4), ("--standup", 3)] {
         let (code, v) = sb.json(&["summary", flag, "--no-ai"]);
         assert_eq!(code, 0, "{flag}");
@@ -722,7 +722,7 @@ fn init_headless_idempotent_and_force_backup() {
     let (code, v) = sb.json(&["init", "--defaults", "--force", "--no-shell"]);
     assert_eq!(code, 0);
     assert_eq!(v["backed_up"].as_array().unwrap().len(), 3);
-    // P-28: rewritten files are not reported as created.
+    // Rewritten files are not reported as created.
     assert_eq!(v["rewritten"].as_array().unwrap().len(), 3);
     assert_eq!(v["created"].as_array().unwrap().len(), 0);
     assert_eq!(v["shell_directives"].as_array().unwrap().len(), 0);
@@ -759,11 +759,11 @@ fn malformed_args_and_help_exit_codes() {
     let (code, v) = sb.json(&["daemon"]);
     assert_eq!(code, 0, "daemon defaults to status");
     assert_eq!(v["running"], false);
-    // `plan --ai` is real (ticket 24): with nothing to plan it never calls AI.
+    // `plan --ai` is real: with nothing to plan it never calls AI.
     let (code, v) = sb.json(&["plan", "--ai"]);
     assert_eq!(code, 0);
     assert_eq!(v["nothing_to_plan"], true);
-    // `auth linear` is real (ticket 19): with no key on stdin it is a user error asking
+    // `auth linear` is real: with no key on stdin it is a user error asking
     // for one, never "not available" (full flow in tests/linear_cli.rs).
     let (code, v) = sb.json(&["auth", "linear"]);
     assert_eq!(code, 1);
@@ -800,10 +800,9 @@ fn launch_dry_run_uses_config_or_builtin_defaults() {
     );
 }
 
-/// Ticket 28 P-71, P-76, P-84, P-85: `muster doctor` warns about config that parses but is
-/// not in force: Google endpoint overrides a release build ignores, two Google accounts
-/// binding one workspace, routing to a workspace the database lacks, and unknown `home.toml`
-/// widget keys. Read-only as ever.
+/// `muster doctor` warns about config that parses but is not in force: Google endpoint
+/// overrides a release build ignores, two Google accounts binding one workspace, routing to
+/// a workspace the database lacks, and unknown `home.toml` widget keys. Read-only as ever.
 #[test]
 fn doctor_warns_about_config_that_is_not_in_force() {
     let sb = Sandbox::new();

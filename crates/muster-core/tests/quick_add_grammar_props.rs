@@ -1,4 +1,4 @@
-//! Grammar-aware property tests for the quick-add date fallback path (ticket 27, AC3).
+//! Grammar-aware property tests for the quick-add date fallback path.
 //!
 //! The generic proptests in `quick_add_fixtures.rs` almost never produce a date prefix
 //! followed by a phrase that the alias layer rejects, so they never reach the `interim`
@@ -67,7 +67,7 @@ fn phrase() -> impl Strategy<Value = &'static str> {
     ])
 }
 
-/// Date-only phrases (alias and `interim`-only) used by the time-first oracle (review R1-1).
+/// Date-only phrases (alias and `interim`-only) used by the time-first oracle.
 fn date_only_phrase() -> impl Strategy<Value = &'static str> {
     prop::sample::select(vec![
         "today",
@@ -214,8 +214,8 @@ proptest! {
         }
     }
 
-    /// Review R1-1 oracle: `<time> <date-only phrase>` resolves to the date the phrase alone
-    /// gives, at that time (date only for `sched:`/`on:`), and the whole value leaves the title.
+    /// Oracle: `<time> <date-only phrase>` resolves to the date the phrase alone gives, at that
+    /// time (date only for `sched:`/`on:`), and the whole value leaves the title.
     #[test]
     fn prop_time_first_then_date_phrase_matches_phrase_date(
         prefix in prefix(),

@@ -1,4 +1,4 @@
-//! Opt-in background AI summaries (ticket 23; SPEC §6.8 job 4, §10.1).
+//! Opt-in background AI summaries (SPEC §6.8 job 4, §10.1).
 //!
 //! `ai.brief_on_launch = true` generates the Daily Brief once per local day, "morning/launch"
 //! (SPEC §10.1): on the first scheduler tick at or after [`BRIEF_NOT_BEFORE`] local time (in
@@ -91,7 +91,7 @@ pub struct AiRun {
 
 /// A background AI run still `running` after this long was interrupted (its process stopped,
 /// or a lease hand-over dropped the in-flight request): it is closed and the trigger is
-/// claimed again (P-106). Well above the 60 s stream-idle timeout of a live call.
+/// claimed again. Well above the 60 s stream-idle timeout of a live call.
 pub const AI_RUN_STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 fn stale_before(now: Timestamp) -> Timestamp {
@@ -246,9 +246,9 @@ impl AiTriggers {
     }
 
     /// Close the claimed run of `job` as interrupted (lease hand-over while its request is in
-    /// flight, P-130): the next holder's claim retries it at once, as for a stale run (P-106).
-    /// The job's reply, if it still arrives, is never cached; only its token usage is recorded
-    /// ([`record_abandoned_usage`], P-133).
+    /// flight): the next holder's claim retries it at once, as for a stale run. The job's
+    /// reply, if it still arrives, is never cached; only its token usage is recorded
+    /// ([`record_abandoned_usage`]).
     pub fn abandon(&self, store: &Store, job_run: i64, now: Timestamp) -> Result<(), StoreError> {
         SchedulerRunsRepo::finish(
             store.connection(),
@@ -380,7 +380,7 @@ impl AiTriggers {
     }
 }
 
-/// Record only the token usage of `jobs` whose runs were abandoned at a lease hand-over (P-133).
+/// Record only the token usage of `jobs` whose runs were abandoned at a lease hand-over.
 /// Their replies are not cached and their runs stay closed as interrupted (the next lease
 /// holder generates the summary again), but a request that reached the provider still counts
 /// toward the monthly AI budget. Returns how many usage rows were written.

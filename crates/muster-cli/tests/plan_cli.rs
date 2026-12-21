@@ -1,6 +1,6 @@
-//! Ticket 21: `muster plan [--day DATE | --week] [--apply] [--json]` run as a real process
-//! against sandboxed XDG dirs (never the user's real config or data). Uses a far-future Monday
-//! so the `now` cutoff never applies and results are deterministic.
+//! `muster plan [--day DATE | --week] [--apply] [--json]` run as a real process against
+//! sandboxed XDG dirs (never the user's real config or data). Uses a far-future Monday so the
+//! `now` cutoff never applies and results are deterministic.
 
 use std::fs;
 use std::path::PathBuf;
@@ -237,7 +237,7 @@ fn invalid_or_past_dates_and_conflicting_flags_are_user_errors() {
     let out = sb.run(&["plan", "--week", "--day", DAY]);
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("cannot be used with"));
-    // `plan --ai` (ticket 24) without any AI credentials: a clear routing error, exit 1,
+    // `plan --ai` without any AI credentials: a clear routing error, exit 1,
     // and nothing applied.
     sb.add("Zeta ~30m sched:2030-01-07");
     let (code, v) = sb.json(&["plan", "--ai", "--apply", "--day", DAY]);
@@ -246,7 +246,7 @@ fn invalid_or_past_dates_and_conflicting_flags_are_user_errors() {
     assert!(msg.contains("AI") || msg.contains("provider"), "{msg}");
 }
 
-/// P-44: `plan --apply` help no longer promises an undo (there is no CLI undo).
+/// `plan --apply` help no longer promises an undo (there is no CLI undo).
 #[test]
 fn p44_apply_help_promises_an_audited_batch_not_an_undo() {
     let sb = Sandbox::new();

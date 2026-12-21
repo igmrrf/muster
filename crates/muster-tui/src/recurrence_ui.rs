@@ -128,10 +128,10 @@ pub fn first_instances_preview(
     Ok(dates)
 }
 
-/// Wait before retrying a failed daily rollover run (P-17).
+/// Wait before retrying a failed daily rollover run.
 pub const ROLLOVER_RETRY: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Daily rollover run bookkeeping (P-17).
+/// Daily rollover run bookkeeping.
 #[derive(Debug, Clone, Default)]
 pub struct RolloverPending {
     /// Local day of the run sent to the DB worker and not answered yet.
@@ -184,7 +184,7 @@ impl Model {
                     .or_else(|| instance_date(task, &tz))
                     .unwrap_or(series.anchor);
                 // Completing an overdue instance today jumps past today (`next_after_completion`
-                // uses `max(current, completed_on)`), so preview the same dates (P-17).
+                // uses `max(current, completed_on)`), so preview the same dates.
                 eval.occurrences_after(current.max(today), PREVIEW_COUNT)
                     .ok()?
             }
@@ -392,7 +392,7 @@ impl Model {
         };
         match parse_recurrence_input(raw, self.now_timestamp()) {
             Ok(rule) if self.recurrence_unchanged(task_id, rule.as_ref()) => {
-                // P-18: the store treats it as a no-op; say so instead of `Repeat set`.
+                // The store treats it as a no-op; say so instead of `Repeat set`.
                 self.push_toast(ToastLevel::Info, "Repeat unchanged", now);
                 vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
             }
@@ -437,7 +437,7 @@ impl Model {
 
     /// Ask the DB worker to run the rollover job once per local day (startup + midnight).
     ///
-    /// The day is recorded only when the job succeeded (P-17): while a run is in flight no
+    /// The day is recorded only when the job succeeded: while a run is in flight no
     /// second one is sent, and a failed run is retried after [`ROLLOVER_RETRY`].
     pub(crate) fn rollover_tick(&mut self, now: Instant) -> Option<EffectCmd> {
         let today = self.today_date();

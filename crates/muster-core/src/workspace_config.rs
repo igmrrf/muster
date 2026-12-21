@@ -450,7 +450,7 @@ mod tests {
         assert!(workspace_table_keys(keys, "solo").is_empty());
     }
 
-    /// R2-1: tables that differ only in case never widen AI, whatever their order.
+    /// Tables that differ only in case never widen AI, whatever their order.
     #[test]
     fn duplicate_tables_keep_ai_off_and_warn() {
         let twin = ws("twin", WorkspaceKind::Personal);

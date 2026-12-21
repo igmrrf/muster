@@ -220,7 +220,7 @@ mod tests {
         assert_eq!(count(&store), 0, "ai flip drops the cached summary");
     }
 
-    /// R2-1: tables for one workspace that differ only in case never widen AI: the row is
+    /// Tables for one workspace that differ only in case never widen AI: the row is
     /// stored with `ai = false` and the duplicate is reported.
     #[test]
     fn case_variant_duplicate_tables_store_ai_off_with_a_warning() {

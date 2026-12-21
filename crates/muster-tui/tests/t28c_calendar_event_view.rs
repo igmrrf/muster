@@ -1,5 +1,5 @@
-//! Ticket 28 batch c fix-1 (t28a R1-5): the snapshot holds events of ±400 days around now
-//! (P-10). Navigating the Calendar or Today screen beyond that loads the viewed range too.
+//! The snapshot holds events of ±400 days around now. Navigating the Calendar or Today screen
+//! beyond that loads the viewed range too.
 
 use std::time::{Duration, Instant};
 

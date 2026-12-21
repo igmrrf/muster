@@ -1,5 +1,5 @@
-//! Canonical 34 golden fixtures from `docs/quick-add-fixtures.md` (AC1)
-//! plus collision, duplicate, date/time-block, and `proptest` fuzz tests (AC2–AC5).
+//! Canonical 34 golden fixtures from `docs/quick-add-fixtures.md` plus collision,
+//! duplicate, date/time-block, and `proptest` fuzz tests.
 
 use std::collections::HashSet;
 
@@ -622,7 +622,7 @@ fn f34_privacy_gate_on_ai_fallback() {
 }
 
 // ============================================================================
-// Additional AC3–AC5 Edge Cases
+// Additional Edge Cases
 // ============================================================================
 
 #[test]
@@ -788,7 +788,7 @@ fn extra_recurrence_variants_and_span_slices() {
 }
 
 // ============================================================================
-// AC2: Regression & Proptest Fuzzing — Zero Panics & Span Invariants
+// Regression & Proptest Fuzzing — Zero Panics & Span Invariants
 // ============================================================================
 
 #[test]

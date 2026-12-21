@@ -70,7 +70,7 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
 
     let bp = Breakpoint::from_width(area.width);
     if model.time.focus_mode {
-        // Full-screen Focus / Pomodoro view (ticket 10); modal overlays still render on top.
+        // Full-screen Focus / Pomodoro view; modal overlays still render on top.
         focus::render_focus_screen(frame, model, area);
     } else if bp == Breakpoint::Compact {
         render_compact(frame, model, area);
@@ -101,12 +101,12 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
 
     // Active global overlay (Modal layer)
     overlays::render_overlay(frame, model, area);
-    // Summary overlay (Brief `b`, ticket 23).
+    // Summary overlay (Brief `b`).
     ai_summary::render_summary_overlay(frame, model, area);
-    // Breakdown checklist and Ask Muster modals (ticket 24).
+    // Breakdown checklist and Ask Muster modals.
     ai_interactive::render(frame, model, area);
-    // AI dialog (consent / preview / streaming; ticket 22) sits above every overlay. Ask
-    // Muster streams into its own modal, so the dialog hides while it runs an Ask call.
+    // AI dialog (consent / preview / streaming) sits above every overlay. Ask Muster
+    // streams into its own modal, so the dialog hides while it runs an Ask call.
     if !model.ask_owns_ai_dialog() {
         ai_panel::render_ai_dialog(frame, model, area);
     }
@@ -119,7 +119,7 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     if toast_visible && !model.toasts.is_empty() {
         overlays::render_toasts(frame, model, area);
     }
-    // Draw VS16 emoji in a width every terminal agrees on (t28b R2-2).
+    // Draw VS16 emoji in a width every terminal agrees on.
     fit::normalize_emoji(frame.buffer_mut());
 }
 
@@ -221,7 +221,7 @@ pub fn status_bar_line(model: &Model) -> Line<'static> {
         model.theme.muted_style(),
     ));
 
-    // Sync pill: silent when healthy (ticket 16).
+    // Sync pill: silent when healthy.
     let pill = sync_panel::pill_spans(model);
     if !pill.is_empty() {
         spans.push(Span::styled(sep.clone(), model.theme.muted_style()));

@@ -300,7 +300,7 @@ pub fn add(
             human.push_str(&format!(" #{}", t.name));
         }
         if let Some(due) = &parsed.due_at {
-            // P-123: show the local time too when the text set one.
+            // Show the local time too when the text set one.
             if parsed.due_has_time {
                 let ts = due.timestamp();
                 human.push_str(&format!(" due {} {}", clock.date_of(ts), clock.hm(ts)));

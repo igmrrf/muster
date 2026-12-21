@@ -1,4 +1,4 @@
-//! Ticket 10 `insta` snapshots: Focus mode at `80x24`, `120x40`, `200x60` x Dark (`dusk`) /
+//! `insta` snapshots: Focus mode at `80x24`, `120x40`, `200x60` x Dark (`dusk`) /
 //! Light on the default `rail` preset, plus paused / overtime / complete states, the
 //! timer-aware quit prompt, and the weekly time report overlay.
 

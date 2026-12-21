@@ -1,7 +1,7 @@
--- 0010: Sync engine outbox, per-account health and conflicts (SPEC §9, §9.4; ticket 16).
+-- 0010: Sync engine outbox, per-account health and conflicts (SPEC §9, §9.4).
 --
 -- * `sync_outbox` gains `account_id` (per-account FIFO; NULL = the provider's default account,
---   which keeps the planner's `google` time-block rows from ticket 21 valid) and `retries`
+--   which keeps the planner's `google` time-block rows valid) and `retries`
 --   (transient 5xx/network failures counted against the 5 automatic retries; 429 waits do not
 --   count).
 -- * `sync_accounts` mirrors each configured account's push flags (so local writes know whether

@@ -1,6 +1,6 @@
-//! Ticket 20: the Home `jira` widget (my open issues + sprint progress) rendered from the
-//! cache each Jira sync writes to SQLite. Cache loading from a real temp store, the empty
-//! state, `sources` filtering, the one-line summary, and `insta` snapshots at 80x24 / 120x40 /
+//! The Home `jira` widget (my open issues + sprint progress) rendered from the cache each Jira
+//! sync writes to SQLite. Cache loading from a real temp store, the empty state, `sources`
+//! filtering, the one-line summary, and `insta` snapshots at 80x24 / 120x40 /
 //! 200x60 in the `dusk` and `light` themes on the default `rail` preset.
 
 use std::time::Instant;

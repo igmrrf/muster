@@ -84,7 +84,7 @@ pub(crate) fn parse_recurrence_words(words: &[&str]) -> Option<(String, usize)> 
 /// Returns the number of words in the invalid phrase (always 3) when `words` starts with
 /// `month on <X>`, `<X>` looks like a day number (contains a digit), and the phrase is not
 /// a valid v1 recurrence. Callers emit an ambiguity warning instead of silently falling back
-/// to `FREQ=MONTHLY` and leaving `on <X>` in the title (ticket 27 F-05).
+/// to `FREQ=MONTHLY` and leaving `on <X>` in the title.
 pub(crate) fn invalid_month_on_len(words: &[&str]) -> Option<usize> {
     let first = words.first()?.to_ascii_lowercase();
     if !(first == "month" || first == "monthly")

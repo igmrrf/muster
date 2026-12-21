@@ -34,7 +34,7 @@ pub struct ReviewDbResult {
     pub data: Result<ReviewData, String>,
 }
 
-/// The week window the Weekly review uses: the one ticket 23's weekly summary uses
+/// The week window the Weekly review uses: the one the weekly AI summary uses
 /// (Monday 00:00 to next Monday 00:00, local).
 #[must_use]
 pub fn week_window(now: Timestamp, tz: &TimeZone) -> (Timestamp, Timestamp) {

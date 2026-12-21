@@ -509,7 +509,7 @@ async fn refresh(
                 .collect();
             // A scheduled refresh is marked in flight in `scheduler_runs`, so a daemon that
             // takes the scheduler lease meanwhile waits for it instead of fetching the same
-            // sources again (ticket 28 P-53).
+            // sources again.
             let run = if mode == RefreshMode::Due && !out.is_empty() {
                 let pid = std::process::id();
                 Some(SchedulerRunsRepo::start(

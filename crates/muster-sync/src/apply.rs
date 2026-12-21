@@ -127,8 +127,8 @@ fn apply_item(
             );
         }
         // `synced_at` alone is not a change worth an audited write on every pull, and neither
-        // is `remote_mapped` alone (the one-off backfill of refs that predate it, ticket 28
-        // P-103 / review R1-5): that one is recorded as unaudited bookkeeping, not counted.
+        // is `remote_mapped` alone (the one-off backfill of refs that predate it): that one
+        // is recorded as unaudited bookkeeping, not counted.
         let mut unchanged = local.clone();
         let mut mapped_only = None;
         if let (Some(a), Some(b)) = (

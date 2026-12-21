@@ -15,7 +15,7 @@ pub enum MotionEvent {
     ScreenSwitch,
     TaskComplete,
     ToastAppear,
-    /// New feed items arrived: news widgets fade in (`fade_from`, ticket 14).
+    /// New feed items arrived: news widgets fade in (`fade_from`).
     NewsRefresh,
 }
 

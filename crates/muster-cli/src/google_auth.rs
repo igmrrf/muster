@@ -1,4 +1,4 @@
-//! `muster auth google [account] [--client-json PATH]` (SPEC §8.2, §14; ticket 17).
+//! `muster auth google [account] [--client-json PATH]` (SPEC §8.2, §14).
 //!
 //! Bring-your-own Desktop OAuth client (no client id ships with Muster): the client JSON comes
 //! from `--client-json`, the account's `client_json` setting, or the credential stored by an

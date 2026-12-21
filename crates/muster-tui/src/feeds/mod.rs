@@ -303,7 +303,7 @@ impl Model {
         if !self.feeds.worker_attached {
             return Vec::new();
         }
-        // With a daemon connected, manual refreshes run there (ticket 15); new items arrive
+        // With a daemon connected, manual refreshes run there; new items arrive
         // through its `db_changed` event.
         if manual && let Some(cmd) = self.daemon_refresh_effects(now) {
             return vec![cmd];
@@ -334,8 +334,8 @@ impl Model {
     /// First visit to Home / Feeds starts a background refresh; later, due sources are polled
     /// every few minutes while either screen is visible. Never blocks.
     pub(crate) fn feeds_tick(&mut self, now: Instant) -> Vec<EffectCmd> {
-        // Scheduled refreshes run only in the scheduler-lease holder, never alongside a daemon
-        // (ticket 15). Other TUIs reload the cache on `db_changed` / `data_version`.
+        // Scheduled refreshes run only in the scheduler-lease holder, never alongside a daemon.
+        // Other TUIs reload the cache on `db_changed` / `data_version`.
         if !self.feeds.worker_attached
             || !self.daemon.lease_held
             || self.daemon.connected

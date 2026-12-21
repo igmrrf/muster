@@ -21,7 +21,7 @@ muster-feeds.workspace = true
 muster-store.workspace = true
 muster-sync.workspace = true
 nucleo-matcher = "0.3.1"
-# `Paragraph::line_count` clamps the AI preview scroll to its wrapped length (P-92).
+# `Paragraph::line_count` clamps the AI preview scroll to its wrapped length.
 ratatui = { workspace = true, features = ["unstable-rendered-line-info"] }
 ratatui-image.workspace = true
 reqwest.workspace = true

@@ -1,9 +1,9 @@
-//! Linear provider tests (ticket 19 V1) against a fake GraphQL server on `wiremock` and a real
-//! (temp) SQLite store: the raw `Authorization: <KEY>` header, full and `updatedAt` delta pulls
-//! with `includeArchived`, UUID keying across a team move, the full reconcile (removed,
-//! reassigned, closed), the state-type map with `status_map` overrides and GTD preservation,
-//! `push_status` off by default then `issueUpdate(stateId)`, explicit `commentCreate`, rate
-//! limits and two accounts. No live network.
+//! Linear provider tests against a fake GraphQL server on `wiremock` and a real (temp) SQLite
+//! store: the raw `Authorization: <KEY>` header, full and `updatedAt` delta pulls with
+//! `includeArchived`, UUID keying across a team move, the full reconcile (removed, reassigned,
+//! closed), the state-type map with `status_map` overrides and GTD preservation, `push_status`
+//! off by default then `issueUpdate(stateId)`, explicit `commentCreate`, rate limits and two
+//! accounts. No live network.
 
 use std::sync::{Arc, Mutex};
 
@@ -1054,7 +1054,7 @@ fn endpoint_override_only_in_dev_builds() {
     assert_eq!(p.endpoint(), "http://127.0.0.1:9/graphql");
 }
 
-// ---------------------------------------------------------------- pushed state (review R1-1)
+// ---------------------------------------------------------------- pushed state
 
 fn remote_status(store: &Store, remote: &str) -> Option<String> {
     task_for(store, remote).external_ref.unwrap().remote_status
@@ -1365,9 +1365,9 @@ async fn full_pull_rechecks_done_tasks_last_seen_open() {
     assert_eq!(task_for(&e.store, "uuid-1").status, TaskStatus::Todo);
 }
 
-/// Ticket 28 P-103 (decision: remote change wins): a start pushed to Linear (Todo → In
-/// Progress, recorded with its mapping) then moved back to Todo remotely demotes the task; a
-/// move within the todo family (Todo → Backlog) under a later local start keeps it.
+/// Remote change wins: a start pushed to Linear (Todo → In Progress, recorded with its
+/// mapping) then moved back to Todo remotely demotes the task; a move within the todo
+/// family (Todo → Backlog) under a later local start keeps it.
 #[tokio::test]
 async fn p103_remote_back_to_todo_demotes_a_pushed_start() {
     let (fake, server) = FakeLinear::start(KEY, vec![issue("uuid-1", "ENG-1", "Todo", 10)]).await;
