@@ -72,12 +72,15 @@ pub fn run_tui(config: &MusterConfig, paths: &MusterPaths, no_color_flag: bool) 
 
     // Hand-edited `[workspaces.<slug>]` privacy keys (`kind`, `ai`, `ai_provider`) apply to the
     // existing workspaces before the first snapshot loads or any AI request is built.
-    // Later hand edits are picked up by `home::config_watch`. The stamp is taken before the file
-    // is read again here, so an edit racing this read is checked again on the first poll.
-    model.home.settings.config_watch.seen = Some(crate::home::config_watch::config_stamp(
-        &paths.config_file(),
-    ));
-    let fresh = muster_daemon::config::load_config(&paths.config_file()).ok();
+    // Later hand edits are picked up by `home::config_watch`, which compares the file's text
+    // with the text applied here; a file that does not load is compared again on the first poll.
+    let text = crate::home::config_watch::read_config_text(&paths.config_file()).ok();
+    let fresh = text
+        .as_ref()
+        .and_then(|t| crate::home::config_watch::parse_config_text(t.as_deref()).ok());
+    if fresh.is_some() {
+        model.home.settings.config_watch.seen = text;
+    }
     match muster_store::Store::open(paths.db_file()) {
         Ok(mut store) => {
             let current = fresh.as_ref().unwrap_or(&config.config);

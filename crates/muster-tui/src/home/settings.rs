@@ -15,7 +15,7 @@ use muster_core::{
 use toml_edit::Value;
 
 use crate::db::DbRequest;
-use crate::home::config_watch::WorkspaceConfigState;
+use crate::home::config_watch::{CONFIG_LABEL, ConfigWrite, WorkspaceConfigState};
 use crate::home::persist;
 use crate::home::presets::presets;
 use crate::home::workspace_config;
@@ -116,6 +116,12 @@ pub struct SettingsState {
     pub deleted_tables: workspace_config::DeletedTables,
     /// Hand edits to `config.toml` workspace privacy keys while the TUI runs.
     pub config_watch: crate::home::config_watch::WorkspaceConfigWatch,
+}
+
+/// Toast for a workspace change refused because of `config.toml`: the cause comes first, so it
+/// stays readable when a narrow terminal cuts the toast.
+fn refusal(cause: &str) -> String {
+    format!("{cause} - workspace not changed")
 }
 
 /// Derive a slug from a display name (`"Acme Corp"` -> `"acme-corp"`).
@@ -320,6 +326,15 @@ impl Model {
         if base.is_empty() || base == self.workspaces {
             return;
         }
+        self.mirror_workspaces(base, true);
+    }
+
+    /// Write the differences between `base` and the current workspace list into `config.toml`.
+    ///
+    /// Over a hand edit not applied yet the write waits ([`ConfigWrite::Deferred`]): with `peek`,
+    /// an edit that changed no privacy key is accepted and the mirror written right away;
+    /// otherwise the next config check applies the edit first and then writes the mirror.
+    fn mirror_workspaces(&mut self, base: Vec<Workspace>, peek: bool) {
         let Some(path) = self.home.paths.config_file.clone() else {
             return;
         };
@@ -330,19 +345,29 @@ impl Model {
             _ => self.home.settings.deleted_tables.clone(),
         };
         let before = deleted.clone();
-        let written = self.write_config_file(&path, || {
-            persist::update_file(&path, |text| {
-                workspace_config::sync_workspaces_recording(text, &base, &current, &mut deleted)
-            })
+        let written = self.write_config_file(&path, true, |text| {
+            workspace_config::sync_workspaces_recording(text, &base, &current, &mut deleted)
         });
-        if let Err(err) = written {
-            self.home.settings.mirror_base = Some(base);
-            self.push_toast(
-                ToastLevel::Error,
-                format!("Workspace saved, but config.toml not updated: {err}"),
-                Instant::now(),
-            );
-            return;
+        match written {
+            Ok(ConfigWrite::Written) => {}
+            Ok(ConfigWrite::Deferred) => {
+                if peek && self.workspace_config_settled(Instant::now()) {
+                    self.mirror_workspaces(base, false);
+                } else {
+                    self.home.settings.mirror_base = Some(base);
+                    self.home.settings.config_watch.mirror_deferred = true;
+                }
+                return;
+            }
+            Err(err) => {
+                self.home.settings.mirror_base = Some(base);
+                self.push_toast(
+                    ToastLevel::Error,
+                    format!("Workspace saved, but config.toml not updated: {err}"),
+                    Instant::now(),
+                );
+                return;
+            }
         }
         if deleted != before
             && let Some(file) = trash_file
@@ -363,13 +388,27 @@ impl Model {
         self.home.settings.deleted_tables = deleted;
     }
 
+    /// Write a mirror that waited for a hand edit ([`Self::mirror_workspaces`]), once.
+    pub(crate) fn retry_deferred_mirror(&mut self) {
+        let watch = &mut self.home.settings.config_watch;
+        if !std::mem::take(&mut watch.mirror_deferred) {
+            return;
+        }
+        let Some(base) = self.home.settings.mirror_base.take() else {
+            return;
+        };
+        if base != self.workspaces {
+            self.mirror_workspaces(base, true);
+        }
+    }
+
     /// Refuse a workspace change up front when `config.toml` could not take the mirror write.
     fn workspace_config_blocker(&self) -> Option<String> {
         let path = self.home.paths.config_file.as_ref()?;
         let text = match std::fs::read_to_string(path) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Some(format!("cannot read {}: {e}", path.display())),
+            Err(e) => return Some(format!("cannot read {CONFIG_LABEL}: {e}")),
         };
         workspace_config::check_writable(&text).err()
     }
@@ -379,13 +418,11 @@ impl Model {
         let Some(path) = self.home.paths.config_file.clone() else {
             return Some(" (session only)".to_owned());
         };
-        let written = self.write_config_file(&path, || {
-            persist::update_file(&path, |text| {
-                persist::set_config_value(text, &["ui", key], value)
-            })
+        let written = self.write_config_file(&path, false, |text| {
+            persist::set_config_value(text, &["ui", key], value)
         });
         match written {
-            Ok(()) => Some(" - saved to config.toml".to_owned()),
+            Ok(_) => Some(" - saved to config.toml".to_owned()),
             Err(err) => {
                 self.push_toast(ToastLevel::Error, format!("Settings not saved: {err}"), now);
                 None
@@ -455,11 +492,7 @@ impl Model {
 
     fn workspace_request(&mut self, op: WorkspaceOp, now: Instant) -> Vec<EffectCmd> {
         if let Some(err) = self.workspace_config_blocker() {
-            self.push_toast(
-                ToastLevel::Error,
-                format!("Workspace not changed: {err}"),
-                now,
-            );
+            self.push_toast(ToastLevel::Error, refusal(&err), now);
             return Vec::new();
         }
         // A hand edit to config.toml made while the TUI is open is applied before an update, so
@@ -484,11 +517,7 @@ impl Model {
                 return cmds;
             }
             WorkspaceConfigState::Invalid(err) => {
-                self.push_toast(
-                    ToastLevel::Error,
-                    format!("Workspace not changed: {err}"),
-                    now,
-                );
+                self.push_toast(ToastLevel::Error, refusal(&err), now);
                 return cmds;
             }
         }

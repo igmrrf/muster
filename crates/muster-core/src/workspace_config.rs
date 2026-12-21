@@ -22,6 +22,14 @@
 //!
 //! A workspace with no table is never touched. `parent`, `work_hours` and `color` are not
 //! applied here; Settings and the create paths own them.
+//!
+//! A table key matches the slug ignoring ASCII case. TOML allows two keys that differ only in
+//! case (`[workspaces.Twin]` and `[workspaces.TWIN]`), so one workspace can have several tables.
+//! Then no single table wins: the row gets `ai = false` (fail closed, whatever the tables say),
+//! `kind` and `ai_provider` apply only when every table agrees, and a warning asks the user to
+//! merge the tables. [`workspace_table_keys`] puts the tables in one fixed order (exact key
+//! first, then byte order), and the Settings mirror writes into the first one, so the reconcile
+//! and the mirror always pick the same table.
 
 use std::collections::BTreeMap;
 
@@ -64,16 +72,60 @@ pub struct WorkspaceConfigPlan {
     pub warnings: Vec<String>,
 }
 
-fn table_for<'a>(
-    tables: &'a BTreeMap<String, WorkspaceConfig>,
+/// The `[workspaces.*]` table keys among `keys` that belong to `slug` (equal ignoring ASCII
+/// case), canonical first: the exact key when present, then the rest in byte order. More than one
+/// key means the workspace has duplicate tables (see the module docs). The Settings mirror writes
+/// into the first key, the one the reconcile reads first.
+#[must_use]
+pub fn workspace_table_keys<'a>(
+    keys: impl IntoIterator<Item = &'a str>,
     slug: &str,
-) -> Option<&'a WorkspaceConfig> {
-    tables.get(slug).or_else(|| {
-        tables
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(slug))
-            .map(|(_, t)| t)
-    })
+) -> Vec<&'a str> {
+    let mut found: Vec<&str> = keys
+        .into_iter()
+        .filter(|k| k.eq_ignore_ascii_case(slug))
+        .collect();
+    found.sort_unstable_by(|a, b| (*a != slug).cmp(&(*b != slug)).then_with(|| a.cmp(b)));
+    found.dedup();
+    found
+}
+
+/// The table that applies to `slug`, the warning when it has duplicate tables, and whether its
+/// `ai_provider` is known. Duplicate tables (keys differing only in case) are merged fail closed:
+/// `ai = false`, `kind` only when all tables agree, and `ai_provider` known only when all tables
+/// agree (otherwise the row keeps its pin).
+fn table_for(
+    tables: &BTreeMap<String, WorkspaceConfig>,
+    slug: &str,
+) -> Option<(WorkspaceConfig, Option<String>, bool)> {
+    let keys = workspace_table_keys(tables.keys().map(String::as_str), slug);
+    let found: Vec<&WorkspaceConfig> = keys.iter().filter_map(|k| tables.get(*k)).collect();
+    match found.as_slice() {
+        [] => None,
+        [one] => Some(((*one).clone(), None, true)),
+        [first, rest @ ..] => {
+            let same =
+                |f: fn(&WorkspaceConfig) -> &Option<String>| rest.iter().all(|t| f(t) == f(first));
+            let provider_agrees = same(|t| &t.ai_provider);
+            let merged = WorkspaceConfig {
+                kind: if same(|t| &t.kind) {
+                    first.kind.clone()
+                } else {
+                    None
+                },
+                ai: Some(false),
+                ai_provider: first.ai_provider.clone(),
+                ..WorkspaceConfig::default()
+            };
+            // Short enough for a TUI toast: the effect comes before the list of tables.
+            let warning = format!(
+                "config.toml has {} tables for workspace {slug}, AI kept off: merge [workspaces.{}]",
+                keys.len(),
+                keys.join("], [workspaces."),
+            );
+            Some((merged, Some(warning), provider_agrees))
+        }
+    }
 }
 
 /// Work out which workspace rows must change so that the privacy keys of their hand-written
@@ -92,9 +144,12 @@ pub fn plan_workspace_config(
         .filter(|w| w.parent_id.is_none())
         .chain(current.iter().filter(|w| w.parent_id.is_some()));
     for ws in order {
-        let Some(table) = table_for(tables, &ws.slug) else {
+        let Some((table, duplicates, provider_known)) = table_for(tables, &ws.slug) else {
             continue;
         };
+        if let Some(warning) = duplicates {
+            plan.warnings.push(warning);
+        }
         let mut next = ws.clone();
         if let Some(raw) = table.kind.as_deref() {
             match parse_workspace_kind(raw.trim()) {
@@ -113,6 +168,8 @@ pub fn plan_workspace_config(
             .and_then(|p| after.iter().find(|w| w.id == p))
             .cloned();
         match table.ai_provider.as_deref().map(str::trim) {
+            // Duplicate tables that disagree on the pin: keep the row's pin.
+            _ if !provider_known => {}
             None => next.ai_provider = None,
             Some("") => plan.warnings.push(format!(
                 "config.toml [workspaces.{}]: empty ai_provider, kept the current pin (remove \
@@ -376,5 +433,77 @@ mod tests {
         let t = tables("[workspaces.ACME]\nai_provider = \"ollama\"\n");
         let plan = plan_workspace_config(&t, &[acme]);
         assert_eq!(plan.updates[0].ai_provider.as_deref(), Some("ollama"));
+    }
+
+    #[test]
+    fn table_keys_put_the_exact_key_first_then_byte_order() {
+        let keys = ["Twin", "other", "TWIN", "twin", "tWin"];
+        assert_eq!(
+            workspace_table_keys(keys, "twin"),
+            vec!["twin", "TWIN", "Twin", "tWin"]
+        );
+        assert_eq!(workspace_table_keys(keys, "TWIN")[0], "TWIN");
+        assert_eq!(
+            workspace_table_keys(["Twin", "TWIN"], "twin"),
+            vec!["TWIN", "Twin"]
+        );
+        assert!(workspace_table_keys(keys, "solo").is_empty());
+    }
+
+    /// R2-1: tables that differ only in case never widen AI, whatever their order.
+    #[test]
+    fn duplicate_tables_keep_ai_off_and_warn() {
+        let twin = ws("twin", WorkspaceKind::Personal);
+        for text in [
+            "[workspaces.Twin]\nai = false\n\n[workspaces.TWIN]\nai = true\n",
+            "[workspaces.TWIN]\nai = true\n\n[workspaces.Twin]\nai = false\n",
+            "[workspaces.twin]\nai = true\n\n[workspaces.TWIN]\nai = true\n",
+        ] {
+            let plan = plan_workspace_config(&tables(text), std::slice::from_ref(&twin));
+            assert_eq!(plan.updates.len(), 1, "{text}");
+            assert_eq!(plan.updates[0].ai_enabled, Some(false), "{text}");
+            assert_eq!(plan.warnings.len(), 1, "{text}");
+            let w = &plan.warnings[0];
+            assert!(
+                w.starts_with("config.toml has 2 tables for workspace twin, AI kept off"),
+                "{w}"
+            );
+            assert!(w.contains("[workspaces.TWIN]"), "{w}");
+        }
+        // Already off: nothing to write, still warned.
+        let mut off = twin.clone();
+        off.ai_enabled = Some(false);
+        let t = tables("[workspaces.Twin]\nai = false\n\n[workspaces.TWIN]\nai = true\n");
+        let plan = plan_workspace_config(&t, std::slice::from_ref(&off));
+        assert!(plan.updates.is_empty());
+        assert_eq!(plan.warnings.len(), 1);
+    }
+
+    #[test]
+    fn duplicate_tables_apply_kind_and_pin_only_when_they_agree() {
+        let mut twin = ws("twin", WorkspaceKind::Personal);
+        twin.ai_provider = Some("ollama".into());
+        let t = tables(
+            "[workspaces.Twin]\nkind = \"client\"\nai_provider = \"openai\"\n\n\
+             [workspaces.TWIN]\nkind = \"product\"\n",
+        );
+        let plan = plan_workspace_config(&t, std::slice::from_ref(&twin));
+        let row = &plan.updates[0];
+        assert_eq!(row.kind, WorkspaceKind::Personal, "kinds disagree: kept");
+        assert_eq!(
+            row.ai_provider.as_deref(),
+            Some("ollama"),
+            "pins disagree: kept"
+        );
+        assert_eq!(row.ai_enabled, Some(false));
+
+        let t = tables(
+            "[workspaces.Twin]\nkind = \"client\"\nai_provider = \"openai\"\n\n\
+             [workspaces.TWIN]\nkind = \"client\"\nai_provider = \"openai\"\n",
+        );
+        let row = &plan_workspace_config(&t, std::slice::from_ref(&twin)).updates[0];
+        assert_eq!(row.kind, WorkspaceKind::Client);
+        assert_eq!(row.ai_provider.as_deref(), Some("openai"));
+        assert_eq!(row.ai_enabled, Some(false));
     }
 }

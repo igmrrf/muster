@@ -219,4 +219,26 @@ mod tests {
         apply_workspace_config(&mut store, &t, now()).unwrap();
         assert_eq!(count(&store), 0, "ai flip drops the cached summary");
     }
+
+    /// R2-1: tables for one workspace that differ only in case never widen AI: the row is
+    /// stored with `ai = false` and the duplicate is reported.
+    #[test]
+    fn case_variant_duplicate_tables_store_ai_off_with_a_warning() {
+        let (mut store, acme, _) = setup();
+        let t = tables("[workspaces.Acme]\nai = false\n\n[workspaces.ACME]\nai = true\n");
+        let report = apply_workspace_config(&mut store, &t, now()).unwrap();
+        assert_eq!(report.updated, vec!["acme"]);
+        assert_eq!(report.warnings.len(), 1, "{report:?}");
+        assert!(report.warnings[0].contains("AI kept off"), "{report:?}");
+        let row = WorkspacesRepo::get(store.connection(), acme.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.ai_enabled, Some(false));
+        assert_eq!(audit_rows(&store, "ai_enabled"), 1);
+        // Stable: a second pass writes nothing and warns again.
+        let report = apply_workspace_config(&mut store, &t, now()).unwrap();
+        assert!(report.updated.is_empty());
+        assert_eq!(report.warnings.len(), 1);
+        assert_eq!(audit_rows(&store, "ai_enabled"), 1);
+    }
 }
