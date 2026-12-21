@@ -90,5 +90,5 @@ pub use workspace::{
 };
 pub use workspace_config::{
     WORKSPACE_KIND_NAMES, WorkspaceConfigPlan, parse_workspace_kind, plan_workspace_config,
-    workspace_kind_name,
+    workspace_kind_name, workspace_table_keys,
 };

@@ -102,15 +102,22 @@ workspace there. You can also edit the privacy keys by hand:
   agree, nothing is written.
 - An open TUI checks the file every 2 seconds and applies a hand edit the same way. Until it
   has, it does not send an AI request or save a Settings → Workspaces edit: it shows "Not
-  sent" or "Workspace not changed" instead, and you run the action again once the edit is
-  applied. A request prepared before the edit is never sent.
+  sent" or "workspace not changed" instead, and you run the action again once the edit is
+  applied. A request prepared before the edit is never sent. The TUI's own writes to the file
+  never put older values over a hand edit: when it finds an edit it has not applied yet, it
+  applies the edit first and writes the file after that.
 - `ai = false` is always stored on the workspace itself, even when it is already off through
   its kind or its parent. So turning the parent on later, or changing the kind, keeps it off.
   An `ai_provider` is stored on the workspace itself too, even when its parent has the same pin.
 - `ai_provider` is read only from this file: removing the key from an existing table clears the
   pin. Removing `ai` or `kind` leaves the current value in place.
 - The table key matches the workspace slug without regard to case (`[workspaces.Acme]` is the
-  table of `acme`).
+  table of `acme`). Keep one table per workspace. If two tables differ only in case
+  (`[workspaces.Acme]` and `[workspaces.ACME]`), Muster keeps AI off for that workspace,
+  whatever the tables say. It applies `kind` and `ai_provider` only when both tables agree,
+  and warns until you merge them. Settings writes into the table that matches the slug exactly,
+  or, if neither does, the first one in byte order (`ACME` before `Acme`). A new workspace is
+  not created from such tables.
 - A value Muster cannot use, such as an unknown `kind` or an empty `ai_provider`, is not
   applied. The command prints a `warning:` line on stderr (the TUI shows a toast), and the
   workspace keeps its current value. A `config.toml` that does not parse changes nothing: a

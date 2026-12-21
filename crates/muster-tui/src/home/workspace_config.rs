@@ -92,9 +92,18 @@ pub fn work_hours_value(hours: &WorkHours) -> String {
         .join(", ")
 }
 
+/// Parse `config.toml` text; the error is one line, `config.toml:<line>:<col>: <message>`.
 fn parse_doc(text: &str) -> Result<DocumentMut, String> {
-    text.parse()
-        .map_err(|e| format!("config.toml is not valid TOML: {e}"))
+    text.parse::<DocumentMut>().map_err(|e| {
+        let at = e.span().map_or(String::new(), |span| {
+            let before = &text[..span.start.min(text.len())];
+            let line = before.matches('\n').count() + 1;
+            let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+            format!(":{line}:{col}")
+        });
+        let message = e.message().split_whitespace().collect::<Vec<_>>().join(" ");
+        format!("config.toml{at}: {message}")
+    })
 }
 
 /// `[workspaces]` table (created implicit so only `[workspaces.<slug>]` headers are written).
@@ -149,16 +158,13 @@ fn set_or_remove(table: &mut Table, key: &str, new: Option<Value>) {
 }
 
 /// Key of the `[workspaces.<slug>]` table for `slug`: the exact key, else one that differs only
-/// in ASCII case (hand-written `[workspaces.MixCase]`), matched the way the privacy keys are
-/// applied (`muster_core::plan_workspace_config`).
+/// in ASCII case (hand-written `[workspaces.MixCase]`). With several such tables it is the one
+/// the privacy-key reconcile reads first ([`muster_core::workspace_table_keys`]), never one that
+/// depends on the order of the file.
 fn table_key(ws_table: &Table, slug: &str) -> Option<String> {
-    if ws_table.contains_key(slug) {
-        return Some(slug.to_owned());
-    }
-    ws_table
-        .iter()
-        .find(|(k, _)| k.eq_ignore_ascii_case(slug))
-        .map(|(k, _)| k.to_owned())
+    muster_core::workspace_table_keys(ws_table.iter().map(|(k, _)| k), slug)
+        .first()
+        .map(|k| (*k).to_owned())
 }
 
 /// Write `ws`'s mirrored keys into `[workspaces.<slug>]`, moving the table if the slug changed.
@@ -477,8 +483,9 @@ pub enum Handwritten {
     /// values win (an `ai = false` privacy setting is never flipped on).
     Seed(Seed),
     /// The table holds a mirrored key Muster cannot represent faithfully (unknown kind, a
-    /// work-hours form Settings would rewrite, a parent that does not exist, a non-table value):
-    /// adopting it would change the user's file, so pick another slug.
+    /// work-hours form Settings would rewrite, a parent that does not exist, a non-table value),
+    /// or several tables differ only in case: adopting it would change the user's file (or
+    /// guess between tables), so pick another slug.
     Conflict,
 }
 
@@ -517,19 +524,18 @@ pub fn handwritten_table(
         return Handwritten::Absent;
     };
     // Same slug matching as the privacy-key reconcile: exact, else ASCII case-insensitive.
-    let Some(item) = doc
-        .get("workspaces")
-        .and_then(Item::as_table_like)
-        .and_then(|t| {
-            t.get(slug).or_else(|| {
-                t.iter()
-                    .find(|(k, _)| k.eq_ignore_ascii_case(slug))
-                    .map(|(_, v)| v)
-            })
-        })
-    else {
+    let Some(ws_table) = doc.get("workspaces").and_then(Item::as_table_like) else {
         return Handwritten::Absent;
     };
+    let keys = muster_core::workspace_table_keys(ws_table.iter().map(|(k, _)| k), slug);
+    let Some(item) = keys.first().and_then(|k| ws_table.get(k)) else {
+        return Handwritten::Absent;
+    };
+    // Tables that differ only in case: no single table can seed the workspace (the reconcile
+    // would keep its AI off), so the slug is taken.
+    if keys.len() > 1 {
+        return Handwritten::Conflict;
+    }
     let Some(t) = item.as_table_like() else {
         return Handwritten::Conflict;
     };
@@ -1001,6 +1007,47 @@ kind = \"company\" # kind comment\nai = false\n\n\
         // Deleting it removes that table.
         let gone = sync_workspaces(&out, std::slice::from_ref(&w), &[]).unwrap();
         assert!(!gone.contains("MixCase"), "{gone}");
+    }
+
+    /// R2-1: with tables that differ only in case, the mirror writes into the table the
+    /// reconcile reads first (exact key, else byte order), wherever it sits in the file, and a
+    /// new workspace is not seeded from either.
+    #[test]
+    fn duplicate_case_tables_mirror_into_the_reconcile_table() {
+        let text = "[workspaces.Twin]\nkind = \"personal\"\nai = false\n\n\
+                    [workspaces.TWIN]\nkind = \"personal\"\nai = true\n";
+        let mut twin = ws("Twin", "twin", WorkspaceKind::Personal);
+        twin.ai_enabled = Some(true);
+        let old = vec![twin.clone()];
+        // What the reconcile does with this file: AI off, warned.
+        let tables = muster_core::Config::parse_toml(text, "config.toml")
+            .unwrap()
+            .workspaces;
+        let plan = muster_core::plan_workspace_config(&tables, &old);
+        assert_eq!(plan.warnings.len(), 1);
+        let reconciled = plan.updates[0].clone();
+        assert_eq!(reconciled.ai_enabled, Some(false));
+        let canonical =
+            muster_core::workspace_table_keys(tables.keys().map(String::as_str), "twin")[0];
+        assert_eq!(canonical, "TWIN");
+        // The mirror of that change goes into [workspaces.TWIN], the second table in the file.
+        let out = sync_workspaces(text, &old, std::slice::from_ref(&reconciled)).unwrap();
+        let cfg = muster_core::Config::parse_toml(&out, "config.toml").unwrap();
+        assert_eq!(cfg.workspaces["TWIN"].ai, Some(false), "{out}");
+        assert_eq!(cfg.workspaces["Twin"].ai, Some(false), "{out}");
+        assert_eq!(
+            out.matches("[workspaces.").count(),
+            2,
+            "no third table: {out}"
+        );
+        // A second reconcile of the mirrored file agrees and writes nothing more.
+        let again = muster_core::plan_workspace_config(&cfg.workspaces, &[reconciled]);
+        assert!(again.updates.is_empty(), "{again:?}");
+        // The slug cannot be seeded from two tables.
+        assert_eq!(
+            handwritten_table(text, "twin", |_| true),
+            Handwritten::Conflict
+        );
     }
 
     #[test]

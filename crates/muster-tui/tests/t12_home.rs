@@ -1682,16 +1682,67 @@ fn ac4_settings_workspace_change_refused_when_config_toml_is_broken() {
             .unwrap()
             .is_none()
     );
+    // R2-2: the cause comes first and names config.toml, not its full path.
+    let toast = m
+        .toasts
+        .iter()
+        .find(|t| t.message.contains("workspace not changed"))
+        .expect("status toast");
     assert!(
-        m.toasts
-            .iter()
-            .any(|t| t.message.contains("Workspace not changed")),
-        "status toast"
+        toast.message.starts_with("config.toml:1:"),
+        "{}",
+        toast.message
     );
+    assert!(!toast.message.contains('\n'), "{}", toast.message);
     assert_eq!(
         std::fs::read_to_string(dir.path().join("config.toml")).unwrap(),
         "[ui\npreset = "
     );
+    db.send(DbRequest::Shutdown);
+}
+
+/// R2-2: a workspace change refused because config.toml does not load shows the cause (file,
+/// line and parser message) in the toast at 80 and 120 columns, not a long path.
+#[test]
+fn refusal_toast_shows_the_cause_at_80_and_120_columns() {
+    let dir = tempfile::tempdir().unwrap();
+    let ok = "[workspaces.personal]\nkind = \"personal\"\nai = true\n";
+    let (mut m, db, _) = settings_harness(dir.path(), ok);
+    let now = Instant::now();
+    // Valid TOML that does not load: the refusal comes from the config check, not the
+    // syntax pre-check.
+    std::fs::write(
+        dir.path().join("config.toml"),
+        ok.replace("ai = true", "ai = \"no\""),
+    )
+    .unwrap();
+    press(&mut m, &db, key(','), now);
+    press(&mut m, &db, key('l'), now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    type_text(&mut m, &db, " Y", now);
+    press(&mut m, &db, code(KeyCode::Enter), now);
+    let toast = &m.toasts.last().expect("toast").message;
+    assert!(
+        toast.starts_with("config.toml:3:6: invalid type: string \"no\", expected a boolean"),
+        "{toast}"
+    );
+    assert!(toast.ends_with("workspace not changed"), "{toast}");
+    for (w, h, shown) in [
+        (
+            120,
+            40,
+            "config.toml:3:6: invalid type: string \"no\", expected a boolean - workspace not changed",
+        ),
+        (
+            80,
+            24,
+            "config.toml:3:6: invalid type: string \"no\", expected a boolean",
+        ),
+    ] {
+        let out = render(&m, w, h);
+        assert!(out.contains(shown), "{w}x{h}:\n{out}");
+    }
     db.send(DbRequest::Shutdown);
 }
 
