@@ -1417,9 +1417,16 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         );
     }
     // A shorter hint row when the full one does not fit (80 columns), then `…` if needed.
+    // Omit the footer hints while the entry hint toast is visible so they aren't shown twice.
     const HINTS: &str = " hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit";
     const SHORT_HINTS: &str = " hjkl move  HJKL size  tab next  a add  # del  esc save";
-    let hints = if usize::from(footer.width) >= 6 + super::fit::display_width(HINTS) {
+    let hint_toast_visible = model
+        .toasts
+        .last()
+        .is_some_and(|t| t.message.starts_with("Layout editor:"));
+    let hints = if hint_toast_visible {
+        ""
+    } else if usize::from(footer.width) >= 6 + super::fit::display_width(HINTS) {
         HINTS
     } else {
         SHORT_HINTS

@@ -57,6 +57,8 @@ pub struct StoreSnapshot {
     pub linear: muster_store::LinearCache,
     /// Home `jira` widget cache.
     pub jira: crate::home::jira::JiraCache,
+    /// Recently fired reminders from `notification_log`.
+    pub fired_reminders: Vec<muster_store::NotificationLogEntry>,
 }
 
 /// Kind of time block created with `a` at the cursor slot (§8.1).
@@ -1566,6 +1568,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let github = muster_store::GithubRepo::cache(conn, pulse_since)?;
     let linear = muster_store::LinearRepo::cache(conn)?;
     let jira = crate::home::jira::load(store)?;
+    let fired_reminders = muster_store::NotificationLogRepo::list_recent(conn, 100)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -1585,6 +1588,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         github,
         linear,
         jira,
+        fired_reminders,
     })
 }
 

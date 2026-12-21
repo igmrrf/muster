@@ -8,11 +8,11 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
-use crate::keymap::KeyScope;
+use crate::keymap::{Action, KeyScope};
 use crate::model::{ContextSwitcherState, HelpState, Model, Overlay, PaletteState, ToastLevel};
 use crate::quick_add::QuickAddState;
 use crate::tasks_state::{InlinePromptState, format_estimate};
-use crate::view::{ai_interactive, focus, recurrence, screens};
+use crate::view::{ai_interactive, focus, notifications, recurrence, screens};
 
 pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     match &model.overlay {
@@ -27,6 +27,9 @@ pub fn render_overlay(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         Overlay::SeriesScope(state) => recurrence::render_series_scope(frame, model, area, state),
         Overlay::TimeEntries(state) => focus::render_time_entries(frame, model, area, state),
         Overlay::TimeReport(state) => focus::render_time_report(frame, model, area, state),
+        Overlay::Notifications(state) => {
+            notifications::render_notifications(frame, model, area, state)
+        }
     }
 }
 
@@ -677,14 +680,28 @@ fn render_quit_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 }
 
 pub fn render_which_key(frame: &mut Frame<'_>, model: &Model, area: Rect, prefix: char) {
-    let entries = model
+    let mut entries = model
         .keymap
         .which_key_entries(model.dispatch_context(), prefix);
-    if entries.is_empty() {
+    if prefix == '!' {
+        entries.retain(|e| {
+            matches!(
+                e.action,
+                Action::ShellShortcut(slot)
+                    if model
+                        .config
+                        .config
+                        .shell_shortcuts
+                        .contains_key(&slot.to_string())
+            )
+        });
+    }
+    if entries.is_empty() && prefix != '!' {
         return;
     }
 
-    let h = (entries.len() as u16 + 2)
+    let row_count = entries.len().max(1);
+    let h = (row_count as u16 + 2)
         .min(area.height.saturating_sub(3))
         .max(3);
     let w = 44.min(area.width.saturating_sub(2));
@@ -708,19 +725,35 @@ pub fn render_which_key(frame: &mut Frame<'_>, model: &Model, area: Rect, prefix
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
 
-    let lines: Vec<Line<'static>> = entries
-        .into_iter()
-        .take(inner.height as usize)
-        .map(|e| {
-            Line::from(vec![
-                Span::styled(
-                    format!(" {:<4} ", e.chord.to_string()),
-                    model.theme.accent_style(),
-                ),
-                Span::styled(e.description, model.theme.base_style()),
-            ])
-        })
-        .collect();
+    let lines: Vec<Line<'static>> = if entries.is_empty() {
+        vec![Line::from(Span::styled(
+            " No shortcuts configured",
+            model.theme.muted_style(),
+        ))]
+    } else {
+        let cmd_max = usize::from(inner.width.saturating_sub(6));
+        entries
+            .into_iter()
+            .take(inner.height as usize)
+            .map(|e| {
+                let desc = if prefix == '!'
+                    && let Action::ShellShortcut(slot) = e.action
+                    && let Some(cmd) = model.config.config.shell_shortcuts.get(&slot.to_string())
+                {
+                    super::fit::ellipsize(cmd, cmd_max)
+                } else {
+                    e.description.to_owned()
+                };
+                Line::from(vec![
+                    Span::styled(
+                        format!(" {:<4} ", e.chord.to_string()),
+                        model.theme.accent_style(),
+                    ),
+                    Span::styled(desc, model.theme.base_style()),
+                ])
+            })
+            .collect()
+    };
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
@@ -781,4 +814,75 @@ fn centered_rect(area: Rect, width: u16, height: u16) -> Rect {
     let x = area.x + (area.width.saturating_sub(w)) / 2;
     let y = area.y + (area.height.saturating_sub(h)) / 2;
     Rect::new(x, y, w, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use muster_core::config::MusterConfig;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+
+    use super::render_which_key;
+    use crate::model::{Model, Screen};
+    use crate::theme::ColorCapability;
+
+    fn render_which_key_text(model: &Model, prefix: char) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal
+            .draw(|frame| {
+                render_which_key(frame, model, Rect::new(0, 0, 80, 24), prefix);
+            })
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        let mut out = String::new();
+        for y in 0..buf.area.height {
+            for x in 0..buf.area.width {
+                out.push_str(buf[(x, y)].symbol());
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    #[test]
+    fn bang_which_key_empty_shows_no_shortcuts_configured() {
+        let mut cfg = MusterConfig::default();
+        cfg.config.shell_shortcuts.clear();
+        let mut model = Model::new(cfg, None, ColorCapability::Ansi16, Instant::now());
+        model.screen = Screen::Tasks;
+        let text = render_which_key_text(&model, '!');
+        assert!(
+            text.contains("No shortcuts configured"),
+            "expected empty-state hint, got:\n{text}"
+        );
+        assert!(!text.contains("!1"), "unexpected !1 in:\n{text}");
+        assert!(!text.contains("!2"), "unexpected !2 in:\n{text}");
+    }
+
+    #[test]
+    fn bang_which_key_lists_only_configured_shortcuts() {
+        let mut cfg = MusterConfig::default();
+        cfg.config.shell_shortcuts.clear();
+        cfg.config
+            .shell_shortcuts
+            .insert("2".to_owned(), "git status".to_owned());
+        cfg.config
+            .shell_shortcuts
+            .insert("5".to_owned(), "open $MR_TASK_URL".to_owned());
+        let mut model = Model::new(cfg, None, ColorCapability::Ansi16, Instant::now());
+        model.screen = Screen::Tasks;
+        let text = render_which_key_text(&model, '!');
+        assert!(text.contains("!2"), "expected !2 in:\n{text}");
+        assert!(text.contains("git status"), "expected command in:\n{text}");
+        assert!(text.contains("!5"), "expected !5 in:\n{text}");
+        assert!(
+            text.contains("open $MR_TASK_URL"),
+            "expected command in:\n{text}"
+        );
+        assert!(!text.contains("!1"), "unexpected !1 in:\n{text}");
+        assert!(!text.contains("!3"), "unexpected !3 in:\n{text}");
+    }
 }

@@ -106,7 +106,10 @@ impl Model {
     pub(crate) fn request_sync(&mut self, full: bool) -> EffectCmd {
         self.sync.running = true;
         self.dirty = true;
-        EffectCmd::Daemon(LinkCmd::Sync { full })
+        EffectCmd::Daemon(LinkCmd::Sync {
+            provider: None,
+            full,
+        })
     }
 
     /// A requested sync finished (`Ok(summary)` / `Err(message)`).
@@ -378,7 +381,10 @@ mod tests {
         let cmds = m.sync_panel_applied("ok".into(), true, now);
         assert!(matches!(
             cmds.as_slice(),
-            [EffectCmd::Daemon(LinkCmd::Sync { full: false })]
+            [EffectCmd::Daemon(LinkCmd::Sync {
+                provider: None,
+                full: false
+            })]
         ));
         assert!(m.sync.running);
         assert_eq!(m.sync_pill(), PillState::Errors(1));

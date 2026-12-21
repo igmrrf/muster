@@ -578,11 +578,13 @@ pub fn proposal_bar(model: &Model, state: &ProposalState, width: u16) -> Line<'s
     let full = format!(
         " j/k select {sep} enter accept {sep} x reject {sep} w {toggle} {sep} r AI {sep} esc cancel"
     );
-    let compact = format!(" enter accept {sep} x reject {sep} w {toggle} {sep} esc");
+    let medium =
+        format!(" j/k {sep} enter accept {sep} x reject {sep} w {toggle} {sep} r AI {sep} esc");
+    let compact = format!(" j/k {sep} enter {sep} x {sep} w {toggle} {sep} r AI {sep} esc");
     let badge = " PROPOSAL ";
     let used = badge.chars().count() + totals.chars().count();
-    let minimal = format!(" enter {sep} x {sep} w {sep} esc");
-    let hints = [full, compact]
+    let minimal = format!(" j/k {sep} enter {sep} x {sep} w {sep} r {sep} esc");
+    let hints = [full, medium, compact]
         .into_iter()
         .find(|h| used + h.chars().count() <= usize::from(width))
         .unwrap_or(minimal);

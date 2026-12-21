@@ -204,6 +204,8 @@ pub enum PaletteCommand {
     OpenSearchHit(Box<SearchHit>),
     /// Start the Shutdown / Weekly review wizard.
     StartReview(crate::review::ReviewKind),
+    /// Open the Notifications modal (GitHub notifications + fired reminders).
+    OpenNotifications,
 }
 
 /// One searchable item in the Command Palette (`ctrl-k` / `:`).
@@ -295,6 +297,12 @@ pub struct HelpState {
     pub scroll: u16,
 }
 
+/// State of the Notifications modal.
+#[derive(Debug, Clone, Default)]
+pub struct NotificationsState {
+    pub scroll: usize,
+}
+
 /// Active global overlay (modal precedence layer).
 #[derive(Debug, Clone, Default)]
 pub enum Overlay {
@@ -313,6 +321,36 @@ pub enum Overlay {
     TimeEntries(crate::focus::TimeEntriesState),
     /// Weekly time report by workspace / project / category.
     TimeReport(Box<crate::focus::TimeReportState>),
+    /// Notifications modal (GitHub notifications + fired reminders).
+    Notifications(NotificationsState),
+}
+
+/// Preferred size for the toggleable terminal pane (B5 / B20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TerminalPaneSize {
+    #[default]
+    Split,
+    Full,
+}
+
+impl TerminalPaneSize {
+    /// Toggle between split and full-screen terminal pane sizes.
+    #[must_use]
+    pub const fn toggle(self) -> Self {
+        match self {
+            Self::Split => Self::Full,
+            Self::Full => Self::Split,
+        }
+    }
+
+    /// Human-readable size label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Split => "split",
+            Self::Full => "full",
+        }
+    }
 }
 
 /// Side-effect commands returned by [`Model::update`].
@@ -329,6 +367,9 @@ pub enum EffectCmd {
     CopyOsc52(String),
     OpenUrl(String),
     Suspend,
+    OpenTerminal {
+        size: TerminalPaneSize,
+    },
     Quit,
     /// Post desktop notifications through the configured notifier.
     Notify(Vec<muster_daemon::Notification>),
@@ -455,6 +496,7 @@ pub struct Model {
 
     pub dirty: bool,
     pub should_quit: bool,
+    pub terminal_size: TerminalPaneSize,
     pub last_db_poll: Instant,
 
     /// Today timeline + local Calendar state and data (§6.3, §8.1).
@@ -471,6 +513,8 @@ pub struct Model {
     pub daemon: crate::daemon_link::DaemonUiState,
     /// Review screen: picker and Shutdown / Weekly wizards.
     pub review: crate::review::ReviewUi,
+    /// Recently fired reminders from `notification_log`.
+    pub fired_reminders: Vec<muster_store::NotificationLogEntry>,
 }
 
 impl Model {
@@ -543,6 +587,7 @@ impl Model {
             viewport: (120, 40),
             dirty: true,
             should_quit: false,
+            terminal_size: TerminalPaneSize::Split,
             last_db_poll: now,
             calendar: crate::calendar_state::CalendarUi::default(),
             home: crate::home::HomeUiState::default(),
@@ -550,6 +595,7 @@ impl Model {
             planner: crate::planner_ui::PlannerUi::default(),
             daemon: crate::daemon_link::DaemonUiState::default(),
             review: crate::review::ReviewUi::default(),
+            fired_reminders: Vec::new(),
         };
 
         // Surface any keys.toml startup collision / validation warnings as toasts (SPEC §12.4).
@@ -1230,6 +1276,7 @@ impl Model {
         self.home.runtime.github = snap.github;
         self.home.runtime.linear = snap.linear;
         self.home.runtime.jira = snap.jira;
+        self.fired_reminders = snap.fired_reminders;
         self.after_snapshot(snap.saved_views);
 
         let max_idx = self.cursor_len().saturating_sub(1);
@@ -1463,7 +1510,13 @@ impl Model {
         }
         match action {
             Action::ScreenHome => self.navigate_to(Screen::Home),
-            Action::ScreenToday | Action::GoToday => self.navigate_to(Screen::Today),
+            Action::ScreenToday | Action::GoToday => {
+                self.calendar.today_date = None;
+                self.calendar.today_minute = None;
+                self.calendar.pick = 0;
+                self.dirty = true;
+                self.navigate_to(Screen::Today)
+            }
             Action::ScreenInbox | Action::GoInbox => self.navigate_to(Screen::Inbox),
             Action::ScreenTasks => self.navigate_to(Screen::Tasks),
             Action::GoProject => self.navigate_to(Screen::Projects),
@@ -1536,6 +1589,21 @@ impl Model {
             }
             Action::ToggleFocusTimer => self.toggle_focus(now),
             Action::Suspend => vec![EffectCmd::Suspend],
+            Action::OpenTerminal => vec![EffectCmd::OpenTerminal {
+                size: self.terminal_size,
+            }],
+            Action::ToggleTerminalSize => {
+                self.terminal_size = self.terminal_size.toggle();
+                self.push_toast(
+                    ToastLevel::Info,
+                    format!(
+                        "Terminal pane size: {} (ctrl-t to open)",
+                        self.terminal_size.label()
+                    ),
+                    now,
+                );
+                Vec::new()
+            }
             Action::ToggleScramble => {
                 self.scramble = !self.scramble;
                 let msg = if self.scramble {
@@ -2462,6 +2530,34 @@ impl Model {
                 }
                 Vec::new()
             }
+            Overlay::Notifications(state) => match key.code {
+                KeyCode::Esc | KeyCode::Char('q') => {
+                    self.overlay = Overlay::None;
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('j') | KeyCode::Down => {
+                    state.scroll = state.scroll.saturating_add(1);
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('k') | KeyCode::Up => {
+                    state.scroll = state.scroll.saturating_sub(1);
+                    self.dirty = true;
+                    Vec::new()
+                }
+                KeyCode::Char('R') | KeyCode::Char('r') => {
+                    self.push_toast(ToastLevel::Info, "Refreshing notifications...", now);
+                    vec![
+                        EffectCmd::Daemon(crate::daemon_link::LinkCmd::Sync {
+                            provider: Some("github".to_owned()),
+                            full: false,
+                        }),
+                        EffectCmd::Db(DbRequest::LoadSnapshot),
+                    ]
+                }
+                _ => Vec::new(),
+            },
             Overlay::QuitPrompt => match key.code {
                 KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
                     self.should_quit = true;
@@ -3214,6 +3310,11 @@ impl Model {
             }
             PaletteCommand::OpenSearchHit(hit) => self.open_search_hit(&hit, now),
             PaletteCommand::StartReview(kind) => self.review_start(kind),
+            PaletteCommand::OpenNotifications => {
+                self.overlay = Overlay::Notifications(NotificationsState::default());
+                self.dirty = true;
+                vec![EffectCmd::Db(DbRequest::LoadSnapshot)]
+            }
         }
     }
 
@@ -3310,6 +3411,12 @@ impl Model {
             category: "Action",
             hint: "?".to_owned(),
             command: PaletteCommand::OpenHelp,
+        });
+        items.push(PaletteItem {
+            label: "Notifications".to_owned(),
+            category: "View",
+            hint: "GitHub & reminders".to_owned(),
+            command: PaletteCommand::OpenNotifications,
         });
         items.push(PaletteItem {
             label: "Time: Weekly report".to_owned(),
@@ -3729,6 +3836,7 @@ quick_add = "q"
             github: Default::default(),
             linear: Default::default(),
             jira: Default::default(),
+            fired_reminders: Vec::new(),
         };
         model.update(
             Message::Db(DbResponse::MutationApplied {
@@ -3810,5 +3918,46 @@ quick_add = "q"
         assert!(model.detail.is_none());
         assert_eq!(model.focus, FocusPane::Secondary);
         assert!(model.timeline_active());
+    }
+
+    #[test]
+    fn terminal_pane_open_and_toggle_size() {
+        let now = Instant::now();
+        let mut model = Model::new(MusterConfig::default(), None, ColorCapability::Ansi16, now);
+        assert_eq!(model.terminal_size, TerminalPaneSize::Split);
+
+        let fx = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert!(matches!(
+            fx.as_slice(),
+            [EffectCmd::OpenTerminal {
+                size: TerminalPaneSize::Split
+            }]
+        ));
+
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert_eq!(model.terminal_size, TerminalPaneSize::Full);
+        assert!(
+            model
+                .toasts
+                .last()
+                .is_some_and(|t| t.message.contains("full"))
+        );
+
+        let fx = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),
+            now,
+        );
+        assert!(matches!(
+            fx.as_slice(),
+            [EffectCmd::OpenTerminal {
+                size: TerminalPaneSize::Full
+            }]
+        ));
     }
 }

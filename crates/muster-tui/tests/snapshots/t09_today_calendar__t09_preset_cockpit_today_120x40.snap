@@ -40,14 +40,14 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  Capacity: 3h15m planned / 9h45m available · 5 meetings · focus 1h20m logged · Design sync Tue 15 Dec 11:30-12:30       
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
  NORMAL   6 open · 0 inbox                                                                                         dusk 
 -- styles (cells) --
- 3671 fg #dce0e8 bg #111318 -
+ 3681 fg #dce0e8 bg #111318 -
   285 fg #363c4a bg #111318 -
-  274 fg #7aa2f7 bg #111318 bold
+  271 fg #7aa2f7 bg #111318 bold
   131 fg #808898 bg #1a1d26 -
-  118 fg #808898 bg #111318 -
+  111 fg #808898 bg #111318 -
   103 fg #dce0e8 bg #1a1d26 -
    58 fg #808898 bg #111318 bold
    50 fg #111318 bg #7aa2f7 bold
@@ -58,4 +58,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
     7 fg #dce0e8 bg #1a1d26 bold
     5 fg #38bdf8 bg #111318 -
     5 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash e269261bc28afd52 --
+-- style runs (row, columns, style) hash c5155f42774fd469 --

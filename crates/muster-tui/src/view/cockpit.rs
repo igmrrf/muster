@@ -66,8 +66,6 @@ fn render_key_hint_row(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let hints = Line::from(vec![
         Span::styled(" 1-7", model.theme.accent_style()),
         Span::styled(" screens  ", model.theme.muted_style()),
-        Span::styled("tab", model.theme.accent_style()),
-        Span::styled(" pane  ", model.theme.muted_style()),
         Span::styled("@", model.theme.accent_style()),
         Span::styled(" context  ", model.theme.muted_style()),
         Span::styled("ctrl-k", model.theme.accent_style()),

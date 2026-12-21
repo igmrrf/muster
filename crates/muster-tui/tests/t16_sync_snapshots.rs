@@ -512,7 +512,7 @@ fn global_r_requests_an_immediate_sync() {
     let mut m = fixture("dusk", Pill::Healthy);
     let cmds = m.update(key('R'), Instant::now());
     assert!(
-        format!("{cmds:?}").contains("Sync { full: false }"),
+        format!("{cmds:?}").contains("Sync { provider: None, full: false }"),
         "{cmds:?}"
     );
     assert!(m.sync.running);

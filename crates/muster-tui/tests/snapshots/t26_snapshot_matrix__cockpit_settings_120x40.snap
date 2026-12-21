@@ -40,14 +40,14 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │ j/k select  enter/space cycle (live, saved to config.toml)                                                           │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3767 fg #dce0e8 bg #111318 -
-  405 fg #808898 bg #111318 -
-  358 fg #7aa2f7 bg #111318 bold
+ 3777 fg #dce0e8 bg #111318 -
+  398 fg #808898 bg #111318 -
+  355 fg #7aa2f7 bg #111318 bold
   120 fg #808898 bg #1a1d26 -
    96 fg #dce0e8 bg #1a1d26 -
    40 fg #111318 bg #7aa2f7 bold
    14 fg #dce0e8 bg #1a1d26 bold
--- style runs (row, columns, style) hash c7718cb77445115b --
+-- style runs (row, columns, style) hash 5fbe973bea46fa12 --

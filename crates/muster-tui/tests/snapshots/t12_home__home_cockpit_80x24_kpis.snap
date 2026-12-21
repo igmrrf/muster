@@ -24,12 +24,12 @@ expression: "muster_tui::snapshot::styled(render(&m, 80, 24))"
 │                                                                              │
 │                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q 
+ 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit      
  NORMAL   6 open · 2 inbox                                                 dusk 
 -- styles (cells) --
- 1007 fg #dce0e8 bg #111318 -
-  296 fg #7aa2f7 bg #111318 bold
-  202 fg #808898 bg #111318 -
+ 1013 fg #dce0e8 bg #111318 -
+  293 fg #7aa2f7 bg #111318 bold
+  199 fg #808898 bg #111318 -
   161 fg #363c4a bg #111318 -
    83 fg #111318 bg #7aa2f7 bold
    79 fg #808898 bg #1a1d26 -
@@ -37,4 +37,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 80, 24))"
    21 fg #8ac492 bg #111318 -
    14 fg #eb6f80 bg #111318 -
     8 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash d7e08456407cad82 --
+-- style runs (row, columns, style) hash 9792996255c5a815 --

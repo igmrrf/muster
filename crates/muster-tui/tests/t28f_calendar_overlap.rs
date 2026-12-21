@@ -172,17 +172,19 @@ fn p126_footer_shows_the_overlap_position_only_when_blocks_overlap() {
 fn p127_period_line_never_cuts_a_hint_at_80_columns() {
     for view in [CalendarView::ThreeDay, CalendarView::Week] {
         let m = fixture("dusk", view);
-        let line = period_line(&render_buf(&m, 80, 24));
-        let trimmed = line.trim_end();
-        assert!(
-            trimmed.ends_with("a add"),
-            "{view:?}: hints end on a whole word: {line:?}"
-        );
-        assert!(!trimmed.contains("m move"), "{view:?}: {line:?}");
-        // Wide enough: the edit hints stay.
-        let line = period_line(&render_buf(&m, 120, 40));
-        assert!(line.contains("m move"), "{view:?}: {line:?}");
-        assert!(line.contains("+/- resize"), "{view:?}: {line:?}");
+        for (w, h) in [(80, 24), (120, 40)] {
+            let line = period_line(&render_buf(&m, w, h));
+            let trimmed = line.trim_end();
+            assert!(
+                trimmed.ends_with("a add"),
+                "{view:?} {w}x{h}: hints end on a whole word: {line:?}"
+            );
+            assert!(!trimmed.contains("m move"), "{view:?} {w}x{h}: {line:?}");
+            assert!(
+                !trimmed.contains("+/- resize"),
+                "{view:?} {w}x{h}: {line:?}"
+            );
+        }
     }
 }
 

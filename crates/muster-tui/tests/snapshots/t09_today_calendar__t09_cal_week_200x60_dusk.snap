@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Calendar · Week                                                                                                                                                             
- 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize                                                                                  
+ 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                                                                                                        
  3 Inbox                  │      │Mon 14 ⚑1             │Tue 15                │Wed 16                │Thu 17 ⚑1             │Fri 18                │Sat 19                │Sun 20                      
  4 Tasks                  │allday│                      │▇▇ Release freeze     │                      │▇▇ Team offsite       │                      │                      │                            
  5 Calendar               │00:00 │                      │                      │▇▇ Deploy window      │                      │                      │                      │                            
@@ -63,8 +63,8 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                           │6 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10152 fg #dce0e8 bg #1a1d26 -
-  596 fg #808898 bg #1a1d26 -
+10174 fg #dce0e8 bg #1a1d26 -
+  574 fg #808898 bg #1a1d26 -
   470 fg #dce0e8 bg #111318 -
   406 fg #363c4a bg #111318 -
    63 fg #808898 bg #111318 -
@@ -78,4 +78,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 200, 60))"
    14 fg #dce0e8 bg #1a1d26 bold
    11 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash f5988741f7f4dfe2 --
+-- style runs (row, columns, style) hash 424c370864310eac --

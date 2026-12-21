@@ -124,10 +124,12 @@ pub fn render_focus_screen(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         chunks[2],
     );
 
-    let footer_text = if session.is_some() {
-        "space pause  enter done  + extend  s stop  b break  esc back  q quit"
-    } else {
-        "enter next  b break  n focus again  esc back  q quit"
+    let footer_text = match session {
+        Some(s) if s.kind == FocusKind::Work => {
+            "space pause  enter done  + extend  s stop  b break  n next  esc back  q quit"
+        }
+        Some(_) => "space pause  enter done  + extend  s stop  n focus  esc back  q quit",
+        None => "enter next  b break  n focus again  esc back  q quit",
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(

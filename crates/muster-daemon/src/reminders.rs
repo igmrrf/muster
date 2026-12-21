@@ -162,7 +162,7 @@ pub fn collect_candidates(
         if let Some(due) = task.due_at {
             if task.due_has_time {
                 let fire_at = minus_min(due, cfg.default_lead_min);
-                if in_window(fire_at) {
+                if in_window(fire_at) && due >= task.created_at {
                     out.push(ReminderCandidate {
                         key: format!("due:{}:{}", task.id, due.as_second()),
                         kind: NotificationKind::TaskDue,
@@ -175,6 +175,7 @@ pub fn collect_candidates(
                 let due_date = ZonedDateTime::new(due, tz.clone()).date();
                 if let Some(fire_at) = date_at_hour(due_date, cfg.date_only_hour, tz)
                     && in_window(fire_at)
+                    && fire_at >= task.created_at
                 {
                     out.push(ReminderCandidate {
                         key: format!("due-date:{}:{due_date}", task.id),
@@ -188,7 +189,7 @@ pub fn collect_candidates(
         }
         if let Some(start) = task.start_at {
             let fire_at = minus_min(start, cfg.default_lead_min);
-            if in_window(fire_at) {
+            if in_window(fire_at) && start >= task.created_at {
                 out.push(ReminderCandidate {
                     key: format!("block:{}:{}", task.id, start.as_second()),
                     kind: NotificationKind::TimeBlock,

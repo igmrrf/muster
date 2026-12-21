@@ -15,6 +15,7 @@ pub mod github_widgets;
 pub mod home;
 pub mod jira_widget;
 pub mod linear_widget;
+pub mod notifications;
 pub mod onboarding;
 pub mod overlays;
 pub mod proposal;
@@ -114,7 +115,10 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     // Floating toast pill (when not obscured by full modal)
     let toast_visible = matches!(
         model.overlay,
-        Overlay::None | Overlay::TimeEntries(_) | Overlay::TimeReport(_)
+        Overlay::None
+            | Overlay::TimeEntries(_)
+            | Overlay::TimeReport(_)
+            | Overlay::Notifications(_)
     );
     if toast_visible && !model.toasts.is_empty() {
         overlays::render_toasts(frame, model, area);

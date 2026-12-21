@@ -234,7 +234,8 @@ fn row_meta(model: &Model, bucket: TodayBucket, task: &Task) -> String {
         }),
         TodayBucket::DueToday => match task.due_at {
             Some(d) if task.due_has_time => hm(d),
-            _ => "today".to_owned(),
+            _ if model.today_view_date() == model.cal_today() => "today".to_owned(),
+            _ => "due".to_owned(),
         },
         TodayBucket::Scheduled => task.start_at.map_or_else(
             || {
@@ -255,7 +256,9 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
     let theme = &model.theme;
     let g = model.glyphs;
     let cg = cal_glyphs(g.icon_set);
-    let buckets = model.today_buckets(model.today_view_date());
+    let date = model.today_view_date();
+    let is_today = date == model.cal_today();
+    let buckets = model.today_buckets(date);
     let open_ids = model.open_ids();
     let width = usize::from(area.width);
 
@@ -266,7 +269,12 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
         if list.is_empty() {
             continue;
         }
-        let mut heading = format!("{} ({})", bucket.label(), list.len());
+        let label = if *bucket == TodayBucket::DueToday && !is_today {
+            format!("DUE {}", date.strftime("%a %d %b")).to_uppercase()
+        } else {
+            bucket.label().to_owned()
+        };
+        let mut heading = format!("{label} ({})", list.len());
         if *bucket == TodayBucket::UnscheduledNext && width >= 34 {
             heading.push_str("  S schedule");
         }
@@ -323,8 +331,13 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
         }
     }
     if lines.is_empty() {
+        let empty_msg = if is_today {
+            "No tasks today.".to_owned()
+        } else {
+            format!("No tasks on {}.", date.strftime("%a %d %b"))
+        };
         let hint = vec![
-            Line::from(Span::styled("No tasks today.", theme.muted_style())),
+            Line::from(Span::styled(empty_msg, theme.muted_style())),
             Line::from(Span::styled(
                 "a add  /  tab timeline  /  S schedule",
                 theme.muted_style(),

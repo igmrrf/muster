@@ -51,7 +51,10 @@ pub enum LinkCmd {
     /// Manual `R` / `r`: ask the daemon to refresh feeds now.
     Refresh,
     /// `R` / Sync panel retry: sync integrations now (immediate outbox flush).
-    Sync { full: bool },
+    Sync {
+        provider: Option<String>,
+        full: bool,
+    },
 }
 
 /// Events from the link thread to the Elm loop.
@@ -238,27 +241,20 @@ fn refresh_via_daemon(sock: PathBuf, tx: Sender<LinkEvent>) {
         });
 }
 
-fn sync_via_daemon(sock: PathBuf, full: bool, tx: Sender<LinkEvent>) {
+fn sync_via_daemon(sock: PathBuf, provider: Option<String>, full: bool, tx: Sender<LinkEvent>) {
     let _ = std::thread::Builder::new()
         .name("muster-daemon-sync".to_owned())
         .spawn(move || {
-            let res = ipc::request_once(
-                &sock,
-                Request::Sync {
-                    provider: None,
-                    full,
-                },
-                REFRESH_TIMEOUT,
-            )
-            .map_err(|e| e.to_string())
-            .and_then(|v| {
-                let msg = v["message"].as_str().unwrap_or("").to_owned();
-                if v["ok"].as_bool().unwrap_or(true) {
-                    Ok(msg)
-                } else {
-                    Err(msg)
-                }
-            });
+            let res = ipc::request_once(&sock, Request::Sync { provider, full }, REFRESH_TIMEOUT)
+                .map_err(|e| e.to_string())
+                .and_then(|v| {
+                    let msg = v["message"].as_str().unwrap_or("").to_owned();
+                    if v["ok"].as_bool().unwrap_or(true) {
+                        Ok(msg)
+                    } else {
+                        Err(msg)
+                    }
+                });
             let _ = tx.send(LinkEvent::SyncDone(res));
         });
 }
@@ -308,9 +304,9 @@ fn run_link(
                         refresh_via_daemon(sock.clone(), tx.clone());
                     }
                 }
-                Ok(Msg::Cmd(LinkCmd::Sync { full })) => {
+                Ok(Msg::Cmd(LinkCmd::Sync { provider, full })) => {
                     if sub.is_some() {
-                        sync_via_daemon(sock.clone(), full, tx.clone());
+                        sync_via_daemon(sock.clone(), provider, full, tx.clone());
                     } else {
                         // No daemon: sync here, like `muster sync`, whether or not this TUI
                         // holds the scheduler lease. A non-holder used to report success
@@ -320,7 +316,11 @@ fn run_link(
                             in_process = open_in_process(paths, config, &holder);
                         }
                         let res = match in_process.as_mut() {
-                            Some(ip) => match ip.scheduler.sync_now(&mut ip.store, None, full) {
+                            Some(ip) => match ip.scheduler.sync_now(
+                                &mut ip.store,
+                                provider.as_deref(),
+                                full,
+                            ) {
                                 Ok((o, _events)) if o.ok => Ok(o.message),
                                 Ok((o, _events)) => Err(o.message),
                                 Err(e) => Err(e.to_string()),
@@ -727,7 +727,10 @@ mod tests {
                 connected: false
             }
         )));
-        other.send(LinkCmd::Sync { full: false });
+        other.send(LinkCmd::Sync {
+            provider: None,
+            full: false,
+        });
         let mut done = None;
         assert!(wait_for_event(&other, |e| {
             if let LinkEvent::SyncDone(r) = e {

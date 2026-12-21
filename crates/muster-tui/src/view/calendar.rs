@@ -71,9 +71,7 @@ pub fn render_calendar(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Br
     );
 }
 
-/// Period label plus key hints. The `m move` / `+/- resize` hints (also shown in the
-/// selected-block footer) are left out when the whole line does not fit `width`, so a narrow
-/// terminal never shows a hint cut mid-word.
+/// Period label plus view/period/add key hints.
 fn period_line(model: &Model, width: u16) -> Line<'static> {
     let theme = &model.theme;
     let cg = cal_glyphs(model.glyphs.icon_set);
@@ -93,29 +91,18 @@ fn period_line(model: &Model, width: u16) -> Line<'static> {
         CalendarView::Year => cursor.strftime("%Y").to_string(),
     };
     let sep = model.glyphs.sep_dot();
-    let editable = model
-        .selected_block_summary()
-        .is_none_or(|(b, _)| !b.read_only);
-    let edit_hints = if editable {
-        format!(" {sep} m move {sep} +/- resize")
-    } else {
-        String::new()
-    };
     let head = format!(" {label} ");
-    let base = format!(
+    let hints = format!(
         " v {} {sep} [ ] period {sep} T today {sep} a add",
         model.calendar.view.next().label()
     );
-    let fits = |text: &str| Line::from(format!("{head}{text}")).width() <= usize::from(width);
-    let hints = if fits(&format!("{base}{edit_hints}")) {
-        format!("{base}{edit_hints}")
-    } else {
-        base
-    };
-    Line::from(vec![
-        Span::styled(head, theme.accent_style()),
-        Span::styled(hints, theme.muted_style()),
-    ])
+    super::fit::fit_line(
+        Line::from(vec![
+            Span::styled(head, theme.accent_style()),
+            Span::styled(hints, theme.muted_style()),
+        ]),
+        usize::from(width),
+    )
 }
 
 fn calendar_footer(model: &Model, width: u16) -> Line<'static> {

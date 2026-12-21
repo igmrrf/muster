@@ -1163,3 +1163,112 @@ fn p19_stale_drag_is_cleared_by_a_new_mouse_down() {
         "Standup must not move: {cmds:?}"
     );
 }
+
+#[test]
+fn b19_screen_today_resets_viewed_date_to_real_today() {
+    let mut m = fixture();
+    // Drill into a different date from Calendar Month view.
+    press(&mut m, key('5'));
+    press(&mut m, key('v')); // Week
+    press(&mut m, key('v')); // Month
+    assert_eq!(m.calendar.view, CalendarView::Month);
+    press(&mut m, key('l')); // 2026-12-16
+    press(&mut m, KeyEvent::from(KeyCode::Enter));
+    assert_eq!(m.screen, Screen::Today);
+    assert_eq!(m.today_view_date(), date(2026, 12, 16));
+
+    // Pressing `2` while on Today must reset to the real today.
+    press(&mut m, key('2'));
+    assert_eq!(m.screen, Screen::Today);
+    assert_eq!(m.today_view_date(), DAY);
+    assert_eq!(m.calendar.today_date, None);
+
+    // Pressing `2` from another screen after viewing another date must also reset to real today.
+    press(&mut m, key('5'));
+    press(&mut m, KeyEvent::from(KeyCode::Enter));
+    assert_eq!(m.screen, Screen::Today);
+    assert_eq!(m.today_view_date(), date(2026, 12, 16));
+    press(&mut m, key('1')); // Home
+    assert_eq!(m.screen, Screen::Home);
+    press(&mut m, key('2')); // Today
+    assert_eq!(m.screen, Screen::Today);
+    assert_eq!(m.today_view_date(), DAY);
+    assert_eq!(m.calendar.today_date, None);
+}
+
+#[test]
+fn b19_non_today_date_uses_date_aware_labels() {
+    let mut m = fixture();
+    let other = date(2026, 12, 22);
+    let ws = m.workspaces[0].id;
+    let mut t = Task::new(
+        DisplayId::new(99).unwrap(),
+        "Prepare release notes",
+        ws,
+        at(DAY, 9, 0),
+    )
+    .unwrap();
+    t.due_at = Some(at(other, 0, 0));
+    t.due_has_time = false;
+    m.tasks.push(t);
+
+    m.screen = Screen::Today;
+    m.calendar.today_date = Some(other);
+    let out = render(&m, 120, 40);
+    assert!(out.contains("Tue 22 Dec"), "missing date header:\n{out}");
+    assert!(
+        out.contains("DUE TUE 22 DEC"),
+        "missing date-aware due bucket:\n{out}"
+    );
+    assert!(
+        !out.contains("Today ·"),
+        "stale 'Today' timeline header:\n{out}"
+    );
+    assert!(
+        !out.contains("DUE TODAY"),
+        "stale 'DUE TODAY' label:\n{out}"
+    );
+    assert!(!out.contains(" today"), "stale 'today' meta:\n{out}");
+
+    // Empty list on another date must not say "No tasks today."
+    m.tasks.clear();
+    let empty_out = render(&m, 120, 40);
+    assert!(
+        !empty_out.contains("No tasks today."),
+        "stale empty-state label:\n{empty_out}"
+    );
+    assert!(
+        empty_out.contains("No tasks on Tue 22 Dec."),
+        "missing date-aware empty-state label:\n{empty_out}"
+    );
+}
+
+#[test]
+fn b18_calendar_hints_no_duplicate_and_none_on_month_year() {
+    let mut m = fixture();
+    m.screen = Screen::Calendar;
+    for view in [CalendarView::Week, CalendarView::ThreeDay] {
+        m.calendar.view = view;
+        let out = render(&m, 120, 40);
+        assert!(
+            out.matches("m move").count() <= 1,
+            "{view:?}: m move duplicated:\n{out}"
+        );
+        assert!(
+            out.matches("+/- resize").count() <= 1,
+            "{view:?}: +/- resize duplicated:\n{out}"
+        );
+    }
+    for view in [CalendarView::Month, CalendarView::Year] {
+        m.calendar.view = view;
+        let out = render(&m, 120, 40);
+        assert!(
+            !out.contains("m move"),
+            "{view:?}: m move should not appear:\n{out}"
+        );
+        assert!(
+            !out.contains("+/- resize"),
+            "{view:?}: +/- resize should not appear:\n{out}"
+        );
+    }
+}

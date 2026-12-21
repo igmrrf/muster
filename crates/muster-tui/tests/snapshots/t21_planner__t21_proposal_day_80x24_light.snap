@@ -23,13 +23,13 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
      │                                                                          
      │Selected #1 Fix webhook retry                                             
      │  Mon 14 09:40-10:25 · 45m high                                           
-     │ PROPOSAL  Day · 4 blocks · 3h10m  enter accept · x reject · w week · esc 
+     │ PROPOSAL  Day · 4 blocks · 3h10m  j/k · enter · x · w week · r AI · esc  
      │──────────────────────────────────────────────────────────────────────────
      │5 open · 0 inbox                                ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1037 fg #181c24 bg #eceff4 -
+ 1038 fg #181c24 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-  156 fg #646e80 bg #eceff4 -
+  155 fg #646e80 bg #eceff4 -
   149 fg #181c24 bg #f8f9fb -
    94 fg #2563eb bg #eceff4 bold+italic
    84 fg #2563eb bg #eceff4 -
@@ -40,4 +40,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
    14 fg #646e80 bg #eceff4 bold
     5 fg #c4cad6 bg #eceff4 -
     2 fg #b46e0c bg #eceff4 -
--- style runs (row, columns, style) hash 2dd9e92013af17f5 --
+-- style runs (row, columns, style) hash 9374474a62ffb29b --

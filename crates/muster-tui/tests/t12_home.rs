@@ -490,7 +490,12 @@ fn p22_toast_does_not_cover_the_layout_editor_footer() {
     let mut m = fixture(UiPreset::Rail, "dusk");
     m.update(Message::Key(key('e')), Instant::now());
     m.update(Message::Key(key('l')), Instant::now()); // blocked by agenda
-    assert!(!m.toasts.is_empty(), "the editor shows its hint toast");
+    m.toasts.clear();
+    m.push_toast(
+        muster_tui::ToastLevel::Warn,
+        "Cannot move widget",
+        Instant::now(),
+    );
     let out = render(&m, 80, 24);
     let foot = out
         .lines()
@@ -2040,5 +2045,25 @@ fn b10_medium_home_respects_saved_grid_columns() {
     assert!(
         gh_x < feed_x,
         "github_trending (col=0) must be left of feed (col=6): gh_x={gh_x}, feed_x={feed_x}"
+    );
+}
+
+#[test]
+fn b18_layout_editor_and_cockpit_home_no_duplicate_hints() {
+    let mut m = fixture(UiPreset::Rail, "dusk");
+    m.update(Message::Key(key('e')), Instant::now());
+    let ed_out = render(&m, 120, 40);
+    assert_eq!(
+        ed_out.matches("hjkl move").count(),
+        1,
+        "layout editor should show hjkl move once:\n{ed_out}"
+    );
+
+    let cockpit = fixture(UiPreset::Cockpit, "dusk");
+    let ch_out = render(&cockpit, 120, 40);
+    assert_eq!(
+        ch_out.matches("tab ").count(),
+        1,
+        "cockpit home should not duplicate tab hint:\n{ch_out}"
     );
 }

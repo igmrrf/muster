@@ -156,6 +156,17 @@ pub fn widget_request_key(w: &WidgetConfig) -> Option<String> {
     }
 }
 
+/// Integration provider name for a Home widget whose `r` refresh should trigger a real sync.
+#[must_use]
+pub fn widget_sync_provider(w: &WidgetConfig) -> Option<&'static str> {
+    match w.kind.as_str() {
+        "github_inbox" | "github_notifications" | "repo_pulse" => Some("github"),
+        "linear" => Some("linear"),
+        "jira" => Some("jira"),
+        _ => None,
+    }
+}
+
 /// Weather query for a widget; `None` when no location is configured (no network call).
 #[must_use]
 pub fn weather_query(w: &WidgetConfig) -> Option<WeatherQuery> {
@@ -426,14 +437,22 @@ impl Model {
                 Vec::new()
             }
             Action::RefreshWidget => {
-                if let Some(key) = self.focused_widget().and_then(widget_request_key) {
-                    self.home.runtime.next_due.remove(&key);
-                    self.home.runtime.in_flight.remove(&key);
+                if let Some(provider) = self.focused_widget().and_then(widget_sync_provider) {
+                    self.push_toast(ToastLevel::Info, format!("Syncing {provider}..."), now);
+                    vec![EffectCmd::Daemon(crate::daemon_link::LinkCmd::Sync {
+                        provider: Some(provider.to_owned()),
+                        full: false,
+                    })]
+                } else {
+                    if let Some(key) = self.focused_widget().and_then(widget_request_key) {
+                        self.home.runtime.next_due.remove(&key);
+                        self.home.runtime.in_flight.remove(&key);
+                    }
+                    self.push_toast(ToastLevel::Info, "Refreshing widget...", now);
+                    let mut cmds = vec![EffectCmd::Db(crate::db::DbRequest::LoadSnapshot)];
+                    cmds.extend(self.home_tick(now));
+                    cmds
                 }
-                self.push_toast(ToastLevel::Info, "Refreshing widget...", now);
-                let mut cmds = vec![EffectCmd::Db(crate::db::DbRequest::LoadSnapshot)];
-                cmds.extend(self.home_tick(now));
-                cmds
             }
             // News widgets handle `o` / `s` / `a` in `feeds_action`; elsewhere `a` adds a task.
             Action::ItemToTask => return Some(self.execute_action(Action::QuickAdd, now)),
@@ -776,5 +795,36 @@ mod tests {
         .unwrap();
         let (_, status) = load_home_file(&path);
         assert_eq!(unknown_home_keys_message(&path, &status), None);
+    }
+
+    #[test]
+    fn refresh_widget_on_provider_widget_triggers_provider_sync() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            muster_core::MusterConfig::default(),
+            None,
+            crate::theme::ColorCapability::TrueColor,
+            now,
+        );
+        model.screen = Screen::Home;
+        model.config.home = HomeConfig {
+            page: vec![HomePageConfig {
+                name: "Dev".to_owned(),
+                context: None,
+                widget: vec![
+                    WidgetConfig::new("github_inbox", 0, 0, 6, 6),
+                    WidgetConfig::new("linear", 6, 0, 6, 6),
+                    WidgetConfig::new("jira", 0, 6, 6, 6),
+                ],
+            }],
+        };
+        for (idx, expected) in [(0, "github"), (1, "linear"), (2, "jira")] {
+            model.home.focused = idx;
+            let cmds = model.home_action(Action::RefreshWidget, now).unwrap();
+            assert!(
+                cmds.iter().any(|c| matches!(c, EffectCmd::Daemon(_))),
+                "widget {expected} (idx {idx}) should emit EffectCmd::Daemon sync, got: {cmds:?}"
+            );
+        }
     }
 }

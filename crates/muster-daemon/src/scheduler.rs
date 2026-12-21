@@ -786,6 +786,20 @@ impl Scheduler {
                 if let Err(err) = self.notifier.notify(&n) {
                     tracing::warn!(%err, "failed to post notification");
                 }
+                events.push(reminder_event(&n));
+                let detail = "1 notification(s) (daily brief)".to_owned();
+                if let Err(err) = SchedulerRunsRepo::record(
+                    store.connection(),
+                    Job::Reminders.as_str(),
+                    &self.holder,
+                    self.pid,
+                    now,
+                    RunOutcome::Ok,
+                    Some(&detail),
+                ) {
+                    tracing::warn!(error = %err, "failed to record reminders run");
+                }
+                self.note(Job::Reminders, now, RunOutcome::Ok, Some(detail));
             }
             Ok(None) => {}
             Err(e) => tracing::warn!(error = %e, "brief notification failed"),

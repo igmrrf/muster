@@ -6,7 +6,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 │ 1 Home   2 Today   3 Inbox   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭ Calendar · Week ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add · m move · +/- resize                           │
+│ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                                                 │
 │      │Mon 14 ⚑1      │Tue 15         │Wed 16         │Thu 17 ⚑1      │Fri 18         │Sat 19         │Sun 20         │
 │allday│               │▇▇ Release free│               │▇▇ Team offsite│               │               │               │
 │06:00 │               │               │               │               │               │               │               │
@@ -43,8 +43,8 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 6 open · 0 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
 -- styles (cells) --
- 3445 fg #dce0e8 bg #111318 -
-  432 fg #808898 bg #111318 -
+ 3467 fg #dce0e8 bg #111318 -
+  410 fg #808898 bg #111318 -
   384 fg #7aa2f7 bg #111318 bold
   197 fg #363c4a bg #111318 -
   119 fg #dce0e8 bg #1a1d26 -
@@ -55,4 +55,4 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
    19 fg #7aa2f7 bg #111318 -
    17 fg #7aa2f7 bg #1a1d26 bold
     7 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash 44653f39268cb478 --
+-- style runs (row, columns, style) hash d0f68ebb118d5e8f --

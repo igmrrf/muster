@@ -40,14 +40,14 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- 1-7 screens  tab pane  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                    
+ 1-7 screens  @ context  ctrl-k palette  ctrl-s scramble  ? help  q/Q quit                                              
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 4123 fg #dce0e8 bg #111318 -
-  309 fg #7aa2f7 bg #111318 bold
+ 4133 fg #dce0e8 bg #111318 -
+  306 fg #7aa2f7 bg #111318 bold
   120 fg #808898 bg #1a1d26 -
    96 fg #dce0e8 bg #1a1d26 -
-   85 fg #808898 bg #111318 -
+   78 fg #808898 bg #111318 -
    50 fg #111318 bg #7aa2f7 bold
    17 fg #dce0e8 bg #1a1d26 bold
--- style runs (row, columns, style) hash 200009e70caa433b --
+-- style runs (row, columns, style) hash ea65a96376be4df2 --
