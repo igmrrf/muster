@@ -46,8 +46,14 @@ impl Discussion {
     /// Picker label, e.g. `HN · 128 comments`.
     #[must_use]
     pub fn label(&self) -> String {
+        self.label_with("·")
+    }
+
+    /// [`Self::label`] with another separator glyph (e.g. `|` for ASCII displays).
+    #[must_use]
+    pub fn label_with(&self, sep: &str) -> String {
         match self.comments_count {
-            Some(n) => format!("{} · {n} comments", self.kind.label()),
+            Some(n) => format!("{} {sep} {n} comments", self.kind.label()),
             None => self.kind.label().to_owned(),
         }
     }

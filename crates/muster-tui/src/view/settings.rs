@@ -223,13 +223,22 @@ fn render_appearance(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     .iter()
     .map(|(glyph, name)| format!("{glyph} {name}"))
     .collect();
-    for row in super::fit::wrap_items(&legend, "  ", usize::from(area.width).saturating_sub(1)) {
+    for row in super::fit::wrap_items_for(
+        &legend,
+        "  ",
+        usize::from(area.width).saturating_sub(1),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    ) {
         lines.push(Line::from(Span::styled(
             format!(" {row}"),
             model.theme.base_style(),
         )));
     }
-    let lines = super::fit::fit_lines(lines, usize::from(area.width));
+    let lines = super::fit::fit_lines_for(
+        lines,
+        usize::from(area.width),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -388,7 +397,11 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
             )));
         }
     }
-    let lines = super::fit::fit_lines(lines, usize::from(left.width));
+    let lines = super::fit::fit_lines_for(
+        lines,
+        usize::from(left.width),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(lines), left);
 
     let Some(preset) = all.get(st.preset_row) else {
@@ -403,7 +416,7 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
     let header = Rect::new(right.x, right.y, right.width, 1);
     let pages: Vec<&str> = preset.home.page.iter().map(|p| p.name.as_str()).collect();
     frame.render_widget(
-        Paragraph::new(super::fit::fit_line(
+        Paragraph::new(super::fit::fit_line_for(
             Line::from(vec![
                 Span::styled(" Live preview ", model.theme.reversed_accent_style()),
                 Span::styled(
@@ -412,6 +425,7 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
                 ),
             ]),
             usize::from(header.width),
+            model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
         )),
         header,
     );

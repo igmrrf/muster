@@ -42,7 +42,9 @@ pub struct BriefData {
     pub top3: Vec<String>,
     pub overdue: usize,
     pub due_today: usize,
-    pub new_external: usize,
+    /// Tasks captured from feeds (`provider = "feed"`) in the last 24h; synced
+    /// GitHub/Jira/Linear issues are not captures and are not counted.
+    pub from_feeds: usize,
     pub wins_yesterday: usize,
 }
 
@@ -206,8 +208,13 @@ pub fn brief(model: &Model) -> BriefData {
         .filter(|t| t.status.is_open() && t.due_at.is_some_and(|d| local_date(d, tz) == today))
         .count();
     let day_ago = now.as_second() - 86_400;
-    let new_external = live_tasks(model)
-        .filter(|t| t.external_ref.is_some() && t.created_at.as_second() >= day_ago)
+    let from_feeds = live_tasks(model)
+        .filter(|t| {
+            t.external_ref
+                .as_ref()
+                .is_some_and(|r| r.provider == "feed")
+                && t.created_at.as_second() >= day_ago
+        })
         .count();
     let wins_yesterday = live_tasks(model)
         .filter(|t| {
@@ -224,7 +231,7 @@ pub fn brief(model: &Model) -> BriefData {
         top3,
         overdue,
         due_today,
-        new_external,
+        from_feeds,
         wins_yesterday,
     }
 }

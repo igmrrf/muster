@@ -280,7 +280,11 @@ fn render_kpi_band(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             ));
         let inner = block.inner(cols[i]);
         frame.render_widget(block, cols[i]);
-        if inner.height >= 4 && inner.width >= 4 * u16::try_from(value.len()).unwrap_or(8) {
+        // BigText draws with block glyphs, so ASCII icon mode falls back to plain text.
+        if model.glyphs.icon_set != IconSet::Ascii
+            && inner.height >= 4
+            && inner.width >= 4 * u16::try_from(value.len()).unwrap_or(8)
+        {
             let big = BigText::builder()
                 .pixel_size(PixelSize::Quadrant)
                 .style(model.theme.accent_style())
@@ -461,33 +465,36 @@ pub fn render_widget(
                 Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }),
                 inner,
             ),
-            None => body(frame, brief_lines(model, inner.height), inner),
+            None => body(frame, model, brief_lines(model, inner.height), inner),
         },
-        "agenda" => body(frame, agenda_lines(model, w), inner),
-        "tasks" => body(frame, tasks_lines(model, w, inner.height), inner),
-        "inbox" => body(frame, inbox_lines(model), inner),
-        "focus" => body(frame, focus_lines(model), inner),
+        "agenda" => body(frame, model, agenda_lines(model, w), inner),
+        "tasks" => body(frame, model, tasks_lines(model, w, inner.height), inner),
+        "inbox" => body(frame, model, inbox_lines(model), inner),
+        "focus" => body(frame, model, focus_lines(model), inner),
         "capacity" => render_capacity(frame, model, inner),
-        "stats" => body(frame, stats_lines(model, inner.width), inner),
-        "countdown" => body(frame, countdown_lines(model, w), inner),
+        "stats" => body(frame, model, stats_lines(model, inner.width), inner),
+        "countdown" => body(frame, model, countdown_lines(model, w), inner),
         "clock" => render_clock(frame, model, w, inner),
         super::jira_widget::KIND => body(
             frame,
+            model,
             super::jira_widget::lines(model, w, inner.width, inner.height),
             inner,
         ),
-        "weather" => body(frame, weather_lines(model, w), inner),
+        "weather" => body(frame, model, weather_lines(model, w), inner),
         "system" => render_system(frame, model, inner),
         "quote" | "tip" => render_quote(frame, model, w, inner),
         "command" => render_command(frame, model, w, inner),
-        "markdown" => body(frame, markdown_lines(model, w), inner),
+        "markdown" => body(frame, model, markdown_lines(model, w), inner),
         k if super::github_widgets::KINDS.contains(&k) => body(
             frame,
+            model,
             super::github_widgets::lines(model, w, inner.width, inner.height),
             inner,
         ),
         super::linear_widget::KIND => body(
             frame,
+            model,
             super::linear_widget::lines(model, w, inner.width, inner.height),
             inner,
         ),
@@ -498,6 +505,7 @@ pub fn render_widget(
         }
         other => body(
             frame,
+            model,
             vec![
                 Line::from(Span::styled(
                     format!("unknown widget `{other}`"),
@@ -514,8 +522,12 @@ pub fn render_widget(
 }
 
 /// Tile body: a line wider than the tile ends with `…` instead of being cut mid-word.
-fn body(frame: &mut Frame<'_>, lines: Vec<Line<'static>>, area: Rect) {
-    let lines = super::fit::fit_lines(lines, usize::from(area.width));
+fn body(frame: &mut Frame<'_>, model: &Model, lines: Vec<Line<'static>>, area: Rect) {
+    let lines = super::fit::fit_lines_for(
+        lines,
+        usize::from(area.width),
+        model.glyphs.icon_set == IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -562,11 +574,11 @@ fn brief_lines(model: &Model, height: u16) -> Vec<Line<'static>> {
         format!("{}  {} due today", b.overdue, b.due_today),
         overdue_style,
     ));
-    if b.new_external > 0 {
+    if b.from_feeds > 0 {
         lines.push(kv(
             model,
-            "Captured",
-            b.new_external.to_string(),
+            "From feeds",
+            format!("{} captured", b.from_feeds),
             model.theme.info_style(),
         ));
     }
@@ -981,7 +993,10 @@ fn render_clock(frame: &mut Frame<'_>, model: &Model, w: &WidgetConfig, area: Re
     let zone_h = u16::try_from(zones.len())
         .unwrap_or(0)
         .min(area.height.saturating_sub(1));
-    let (pixel, big_h, big_w) = if area.height >= 8 + 1 + zone_h && area.width >= 40 {
+    // BigText draws with block glyphs, so ASCII icon mode uses the plain-text clock.
+    let (pixel, big_h, big_w) = if model.glyphs.icon_set == IconSet::Ascii {
+        (PixelSize::Full, 0, 0)
+    } else if area.height >= 8 + 1 + zone_h && area.width >= 40 {
         (PixelSize::Full, 8, 40)
     } else if area.height >= 4 + 1 + zone_h && area.width >= 20 {
         (PixelSize::Quadrant, 4, 20)
@@ -1120,7 +1135,12 @@ fn mem_label(used: u64, total: u64) -> String {
 fn render_system(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let history = &model.home.runtime.system;
     let Some(last) = history.last() else {
-        body(frame, vec![muted(model, "Sampling CPU / memory...")], area);
+        body(
+            frame,
+            model,
+            vec![muted(model, "Sampling CPU / memory...")],
+            area,
+        );
         return;
     };
     let mut lines = vec![
@@ -1240,6 +1260,7 @@ fn render_command(frame: &mut Frame<'_>, model: &Model, w: &WidgetConfig, area: 
     let Some(key) = widget_request_key(w) else {
         body(
             frame,
+            model,
             vec![
                 muted(model, "No command configured."),
                 muted(model, "Add command = \"gh pr status\" in home.toml."),
@@ -1249,7 +1270,7 @@ fn render_command(frame: &mut Frame<'_>, model: &Model, w: &WidgetConfig, area: 
         return;
     };
     let Some(out) = model.home.runtime.commands.get(&key) else {
-        body(frame, vec![muted(model, "Running...")], area);
+        body(frame, model, vec![muted(model, "Running...")], area);
         return;
     };
     let mut text: Text<'static> = out
@@ -1475,8 +1496,11 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 muted(
                     model,
                     format!(
-                        "{} · col {} row {}",
-                        w.config.kind, w.config.col, w.config.row
+                        "{} {} col {} row {}",
+                        w.config.kind,
+                        model.glyphs.sep_dot(),
+                        w.config.col,
+                        w.config.row
                     ),
                 ),
                 muted(model, format!("{} x {}", w.config.w, w.config.h)),
@@ -1663,7 +1687,7 @@ mod tests {
 
         // Height 5 inner: 4 header lines + 1 remaining line -> must not show empty "Top 3:"
         let lines_h5 = render_to_lines(60, 5, |frame, area| {
-            body(frame, brief_lines(&model, area.height), area);
+            body(frame, &model, brief_lines(&model, area.height), area);
         });
         let joined_h5 = lines_h5.join("\n");
         assert!(
@@ -1677,7 +1701,7 @@ mod tests {
 
         // Height 7 inner: 4 header lines + 3 remaining -> "Top 3:", " 1. ...", " +2 more"
         let lines_h7 = render_to_lines(60, 7, |frame, area| {
-            body(frame, brief_lines(&model, area.height), area);
+            body(frame, &model, brief_lines(&model, area.height), area);
         });
         let joined_h7 = lines_h7.join("\n");
         assert!(
@@ -1687,7 +1711,7 @@ mod tests {
 
         // Height 8 inner: all 3 fit, no overflow marker
         let lines_h8 = render_to_lines(60, 8, |frame, area| {
-            body(frame, brief_lines(&model, area.height), area);
+            body(frame, &model, brief_lines(&model, area.height), area);
         });
         let joined_h8 = lines_h8.join("\n");
         assert!(
@@ -1770,7 +1794,21 @@ mod tests {
             assigned_to_me: false,
         });
         model.tasks.push(t);
+        // A synced GitHub issue is not a feed capture and must not be counted.
+        let mut gh = Task::new(DisplayId::new(11).unwrap(), "Synced issue", ws_id, now).unwrap();
+        gh.external_ref = Some(ExternalRef {
+            provider: "github".to_owned(),
+            account_id: None,
+            id: "o/r#1".to_owned(),
+            url: None,
+            synced_at: None,
+            remote_status: None,
+            remote_mapped: None,
+            assigned_to_me: true,
+        });
+        model.tasks.push(gh);
 
+        assert_eq!(data::brief(&model).from_feeds, 1);
         let lines = brief_lines(&model, 12);
         let joined: String = lines
             .iter()
@@ -1787,8 +1825,8 @@ mod tests {
             "should not use cryptic 'New ext.' label:\n{joined}"
         );
         assert!(
-            joined.contains("Captured"),
-            "should use clear 'Captured' label:\n{joined}"
+            joined.contains("From feeds 1 captured"),
+            "should label feed captures clearly and count only them:\n{joined}"
         );
     }
 

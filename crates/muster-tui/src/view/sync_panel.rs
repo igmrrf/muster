@@ -62,8 +62,8 @@ fn task_label(model: &Model, entity_id: &str) -> String {
         )
 }
 
-fn truncate(s: &str, max: usize) -> String {
-    super::fit::ellipsize(s, max)
+fn truncate(model: &Model, s: &str, max: usize) -> String {
+    super::fit::ellipsize_with(s, max, model.glyphs.ellipsis())
 }
 
 /// Render the Sync tab body.
@@ -116,7 +116,7 @@ pub fn render_sync_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Bre
             && width >= 90
         {
             spans.push(Span::styled(
-                format!("  {}", truncate(err, 48)),
+                format!("  {}", truncate(model, err, 48)),
                 model.theme.muted_style(),
             ));
         }
@@ -203,7 +203,7 @@ fn calendar_lines(model: &Model, width: usize, compact: bool, top: &mut Vec<Line
         model.theme.muted_style().add_modifier(Modifier::BOLD),
     )));
     for c in cals {
-        let name = truncate(&c.name, if width >= 100 { 32 } else { 18 });
+        let name = truncate(model, &c.name, if width >= 100 { 32 } else { 18 });
         let account = format!("{}/{}", c.provider, c.account_id.as_deref().unwrap_or("-"));
         let mut flags = Vec::new();
         if c.enabled {
@@ -228,7 +228,7 @@ fn calendar_lines(model: &Model, width: usize, compact: bool, top: &mut Vec<Line
                 style,
             ),
             Span::styled(
-                format!("  {}", flags.join(" · ")),
+                format!("  {}", flags.join(&format!(" {} ", model.glyphs.sep_dot()))),
                 model.theme.muted_style(),
             ),
         ]));
@@ -259,9 +259,12 @@ fn render_list(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         let line = match row {
             PanelRow::Conflict(c) => Line::from(vec![
                 Span::styled(format!("{marker} conflict  "), model.theme.warn_style()),
-                Span::styled(truncate(&task_label(model, &c.entity_id), 28), base),
+                Span::styled(truncate(model, &task_label(model, &c.entity_id), 28), base),
                 Span::styled(
-                    format!("  {}", truncate(&c.summary, width.saturating_sub(44))),
+                    format!(
+                        "  {}",
+                        truncate(model, &c.summary, width.saturating_sub(44))
+                    ),
                     model.theme.muted_style(),
                 ),
             ]),
@@ -284,9 +287,9 @@ fn render_list(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 Line::from(vec![
                     Span::styled(format!("{marker} {label}  "), style),
                     Span::styled(format!("{:<7} ", o.operation), model.theme.accent_style()),
-                    Span::styled(truncate(&task_label(model, &o.entity_id), 28), base),
+                    Span::styled(truncate(model, &task_label(model, &o.entity_id), 28), base),
                     Span::styled(
-                        truncate(&extra, width.saturating_sub(48)),
+                        truncate(model, &extra, width.saturating_sub(48)),
                         model.theme.muted_style(),
                     ),
                 ])

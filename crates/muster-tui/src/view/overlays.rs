@@ -196,9 +196,8 @@ fn render_quick_add(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &Qu
         if let Some(rec) = &parsed.recurrence {
             chips.push(Span::styled(
                 format!(
-                    "[{}{}] ",
-                    rec.mode.token_prefix(),
-                    muster_core::describe_rrule(&rec.rrule)
+                    "[{}] ",
+                    muster_core::recurrence_token_label(rec.mode, &rec.rrule)
                 ),
                 model.theme.info_style(),
             ));

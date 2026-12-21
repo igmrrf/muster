@@ -1235,7 +1235,6 @@ mod tests {
             ("p2", Priority::Medium),
             ("p3", Priority::High),
             ("p4", Priority::Urgent),
-            ("P2", Priority::Medium),
         ] {
             let parsed = parse_quick_add(&format!("Buy milk {tok}"), &c).unwrap();
             assert_eq!(parsed.title, "Buy milk", "title for {tok}");
@@ -1251,6 +1250,13 @@ mod tests {
         assert_eq!(due_then_p.title, "Ship release");
         assert!(due_then_p.due_at.is_some());
         assert_eq!(due_then_p.priority, Priority::Medium);
+
+        // Uppercase `P0`–`P4` are plain title words (incident / ticket severities).
+        for title in ["Review P2 incident", "P0 outage follow-up", "Triage P4"] {
+            let parsed = parse_quick_add(title, &c).unwrap();
+            assert_eq!(parsed.title, title);
+            assert_eq!(parsed.priority, Priority::None, "priority for {title:?}");
+        }
 
         // `\p1` escapes to literal `p1` in title.
         let esc = parse_quick_add(r"Fix \p1 bug", &c).unwrap();

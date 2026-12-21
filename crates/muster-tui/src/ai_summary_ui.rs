@@ -400,7 +400,11 @@ impl Model {
                                 text: hit.row.body.clone(),
                                 cached: true,
                             },
-                            label: format!("{} · cached {at}", ai_label(&provider, &hit.row.model)),
+                            label: format!(
+                                "{} {} cached {at}",
+                                ai_label(&provider, &hit.row.model),
+                                self.glyphs.sep_dot()
+                            ),
                             footer: excluded_footer(&hit.scope, &data),
                             scroll: 0,
                         });
