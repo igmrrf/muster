@@ -17,9 +17,9 @@ use regex::{Regex, RegexBuilder};
 /// Public names that may contain an identity term (the release repo and tap; SPEC §13.6).
 pub const ALLOWED_PUBLIC: [&str; 4] = [
     "igmrrf/muster",
-    "igmrrf/homebrew-tap",
-    "igmrrf/tap/muster",
-    "igmrrf/tap",
+    "igmrrf/homebrew-taps",
+    "igmrrf/taps/muster",
+    "igmrrf/taps",
 ];
 
 /// Paths skipped by default. `.scratch/` holds internal planning notes and run records, not
@@ -457,8 +457,8 @@ mod tests {
         let r = Rules::new(&[owner.to_owned()], &[]).unwrap();
         for ok in [
             format!("https://github.com/{owner}/muster"),
-            format!("brew install {owner}/tap/muster"),
-            format!("https://github.com/{owner}/homebrew-tap"),
+            format!("brew install {owner}/taps/muster"),
+            format!("https://github.com/{owner}/homebrew-taps"),
             format!("https://raw.githubusercontent.com/{owner}/muster/main/install.sh"),
         ] {
             assert!(r.scan_text("README.md", &ok).is_empty(), "{ok}");

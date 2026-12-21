@@ -20,7 +20,7 @@ completions.
 
 ```sh
 # Homebrew
-brew install igmrrf/tap/muster
+brew install igmrrf/taps/muster
 
 # Install script: verifies the SHA-256 checksum, installs under ~/.local, no sudo
 curl -fsSL https://raw.githubusercontent.com/igmrrf/muster/main/install.sh | sh

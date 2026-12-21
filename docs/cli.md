@@ -17,7 +17,7 @@ completions; none installs an `mr` binary.
 
 | Channel | Command |
 |---------|---------|
-| Homebrew tap | `brew install igmrrf/tap/muster` |
+| Homebrew tap | `brew install igmrrf/taps/muster` |
 | Install script | `curl -fsSL https://raw.githubusercontent.com/igmrrf/muster/main/install.sh \| sh` |
 | GitHub release | `muster-<version>-<target>.tar.gz` plus its `.sha256` file |
 | Source | `cargo install --locked --git https://github.com/igmrrf/muster muster-cli` |
