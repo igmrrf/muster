@@ -933,7 +933,7 @@ The binary-size budget applies to the Apple Silicon (`aarch64-apple-darwin`) bui
 - **Visibility & licence:** Open source (public GitHub repository) from v1, dual-licensed under **`MIT OR Apache-2.0`** (`LICENSE-MIT` + `LICENSE-APACHE` in repo root; `license = "MIT OR Apache-2.0"` in workspace `Cargo.toml`).
 - **v1.0 release targets:** Prebuilt release binaries for **macOS only** (`aarch64-apple-darwin` primary, `x86_64-apple-darwin` secondary). Linux prebuilt binaries are deferred until Linux keyring (`secret-service`) and `systemd` service backends ship.
 - **Distribution channels (v1.0):**
-  1. **Personal Homebrew tap** (`brew install <owner>/tap/muster`) — primary macOS install path (`muster` is not in `homebrew-core`).
+  1. **Personal Homebrew tap** (`brew install <owner>/taps/muster`, formula at the root of `<owner>/homebrew-taps`) — primary macOS install path (`muster` is not in `homebrew-core`).
   2. **GitHub Releases** — SHA-256 checksummed macOS tarballs bundling the `muster` binary, generated man pages (`muster(1)`, `muster-keys(5)`), and shell completions (`zsh`, `bash`, `fish`).
   3. **Source install** — `cargo install --git <repo-url>`. `crates.io` publishing is deferred post-v1 (note: `muster` and `muster-cli` are already taken on `crates.io`; `muster-tui` is available if published later).
 - **Release automation & signing:** Automated GitHub Actions release workflow builds macOS tarballs, generates SHA-256 checksums, and auto-updates the Homebrew tap formula. v1.0 uses **ad-hoc signing** only; Apple Developer ID codesigning and notarization are deferred unless standalone tarball downloads require it later.

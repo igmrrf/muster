@@ -16,8 +16,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # Homebrew tap repository (owner/name) that receives Formula/muster.rb.
-  TAP_REPO: igmrrf/homebrew-tap
+  # Homebrew tap repository (owner/name). The formula goes at its root as muster.rb, next to the
+  # tap's other root formulae: Homebrew ignores root formulae once a Formula/ directory exists.
+  TAP_REPO: igmrrf/homebrew-taps
 
 jobs:
   build:
@@ -133,12 +134,11 @@ jobs:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap
-          mkdir -p tap/Formula
-          cp dist/muster.rb tap/Formula/muster.rb
+          cp dist/muster.rb tap/muster.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/muster.rb
+          git add muster.rb
           if git diff --cached --quiet; then
             echo "Formula unchanged"
             exit 0

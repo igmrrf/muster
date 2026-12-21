@@ -185,6 +185,12 @@ fn release_workflow_parses_into_the_publish_steps() {
     assert!(tap.env.contains("TAP_TOKEN"));
     assert!(tap.cond.as_deref().unwrap().contains("env.HAS_TAP_TOKEN"));
     assert!(tap.body.contains("git push"));
+    // The tap repository keeps its formulae at the root; Homebrew ignores root formulae once a
+    // Formula/ directory exists, so the step must never create or write into one.
+    assert!(src.contains("TAP_REPO: igmrrf/homebrew-taps\n"), "tap repo");
+    assert!(tap.body.contains("cp dist/muster.rb tap/muster.rb"));
+    assert!(tap.body.contains("git add muster.rb"));
+    assert!(!tap.body.contains("Formula/"), "{}", tap.body);
     let publish = steps
         .iter()
         .find(|s| s.name == "Publish the GitHub release")

@@ -23,7 +23,7 @@ plus its man pages (`muster(1)`, `muster-keys(5)`) and zsh, bash and fish comple
 ### Homebrew
 
 ```sh
-brew install igmrrf/tap/muster
+brew install igmrrf/taps/muster
 muster completions zsh --install   # optional: mr alias + completions (or bash / fish)
 ```
 

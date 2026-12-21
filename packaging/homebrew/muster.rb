@@ -1,9 +1,10 @@
 # Homebrew formula template for Muster.
 #
 # `cargo xtask formula` (run by .github/workflows/release.yml) fills in the version and the two
-# SHA-256 checksums and writes Formula/muster.rb for the tap. Install with:
+# SHA-256 checksums and writes muster.rb, which the release workflow copies to the root of the
+# igmrrf/homebrew-taps tap repository. Install with:
 #
-#   brew install igmrrf/tap/muster
+#   brew install igmrrf/taps/muster
 #
 # Only the `muster` binary is installed (plus its man pages and completions). `mr` is an
 # optional alias you add with `muster completions <shell> --install`; it never clashes with
