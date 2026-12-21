@@ -25,6 +25,7 @@ pub mod keymap;
 pub mod mac_shortcut;
 pub mod model;
 pub mod motion;
+pub mod notifications_ui;
 pub mod onboarding;
 pub mod opener;
 pub mod pane_search;
@@ -40,6 +41,7 @@ pub mod sync_ui;
 pub mod task_views;
 pub mod tasks_state;
 pub mod term_backend;
+pub mod terminal_pane;
 pub mod theme;
 pub mod time_db;
 #[cfg(unix)]

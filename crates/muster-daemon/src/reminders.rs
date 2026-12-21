@@ -128,6 +128,22 @@ fn date_at_hour(date: Date, hour: u8, tz: &TimeZone) -> Option<Timestamp> {
         .map(|z| z.timestamp())
 }
 
+/// Fire time of a task reminder: one rule for timed due dates, date-only due dates and time
+/// blocks (B17).
+///
+/// `subject` is the moment the reminder is about: the due time, the block start, or for a
+/// date-only due date the `date_only_hour` reminder itself. A subject before the task existed
+/// is skipped. A lead time that had already started when the task was created fires from the
+/// creation time, never earlier, so a reminder is only "missed" (and coalesced into an
+/// "N missed reminders" summary) after the task existed and nothing delivered it.
+fn reminder_fire_at(
+    fire_at: Timestamp,
+    subject: Timestamp,
+    created: Timestamp,
+) -> Option<Timestamp> {
+    (subject >= created).then(|| fire_at.max(created))
+}
+
 fn task_label(display_id: u64, title: &str) -> String {
     format!("#{display_id} {title}")
 }
@@ -161,8 +177,10 @@ pub fn collect_candidates(
         let label = task_label(task.display_id.get(), &task.title);
         if let Some(due) = task.due_at {
             if task.due_has_time {
-                let fire_at = minus_min(due, cfg.default_lead_min);
-                if in_window(fire_at) && due >= task.created_at {
+                if let Some(fire_at) =
+                    reminder_fire_at(minus_min(due, cfg.default_lead_min), due, task.created_at)
+                    && in_window(fire_at)
+                {
                     out.push(ReminderCandidate {
                         key: format!("due:{}:{}", task.id, due.as_second()),
                         kind: NotificationKind::TaskDue,
@@ -174,8 +192,8 @@ pub fn collect_candidates(
             } else {
                 let due_date = ZonedDateTime::new(due, tz.clone()).date();
                 if let Some(fire_at) = date_at_hour(due_date, cfg.date_only_hour, tz)
+                    .and_then(|fire| reminder_fire_at(fire, fire, task.created_at))
                     && in_window(fire_at)
-                    && fire_at >= task.created_at
                 {
                     out.push(ReminderCandidate {
                         key: format!("due-date:{}:{due_date}", task.id),
@@ -187,17 +205,21 @@ pub fn collect_candidates(
                 }
             }
         }
-        if let Some(start) = task.start_at {
-            let fire_at = minus_min(start, cfg.default_lead_min);
-            if in_window(fire_at) && start >= task.created_at {
-                out.push(ReminderCandidate {
-                    key: format!("block:{}:{}", task.id, start.as_second()),
-                    kind: NotificationKind::TimeBlock,
-                    fire_at,
-                    title: format!("Starts at {}: {}", local_hhmm(start, tz), task.title),
-                    body: label,
-                });
-            }
+        if let Some(start) = task.start_at
+            && let Some(fire_at) = reminder_fire_at(
+                minus_min(start, cfg.default_lead_min),
+                start,
+                task.created_at,
+            )
+            && in_window(fire_at)
+        {
+            out.push(ReminderCandidate {
+                key: format!("block:{}:{}", task.id, start.as_second()),
+                kind: NotificationKind::TimeBlock,
+                fire_at,
+                title: format!("Starts at {}: {}", local_hhmm(start, tz), task.title),
+                body: label,
+            });
         }
     }
 

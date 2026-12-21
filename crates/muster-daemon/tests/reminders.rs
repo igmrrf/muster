@@ -389,3 +389,67 @@ fn missed_reminders_skip_tasks_created_after_reminder_time() {
     assert_eq!(fired.len(), 1, "expected only Earlier task, got: {fired:?}");
     assert!(fired[0].title.contains("Earlier task"));
 }
+
+/// B17 nit: timed due dates, time blocks and date-only due dates share one rule. A reminder whose
+/// lead time started before the task existed fires from the creation time, so a task created a
+/// moment ago never shows up in an "N missed reminders" summary; a date-only reminder hour
+/// before creation is skipped.
+#[test]
+fn missed_count_rule_is_the_same_for_timed_due_start_and_date_only() {
+    let mut store = Store::open_in_memory().unwrap();
+    let w = ws(&store);
+
+    // Genuinely missed: created 07:00, due 09:00 (fire 08:50).
+    let mut missed = NewTask::new("Really missed", w);
+    missed.due_at = Some(at(60));
+    missed.due_has_time = true;
+    store
+        .batch(AuditActor::User, at(-60), |b| TasksRepo::create(b, missed))
+        .unwrap();
+
+    // Created 15:02, due 15:10 (lead starts 15:00, before creation).
+    let mut timed = NewTask::new("Timed soon", w);
+    timed.due_at = Some(at(7 * 60 + 10));
+    timed.due_has_time = true;
+    store
+        .batch(AuditActor::User, at(7 * 60 + 2), |b| {
+            TasksRepo::create(b, timed)
+        })
+        .unwrap();
+
+    // Created 15:02, starts 15:10 (lead starts 15:00, before creation).
+    let mut block = NewTask::new("Block soon", w);
+    block.start_at = Some(at(7 * 60 + 10));
+    store
+        .batch(AuditActor::User, at(7 * 60 + 2), |b| {
+            TasksRepo::create(b, block)
+        })
+        .unwrap();
+
+    // Created 15:02, date-only due today (09:00 reminder hour, before creation): skipped.
+    let mut dated = NewTask::new("Date only", w);
+    dated.due_at = Some(at(60));
+    dated.due_has_time = false;
+    store
+        .batch(AuditActor::User, at(7 * 60 + 2), |b| {
+            TasksRepo::create(b, dated)
+        })
+        .unwrap();
+
+    // 15:03 is within the 2 min grace of the 15:02 creation, past it for the 15:00 lead start.
+    let clock = FakeClock::new(at(7 * 60 + 3));
+    let (sched, _rec) = scheduler(&clock, NotificationsConfig::default());
+    let fired = sched.tick(&store).unwrap();
+    assert!(
+        fired
+            .iter()
+            .all(|n| n.kind != NotificationKind::MissedSummary),
+        "nothing created a moment ago is counted as missed: {fired:?}"
+    );
+    let titles: Vec<&str> = fired.iter().map(|n| n.title.as_str()).collect();
+    assert_eq!(fired.len(), 3, "{titles:?}");
+    assert!(titles.iter().any(|t| t.contains("Really missed")));
+    assert!(titles.iter().any(|t| t.contains("Timed soon")));
+    assert!(titles.iter().any(|t| t.contains("Block soon")));
+    assert!(!titles.iter().any(|t| t.contains("Date only")));
+}

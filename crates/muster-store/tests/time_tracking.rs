@@ -569,6 +569,33 @@ fn notification_log_claims_once() {
     assert!(!NotificationLogRepo::is_fired(conn, "task-due:1").unwrap());
 }
 
+/// B4: the Notifications modal shows what a fired reminder was about, not its raw key.
+#[test]
+fn notification_log_list_recent_resolves_subject_titles() {
+    let mut store = Store::open_in_memory().unwrap();
+    let task = new_task(&mut store, "Send the report");
+    let conn = store.connection();
+    let due_key = format!("due:{task}:1797408000");
+    let block_key = format!("block:{task}:1797408600");
+    NotificationLogRepo::claim(conn, &due_key, "task_due", at(0)).unwrap();
+    NotificationLogRepo::claim(conn, &block_key, "time_block", at(1)).unwrap();
+    NotificationLogRepo::claim(conn, "brief:2026-12-14", "daily_brief", at(2)).unwrap();
+    NotificationLogRepo::claim(conn, "due:gone-task:1", "task_due", at(3)).unwrap();
+
+    let list = NotificationLogRepo::list_recent(conn, 10).unwrap();
+    let title = |key: &str| {
+        list.iter()
+            .find(|e| e.key == key)
+            .map(|e| e.title.clone())
+            .unwrap()
+    };
+    assert_eq!(title(&due_key).as_deref(), Some("Send the report"));
+    assert_eq!(title(&block_key).as_deref(), Some("Send the report"));
+    assert_eq!(title("brief:2026-12-14").as_deref(), Some("Daily brief"));
+    assert_eq!(title("due:gone-task:1"), None, "deleted subject: no title");
+    assert_eq!(list[0].key, "due:gone-task:1", "newest first");
+}
+
 #[test]
 fn undo_of_an_auto_stopping_start_restores_the_previous_timer() {
     let mut store = Store::open_in_memory().unwrap();

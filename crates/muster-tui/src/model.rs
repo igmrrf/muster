@@ -400,6 +400,10 @@ pub enum EffectCmd {
     OpenTerminal {
         size: TerminalPaneSize,
     },
+    /// `ctrl-y`: resize the open terminal pane to `size` (or report the next pane's size).
+    ResizeTerminal {
+        size: TerminalPaneSize,
+    },
     Quit,
     /// Post desktop notifications through the configured notifier.
     Notify(Vec<muster_daemon::Notification>),
@@ -530,6 +534,8 @@ pub struct Model {
     pub dirty: bool,
     pub should_quit: bool,
     pub terminal_size: TerminalPaneSize,
+    /// Terminal pane `ctrl-t` opened in Rex / tmux, so `ctrl-y` can resize it (B5).
+    pub terminal_pane: Option<crate::terminal_pane::OpenPane>,
     pub last_db_poll: Instant,
     /// Task ID to keep selected after Today `<` / `>` due-date mutations.
     pending_cursor_task_id: Option<TaskId>,
@@ -624,6 +630,7 @@ impl Model {
             dirty: true,
             should_quit: false,
             terminal_size: TerminalPaneSize::Split,
+            terminal_pane: None,
             last_db_poll: now,
             pending_cursor_task_id: None,
             calendar: crate::calendar_state::CalendarUi::default(),
@@ -1671,15 +1678,9 @@ impl Model {
             }],
             Action::ToggleTerminalSize => {
                 self.terminal_size = self.terminal_size.toggle();
-                self.push_toast(
-                    ToastLevel::Info,
-                    format!(
-                        "Terminal pane size: {} (ctrl-t to open)",
-                        self.terminal_size.label()
-                    ),
-                    now,
-                );
-                Vec::new()
+                vec![EffectCmd::ResizeTerminal {
+                    size: self.terminal_size,
+                }]
             }
             Action::ToggleScramble => {
                 self.scramble = !self.scramble;
@@ -2641,7 +2642,10 @@ impl Model {
                     Vec::new()
                 }
                 KeyCode::Char('j') | KeyCode::Down => {
-                    state.scroll = state.scroll.saturating_add(1);
+                    let max = crate::view::notifications::max_scroll(self);
+                    if let Overlay::Notifications(state) = &mut self.overlay {
+                        state.scroll = state.scroll.saturating_add(1).min(max);
+                    }
                     self.dirty = true;
                     Vec::new()
                 }
@@ -2650,16 +2654,7 @@ impl Model {
                     self.dirty = true;
                     Vec::new()
                 }
-                KeyCode::Char('R') | KeyCode::Char('r') => {
-                    self.push_toast(ToastLevel::Info, "Refreshing notifications...", now);
-                    vec![
-                        EffectCmd::Daemon(crate::daemon_link::LinkCmd::Sync {
-                            provider: Some("github".to_owned()),
-                            full: false,
-                        }),
-                        EffectCmd::Db(DbRequest::LoadSnapshot),
-                    ]
-                }
+                KeyCode::Char('R') | KeyCode::Char('r') => self.refresh_notifications(now),
                 _ => Vec::new(),
             },
             Overlay::QuitPrompt => match key.code {
@@ -4127,17 +4122,17 @@ quick_add = "q"
             }]
         ));
 
-        model.update(
+        let fx = model.update(
             Message::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL)),
             now,
         );
         assert_eq!(model.terminal_size, TerminalPaneSize::Full);
-        assert!(
-            model
-                .toasts
-                .last()
-                .is_some_and(|t| t.message.contains("full"))
-        );
+        assert!(matches!(
+            fx.as_slice(),
+            [EffectCmd::ResizeTerminal {
+                size: TerminalPaneSize::Full
+            }]
+        ));
 
         let fx = model.update(
             Message::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),

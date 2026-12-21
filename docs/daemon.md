@@ -79,7 +79,10 @@ contains its holder, for example `daemon pid 4242` or `tui pid 5150`.
     twice at the handoff.
 
 `muster daemon status` shows the current holder (`held by daemon pid 4242`, or with no daemon,
-`held by tui pid 5150`).
+`held by tui pid 5150`). Each job line's `runs` counts the job's rows in the `scheduler_runs` log
+from every holder (reminders a TUI fired before the daemon started count too), so it agrees with
+`last`, the newest row. The JSON status also has `runs_here`, the runs of the daemon process
+itself.
 
 ## Socket IPC
 

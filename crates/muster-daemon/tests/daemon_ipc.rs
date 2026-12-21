@@ -458,7 +458,14 @@ fn daemon_waits_for_tui_lease_then_takes_over_and_tui_reclaims_after_stop() {
     ));
     let status = request_once(&sock, Request::Status, T).unwrap();
     let prune = &status["jobs"]["housekeeping.prune"];
-    assert_eq!(prune["runs"], 0, "{prune}");
+    assert_eq!(
+        prune["runs_here"], 0,
+        "the daemon did not rerun it: {prune}"
+    );
+    assert_eq!(
+        prune["runs"], 1,
+        "persisted runs from every holder: {prune}"
+    );
     assert_eq!(prune["last_logged"]["holder"], "tui pid 77");
     {
         let store = Store::open(paths.db_file()).unwrap();
@@ -1006,4 +1013,52 @@ fn reminders_job_records_runs_and_last_run_at_when_fired() {
     assert_eq!(rem["runs"], 1, "{rem}");
     assert!(rem["last_run_at"].is_string(), "{rem}");
     assert!(rem["last_logged"].is_object(), "{rem}");
+}
+
+/// B1 / B17: a daemon started after the TUI fired reminders reports those persisted runs, so
+/// `runs` agrees with `last_logged` instead of showing `runs 0` next to a TUI-fired `last`.
+#[test]
+fn reminders_runs_count_persisted_rows_from_every_holder() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths_in(dir.path());
+    let mut store = open_store(&paths);
+    let ws = WorkspacesRepo::list(store.connection()).unwrap()[0].id;
+    let mut task = NewTask::new("Call Alice", ws);
+    task.due_at = Some(ts("2027-03-10T10:00:00Z"));
+    task.due_has_time = true;
+    store
+        .batch(AuditActor::User, ts("2027-03-10T08:00:00Z"), |tx| {
+            TasksRepo::create(tx, task)
+        })
+        .unwrap();
+
+    // The TUI's reminder poller fires and logs the run the way `time_db.rs` does.
+    let fired_at = ts("2027-03-10T09:50:00Z");
+    let fired = muster_daemon::due_notifications(
+        &store,
+        fired_at,
+        &muster_core::config::NotificationsConfig::default(),
+        &TimeZone::UTC,
+    )
+    .unwrap();
+    assert_eq!(fired.len(), 1, "{fired:?}");
+    SchedulerRunsRepo::record(
+        store.connection(),
+        Job::Reminders.as_str(),
+        "tui pid 42",
+        42,
+        fired_at,
+        muster_store::RunOutcome::Ok,
+        Some("1 notification(s)"),
+    )
+    .unwrap();
+
+    // The daemon starts later: its own process never ran the job.
+    let clock = FakeClock::new(ts("2027-03-10T09:55:00Z"));
+    let d = scheduler(Role::Daemon, &clock, "daemon", FakeFeeds::default());
+    let stats = d.stats_json(Some(&store));
+    let rem = &stats["reminders"];
+    assert_eq!(rem["runs"], 1, "persisted TUI run is counted: {rem}");
+    assert_eq!(rem["runs_here"], 0, "{rem}");
+    assert_eq!(rem["last_logged"]["holder"], "tui pid 42", "{rem}");
 }
