@@ -5,9 +5,9 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ ▸ GitHub Inbox ────────────────────────────────  GitHub Notifications ──────────────────────────
- 3 Inbox              │ No GitHub work yet.                              No notifications yet.                          
- 4 Tasks              │ Syncs every few minutes; R syncs now.            Syncs every few minutes; R syncs now.          
+ 2 Today              │ ▸ GitHub Inbox ────────────────────────────────────────  GitHub Notifications ──────────────────
+ 3 Inbox              │ No GitHub work yet.                                      No notifications yet.                  
+ 4 Tasks              │ Syncs every few minutes; R syncs now.                    Syncs every few minutes; R syncs now.  
  5 Calendar           │                                                                                                 
  6 Feeds              │                                                                                                 
  7 Review             │                                                                                                 
@@ -47,12 +47,12 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
   336 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   190 fg #808898 bg #1a1d26 -
-  155 fg #363c4a bg #1a1d26 -
+  147 fg #363c4a bg #1a1d26 -
   107 fg #808898 bg #111318 -
-   51 fg #7aa2f7 bg #1a1d26 bold
+   59 fg #7aa2f7 bg #1a1d26 bold
    45 fg #808898 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
    10 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash fef0530e8c24b9f3 --
+-- style runs (row, columns, style) hash 997989916e5da348 --

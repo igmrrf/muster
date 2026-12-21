@@ -6,47 +6,47 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
 │ 1 Home   2 Today   3 Inbox(2)   4 Tasks   5 Calendar   6 Feeds   7 Review   , Settings                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ▸Home   News   · [ ] pages  tab focus  enter open  e edit                                                              
-╭ ▸ Daily Brief ──────────────────────────────────────────╮ ╭ Agenda ──────────────────────────────────────────────────╮
-│ Good morning · Monday 15 December                       │ │ Next: Standup in 18m                                     │
-│ Meetings   2 today, next 09:30 Standup                  │ │   09:30 ● Standup                                        │
-│ Overdue    1  1 due today                               │ │   13:00 ▪ Plan sprint                                    │
-│ Wins       1 completed yesterday                        │ │   15:00 ● Design review                                  │
-│ Top 3:                                                  │ │                                                          │
-│  1. Ship webhook retry backoff                          │ │                                                          │
-╰─────────────────────────────────────────────────────────╯ │                                                          │
-                                                            │                                                          │
-╭ Next up ────────────────────────────────────────────────╮ │                                                          │
-│ ◐ Ship webhook retry backoff  @acme                     │ │                                                          │
-│ ◎ Review Q1 roadmap  @acme                              │ │                                                          │
-│ ○ Renew passport  @personal                             │ │                                                          │
-│ ○ Plan sprint  @acme                                    │ │                                                          │
+╭ ▸ Daily Brief ──────────────────────────────────────────────────────────────╮ ╭ Agenda ──────────────────────────────╮
+│ Good morning · Monday 15 December                                           │ │ Next: Standup in 18m                 │
+│ Meetings   2 today, next 09:30 Standup                                      │ │   09:30 ● Standup                    │
+│ Overdue    1  1 due today                                                   │ │   13:00 ▪ Plan sprint                │
+│ Wins       1 completed yesterday                                            │ │   15:00 ● Design review              │
+│ Top 3:                                                                      │ │                                      │
+│  1. Ship webhook retry backoff                                              │ │                                      │
+╰─────────────────────────────────────────────────────────────────────────────╯ │                                      │
+                                                                                │                                      │
+╭ Next up ────────────────────────────────────────────────────────────────────╮ │                                      │
+│ ◐ Ship webhook retry backoff  @acme                                         │ │                                      │
+│ ◎ Review Q1 roadmap  @acme                                                  │ │                                      │
+│ ○ Renew passport  @personal                                                 │ │                                      │
+│ ○ Plan sprint  @acme                                                        │ │                                      │
+│                                                                             │ │                                      │
+│                                                                             │ │                                      │
+│                                                                             │ ╰──────────────────────────────────────╯
+│                                                                             │                                         
+│                                                                             │                                         
+│                                                                             │                                         
+╰─────────────────────────────────────────────────────────────────────────────╯                                         
+                                                                                                                        
+╭ GitHub Trending ────────────────────────────────────────╮ ╭ Feed ────────────────────────────────────────────────────╮
+│ Loading cached items...                                 │ │ Loading cached items...                                  │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
-│                                                         │ ╰──────────────────────────────────────────────────────────╯
-│                                                         │                                                             
-│                                                         │ ╭ GitHub Trending ─────────────────────────────────────────╮
-│                                                         │ │ Loading cached items...                                  │
-╰─────────────────────────────────────────────────────────╯ │                                                          │
-                                                            │                                                          │
-╭ Feed ───────────────────────────────────────────────────╮ │                                                          │
-│ Loading cached items...                                 │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
 │                                                         │ │                                                          │
-│                                                         │ ╰──────────────────────────────────────────────────────────╯
-│                                                         │                                                             
-│                                                         │                                                             
-│                                                         │                                                             
-│                                                         │                                                             
-╰─────────────────────────────────────────────────────────╯                                                             
+│                                                         │ │                                                          │
+│                                                         │ │                                                          │
+│                                                         │ │                                                          │
+╰─────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────╯
 6 open · 2 inbox                                                                         @ ctx ctrl-k cmd ? help q quit 
 -- styles (cells) --
- 3407 fg #dce0e8 bg #111318 -
-  724 fg #363c4a bg #111318 -
+ 3365 fg #dce0e8 bg #111318 -
+  726 fg #363c4a bg #111318 -
   289 fg #808898 bg #111318 -
-  204 fg #7aa2f7 bg #111318 bold
+  244 fg #7aa2f7 bg #111318 bold
    72 fg #dce0e8 bg #1a1d26 -
    32 fg #808898 bg #1a1d26 -
    21 fg #8ac492 bg #111318 -
@@ -55,4 +55,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
    10 fg #7aa2f7 bg #1a1d26 bold
     9 fg #ecb866 bg #111318 -
     4 fg #74b2e8 bg #111318 -
--- style runs (row, columns, style) hash 0b97f29388012253 --
+-- style runs (row, columns, style) hash 0602613be9041a6d --

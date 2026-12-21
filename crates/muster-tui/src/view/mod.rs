@@ -46,7 +46,7 @@ pub enum Breakpoint {
     Medium,
     /// `60..=99` cols: 1-column, collapsed rail strip, widget tabs.
     Narrow,
-    /// `< 60` cols: Compact mode (Today list + quick-add hint only).
+    /// `< 60` cols: Compact mode (active screen + compact header/footer).
     Compact,
 }
 
@@ -123,7 +123,7 @@ pub fn render(frame: &mut Frame<'_>, model: &Model) {
     fit::normalize_emoji(frame.buffer_mut());
 }
 
-/// Compact mode (`< 60` cols, SPEC §4.3): Today list + quick-add hint only.
+/// Compact mode (`< 60` cols, SPEC §4.3): active screen + compact header/footer.
 fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -137,7 +137,7 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let header = Line::from(vec![
         Span::styled("Muster", model.theme.accent_style()),
         Span::styled(
-            format!(" {} Today ", model.glyphs.sep_dot()),
+            format!(" {} {} ", model.glyphs.sep_dot(), model.screen.title()),
             model.theme.muted_style(),
         ),
         Span::styled(
@@ -154,7 +154,7 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         chunks[0],
     );
 
-    screens::render_task_list(frame, model, chunks[1], Breakpoint::Compact);
+    screens::render_active_screen(frame, model, chunks[1], Breakpoint::Compact);
 
     let footer = Line::from(vec![
         Span::styled("a", model.theme.accent_style()),
@@ -242,4 +242,182 @@ pub fn status_bar_line(model: &Model) -> Line<'static> {
     }
 
     Line::from(spans)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use muster_core::{DisplayId, MusterConfig, Task, TaskStatus, WorkspaceId};
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    use super::*;
+    use crate::model::{Message, Screen};
+    use crate::theme::ColorCapability;
+
+    fn key(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    fn render_to_lines(model: &Model, width: u16, height: u16) -> Vec<String> {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|f| render(f, model)).unwrap();
+        let buf = terminal.backend().buffer();
+        (0..height)
+            .map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect::<String>())
+            .collect()
+    }
+
+    fn make_task(id: u64, title: &str, status: TaskStatus) -> Task {
+        let mut t = Task::new(
+            DisplayId::new(id).unwrap(),
+            title,
+            WorkspaceId::default(),
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        t.status = status;
+        t
+    }
+
+    #[test]
+    fn compact_50x30_renders_each_screen_header_and_view() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.update(Message::Resize(50, 30), now);
+        model.tasks = vec![
+            make_task(1, "Inbox alpha", TaskStatus::Inbox),
+            make_task(2, "Done beta", TaskStatus::Done),
+            make_task(3, "Someday gamma", TaskStatus::Someday),
+            make_task(4, "Active delta", TaskStatus::Todo),
+        ];
+
+        // 1 -> Home
+        assert_eq!(model.screen, Screen::Home);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(
+            lines[0].contains("Home") && !lines[0].contains("Today"),
+            "Home header should say Home, got: {:?}",
+            lines[0]
+        );
+
+        // 2 -> Today
+        model.update(Message::Key(key('2')), now);
+        assert_eq!(model.screen, Screen::Today);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Today"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            !body.contains("Done beta") && !body.contains("Someday gamma"),
+            "Today should not show Done/Someday tasks:\n{body}"
+        );
+
+        // 3 -> Inbox
+        model.update(Message::Key(key('3')), now);
+        assert_eq!(model.screen, Screen::Inbox);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Inbox"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            body.contains("Inbox alpha"),
+            "Inbox should show inbox task:\n{body}"
+        );
+        assert!(
+            !body.contains("Someday gamma"),
+            "Inbox should not show someday task:\n{body}"
+        );
+
+        // 4 -> Tasks
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Tasks"), "got: {:?}", lines[0]);
+
+        // 5 -> Calendar + `v` cycles calendar view
+        model.update(Message::Key(key('5')), now);
+        assert_eq!(model.screen, Screen::Calendar);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Calendar"), "got: {:?}", lines[0]);
+        let before_v = lines[1..29].join("\n");
+        assert!(
+            before_v.contains("Calendar"),
+            "Calendar view should render:\n{before_v}"
+        );
+        model.update(Message::Key(key('v')), now);
+        let after_v = render_to_lines(&model, 50, 30)[1..29].join("\n");
+        assert_ne!(before_v, after_v, "v should change Calendar view");
+
+        // 6 -> Feeds
+        model.update(Message::Key(key('6')), now);
+        assert_eq!(model.screen, Screen::Feeds);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Feeds"), "got: {:?}", lines[0]);
+
+        // 7 -> Review
+        model.update(Message::Key(key('7')), now);
+        assert_eq!(model.screen, Screen::Review);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Review"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            body.contains("Pick a review"),
+            "Review should show review picker:\n{body}"
+        );
+
+        // , -> Settings
+        model.update(Message::Key(key(',')), now);
+        assert_eq!(model.screen, Screen::Settings);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Settings"), "got: {:?}", lines[0]);
+        let body = lines[1..29].join("\n");
+        assert!(
+            body.contains("Appearance"),
+            "Settings should show Appearance tab:\n{body}"
+        );
+
+        // 1 -> back to Home
+        model.update(Message::Key(key('1')), now);
+        assert_eq!(model.screen, Screen::Home);
+        let lines = render_to_lines(&model, 50, 30);
+        assert!(lines[0].contains("Home"), "got: {:?}", lines[0]);
+    }
+
+    #[test]
+    fn compact_50x30_jk_navigation_works_across_screens() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        model.update(Message::Resize(50, 30), now);
+        model.tasks = vec![
+            make_task(1, "First task", TaskStatus::Todo),
+            make_task(2, "Second task", TaskStatus::Todo),
+        ];
+
+        // Tasks: j/k moves selected_index
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.selected_index, 0);
+        model.update(Message::Key(key('j')), now);
+        assert_eq!(model.selected_index, 1);
+        model.update(Message::Key(key('k')), now);
+        assert_eq!(model.selected_index, 0);
+
+        // Review: j/k moves picker
+        model.update(Message::Key(key('7')), now);
+        assert_eq!(model.review.picker, 0);
+        model.update(Message::Key(key('j')), now);
+        assert_eq!(model.review.picker, 1);
+        model.update(Message::Key(key('k')), now);
+        assert_eq!(model.review.picker, 0);
+    }
 }

@@ -2009,3 +2009,36 @@ fn hand_edit_while_open_is_applied_before_a_settings_write() {
     assert_eq!(cfg(&config_path).workspaces["acme"].ai, Some(false));
     db.send(DbRequest::Shutdown);
 }
+
+#[test]
+fn b10_medium_home_respects_saved_grid_columns() {
+    let m = fixture(UiPreset::Bento, "dusk");
+    let plain = render(&m, 120, 40);
+
+    let find_pos = |needle: &str| -> (usize, usize) {
+        for (y, line) in plain.lines().enumerate() {
+            if let Some(byte_x) = line.find(needle) {
+                let col_x = line[..byte_x].chars().count();
+                return (col_x, y);
+            }
+        }
+        panic!("missing {needle:?} in rendered output:\n{plain}");
+    };
+
+    let (brief_x, brief_y) = find_pos("Daily Brief");
+    let (agenda_x, agenda_y) = find_pos("Agenda");
+    assert_eq!(brief_y, agenda_y, "brief and agenda share row 0");
+    assert!(brief_x < 10, "brief at col=0, got x={brief_x}");
+    assert!(
+        agenda_x >= 75,
+        "agenda at col=8 (8/12 of 120 = 80), got x={agenda_x}"
+    );
+
+    let (gh_x, gh_y) = find_pos("╭ GitHub Trending");
+    let (feed_x, feed_y) = find_pos("╭ Feed");
+    assert_eq!(gh_y, feed_y, "github_trending and feed share row 10");
+    assert!(
+        gh_x < feed_x,
+        "github_trending (col=0) must be left of feed (col=6): gh_x={gh_x}, feed_x={feed_x}"
+    );
+}

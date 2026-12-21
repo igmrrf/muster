@@ -10,8 +10,8 @@ use muster_core::{
 use muster_store::migrations::{Migration, apply_migrations};
 use muster_store::{
     AUDIT_FIELD_CREATE, AuditLogRepo, CategoriesRepo, DEFAULT_WORKSPACE_SLUG, EventsRepo,
-    LATEST_VERSION, NewTask, ProjectsRepo, SavedViewsRepo, Store, StoreError, TagsRepo, TaskFilter,
-    TasksRepo, TimeEntriesRepo, WorkspacesRepo,
+    LATEST_VERSION, NewTask, ProjectsRepo, SavedViewsRepo, SearchKind, Store, StoreError, TagsRepo,
+    TaskFilter, TasksRepo, TimeEntriesRepo, WorkspacesRepo, global_search,
 };
 use rusqlite::params;
 use tempfile::tempdir;
@@ -1048,4 +1048,47 @@ fn migration_0013_keeps_ai_usage_rows_and_makes_cost_nullable() {
         )
         .unwrap();
     assert_eq!(indexes, 2);
+}
+
+#[test]
+fn b8_global_search_handles_null_feed_summary_and_task_description() {
+    let mut store = Store::open_in_memory().unwrap();
+    let ws_id = personal_ws_id(&store);
+    let now = base_now();
+
+    // Seed a matching task (description is empty/NULL-safe).
+    let (task, _) = store
+        .batch(AuditActor::User, now, |tx| {
+            TasksRepo::create(tx, NewTask::new("Nebula task", ws_id))
+        })
+        .unwrap();
+
+    // Seed a feed source and a feed item whose summary is NULL.
+    let conn = store.connection();
+    conn.execute(
+        "INSERT INTO feed_sources (id, name, kind, url)
+         VALUES ('01JSRC00000000000000000099', 'NullSummaryFeed', 'rss', 'https://example.invalid/null');",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO feed_items (id, source_id, canonical_url, title, fetched_at, summary, is_muted)
+         VALUES ('01JFEED0000000000000000099', '01JSRC00000000000000000099',
+                 'https://example.invalid/nebula', 'Nebula feed item',
+                 '2026-12-16T09:00:00.000000000Z', NULL, 0);",
+        [],
+    )
+    .unwrap();
+
+    let hits = global_search(conn, "nebula", 10).unwrap();
+    assert!(
+        hits.iter()
+            .any(|h| h.kind == SearchKind::Task && h.id == task.id.to_string()),
+        "expected matching task in global_search results: {hits:?}"
+    );
+    assert!(
+        hits.iter()
+            .any(|h| h.kind == SearchKind::FeedItem && h.title == "Nebula feed item"),
+        "expected matching feed item with NULL summary in global_search results: {hits:?}"
+    );
 }

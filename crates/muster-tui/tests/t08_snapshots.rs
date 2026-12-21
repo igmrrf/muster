@@ -183,6 +183,7 @@ fn scope_prompt_view(theme: &str, icons: IconSet) -> Model {
         tasks: vec![rent],
         summary: "Updated title".to_owned(),
         selected: 1,
+        pending_create_project: None,
     });
     m
 }

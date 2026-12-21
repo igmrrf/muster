@@ -1,5 +1,5 @@
 //! Home dashboard renderer (`1`): page strip, responsive 12-column widget grid (true grid at
-//! `>= 160` cols, 2-column reflow at `100..=159`, and at `60..=99` widget tabs in `bento`, big
+//! `>= 100` cols, and at `60..=99` widget tabs in `bento`, big
 //! KPIs + tabs in `cockpit`, borderless rules in `rail`), the 14 Productivity / Ambient widget
 //! tiles, the News widgets (rendered by [`super::feeds`]), and the Layout Editor modal (SPEC §4.3, §7.1, §7.2, §12.1).
 //!
@@ -18,7 +18,7 @@ use tui_big_text::{BigText, PixelSize};
 
 use crate::home::data::{self, TIPS};
 use crate::home::editor::catalog;
-use crate::home::grid::{Cell, layout_grid, layout_two_column, narrow_stack, reading_order};
+use crate::home::grid::{Cell, layout_grid, narrow_stack, reading_order};
 use crate::home::weather::{WeatherSource, describe_code};
 use crate::home::worker::CommandStatus;
 use crate::home::{HomeFileStatus, weather_query, widget_request_key};
@@ -126,11 +126,7 @@ pub fn render_home(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpo
     let gap = u16::from(model.preset != UiPreset::Cockpit);
     match bp {
         Breakpoint::Wide | Breakpoint::Medium => {
-            let rects = if bp == Breakpoint::Wide {
-                layout_grid(&cells, content, gap)
-            } else {
-                layout_two_column(&cells, content, gap)
-            };
+            let rects = layout_grid(&cells, content, gap);
             // Focused tile drawn last so its highlight wins on shared cockpit walls.
             let mut order: Vec<usize> = (0..page.widget.len()).collect();
             order.sort_by_key(|&i| i == focused);

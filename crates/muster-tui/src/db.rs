@@ -140,6 +140,8 @@ pub enum DbRequest {
         workspace_id: WorkspaceId,
         name: String,
         urgency_config: UrgencyConfig,
+        /// When editing an open recurring instance, the chosen scope (`None` for non-recurring).
+        scope: Option<SeriesEditScope>,
     },
     /// Soft-delete one or more tasks (move to Trash).
     SoftDeleteTasks {
@@ -496,9 +498,17 @@ fn handle_request(store: &mut Store, req: DbRequest) -> Option<DbResponse> {
             workspace_id,
             name,
             urgency_config,
+            scope,
         } => Some(
-            create_project_and_assign(store, &task_ids, workspace_id, &name, &urgency_config)
-                .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
+            create_project_and_assign(
+                store,
+                &task_ids,
+                workspace_id,
+                &name,
+                &urgency_config,
+                scope,
+            )
+            .unwrap_or_else(|e| DbResponse::Error(e.to_string())),
         ),
         DbRequest::SoftDeleteTasks {
             task_ids,
@@ -1258,8 +1268,10 @@ fn create_project_and_assign(
     workspace_id: WorkspaceId,
     name: &str,
     urgency_config: &UrgencyConfig,
+    scope: Option<SeriesEditScope>,
 ) -> Result<DbResponse> {
     let now = Timestamp::now();
+    let tz = local_tz();
     let name = name.trim();
     let slug = slugify(name);
     if slug.is_empty() {
@@ -1303,14 +1315,26 @@ fn create_project_and_assign(
                 if let Some(mut task) = TasksRepo::get(batch.tx(), *id)? {
                     task.workspace_id = workspace_id;
                     task.project_id = Some(project.id);
-                    TasksRepo::update(batch, &task)?;
+                    if let Some(scope) = scope {
+                        SeriesRepo::edit_instance(batch, &task, scope, &tz)?;
+                    } else {
+                        TasksRepo::update(batch, &task)?;
+                    }
                     assigned += 1;
                 }
             }
             Ok((project, created, assigned))
         })?;
     let verb = if created { "Created" } else { "Set" };
-    let summary = format!("{verb} project +{} - {assigned} task(s)", project.name);
+    let suffix = match scope {
+        Some(SeriesEditScope::ThisInstance) => " (this instance)",
+        Some(SeriesEditScope::ThisAndFollowing) => " (this and following)",
+        None => "",
+    };
+    let summary = format!(
+        "{verb} project +{} - {assigned} task(s){suffix}",
+        project.name
+    );
     mutation_response(store, now, urgency_config, undo_token, summary)
 }
 

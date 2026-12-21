@@ -708,6 +708,7 @@ impl Model {
         match block.block_ref {
             BlockRef::Task(id) => {
                 if let Some(task) = self.task_by_id(id).cloned() {
+                    self.detail_return_focus = Some(self.focus);
                     self.detail = Some(DetailState::for_task(&task));
                     self.focus = FocusPane::Secondary;
                     self.dirty = true;

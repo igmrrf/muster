@@ -407,6 +407,7 @@ pub struct Model {
     pub visual_mode: bool,
     pub visual_selected: HashSet<TaskId>,
     pub detail: Option<DetailState>,
+    pub detail_return_focus: Option<FocusPane>,
     pub last_yanked: Option<String>,
     /// Query filter, saved views, layouts, triage, and search state.
     pub views: TaskViewState,
@@ -511,6 +512,7 @@ impl Model {
             visual_mode: false,
             visual_selected: HashSet::new(),
             detail: None,
+            detail_return_focus: None,
             last_yanked: None,
             views: TaskViewState::default(),
             undo_stack: Vec::new(),
@@ -663,7 +665,8 @@ impl Model {
                 {
                     return false;
                 }
-                if let Some(pid) = self.project_filter
+                if self.screen != Screen::Inbox
+                    && let Some(pid) = self.project_filter
                     && t.project_id != Some(pid)
                 {
                     return false;
@@ -708,7 +711,17 @@ impl Model {
             };
             groups.entry(key).or_default().push(task);
         }
-        groups.into_iter().collect()
+        let mut out: Vec<(String, Vec<&Task>)> = groups.into_iter().collect();
+        match self.group_by {
+            GroupBy::DueBucket => {
+                out.sort_by_key(|(k, _)| crate::tasks_state::due_bucket_sort_rank(k));
+            }
+            GroupBy::Status => {
+                out.sort_by_key(|(k, _)| crate::tasks_state::status_sort_rank(k));
+            }
+            _ => {}
+        }
+        out
     }
 
     /// Flattened task order matching the currently rendered grouped list.
@@ -925,7 +938,9 @@ impl Model {
         self.visual_selected.clear();
         if target != Screen::Tasks {
             self.detail = None;
+            self.detail_return_focus = None;
             self.focus = FocusPane::Primary;
+            self.project_filter = None;
         }
         self.dirty = true;
         vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
@@ -1098,12 +1113,29 @@ impl Model {
 
                 let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
                 if let Some(tid) = created_task_id {
-                    self.select_task(tid);
-                    if open_detail && let Some(task) = self.task_by_id(tid).cloned() {
-                        self.screen = Screen::Tasks;
-                        self.detail = Some(DetailState::for_task(&task));
-                        self.focus = FocusPane::Secondary;
-                        cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(tid)));
+                    let is_subtask_of_open_detail = !open_detail
+                        && self.detail.as_ref().is_some_and(|d| {
+                            self.task_by_id(tid)
+                                .is_some_and(|t| t.parent_id == Some(d.task_id))
+                        });
+                    if is_subtask_of_open_detail {
+                        if let Some(d) = &mut self.detail
+                            && let Some(parent) =
+                                self.tasks.iter().find(|t| t.id == d.task_id).cloned()
+                        {
+                            d.sync_from_task(&parent);
+                            cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(parent.id)));
+                            self.select_task(parent.id);
+                        }
+                    } else {
+                        self.select_task(tid);
+                        if open_detail && let Some(task) = self.task_by_id(tid).cloned() {
+                            self.screen = Screen::Tasks;
+                            self.detail_return_focus = None;
+                            self.detail = Some(DetailState::for_task(&task));
+                            self.focus = FocusPane::Secondary;
+                            cmds.push(EffectCmd::Db(DbRequest::LoadTaskAudit(tid)));
+                        }
                     }
                 } else if let Some(d) = &mut self.detail
                     && let Some(task) = self.tasks.iter().find(|t| t.id == d.task_id).cloned()
@@ -1258,6 +1290,19 @@ impl Model {
             self.detail.is_some() && (self.focus == FocusPane::Secondary || self.viewport.0 < 160);
         if detail_overlay_active {
             self.pending_prefix = None;
+            let editing_desc = self.detail.as_ref().is_some_and(|d| d.editing_description);
+            if !editing_desc {
+                let global_ctx = DispatchContext {
+                    modal: None,
+                    focused_pane: None,
+                    screen: None,
+                };
+                if let DispatchOutcome::Action(action @ (Action::Undo | Action::Redo), _) =
+                    self.keymap.dispatch(global_ctx, None, key)
+                {
+                    return self.execute_action(action, now);
+                }
+            }
             return self.handle_detail_key(key, now);
         }
 
@@ -1539,6 +1584,12 @@ impl Model {
             Action::HistoryBack => {
                 if let Some(prev) = self.nav_history.pop() {
                     self.screen = prev;
+                    self.project_filter = None;
+                    if prev != Screen::Tasks {
+                        self.detail = None;
+                        self.detail_return_focus = None;
+                        self.focus = FocusPane::Primary;
+                    }
                     self.selected_index = 0;
                     self.dirty = true;
                     vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
@@ -1660,6 +1711,7 @@ impl Model {
             Action::OpenDetail => {
                 if let Some(task) = self.selected_task().cloned() {
                     let tid = task.id;
+                    self.detail_return_focus = None;
                     self.detail = Some(DetailState::for_task(&task));
                     self.focus = FocusPane::Secondary;
                     self.dirty = true;
@@ -2137,7 +2189,10 @@ impl Model {
         match key.code {
             KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => {
                 self.detail = None;
-                self.focus = FocusPane::Primary;
+                self.focus = self
+                    .detail_return_focus
+                    .take()
+                    .unwrap_or(FocusPane::Primary);
                 self.dirty = true;
                 Vec::new()
             }
@@ -3508,5 +3563,252 @@ quick_add = "q"
             t0 + Duration::from_millis(310),
         );
         assert!(model.pending_prefix.unwrap().show_which_key);
+    }
+
+    fn b13_fixture_model(now: Instant) -> (Model, ProjectId) {
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ws_id = muster_core::WorkspaceId::default();
+        let pid = ProjectId::new();
+        let ts = jiff::Timestamp::UNIX_EPOCH;
+        model.projects.push(Project {
+            id: pid,
+            workspace_id: ws_id,
+            name: "Launch".to_owned(),
+            slug: "launch".to_owned(),
+            description: String::new(),
+            color: None,
+            icon: None,
+            archived: false,
+            position: 1000.0,
+            created_at: ts,
+            updated_at: ts,
+        });
+
+        let mut inbox_in_proj =
+            Task::new(DisplayId::new(1).unwrap(), "Inbox in proj", ws_id, ts).unwrap();
+        inbox_in_proj.status = TaskStatus::Inbox;
+        inbox_in_proj.project_id = Some(pid);
+
+        let mut inbox_no_proj =
+            Task::new(DisplayId::new(2).unwrap(), "Inbox no proj", ws_id, ts).unwrap();
+        inbox_no_proj.status = TaskStatus::Inbox;
+
+        let mut todo_no_proj =
+            Task::new(DisplayId::new(3).unwrap(), "Todo no proj", ws_id, ts).unwrap();
+        todo_no_proj.status = TaskStatus::Todo;
+
+        model.tasks = vec![inbox_in_proj, inbox_no_proj, todo_no_proj];
+        (model, pid)
+    }
+
+    #[test]
+    fn b13_inbox_is_never_project_filtered_after_project_drilldown() {
+        let now = Instant::now();
+        let (mut model, pid) = b13_fixture_model(now);
+
+        model.update(Message::Key(key('g')), now);
+        model.update(Message::Key(key('p')), now);
+        assert_eq!(model.screen, Screen::Projects);
+
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, Some(pid));
+
+        // Switching to Inbox (`3`) must never project-filter Inbox tasks.
+        model.update(Message::Key(key('3')), now);
+        assert_eq!(model.screen, Screen::Inbox);
+        assert_eq!(model.visible_tasks().len(), 2);
+        assert_eq!(model.project_filter, None);
+    }
+
+    #[test]
+    fn b13_backspace_walks_back_to_unfiltered_tasks_without_loop() {
+        let now = Instant::now();
+        let (mut model, pid) = b13_fixture_model(now);
+
+        // Start on unfiltered Tasks (`4`).
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, None);
+        assert_eq!(model.visible_tasks().len(), 3);
+
+        // `gp` -> Projects -> Enter -> filtered Tasks.
+        model.update(Message::Key(key('g')), now);
+        model.update(Message::Key(key('p')), now);
+        assert_eq!(model.screen, Screen::Projects);
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, Some(pid));
+        assert_eq!(model.visible_tasks().len(), 1);
+
+        // `backspace` walks back to Projects, then unfiltered Tasks, then Home.
+        let bs = KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE);
+        model.update(Message::Key(bs), now);
+        assert_eq!(model.screen, Screen::Projects);
+
+        model.update(Message::Key(bs), now);
+        assert_eq!(model.screen, Screen::Tasks);
+        assert_eq!(model.project_filter, None);
+        assert_eq!(model.visible_tasks().len(), 3);
+
+        model.update(Message::Key(bs), now);
+        assert_eq!(model.screen, Screen::Home);
+        assert!(model.nav_history.is_empty());
+    }
+
+    #[test]
+    fn b14_add_subtask_in_detail_keeps_selection_on_parent() {
+        let now = Instant::now();
+        let (mut model, _pid) = b13_fixture_model(now);
+        model.update(Message::Key(key('4')), now);
+        assert_eq!(model.screen, Screen::Tasks);
+
+        let parent = model.tasks[0].clone();
+        model.select_task(parent.id);
+        assert_eq!(model.selected_task().map(|t| t.id), Some(parent.id));
+
+        // Open Detail on `parent` and press `a` to add a subtask.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(model.detail.as_ref().map(|d| d.task_id), Some(parent.id));
+        model.update(Message::Key(key('a')), now);
+        assert!(matches!(model.overlay, Overlay::InlinePrompt(_)));
+
+        // Submit the inline prompt -> produces CreateSubtask.
+        model.update(Message::Key(key('c')), now);
+        let cmds = model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(cmds.iter().any(|c| matches!(
+            c,
+            EffectCmd::Db(DbRequest::CreateSubtask { parent_id, .. }) if *parent_id == parent.id
+        )));
+
+        // Simulate DbResponse::MutationApplied with the created subtask.
+        let mut subtask = Task::new(
+            DisplayId::new(99).unwrap(),
+            "c",
+            parent.workspace_id,
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        subtask.status = TaskStatus::Todo;
+        subtask.parent_id = Some(parent.id);
+        let mut tasks = model.tasks.clone();
+        tasks.push(subtask.clone());
+
+        let snap = crate::db::StoreSnapshot {
+            workspaces: model.workspaces.clone(),
+            projects: model.projects.clone(),
+            categories: model.categories.clone(),
+            tags: model.tags.clone(),
+            tasks,
+            recurrence_rules: model.recurrence_rules.clone(),
+            recurrence_series: model.recurrence_series.clone(),
+            running_timer: None,
+            focus_session: None,
+            tracked_secs: HashMap::new(),
+            data_version: 1,
+            calendar: model.calendar.data.clone(),
+            sync: Default::default(),
+            saved_views: model.views.saved_views.clone(),
+            github: Default::default(),
+            linear: Default::default(),
+            jira: Default::default(),
+        };
+        model.update(
+            Message::Db(DbResponse::MutationApplied {
+                snapshot: snap,
+                undo_token: muster_store::UndoToken::new("u1"),
+                summary: "Added subtask #99 c".to_owned(),
+                created_task_id: Some(subtask.id),
+                open_detail: false,
+            }),
+            now,
+        );
+
+        // Selection and Detail must remain on the parent task, not jump to the new subtask.
+        assert_eq!(model.selected_task().map(|t| t.id), Some(parent.id));
+        assert_eq!(model.detail.as_ref().map(|d| d.task_id), Some(parent.id));
+    }
+
+    #[test]
+    fn b14_closing_detail_opened_from_today_timeline_restores_timeline_focus() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let ws_id = muster_core::WorkspaceId::default();
+        let date = model.today_view_date();
+        let start = model
+            .calendar
+            .tz
+            .to_ambiguous_zoned_datetime(date.at(9, 0, 0, 0))
+            .compatible()
+            .unwrap()
+            .timestamp();
+        let end = model
+            .calendar
+            .tz
+            .to_ambiguous_zoned_datetime(date.at(9, 30, 0, 0))
+            .compatible()
+            .unwrap()
+            .timestamp();
+
+        let mut list_task =
+            Task::new(DisplayId::new(1).unwrap(), "List task", ws_id, start).unwrap();
+        list_task.status = TaskStatus::Todo;
+        list_task.due_at = Some(start);
+
+        let mut block_task =
+            Task::new(DisplayId::new(2).unwrap(), "Block task", ws_id, start).unwrap();
+        block_task.status = TaskStatus::Todo;
+        block_task.start_at = Some(start);
+        block_task.end_at = Some(end);
+
+        model.tasks = vec![list_task, block_task.clone()];
+        model.update(Message::Key(key('2')), now);
+        assert_eq!(model.screen, Screen::Today);
+
+        // Focus the Today timeline (`Secondary`) and position cursor on the block.
+        model.focus = FocusPane::Secondary;
+        model.calendar.today_minute = Some(9 * 60);
+        assert!(model.timeline_active());
+
+        // Enter opens Detail for the timeline block.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+            now,
+        );
+        assert_eq!(
+            model.detail.as_ref().map(|d| d.task_id),
+            Some(block_task.id)
+        );
+
+        // Esc closes Detail and must restore focus to the Today timeline (`Secondary`), not `Primary`.
+        model.update(
+            Message::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            now,
+        );
+        assert!(model.detail.is_none());
+        assert_eq!(model.focus, FocusPane::Secondary);
+        assert!(model.timeline_active());
     }
 }

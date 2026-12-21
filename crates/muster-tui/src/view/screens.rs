@@ -9,7 +9,7 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table, Wrap};
+use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table, TableState, Wrap};
 
 use crate::detail::DetailField;
 use crate::model::{FocusPane, Model, Screen};
@@ -366,7 +366,23 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             .join(" ")
     };
 
-    let mut lines: Vec<Line<'static>> = vec![
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut active_logical_range: Option<(usize, usize)> = None;
+    let push_field = |lines: &mut Vec<Line<'static>>,
+                      range: &mut Option<(usize, usize)>,
+                      field: DetailField,
+                      line: Line<'static>| {
+        let start = lines.len();
+        lines.push(line);
+        if active_field == Some(field) {
+            *range = Some((start, lines.len()));
+        }
+    };
+
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Title,
         Line::from(vec![
             Span::styled(
                 format!("#{} ", task.display_id.get()),
@@ -381,7 +397,12 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
                 },
             ),
         ]),
-        Line::from(""),
+    );
+    lines.push(Line::from(""));
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Status,
         Line::from(Span::styled(
             format!("Status:    {glyph} {status_label}"),
             if active_field == Some(DetailField::Status) {
@@ -390,48 +411,95 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
                 status_color_style(model, task.status, blocked)
             },
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Priority,
         Line::from(Span::styled(
             format!("Priority:  {}", task.priority),
             field_style(DetailField::Priority),
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Workspace,
         Line::from(Span::styled(
             format!("Workspace: @{ws_slug}"),
             field_style(DetailField::Workspace),
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Project,
         Line::from(Span::styled(
             format!("Project:   {proj_label}"),
             field_style(DetailField::Project),
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Category,
         Line::from(Span::styled(
             format!("Category:  {cat_label}"),
             field_style(DetailField::Category),
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Due,
         Line::from(Span::styled(
             format!("Due:       {due_label}"),
             field_style(DetailField::Due),
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Scheduled,
         Line::from(Span::styled(
             format!("Scheduled: {sched_label}"),
             field_style(DetailField::Scheduled),
         )),
+    );
+    if let Some(block_label) = crate::detail::format_block_label(task, model.now_timestamp()) {
+        lines.push(Line::from(Span::styled(
+            format!("Block:     {block_label}"),
+            model.theme.info_style(),
+        )));
+    }
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Estimate,
         Line::from(Span::styled(
             format!("Estimate:  {est_label}"),
             field_style(DetailField::Estimate),
         )),
+    );
+    push_field(
+        &mut lines,
+        &mut active_logical_range,
+        DetailField::Tags,
         Line::from(Span::styled(
             format!("Tags:      {tags_label}"),
             field_style(DetailField::Tags),
         )),
-        Line::from(Span::styled(
-            format!("Urgency:   {:.1} (press i for breakdown)", task.urgency),
-            model.theme.muted_style(),
-        )),
-    ];
+    );
+    lines.push(Line::from(Span::styled(
+        format!("Urgency:   {:.1} (press i for breakdown)", task.urgency),
+        model.theme.muted_style(),
+    )));
 
     if let Some(line) = tracked_detail_line(model, task) {
         lines.push(line);
     }
     // Recurrence ("Repeat" + next 5 dates) and `↻ rolled n×` rollover state (§6.7).
+    let repeat_start = lines.len();
     lines.extend(crate::view::recurrence::detail_lines(
         model,
         task,
@@ -442,6 +510,9 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
         },
         inner.width,
     ));
+    if active_field == Some(DetailField::Repeat) && lines.len() > repeat_start {
+        active_logical_range = Some((repeat_start, lines.len()));
+    }
     if let Some(ext) = &task.external_ref {
         let url_hint = ext.url.as_deref().unwrap_or("-");
         lines.push(Line::from(Span::styled(
@@ -455,6 +526,7 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
 
     // Description (markdown rendered)
     lines.push(Line::from(""));
+    let desc_start = lines.len();
     lines.push(Line::from(Span::styled(
         "Description (enter to edit):",
         if active_field == Some(DetailField::Description) {
@@ -469,14 +541,20 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             model.theme.muted_style(),
         )));
     } else {
-        for md_line in render_markdown_lines(model, &model.display_text(&task.description)) {
+        for md_line in
+            render_markdown_lines(model, &model.display_text(&task.description), inner.width)
+        {
             lines.push(md_line);
         }
+    }
+    if active_field == Some(DetailField::Description) {
+        active_logical_range = Some((desc_start, lines.len()));
     }
 
     // Subtasks
     let subtasks = model.subtasks_of(task.id);
     lines.push(Line::from(""));
+    let sub_start = lines.len();
     lines.push(Line::from(Span::styled(
         format!("Subtasks ({}) [a add]:", subtasks.len()),
         if active_field == Some(DetailField::Subtasks) {
@@ -500,9 +578,13 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             )));
         }
     }
+    if active_field == Some(DetailField::Subtasks) {
+        active_logical_range = Some((sub_start, lines.len()));
+    }
 
     // Dependencies
     lines.push(Line::from(""));
+    let dep_start = lines.len();
     lines.push(Line::from(Span::styled(
         format!(
             "Dependencies ({}){}:",
@@ -535,12 +617,16 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             }
         }
     }
+    if active_field == Some(DetailField::Dependencies) {
+        active_logical_range = Some((dep_start, lines.len()));
+    }
 
     // Activity / Audit timeline
     if let Some(detail) = &model.detail
         && !detail.audit_records.is_empty()
     {
         lines.push(Line::from(""));
+        let act_start = lines.len();
         lines.push(Line::from(Span::styled(
             format!("Activity ({}):", detail.audit_records.len()),
             if active_field == Some(DetailField::Activity) {
@@ -550,19 +636,23 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             },
         )));
         for rec in detail.audit_records.iter().rev().take(6) {
-            let val = rec.entry.new_value.as_deref().unwrap_or("-");
-            let short_val: String = val.chars().take(28).collect();
+            let formatted = crate::detail::format_activity_line(rec);
             lines.push(Line::from(Span::styled(
-                format!("  {} -> {}", rec.entry.field, short_val),
+                format!("  {formatted}"),
                 model.theme.muted_style(),
             )));
         }
+        if active_field == Some(DetailField::Activity) {
+            active_logical_range = Some((act_start, lines.len()));
+        }
     }
 
+    let scroll_y = detail_scroll_offset(&lines, active_logical_range, inner.width, inner.height);
     frame.render_widget(
         Paragraph::new(lines)
             .style(model.theme.base_style())
-            .wrap(Wrap { trim: false }),
+            .wrap(Wrap { trim: false })
+            .scroll((scroll_y, 0)),
         inner,
     );
 }
@@ -611,43 +701,87 @@ fn tracked_detail_line(model: &Model, task: &Task) -> Option<Line<'static>> {
     Some(Line::from(Span::styled(text, style)))
 }
 
-fn render_markdown_lines(model: &Model, md: &str) -> Vec<Line<'static>> {
+fn detail_scroll_offset(
+    lines: &[Line<'static>],
+    active_logical_range: Option<(usize, usize)>,
+    width: u16,
+    height: u16,
+) -> u16 {
+    let Some((log_start, log_end)) = active_logical_range else {
+        return 0;
+    };
+    let h = usize::from(height);
+    if h == 0 || width == 0 {
+        return 0;
+    }
+    let visual_rows = |slice: &[Line<'static>]| -> usize {
+        slice
+            .iter()
+            .map(|l| {
+                Paragraph::new(vec![l.clone()])
+                    .wrap(Wrap { trim: false })
+                    .line_count(width)
+                    .max(1)
+            })
+            .sum()
+    };
+    let vis_start = visual_rows(&lines[..log_start]);
+    let vis_end = vis_start + visual_rows(&lines[log_start..log_end]);
+    if vis_end <= h {
+        return 0;
+    }
+    vis_end
+        .saturating_sub(h)
+        .min(vis_start)
+        .min(u16::MAX as usize) as u16
+}
+
+fn render_markdown_lines(model: &Model, md: &str, width: u16) -> Vec<Line<'static>> {
     let bullet = if model.glyphs.icon_set == IconSet::Ascii {
         "  - "
     } else {
         "  • "
     };
+    let max_w = usize::from(width.max(4));
     let mut out = Vec::new();
+    let push_wrapped = |out: &mut Vec<Line<'static>>,
+                        first: &str,
+                        cont: &str,
+                        text: &str,
+                        style: ratatui::style::Style| {
+        for row in crate::detail::wrap_indented_text(first, cont, text, max_w) {
+            out.push(Line::from(Span::styled(row, style)));
+        }
+    };
     for raw in md.lines() {
         let trimmed = raw.trim_start();
         if let Some(h) = trimmed.strip_prefix("# ") {
-            out.push(Line::from(Span::styled(
-                format!("  {h}"),
+            push_wrapped(
+                &mut out,
+                "  ",
+                "  ",
+                h,
                 model.theme.accent_style().add_modifier(Modifier::BOLD),
-            )));
+            );
         } else if let Some(h) = trimmed.strip_prefix("## ") {
-            out.push(Line::from(Span::styled(
-                format!("  {h}"),
+            push_wrapped(
+                &mut out,
+                "  ",
+                "  ",
+                h,
                 model.theme.info_style().add_modifier(Modifier::BOLD),
-            )));
+            );
         } else if let Some(item) = trimmed
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("* "))
         {
-            out.push(Line::from(Span::styled(
-                format!("{bullet}{item}"),
-                model.theme.base_style(),
-            )));
+            push_wrapped(&mut out, bullet, "    ", item, model.theme.base_style());
         } else if let Some(q) = trimmed.strip_prefix("> ") {
-            out.push(Line::from(Span::styled(
-                format!("  | {q}"),
-                model.theme.muted_style(),
-            )));
+            push_wrapped(&mut out, "  | ", "  | ", q, model.theme.muted_style());
+        } else if raw.is_empty() {
+            out.push(Line::from(""));
         } else {
-            out.push(Line::from(Span::styled(
-                format!("  {raw}"),
-                model.theme.base_style(),
-            )));
+            push_wrapped(&mut out, "  ", "  ", raw, model.theme.base_style());
         }
     }
     out
@@ -696,6 +830,7 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
 
     let mut lines: Vec<Line<'static>> = Vec::new();
     let mut flat_idx = 0usize;
+    let mut selected_line_range: Option<(usize, usize)> = None;
 
     for (group_name, group_tasks) in grouped {
         if !group_name.is_empty() {
@@ -713,6 +848,7 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
             let selected = flat_idx == model.selected_index;
             let visual = model.visual_selected.contains(&task.id);
             flat_idx += 1;
+            let task_start_line = lines.len();
 
             let blocked = model.is_task_blocked(task, &open_ids);
             let glyph = model.glyphs.status(task.status, blocked);
@@ -830,10 +966,20 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
                 }
                 lines.push(Line::from(spans));
             }
+            if selected {
+                selected_line_range = Some((task_start_line, lines.len()));
+            }
         }
     }
 
-    frame.render_widget(Paragraph::new(lines), area);
+    let height = usize::from(area.height);
+    let scroll_y = match selected_line_range {
+        Some((start, end)) if height > 0 && end > height => {
+            end.saturating_sub(height).min(start).min(u16::MAX as usize) as u16
+        }
+        _ => 0,
+    };
+    frame.render_widget(Paragraph::new(lines).scroll((scroll_y, 0)), area);
 }
 
 fn render_cockpit_table(
@@ -974,7 +1120,10 @@ fn render_cockpit_table(
     };
 
     let table = Table::new(rows, widths).header(header);
-    frame.render_widget(table, area);
+    let mut table_state = TableState::default().with_selected(
+        (!tasks.is_empty()).then_some(model.selected_index.min(tasks.len().saturating_sub(1))),
+    );
+    frame.render_stateful_widget(table, area, &mut table_state);
 }
 
 fn external_provider_badge(provider: &str) -> &'static str {

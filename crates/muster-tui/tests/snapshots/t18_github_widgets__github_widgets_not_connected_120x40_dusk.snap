@@ -5,11 +5,11 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ ▸ GitHub Inbox ────────────────────────────────  GitHub Notifications ──────────────────────────
- 3 Inbox              │ GitHub is not connected.                         GitHub is not connected.                       
- 4 Tasks              │ Run `muster auth github` and add                 Run `muster auth github` and add               
- 5 Calendar           │ [integrations.github.accounts.<id>]              [integrations.github.accounts.<id>]            
- 6 Feeds              │ to config.toml.                                  to config.toml.                                
+ 2 Today              │ ▸ GitHub Inbox ────────────────────────────────────────  GitHub Notifications ──────────────────
+ 3 Inbox              │ GitHub is not connected.                                 GitHub is not connected.               
+ 4 Tasks              │ Run `muster auth github` and add                         Run `muster auth github` and add       
+ 5 Calendar           │ [integrations.github.accounts.<id>]                      [integrations.github.accounts.<id>]    
+ 6 Feeds              │ to config.toml.                                          to config.toml.                        
  7 Review             │                                                                                                 
  , Settings           │                                                                                                 
                       │                                                                                                 
@@ -47,12 +47,12 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
   337 fg #808898 bg #1a1d26 -
   336 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-  155 fg #363c4a bg #1a1d26 -
+  147 fg #363c4a bg #1a1d26 -
   107 fg #808898 bg #111318 -
-   51 fg #7aa2f7 bg #1a1d26 bold
+   59 fg #7aa2f7 bg #1a1d26 bold
    45 fg #808898 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
    10 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 04cdf245c7fb02d8 --
+-- style runs (row, columns, style) hash a76ef182fb94e41c --

@@ -251,6 +251,7 @@ impl Model {
                 workspace_id,
                 name,
                 urgency_config,
+                scope: None,
             },
             _ => return Vec::new(),
         };

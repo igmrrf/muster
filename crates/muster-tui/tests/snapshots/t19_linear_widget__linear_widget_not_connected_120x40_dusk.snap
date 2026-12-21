@@ -5,8 +5,8 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  Muster  [rail]       │ Home                                                        ◉ All · ⟳ 2m ago · Mon 15 Dec 12:00 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ ▸Work   · [ ] pages  tab focus  enter open  e edit                                              
- 2 Today              │ ▸ Linear ──────────────────────────────────────  Inbox (0) ─────────────────────────────────────
- 3 Inbox              │ Linear is not connected.                         0 untriaged  inbox zero                        
+ 2 Today              │ ▸ Linear ──────────────────────────────────────────────  Inbox (0) ─────────────────────────────
+ 3 Inbox              │ Linear is not connected.                                 0 untriaged  inbox zero                
  4 Tasks              │ Run `muster auth linear` and add                                                                
  5 Calendar           │ [integrations.linear.accounts.<id>]                                                             
  6 Feeds              │ to config.toml.                                                                                 
@@ -43,17 +43,17 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 2813 fg #dce0e8 bg #1a1d26 -
- 1318 fg #dce0e8 bg #111318 -
+ 2989 fg #dce0e8 bg #1a1d26 -
+ 1142 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   137 fg #808898 bg #1a1d26 -
   107 fg #808898 bg #111318 -
-   81 fg #363c4a bg #1a1d26 -
-   51 fg #7aa2f7 bg #1a1d26 bold
+   73 fg #363c4a bg #1a1d26 -
+   59 fg #7aa2f7 bg #1a1d26 bold
    22 fg #808898 bg #1a1d26 bold
    13 fg #7aa2f7 bg #111318 bold
    10 fg #dce0e8 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #111318 bg #7aa2f7 bold
     1 fg #8ac492 bg #1a1d26 bold
--- style runs (row, columns, style) hash 724c52a2dd40771c --
+-- style runs (row, columns, style) hash 7b0f5adfd909bb71 --
