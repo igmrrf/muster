@@ -41,6 +41,13 @@ impl Model {
     /// `/`, `n` / `N`, `esc` inside the Notifications modal and the time-entry list.
     /// `None` when the key is not a search key (the overlay handles it as before).
     pub(crate) fn overlay_search_key(&mut self, key: KeyEvent) -> Option<Vec<EffectCmd>> {
+        // Computed before borrowing the overlay: a jump never scrolls past the last page, so
+        // `k` moves immediately afterwards (AC-A5).
+        let notifications_max = if matches!(self.overlay, Overlay::Notifications(_)) {
+            crate::view::notifications::max_scroll(self)
+        } else {
+            0
+        };
         match &mut self.overlay {
             Overlay::Notifications(state) => {
                 // Lines as last rendered (the modal is drawn before any key reaches it).
@@ -52,7 +59,7 @@ impl Model {
                     return None;
                 };
                 if let Some(line) = jump_to {
-                    state.scroll = line;
+                    state.scroll = line.min(notifications_max);
                 }
             }
             Overlay::TimeEntries(state) => {
@@ -150,6 +157,7 @@ mod tests {
             title: None,
         }];
         model.overlay = Overlay::Notifications(NotificationsState::default());
+        model.viewport = (100, 30);
         draw(&model);
 
         model.update(key(KeyCode::Char('/')), now);
@@ -162,10 +170,25 @@ mod tests {
         };
         assert_eq!(state.search.matches.len(), 1);
         let line = state.search.current_match().unwrap();
-        assert_eq!(state.scroll, line);
+        // The jump is clamped to the last page (AC-A5): 24 lines, 23 list rows at 100x30.
+        let max = crate::view::notifications::max_scroll(&model);
+        assert_eq!(max, 1);
+        assert!(line > max, "match must sit past the last page start");
+        assert_eq!(state.scroll, max);
         let text = draw(&model);
         assert!(text.contains("Needle in the haystack"), "{text}");
         assert!(text.contains("/needle"), "search bar missing:\n{text}");
+
+        // One `k` after the jump moves the view straight away (no overshoot to burn off).
+        model.update(key(KeyCode::Char('k')), now);
+        let Overlay::Notifications(state) = &model.overlay else {
+            panic!("modal closed");
+        };
+        assert_eq!(
+            state.scroll,
+            max - 1,
+            "`k` must move immediately after a jump"
+        );
 
         // `n` stays on the single match; `esc` clears the search, a second `esc` closes.
         model.update(key(KeyCode::Char('n')), now);

@@ -103,7 +103,8 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         Span::styled(format!("{} ", ai.provider), accent),
         Span::styled(
             format!(
-                "→ {}",
+                "{} {}",
+                model.glyphs.arrow(),
                 trunc(model, &resolved, area.width.saturating_sub(24) as usize)
             ),
             model.theme.base_style(),
@@ -118,7 +119,15 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
     if wide {
         flags.push(Span::styled("  auto order ", muted));
         flags.push(Span::styled(
-            "anthropic › openai › gemini › xai › deepseek › openrouter",
+            [
+                "anthropic",
+                "openai",
+                "gemini",
+                "xai",
+                "deepseek",
+                "openrouter",
+            ]
+            .join(&format!(" {} ", model.glyphs.chevron())),
             muted,
         ));
     }
@@ -207,13 +216,13 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
                 if row.local {
                     "$0 (local)".to_owned()
                 } else {
-                    "—".to_owned()
+                    model.glyphs.dash().to_owned()
                 }
             },
             |e| e.label(),
         );
         let month = if usage.is_empty() {
-            "—".to_owned()
+            model.glyphs.dash().to_owned()
         } else {
             format!(
                 "{}/{}/{}",
@@ -268,9 +277,12 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
     }
     lines.push(Line::from(Span::styled(
         if wide {
-            "Routing (feature → provider / model / effort)"
+            format!(
+                "Routing (feature {} provider / model / effort)",
+                model.glyphs.arrow()
+            )
         } else {
-            "Routing"
+            "Routing".to_owned()
         },
         muted.add_modifier(Modifier::BOLD),
     )));
@@ -307,7 +319,10 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         for (target, fs) in groups {
             lines.push(Line::from(vec![
                 Span::styled(format!("{} ", fs.join(" ")), accent),
-                Span::styled(format!("→ {target}"), model.theme.base_style()),
+                Span::styled(
+                    format!("{} {target}", model.glyphs.arrow()),
+                    model.theme.base_style(),
+                ),
             ]));
         }
     }
@@ -501,7 +516,10 @@ fn stage_lines(model: &Model, d: &AiDialog) -> (Vec<Line<'static>>, Line<'static
                 model.theme.danger_style().add_modifier(Modifier::BOLD),
             )));
             out.push(Line::from(Span::styled(
-                "Automatic AI calls are paused until next month. Send this request anyway, or raise ai.monthly_token_budget in Settings → AI.",
+                format!(
+                    "Automatic AI calls are paused until next month. Send this request anyway, or raise ai.monthly_token_budget in Settings {} AI.",
+                    model.glyphs.arrow()
+                ),
                 base,
             )));
             (
@@ -547,7 +565,12 @@ fn stage_lines(model: &Model, d: &AiDialog) -> (Vec<Line<'static>>, Line<'static
                 "…"
             };
             out.push(Line::from(Span::styled(
-                format!("{} · {} {dots}", provider.display_name, p.route.model),
+                format!(
+                    "{} {} {} {dots}",
+                    provider.display_name,
+                    model.glyphs.sep_dot(),
+                    p.route.model
+                ),
                 muted,
             )));
             out.push(Line::from(""));

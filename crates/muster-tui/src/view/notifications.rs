@@ -114,6 +114,7 @@ pub fn render_notifications(
     let block = Block::default()
         .title(" Notifications [j/k scroll, R refresh, Esc close] ")
         .borders(Borders::ALL)
+        .border_set(model.glyphs.plain_borders())
         .style(model.theme.base_style())
         .border_style(model.theme.border_style(true));
     let inner = block.inner(popup);
@@ -198,8 +199,9 @@ pub fn render_notifications(
     let footer = if state.search.is_visible() {
         state.search.render_bar(&model.theme)
     } else {
+        let sep = model.glyphs.sep_dot();
         Line::from(Span::styled(
-            "j/k scroll · / search · R sync & refresh · Esc close",
+            format!("j/k scroll {sep} / search {sep} R sync & refresh {sep} Esc close"),
             model.theme.muted_style(),
         ))
     };

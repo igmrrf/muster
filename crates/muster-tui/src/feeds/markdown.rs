@@ -261,7 +261,7 @@ pub fn render_markdown_with_images(
         let indent = body.len() - body.trim_start().len();
         let trimmed = body.trim_start();
         let marker = if let Some(r) = trimmed.strip_prefix("- ") {
-            Some(("•".to_owned(), r))
+            Some((model.glyphs.bullet().to_owned(), r))
         } else {
             trimmed
                 .split_once(". ")

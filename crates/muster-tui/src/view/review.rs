@@ -498,7 +498,10 @@ fn shutdown_lines(model: &Model, w: &Wizard, width: u16) -> Body {
         }
         1 => {
             lines.push(Line::from(Span::styled(
-                "Still relevant? [d] Defer  [s] Someday  [#] Delete  [→] Keep",
+                format!(
+                    "Still relevant? [d] Defer  [s] Someday  [#] Delete  [{}] Keep",
+                    model.glyphs.right_key()
+                ),
                 model.theme.warn_style().add_modifier(Modifier::BOLD),
             )));
             if let Some(id) = w.confirm_delete {

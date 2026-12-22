@@ -43,7 +43,7 @@ use crate::opener::validate_open_url;
 use crate::pane_search::{PaneSearch, SearchKeyOutcome};
 
 /// Non-blocking hint shown by news widgets when the last refresh could not reach any source.
-pub const OFFLINE_HINT: &str = "Offline — press R to refresh when connected";
+pub const OFFLINE_HINT: &str = "Offline - press R to refresh when connected";
 
 /// How often scheduled (`Due`) refreshes are considered while Home or Feeds is visible.
 pub const SCHEDULE_CHECK: Duration = Duration::from_secs(5 * 60);

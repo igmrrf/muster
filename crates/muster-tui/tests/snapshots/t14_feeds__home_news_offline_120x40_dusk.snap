@@ -26,7 +26,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
                       │   Lobsters 12 · notes.example · 8h                                                              
                       │                                                                                                 
                       │                                                                                                 
-                      │ Offline — press R to refresh when connected      Offline — press R to refresh when connected    
+                      │ Offline - press R to refresh when connected      Offline - press R to refresh when connected    
                       │                                                                                                 
                       │ GitHub Trending ────────────────────────────────────────────────────────────────────────────────
                       │ ● sample/termdraw                                                                               
@@ -39,7 +39,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │ Offline — press R to refresh when connected                                                     
+                      │ Offline - press R to refresh when connected                                                     
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox   [ ] pages  tab focus  enter open  e edit  / search  ctrl-k cmd  ? help  q quit
 -- styles (cells) --

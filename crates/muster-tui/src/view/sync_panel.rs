@@ -250,7 +250,11 @@ fn render_list(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let start = model.sync.row.saturating_sub(visible.saturating_sub(1));
     for (i, row) in rows.iter().enumerate().skip(start).take(visible) {
         let selected = i == model.sync.row;
-        let marker = if selected { "›" } else { " " };
+        let marker = if selected {
+            model.glyphs.chevron()
+        } else {
+            " "
+        };
         let base: Style = if selected {
             model.theme.selected_style()
         } else {

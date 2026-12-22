@@ -215,6 +215,9 @@ fn run_event_loop(
         if should_render && (model.dirty || elapsed >= FRAME_INTERVAL) {
             terminal.draw(|frame| {
                 let area = frame.area();
+                // Key handlers (the Notifications modal's scroll clamp) read the size last
+                // drawn; no Resize event arrives for the size the TUI starts at.
+                model.viewport = (area.width, area.height);
                 view::render(frame, model);
                 if motion.is_active() {
                     motion.process(elapsed, frame.buffer_mut(), area);
@@ -352,7 +355,7 @@ fn handle_effects(
                 if suspend_terminal(terminal)? == SuspendOutcome::NotSupported {
                     model.push_toast(
                         crate::model::ToastLevel::Warn,
-                        "Suspend unavailable (no job-control shell) — press ctrl-t for terminal pane",
+                        "Suspend unavailable (no job-control shell) - press ctrl-t for terminal pane",
                         Instant::now(),
                     );
                 }
@@ -521,7 +524,7 @@ fn open_terminal_pane(
         TerminalLaunchPlan::Subshell { shell } => {
             leave_terminal(terminal)?;
             eprintln!(
-                "Muster shell (full screen; split unavailable without Rex or tmux) — type 'exit' to return"
+                "Muster shell (full screen; split unavailable without Rex or tmux) - type 'exit' to return"
             );
             let res = std::process::Command::new(&shell)
                 .current_dir(&cwd)

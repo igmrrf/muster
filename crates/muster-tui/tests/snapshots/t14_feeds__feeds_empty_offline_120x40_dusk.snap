@@ -5,7 +5,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
  Muster  [rail]       │ Feeds                                                       ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Sources ─────────── All sources · Ranked ───────────────── Preview ─────────────────────────────
- 2 Today              │ All sources       0 Offline — press R to refresh when      Select an item to preview it.        
+ 2 Today              │ All sources       0 Offline - press R to refresh when      Select an item to preview it.        
  3 Inbox              │ Read later        0 connected                                                                   
  4 Tasks              │                                                                                                 
  5 Calendar           │                                                                                                 
@@ -39,7 +39,7 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │ Offline — press R to refresh when connected                                                     
+                      │ Offline - press R to refresh when connected                                                     
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
                       │0 open · 0 inbox     enter read  c comments  s save  a task  m mute  o open  tab/h/l pane  ? help
 -- styles (cells) --

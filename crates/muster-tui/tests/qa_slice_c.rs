@@ -230,6 +230,172 @@ fn c5_ascii_mode_renders_only_ascii_when_truncating() {
     );
 }
 
+/// Every non-ASCII char in a rendered frame, with its row.
+fn non_ascii(out: &str) -> Vec<(usize, char)> {
+    out.lines()
+        .enumerate()
+        .flat_map(|(y, l)| l.chars().filter(|c| !c.is_ascii()).map(move |c| (y, c)))
+        .collect()
+}
+
+fn press(model: &mut Model, code: crossterm::event::KeyCode) {
+    use crossterm::event::{KeyEvent, KeyModifiers};
+    model.update(
+        muster_tui::Message::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+        Instant::now(),
+    );
+}
+
+/// AC-C5: ASCII icon mode also draws only ASCII in overlays and sub-panels: the
+/// Notifications modal (with and without its `/` search bar), the time-entry list and its
+/// add prompt, the command palette, Settings Sync / AI, and the Shutdown review stale step.
+#[test]
+fn c5_ascii_mode_overlays_render_only_ascii() {
+    use crossterm::event::KeyCode;
+    use muster_core::{Context, TimeEntry, TimeEntryId, TimeEntrySource};
+    use muster_store::{GithubNotification, NotificationLogEntry, Store};
+    use muster_tui::focus::TimeEntriesState;
+    use muster_tui::home::settings::SettingsTab;
+    use muster_tui::model::{NotificationsState, Overlay};
+    use muster_tui::review::db::{ReviewDbOp, load};
+    use muster_tui::review::{ReviewKind, Wizard};
+
+    let ws = workspace();
+    let t = task(1, "Write the quarterly report", &ws, TaskStatus::Todo);
+    let snapshot = StoreSnapshot {
+        workspaces: vec![ws.clone()],
+        tasks: vec![t.clone()],
+        data_version: 1,
+        ..StoreSnapshot::default()
+    };
+    let base = |w: u16, h: u16| {
+        let mut m = model_with(UiPreset::Rail, IconSet::Ascii);
+        m.viewport = (w, h);
+        m.apply_snapshot(snapshot.clone());
+        m
+    };
+    let check = |label: &str, m: &Model, w: u16, h: u16, expect: &str| {
+        let out = render_text(m, w, h);
+        assert!(
+            out.contains(expect),
+            "{label} {w}x{h}: `{expect}` missing\n{out}"
+        );
+        let bad = non_ascii(&out);
+        assert!(bad.is_empty(), "{label} {w}x{h}: non-ASCII {bad:?}\n{out}");
+    };
+
+    // A real (empty) store for the Shutdown wizard's data.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("muster.db");
+    drop(Store::open(&path).unwrap());
+    let store = Store::open(&path).unwrap();
+    let shutdown = load(
+        &store,
+        &ReviewDbOp {
+            seq: 1,
+            kind: ReviewKind::Shutdown,
+            context: Context::All,
+            now: ref_ts(),
+            tz: jiff::tz::TimeZone::UTC,
+        },
+    )
+    .unwrap();
+    drop(store);
+
+    for (w, h) in [(80u16, 24u16), (120, 40)] {
+        // Notifications modal: GitHub rows + fired reminders, then with the `/` bar open.
+        let mut m = base(w, h);
+        m.home.runtime.github.notifications = (0..6)
+            .map(|i| GithubNotification {
+                account_id: "gh-1".to_owned(),
+                thread_id: format!("t-{i}"),
+                repo: "acme/muster".to_owned(),
+                subject_type: "PullRequest".to_owned(),
+                title: format!("A long pull request title that will be clipped {i}"),
+                reason: "review_requested".to_owned(),
+                unread: true,
+                api_url: None,
+                updated_at: Some(ref_ts()),
+            })
+            .collect();
+        m.fired_reminders = (0..18)
+            .map(|i| NotificationLogEntry {
+                key: format!("due:t:{i}"),
+                kind: "task_due".to_owned(),
+                fired_at: Timestamp::from_second(ref_ts().as_second() - i * 60).unwrap(),
+                title: Some(format!("Reminder {i:02}")),
+            })
+            .collect();
+        m.overlay = Overlay::Notifications(NotificationsState::default());
+        check("notifications", &m, w, h, "Esc close");
+        press(&mut m, KeyCode::Char('/'));
+        for c in "01".chars() {
+            press(&mut m, KeyCode::Char(c));
+        }
+        check("notifications search", &m, w, h, "/01");
+
+        // Time-entry list, then its add prompt.
+        let mut m = base(w, h);
+        let mut st = TimeEntriesState::new(t.id);
+        st.loaded = true;
+        st.entries = vec![TimeEntry {
+            id: TimeEntryId::new(),
+            task_id: t.id,
+            start: Timestamp::from_second(ref_ts().as_second() - 3_600).unwrap(),
+            end: Some(Timestamp::from_second(ref_ts().as_second() - 1_800).unwrap()),
+            source: TimeEntrySource::Focus,
+            note: Some("deep work".to_owned()),
+        }];
+        m.overlay = Overlay::TimeEntries(st);
+        check("time entries", &m, w, h, "deep work");
+        press(&mut m, KeyCode::Char('a'));
+        assert!(
+            matches!(m.overlay, Overlay::InlinePrompt(_)),
+            "`a` opens the add prompt, got {:?}",
+            m.overlay
+        );
+        check("time-entry prompt", &m, w, h, "--");
+
+        // Command palette.
+        let mut m = base(w, h);
+        press(&mut m, KeyCode::Char(':'));
+        assert!(
+            matches!(m.overlay, Overlay::CommandPalette(_)),
+            "`:` opens the palette, got {:?}",
+            m.overlay
+        );
+        check("palette", &m, w, h, "Command Palette");
+
+        // Settings Sync and AI panels.
+        for (tab, expect) in [(SettingsTab::Sync, "Sync"), (SettingsTab::Ai, "Routing")] {
+            let mut m = base(w, h);
+            m.screen = Screen::Settings;
+            m.home.settings.tab = tab;
+            check(&format!("settings {tab:?}"), &m, w, h, expect);
+        }
+
+        // Shutdown review, stale-task step (the `right` Keep key).
+        let mut m = base(w, h);
+        m.screen = Screen::Review;
+        m.review.wizard = Some(Wizard {
+            kind: ReviewKind::Shutdown,
+            step: 1,
+            selected: 0,
+            data: Some(shutdown.clone()),
+            loading: false,
+            stale: false,
+            seq: 1,
+            context: Some(Context::All),
+            kept: std::collections::HashSet::new(),
+            pending: None,
+            confirm_delete: None,
+            summary: None,
+            summary_stale: false,
+        });
+        check("shutdown stale step", &m, w, h, "[right] Keep");
+    }
+}
+
 fn type_keys(model: &mut Model, text: &str) {
     use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     for c in text.chars() {

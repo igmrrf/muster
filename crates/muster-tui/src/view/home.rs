@@ -1106,7 +1106,8 @@ fn weather_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             }
             let mut today = Vec::new();
             if let (Some(h), Some(l)) = (r.high, r.low) {
-                today.push(format!("H {h:.0}° L {l:.0}°"));
+                let deg = model.glyphs.degree();
+                today.push(format!("H {h:.0}{deg} L {l:.0}{deg}"));
             }
             if let Some(p) = r.precipitation_probability {
                 today.push(format!("rain {p:.0}%"));
@@ -1365,7 +1366,10 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             .or_else(|| trimmed.strip_prefix("* [ ] "))
         {
             Line::from(vec![
-                Span::styled("☐ ", model.theme.muted_style()),
+                Span::styled(
+                    format!("{} ", model.glyphs.checkbox(false)),
+                    model.theme.muted_style(),
+                ),
                 Span::styled(rest.to_owned(), model.theme.base_style()),
             ])
         } else if let Some(rest) = trimmed
@@ -1373,7 +1377,10 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             .or_else(|| trimmed.strip_prefix("- [X] "))
         {
             Line::from(vec![
-                Span::styled("☑ ", model.theme.ok_style()),
+                Span::styled(
+                    format!("{} ", model.glyphs.checkbox(true)),
+                    model.theme.ok_style(),
+                ),
                 Span::styled(
                     rest.to_owned(),
                     model
@@ -1387,11 +1394,17 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             .or_else(|| trimmed.strip_prefix("* "))
         {
             Line::from(vec![
-                Span::styled("• ", model.theme.accent_style()),
+                Span::styled(
+                    format!("{} ", model.glyphs.bullet()),
+                    model.theme.accent_style(),
+                ),
                 Span::styled(rest.to_owned(), model.theme.base_style()),
             ])
         } else if let Some(rest) = trimmed.strip_prefix("> ") {
-            Line::from(Span::styled(format!("│ {rest}"), model.theme.muted_style()))
+            Line::from(Span::styled(
+                format!("{} {rest}", model.glyphs.v_rule()),
+                model.theme.muted_style(),
+            ))
         } else {
             Line::from(Span::styled(t.replace("**", ""), model.theme.base_style()))
         };

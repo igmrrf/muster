@@ -227,6 +227,71 @@ impl Glyphs {
         }
     }
 
+    /// Arrow used in prose such as `feature -> provider` or `Settings -> AI`.
+    #[must_use]
+    pub const fn arrow(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "->",
+            IconSet::Nerd | IconSet::Unicode => "→",
+        }
+    }
+
+    /// Label of the right-arrow key in key hints.
+    #[must_use]
+    pub const fn right_key(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "right",
+            IconSet::Nerd | IconSet::Unicode => "→",
+        }
+    }
+
+    /// Dash used as a clause separator or an empty-value placeholder.
+    #[must_use]
+    pub const fn dash(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "-",
+            IconSet::Nerd | IconSet::Unicode => "—",
+        }
+    }
+
+    /// List bullet.
+    #[must_use]
+    pub const fn bullet(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "*",
+            IconSet::Nerd | IconSet::Unicode => "•",
+        }
+    }
+
+    /// Single chevron for a selected row or an ordered chain (`a > b > c`).
+    #[must_use]
+    pub const fn chevron(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => ">",
+            IconSet::Nerd | IconSet::Unicode => "›",
+        }
+    }
+
+    /// Checkbox for a markdown task item.
+    #[must_use]
+    pub const fn checkbox(self, done: bool) -> &'static str {
+        match (self.icon_set, done) {
+            (IconSet::Ascii, false) => "[ ]",
+            (IconSet::Ascii, true) => "[x]",
+            (IconSet::Nerd | IconSet::Unicode, false) => "☐",
+            (IconSet::Nerd | IconSet::Unicode, true) => "☑",
+        }
+    }
+
+    /// Degree sign for temperatures (omitted in ASCII mode).
+    #[must_use]
+    pub const fn degree(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "",
+            IconSet::Nerd | IconSet::Unicode => "°",
+        }
+    }
+
     /// Navigation screen short icon (used in collapsed 5-col `rail` strip).
     #[must_use]
     pub const fn screen_icon(self, index: u8) -> &'static str {
@@ -351,6 +416,14 @@ mod tests {
             glyphs.interest_badge(),
             glyphs.sep_dot(),
             glyphs.h_rule(),
+            glyphs.arrow(),
+            glyphs.right_key(),
+            glyphs.dash(),
+            glyphs.bullet(),
+            glyphs.chevron(),
+            glyphs.checkbox(false),
+            glyphs.checkbox(true),
+            glyphs.degree(),
             glyphs.v_rule(),
         ] {
             assert!(sym.is_ascii(), "expected ASCII glyph, got `{sym}`");

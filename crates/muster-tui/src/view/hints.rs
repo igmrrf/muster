@@ -383,9 +383,14 @@ fn review_hints(model: &Model) -> Vec<Hint> {
     hints
         .iter()
         .map(|(k, l)| {
-            let h = Hint::new(*k, *l);
+            let k = if *k == "→" {
+                model.glyphs.right_key()
+            } else {
+                *k
+            };
+            let h = Hint::new(k, *l);
             // Step navigation must stay visible on narrow terminals.
-            if matches!(*k, "n" | "N" | "n/N" | "esc") {
+            if matches!(k, "n" | "N" | "n/N" | "esc") {
                 h.essential()
             } else {
                 h
