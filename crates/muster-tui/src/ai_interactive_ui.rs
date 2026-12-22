@@ -721,7 +721,7 @@ impl Model {
             }
         };
         if let (Purpose::Ask { .. }, Some(m)) = (&purpose, self.interactive.ask.as_mut()) {
-            m.pill = Some(prepared.pill());
+            m.pill = Some(prepared.pill_with(self.glyphs.sep_dot()));
         }
         let job = self.ai.next_job;
         self.ai.next_job += 1;
@@ -1018,7 +1018,7 @@ impl Model {
             _ => return Vec::new(),
         };
         let scope = d.prepared.scope.clone();
-        let pill = d.prepared.pill();
+        let pill = d.prepared.pill_with(self.glyphs.sep_dot());
         self.ai.dialog = None;
         let Some((_, purpose)) = self.interactive.pending.take() else {
             return Vec::new();

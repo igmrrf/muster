@@ -949,3 +949,28 @@ fn workspace_list_change_while_previewing_refuses_the_send() {
         AiStage::Failed(ref msg) if msg.starts_with("Not sent")
     ));
 }
+
+/// AC-C5: the Settings AI month estimate of a model without a price is an ASCII dash in ASCII
+/// icon mode (and stays `\u{2014}` in unicode mode).
+#[test]
+fn c5_unknown_price_dash_follows_the_icon_set() {
+    for (icons, dash) in [(IconSet::Ascii, "-"), (IconSet::Unicode, "\u{2014}")] {
+        let mut m = fixture("dusk");
+        m.config.config.ui.icons = icons;
+        m.glyphs = muster_tui::icons::Glyphs::new(icons);
+        let mut data = warn_usage();
+        data.month_usage[0].model = "model-without-a-price".into();
+        m.ai.data = data;
+        m.ai_refresh_panel();
+        let out = render_buf(&m, 120, 40);
+        let row = out
+            .lines()
+            .find(|l| l.contains("anthropic") && l.contains("3.6M"))
+            .unwrap_or_else(|| panic!("anthropic row\n{out}"));
+        assert!(row.contains(&format!(" {dash} ")), "{row}");
+        if icons == IconSet::Ascii {
+            let bad: Vec<char> = out.chars().filter(|c| !c.is_ascii()).collect();
+            assert!(bad.is_empty(), "non-ASCII {bad:?}\n{out}");
+        }
+    }
+}

@@ -292,6 +292,35 @@ impl Glyphs {
         }
     }
 
+    /// Temperature unit suffix: `°C` / `°F`, or `C` / `F` in ASCII mode.
+    #[must_use]
+    pub const fn temp_unit(self, fahrenheit: bool) -> &'static str {
+        match (self.icon_set, fahrenheit) {
+            (IconSet::Ascii, false) => "C",
+            (IconSet::Ascii, true) => "F",
+            (IconSet::Nerd | IconSet::Unicode, false) => "°C",
+            (IconSet::Nerd | IconSet::Unicode, true) => "°F",
+        }
+    }
+
+    /// Condition glyph for a WMO weather code (ASCII stand-in in ASCII mode).
+    #[must_use]
+    pub const fn weather(self, code: i64) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => crate::home::weather::describe_code_ascii(code),
+            IconSet::Nerd | IconSet::Unicode => crate::home::weather::describe_code(code).1,
+        }
+    }
+
+    /// Dotted column guide in the layout editor grid.
+    #[must_use]
+    pub const fn grid_guide(self) -> char {
+        match self.icon_set {
+            IconSet::Ascii => ':',
+            IconSet::Nerd | IconSet::Unicode => '┆',
+        }
+    }
+
     /// Navigation screen short icon (used in collapsed 5-col `rail` strip).
     #[must_use]
     pub const fn screen_icon(self, index: u8) -> &'static str {
@@ -425,11 +454,17 @@ mod tests {
             glyphs.checkbox(true),
             glyphs.degree(),
             glyphs.v_rule(),
+            glyphs.temp_unit(false),
+            glyphs.temp_unit(true),
         ] {
             assert!(sym.is_ascii(), "expected ASCII glyph, got `{sym}`");
         }
         for i in 1..=8 {
             assert!(glyphs.screen_icon(i).is_ascii());
         }
+        for code in [0, 1, 3, 45, 51, 61, 71, 95, -1] {
+            assert!(glyphs.weather(code).is_ascii(), "weather {code}");
+        }
+        assert!(glyphs.grid_guide().is_ascii());
     }
 }

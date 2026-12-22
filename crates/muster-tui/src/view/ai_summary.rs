@@ -2,7 +2,7 @@
 //! and the Home `brief` / `digest` widget bodies when an AI output is cached.
 
 use muster_ai::features::summary::{
-    DigestItem, Period, SummaryData, SummaryKind, ai_label, period,
+    DigestItem, Period, SummaryData, SummaryKind, ai_label_with, period,
 };
 use muster_ai::features::template;
 use muster_core::Context;
@@ -182,7 +182,7 @@ fn cached(model: &Model, kind: SummaryKind) -> Option<(String, String, Vec<Strin
     Some((
         format!(
             "{} {} {at}",
-            ai_label(&provider, &hit.row.model),
+            ai_label_with(&provider, &hit.row.model, model.glyphs.sep_dot()),
             model.glyphs.sep_dot()
         ),
         hit.row.body.clone(),

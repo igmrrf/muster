@@ -219,7 +219,10 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
                     model.glyphs.dash().to_owned()
                 }
             },
-            |e| e.label(),
+            |e| match e {
+                pricing::Estimate::Unknown => model.glyphs.dash().to_owned(),
+                pricing::Estimate::Local | pricing::Estimate::Usd(_) => e.label(),
+            },
         );
         let month = if usage.is_empty() {
             model.glyphs.dash().to_owned()
@@ -386,7 +389,11 @@ pub fn render_ai_dialog(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     frame.render_widget(Clear, popup);
     let title = format!(
         " {} ",
-        trunc(model, &d.prepared.pill(), w.saturating_sub(4) as usize)
+        trunc(
+            model,
+            &d.prepared.pill_with(model.glyphs.sep_dot()),
+            w.saturating_sub(4) as usize
+        )
     );
     let block = Block::default()
         .borders(Borders::ALL)

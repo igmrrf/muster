@@ -443,3 +443,135 @@ fn c10_uppercase_p_is_title_text() {
     assert_eq!(parsed.title, "Review incident");
     assert_eq!(parsed.priority, muster_core::Priority::Medium);
 }
+
+/// AC-C5: ASCII icon mode draws only ASCII on the surfaces that have their own glyphs: the
+/// Weather widget (condition glyph and `°C` unit), the layout editor grid guide and the Focus
+/// timer's countdown (big digits, or plain text where they do not fit).
+#[test]
+fn c5_ascii_mode_weather_editor_focus_render_only_ascii() {
+    use crossterm::event::KeyCode;
+    use muster_core::config::{Coordinate, HomePageConfig, WidgetConfig};
+    use muster_core::{HomeConfig, TimeEntry, TimeEntryId, TimeEntrySource};
+    use muster_store::{FocusKind, FocusSession};
+    use muster_tui::home::weather::{WeatherOutcome, WeatherReport, WeatherSource};
+    use muster_tui::home::worker::WidgetResponse;
+
+    let check = |label: &str, m: &Model, w: u16, h: u16, expect: &str| {
+        let out = render_text(m, w, h);
+        assert!(
+            out.contains(expect),
+            "{label} {w}x{h}: `{expect}` missing\n{out}"
+        );
+        let bad = non_ascii(&out);
+        assert!(bad.is_empty(), "{label} {w}x{h}: non-ASCII {bad:?}\n{out}");
+    };
+
+    let ws = workspace();
+    let t = task(1, "Write the focus spec", &ws, TaskStatus::Todo);
+    let start = Timestamp::from_second(ref_ts().as_second() - 630).unwrap();
+    let snapshot = StoreSnapshot {
+        workspaces: vec![ws.clone()],
+        tasks: vec![t.clone()],
+        running_timer: Some(TimeEntry {
+            id: TimeEntryId::new(),
+            task_id: t.id,
+            start,
+            end: None,
+            source: TimeEntrySource::Focus,
+            note: None,
+        }),
+        focus_session: Some(FocusSession {
+            id: "01JFOCUSSESSION000000000000".to_owned(),
+            task_id: t.id,
+            kind: FocusKind::Work,
+            planned_secs: 25 * 60,
+            cycle_index: 1,
+            started_at: start,
+            segment_start: Some(start),
+            accumulated_secs: 0,
+            ended_at: None,
+            completed: false,
+        }),
+        data_version: 1,
+        ..StoreSnapshot::default()
+    };
+
+    for (w, h) in [(80, 24), (120, 40)] {
+        for (code, fahrenheit) in [(3, false), (61, true), (71, false), (95, false), (0, true)] {
+            let mut weather = WidgetConfig::new("weather", 0, 0, 6, 4);
+            weather.latitude = Some(Coordinate(52.52));
+            weather.longitude = Some(Coordinate(13.41));
+            weather.location = Some("Berlin".to_owned());
+            if fahrenheit {
+                weather.units = Some("fahrenheit".to_owned());
+            }
+            let mut m = model_with(UiPreset::Rail, IconSet::Ascii);
+            m.viewport = (w, h);
+            m.apply_snapshot(snapshot.clone());
+            m.config.home = HomeConfig {
+                page: vec![HomePageConfig {
+                    name: "Notes".to_owned(),
+                    context: None,
+                    widget: vec![
+                        weather,
+                        WidgetConfig::new("clock", 6, 0, 6, 4),
+                        WidgetConfig::new("system", 0, 4, 6, 4),
+                        WidgetConfig::new("stats", 6, 4, 6, 4),
+                    ],
+                }],
+            };
+            m.home_page_idx = 0;
+            m.home.focused = 0;
+            m.screen = Screen::Home;
+            let key = if fahrenheit {
+                "weather:52.520,13.410,f"
+            } else {
+                "weather:52.520,13.410,c"
+            };
+            m.apply_widget_response(WidgetResponse::Weather {
+                key: key.to_owned(),
+                result: Ok(WeatherOutcome {
+                    report: WeatherReport {
+                        temperature: 5.2,
+                        weather_code: code,
+                        wind_speed: 14.0,
+                        high: Some(7.0),
+                        low: Some(-1.0),
+                        precipitation_probability: Some(80.0),
+                        fahrenheit,
+                        fetched_at: 0,
+                    },
+                    source: WeatherSource::Fresh,
+                }),
+            });
+            let unit = if fahrenheit { "5.2F" } else { "5.2C" };
+            check(&format!("home weather {code}"), &m, w, h, unit);
+
+            if code == 3 {
+                // Layout editor: the 12-column grid guide.
+                press(&mut m, KeyCode::Char('e'));
+                check("layout editor", &m, w, h, "EDIT");
+                press(&mut m, KeyCode::Char('a'));
+                check("layout editor catalog", &m, w, h, "EDIT");
+            }
+        }
+
+        // Focus timer: big countdown digits.
+        let mut m = model_with(UiPreset::Rail, IconSet::Ascii);
+        m.viewport = (w, h);
+        m.apply_snapshot(snapshot.clone());
+        m.screen = Screen::Tasks;
+        m.time.focus_mode = true;
+        m.toasts.clear();
+        let out = render_text(&m, w, h);
+        assert!(
+            out.lines().filter(|l| l.contains("##")).count() >= 3,
+            "focus {w}x{h}: big digits drawn with `#`\n{out}"
+        );
+        check("focus timer", &m, w, h, "Write the focus spec");
+        // Too small for full-size digits: plain text, not half-height blocks.
+        for (w, h) in [(80, 16), (46, 24)] {
+            check("focus timer small", &m, w, h, " 14:30 ");
+        }
+    }
+}

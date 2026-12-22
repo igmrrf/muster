@@ -713,6 +713,12 @@ impl Fallback {
     /// The label shown above template output, e.g. `Template · AI off for @acme`.
     #[must_use]
     pub fn label(&self) -> String {
+        self.label_with("·")
+    }
+
+    /// [`Self::label`] with another separator (the TUI passes `|` in ASCII icon mode).
+    #[must_use]
+    pub fn label_with(&self, sep: &str) -> String {
         let why = match self {
             Self::NotRequested => "AI not requested".to_owned(),
             Self::AiOff(ctx) => format!("AI off for {ctx}"),
@@ -726,7 +732,7 @@ impl Fallback {
             Self::NoItems => "no unread feed items".to_owned(),
             Self::Failed(_) => "AI request failed".to_owned(),
         };
-        format!("Template · {why}")
+        format!("Template {sep} {why}")
     }
 
     /// Longer detail (route hint or error), if any.
@@ -838,5 +844,11 @@ pub fn cache_row(
 /// `AI · <Provider> · <model>` label for AI output.
 #[must_use]
 pub fn ai_label(provider_name: &str, model: &str) -> String {
-    format!("AI · {provider_name} · {model}")
+    ai_label_with(provider_name, model, "·")
+}
+
+/// [`ai_label`] with another separator (the TUI passes `|` in ASCII icon mode).
+#[must_use]
+pub fn ai_label_with(provider_name: &str, model: &str, sep: &str) -> String {
+    format!("AI {sep} {provider_name} {sep} {model}")
 }

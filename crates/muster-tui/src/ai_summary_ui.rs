@@ -18,8 +18,8 @@ use std::sync::Arc;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use jiff::Timestamp;
 use muster_ai::features::summary::{
-    Fallback, SummaryData, SummaryKind, ai_label, cache_lookup, cache_row, excluded_footer, period,
-    prompt,
+    Fallback, SummaryData, SummaryKind, ai_label_with, cache_lookup, cache_row, excluded_footer,
+    period, prompt,
 };
 use muster_ai::features::template;
 use muster_ai::session::{PrepareError, Prepared};
@@ -318,7 +318,7 @@ impl Model {
 
     fn summary_show_template(&mut self, data: &SummaryData, fb: &Fallback) {
         let t = template::render(data);
-        let mut label = fb.label();
+        let mut label = fb.label_with(self.glyphs.sep_dot());
         if let Some(d) = fb.detail() {
             label.push_str(&format!(" ({d})"));
         }
@@ -402,7 +402,7 @@ impl Model {
                             },
                             label: format!(
                                 "{} {} cached {at}",
-                                ai_label(&provider, &hit.row.model),
+                                ai_label_with(&provider, &hit.row.model, self.glyphs.sep_dot()),
                                 self.glyphs.sep_dot()
                             ),
                             footer: excluded_footer(&hit.scope, &data),
@@ -462,7 +462,7 @@ impl Model {
         self.ai_summary.overlay = Some(SummaryOverlay {
             kind: hook.kind,
             body: OverlayBody::Streaming(String::new()),
-            label: d.prepared.pill(),
+            label: d.prepared.pill_with(self.glyphs.sep_dot()),
             footer: excluded_footer(&d.prepared.scope, &hook.data),
             scroll: 0,
         });
@@ -525,9 +525,10 @@ impl Model {
                                     text: resp.text.trim().to_owned(),
                                     cached: false,
                                 },
-                                label: ai_label(
+                                label: ai_label_with(
                                     &run.prepared.route.spec.display_name,
                                     &run.prepared.route.model,
+                                    self.glyphs.sep_dot(),
                                 ),
                                 footer,
                                 scroll: 0,

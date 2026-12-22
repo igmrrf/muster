@@ -1057,11 +1057,12 @@ fn weather_summary(model: &Model, w: &WidgetConfig) -> String {
         None => "fetching...".to_owned(),
         Some(Err(_)) => "offline".to_owned(),
         Some(Ok(o)) => {
-            let (desc, glyph) = describe_code(o.report.weather_code);
+            let (desc, _) = describe_code(o.report.weather_code);
             format!(
-                "{glyph} {:.0}{} {desc}",
+                "{} {:.0}{} {desc}",
+                model.glyphs.weather(o.report.weather_code),
                 o.report.temperature,
-                o.report.unit()
+                model.glyphs.temp_unit(o.report.fahrenheit)
             )
         }
     }
@@ -1092,11 +1093,16 @@ fn weather_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
         ],
         Some(Ok(o)) => {
             let r = &o.report;
-            let (desc, glyph) = describe_code(r.weather_code);
+            let (desc, _) = describe_code(r.weather_code);
+            let glyph = model.glyphs.weather(r.weather_code);
             let mut lines = vec![Line::from(vec![
                 Span::styled(format!("{glyph} "), model.theme.accent_style()),
                 Span::styled(
-                    format!("{:.1}{}", r.temperature, r.unit()),
+                    format!(
+                        "{:.1}{}",
+                        r.temperature,
+                        model.glyphs.temp_unit(r.fahrenheit)
+                    ),
                     model.theme.accent_style().add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(format!("  {desc}"), model.theme.base_style()),
@@ -1443,10 +1449,11 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     // Grid guide: a dotted line at each of the 12 column boundaries (same rounding as tiles).
     let w = u32::from(grid_area.width.max(1));
     let starts: Vec<u32> = (0..12u32).map(|c| (c * w + 6) / 12).collect();
+    let guide = model.glyphs.grid_guide();
     let ticks: String = (0..grid_area.width)
         .map(|x| {
             if starts.contains(&u32::from(x)) {
-                '┆'
+                guide
             } else {
                 ' '
             }

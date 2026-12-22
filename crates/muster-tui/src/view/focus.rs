@@ -43,13 +43,18 @@ pub fn clock_label(remaining: i64) -> String {
     }
 }
 
-fn pixel_size_for(area: Rect) -> (PixelSize, u16) {
+/// Digit size and height for the countdown; `None` = one line of plain text. The smaller pixel
+/// sizes pack several pixels into one block glyph, which ASCII cannot show, so ASCII icon mode
+/// uses plain text there.
+fn pixel_size_for(area: Rect, ascii: bool) -> (Option<PixelSize>, u16) {
     if area.height >= 20 && area.width >= 48 {
-        (PixelSize::Full, 8)
+        (Some(PixelSize::Full), 8)
+    } else if ascii {
+        (None, 1)
     } else if area.height >= 14 && area.width >= 48 {
-        (PixelSize::HalfHeight, 4)
+        (Some(PixelSize::HalfHeight), 4)
     } else {
-        (PixelSize::Quadrant, 4)
+        (Some(PixelSize::Quadrant), 4)
     }
 }
 
@@ -59,7 +64,7 @@ pub fn render_focus_screen(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     frame.render_widget(Block::default().style(model.theme.base_style()), area);
     let now = model.now_timestamp();
     let session = model.time.focus_session.as_ref();
-    let (pixel, big_h) = pixel_size_for(area);
+    let (pixel, big_h) = pixel_size_for(area, model.glyphs.icon_set == IconSet::Ascii);
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -231,9 +236,17 @@ fn render_big(
     model: &Model,
     area: Rect,
     text: &str,
-    pixel: PixelSize,
+    pixel: Option<PixelSize>,
     style: Style,
 ) {
+    let Some(pixel) = pixel else {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(text.to_owned(), style)))
+                .alignment(Alignment::Center),
+            area,
+        );
+        return;
+    };
     let big = BigText::builder()
         .pixel_size(pixel)
         .style(style.bg(model.theme.tokens.bg))
@@ -241,6 +254,18 @@ fn render_big(
         .centered()
         .build();
     frame.render_widget(big, area);
+    // BigText draws lit pixels as `█`; ASCII icon mode redraws them as `#`.
+    if model.glyphs.icon_set == IconSet::Ascii {
+        let area = area.intersection(frame.area());
+        let buf = frame.buffer_mut();
+        for pos in area.positions() {
+            if let Some(cell) = buf.cell_mut(pos)
+                && !cell.symbol().is_ascii()
+            {
+                cell.set_symbol("#");
+            }
+        }
+    }
 }
 
 fn centered(area: Rect, w: u16, h: u16) -> Rect {
