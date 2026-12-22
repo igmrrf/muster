@@ -65,19 +65,19 @@ impl Screen {
         Self::Review,
     ];
 
-    /// Numeric/chord key label (`1`–`7`, `gp` for Projects, `,` for Settings).
+    /// The global action that opens this screen (its key label is [`Model::screen_key`]).
     #[must_use]
-    pub const fn key_label(self) -> &'static str {
+    pub const fn action(self) -> Action {
         match self {
-            Self::Home => "1",
-            Self::Today => "2",
-            Self::Inbox => "3",
-            Self::Tasks => "4",
-            Self::Projects => "gp",
-            Self::Calendar => "5",
-            Self::Feeds => "6",
-            Self::Review => "7",
-            Self::Settings => ",",
+            Self::Home => Action::ScreenHome,
+            Self::Today => Action::ScreenToday,
+            Self::Inbox => Action::ScreenInbox,
+            Self::Tasks => Action::ScreenTasks,
+            Self::Projects => Action::GoProject,
+            Self::Calendar => Action::ScreenCalendar,
+            Self::Feeds => Action::ScreenFeeds,
+            Self::Review => Action::ScreenReview,
+            Self::Settings => Action::ScreenSettings,
         }
     }
 
@@ -672,14 +672,16 @@ impl Model {
         ts_to_local_zoned(self.now_timestamp()).date()
     }
 
-    /// Push a transient toast notification.
+    /// Push a transient toast notification. The undo marker of a mutation summary shows the
+    /// undo key bound in `keys.toml`.
     pub fn push_toast(&mut self, level: ToastLevel, message: impl Into<String>, now: Instant) {
+        let message = self.localize_undo_hint(message.into());
         let id = self.next_toast_id;
         self.next_toast_id += 1;
         self.toasts.push(Toast {
             id,
             level,
-            message: message.into(),
+            message,
             expires_at: now + TOAST_TTL,
         });
         if self.toasts.len() > 4 {
@@ -1267,7 +1269,7 @@ impl Model {
             DbResponse::UndoApplied { snapshot, summary } => {
                 self.apply_snapshot(snapshot);
                 // Name the redo key bound in `keys.toml` (B22), not a fixed `ctrl-r`.
-                let summary = match crate::view::global_key_label(self, Action::Redo) {
+                let summary = match self.global_key(Action::Redo) {
                     Some(redo) => format!("{summary} - {redo} redo"),
                     None => summary,
                 };
@@ -2150,9 +2152,12 @@ impl Model {
                 self.visual_mode = false;
                 self.visual_selected.clear();
                 let msg = if self.show_trash {
-                    "Trash view ON - press r to restore, X to exit"
+                    let exit = self
+                        .scoped_key(KeyScope::Lists, Action::ToggleTrash)
+                        .map_or_else(String::new, |k| format!(", {k} to exit"));
+                    format!("Trash view ON - press r to restore{exit}")
                 } else {
-                    "Trash view OFF"
+                    "Trash view OFF".to_owned()
                 };
                 self.push_toast(ToastLevel::Info, msg, now);
                 Vec::new()
@@ -3527,6 +3532,8 @@ impl Model {
     }
 
     pub(crate) fn build_palette_state(&self) -> PaletteState {
+        // Rows show the key bound in `keys.toml`; an unbound action has no hint.
+        let global = |action| self.global_key(action).unwrap_or_default();
         let mut items = Vec::new();
         for screen in [
             Screen::Home,
@@ -3542,7 +3549,7 @@ impl Model {
             items.push(PaletteItem {
                 label: format!("Go to {}", screen.title()),
                 category: "Screen",
-                hint: screen.key_label().to_owned(),
+                hint: global(screen.action()),
                 command: PaletteCommand::SwitchScreen(screen),
             });
         }
@@ -3587,31 +3594,33 @@ impl Model {
         items.push(PaletteItem {
             label: "Toggle Trash View".to_owned(),
             category: "Action",
-            hint: "X".to_owned(),
+            hint: self
+                .scoped_key(KeyScope::Lists, Action::ToggleTrash)
+                .unwrap_or_default(),
             command: PaletteCommand::ToggleTrash,
         });
         items.push(PaletteItem {
             label: "Toggle Scramble (Privacy) Mode".to_owned(),
             category: "Action",
-            hint: "ctrl-s".to_owned(),
+            hint: global(Action::ToggleScramble),
             command: PaletteCommand::ToggleScramble,
         });
         items.push(PaletteItem {
             label: "Toggle Left Rail".to_owned(),
             category: "Action",
-            hint: "ctrl-b".to_owned(),
+            hint: global(Action::ToggleRail),
             command: PaletteCommand::ToggleRail,
         });
         items.push(PaletteItem {
             label: "Sync / refresh now".to_owned(),
             category: "Action",
-            hint: "R".to_owned(),
+            hint: global(Action::RefreshNow),
             command: PaletteCommand::RefreshNow,
         });
         items.push(PaletteItem {
             label: "Open Help".to_owned(),
             category: "Action",
-            hint: "?".to_owned(),
+            hint: global(Action::OpenHelp),
             command: PaletteCommand::OpenHelp,
         });
         items.push(PaletteItem {
@@ -3635,7 +3644,7 @@ impl Model {
         items.push(PaletteItem {
             label: "Quit Muster".to_owned(),
             category: "Action",
-            hint: "q".to_owned(),
+            hint: global(Action::QuitPrompt),
             command: PaletteCommand::QuitPrompt,
         });
 
@@ -3645,7 +3654,7 @@ impl Model {
             items.push(PaletteItem {
                 label: kind.title().to_owned(),
                 category: "Review",
-                hint: format!("gr{}", kind.key()),
+                hint: self.review_keys(kind).unwrap_or_default(),
                 command: PaletteCommand::StartReview(kind),
             });
         }

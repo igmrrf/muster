@@ -21,7 +21,8 @@ use crate::calendar_state::{
 };
 use crate::db::{DbRequest, NewBlockKind};
 use crate::detail::DetailState;
-use crate::keymap::Action;
+use crate::key_labels::with_hint;
+use crate::keymap::{Action, KeyScope};
 use crate::model::{EffectCmd, FocusPane, Model, Overlay, Screen, ToastLevel};
 use crate::motion::MotionEvent;
 use crate::opener::validate_open_url;
@@ -415,11 +416,11 @@ impl Model {
             Action::MoveBlock if self.timeline_active() => self.start_move(now),
             Action::ResizeBlockGrow | Action::ResizeBlockShrink => {
                 if !self.timeline_active() {
-                    self.push_toast(
-                        ToastLevel::Info,
-                        "tab to the timeline to resize blocks",
-                        now,
+                    let msg = self.global_key(Action::CyclePaneNext).map_or_else(
+                        || "Focus the timeline to resize blocks".to_owned(),
+                        |k| format!("{k} to the timeline to resize blocks"),
                     );
+                    self.push_toast(ToastLevel::Info, msg, now);
                     return Some(Vec::new());
                 }
                 let delta = if action == Action::ResizeBlockGrow {
@@ -448,11 +449,13 @@ impl Model {
             // Month / Year have no time slots to cycle; say where `c` works instead of
             // falling through to the generic "registered for upcoming screen" toast.
             Action::CycleOverlap if on_cal => {
-                self.push_toast(
-                    ToastLevel::Info,
-                    "c cycles overlapping blocks in the 3-day and Week views",
-                    now,
-                );
+                let msg = self
+                    .scoped_key(KeyScope::Calendar, Action::CycleOverlap)
+                    .map_or_else(
+                        || "Overlapping blocks cycle in the 3-day and Week views".to_owned(),
+                        |k| format!("{k} cycles overlapping blocks in the 3-day and Week views"),
+                    );
+                self.push_toast(ToastLevel::Info, msg, now);
                 Vec::new()
             }
             Action::OpenExternalUrl if self.timeline_active() => self.open_selected_link(now),
@@ -579,6 +582,26 @@ impl Model {
         })]
     }
 
+    /// Key bound to `action` in the scope of the timeline on screen (Today or Calendar).
+    pub(crate) fn timeline_key(&self, action: Action) -> Option<String> {
+        let scope = if self.screen == Screen::Calendar {
+            KeyScope::Calendar
+        } else {
+            KeyScope::Today
+        };
+        self.scoped_key(scope, action)
+    }
+
+    /// Key that adds a block at the cursor: Calendar has its own, Today's timeline uses
+    /// quick-add.
+    pub(crate) fn new_block_key(&self) -> Option<String> {
+        if self.screen == Screen::Calendar {
+            self.scoped_key(KeyScope::Calendar, Action::NewCalendarItem)
+        } else {
+            self.global_key(Action::QuickAdd)
+        }
+    }
+
     fn start_move(&mut self, now: Instant) -> Vec<EffectCmd> {
         let Some(block) = self.selected_block() else {
             self.push_toast(
@@ -687,7 +710,11 @@ impl Model {
                     self.focus = FocusPane::Secondary;
                     self.push_toast(
                         ToastLevel::Info,
-                        format!("Day view {} - backspace back", date.strftime("%a %d %b")),
+                        with_hint(
+                            &format!("Day view {}", date.strftime("%a %d %b")),
+                            self.global_key(Action::HistoryBack)
+                                .map(|k| format!("{k} back")),
+                        ),
                         now,
                     );
                     cmds.push(EffectCmd::TriggerMotion(MotionEvent::ToastAppear));
@@ -702,7 +729,8 @@ impl Model {
             }
         }
         let Some(block) = self.selected_block() else {
-            self.push_toast(ToastLevel::Info, "No block at cursor - a to add one", now);
+            let add = self.new_block_key().map(|k| format!("{k} to add one"));
+            self.push_toast(ToastLevel::Info, with_hint("No block at cursor", add), now);
             return Vec::new();
         };
         match block.block_ref {
@@ -717,11 +745,11 @@ impl Model {
                 Vec::new()
             }
             BlockRef::Event(_) => {
-                let link = if block.meet_url.is_some() {
-                    " - o join"
-                } else {
-                    ""
-                };
+                let link = block
+                    .meet_url
+                    .as_ref()
+                    .and_then(|_| self.timeline_key(Action::OpenExternalUrl))
+                    .map_or_else(String::new, |k| format!(" - {k} join"));
                 let ws = self.workspace_name(block.workspace_id);
                 self.push_toast(
                     ToastLevel::Info,
@@ -787,12 +815,13 @@ impl Model {
                 self.push_toast(
                     ToastLevel::Warn,
                     format!(
-                        "No free slot for #{} ({}) in work hours on {date}: {reason}",
+                        "No free slot for #{} ({}) in work hours on {date}: {}",
                         task.display_id.get(),
                         format_duration_min(i64::from(
                             task.estimate_min
                                 .unwrap_or(self.config.config.planner.default_estimate_min)
-                        ))
+                        )),
+                        self.unplaced_reason(&reason)
                     ),
                     now,
                 );

@@ -10,6 +10,7 @@ use ratatui::text::{Line, Span};
 
 use crate::calendar_state::CalendarView;
 use crate::home::settings::SettingsTab;
+use crate::key_labels::key_pair;
 use crate::keymap::{Action, KeyScope};
 use crate::model::{Model, Screen};
 
@@ -31,6 +32,11 @@ impl Hint {
         }
     }
 
+    /// A hint for a remappable key; `None` when its action is unbound.
+    fn bound(key: Option<String>, label: impl Into<String>) -> Option<Self> {
+        key.map(|k| Self::new(k, label))
+    }
+
     fn essential(mut self) -> Self {
         self.essential = true;
         self
@@ -41,26 +47,19 @@ impl Hint {
     }
 }
 
-/// The label of the key bound to `action` in `scope`, or `fallback` when it is unbound there.
-#[must_use]
-pub fn key_label(model: &Model, scope: KeyScope, action: Action, fallback: &str) -> String {
-    model
-        .keymap
-        .chord_for_action(scope, action)
-        .map_or_else(|| fallback.to_owned(), |c| c.to_string())
-}
-
 /// Bound labels of several actions joined into one key cell: single-character keys are run
-/// together (`hjkl`), anything longer is joined with `sep`.
-fn joined(model: &Model, scope: KeyScope, actions: &[(Action, &str)], sep: &str) -> String {
+/// together (`hjkl`), anything longer is joined with a space. `None` when all are unbound.
+fn joined(model: &Model, scope: KeyScope, actions: &[Action]) -> Option<String> {
     let labels: Vec<String> = actions
         .iter()
-        .map(|(a, fallback)| key_label(model, scope, *a, fallback))
+        .filter_map(|a| model.scoped_key(scope, *a))
         .collect();
-    if labels.iter().all(|l| l.chars().count() == 1) {
-        labels.concat()
+    if labels.is_empty() {
+        None
+    } else if labels.iter().all(|l| l.chars().count() == 1) {
+        Some(labels.concat())
     } else {
-        labels.join(sep)
+        Some(labels.join(" "))
     }
 }
 
@@ -88,7 +87,7 @@ impl GlobalSet {
 /// the line has no room for. Unbound actions are left out.
 #[must_use]
 pub fn global_hints(model: &Model, set: GlobalSet) -> Vec<Hint> {
-    let g = |action: Action| super::global_key_label(model, action);
+    let g = |action: Action| model.global_key(action);
     let mut out = Vec::new();
     let mut push = |key: Option<String>, label: &str| {
         if let Some(key) = key {
@@ -138,15 +137,17 @@ pub fn screen_hints(model: &Model) -> Vec<Hint> {
         return proposal_hints(model);
     }
     if model.calendar.moving.is_some() && matches!(model.screen, Screen::Today | Screen::Calendar) {
-        return move_hints(model);
+        return move_hints();
     }
     match model.screen {
         Screen::Home => home_hints(model),
         Screen::Inbox if model.inbox_count() > 0 && !model.show_trash && !model.triage_active() => {
-            vec![Hint::new(
-                key_label(model, KeyScope::Triage, Action::EnterTriage, "T"),
+            Hint::bound(
+                model.scoped_key(KeyScope::Triage, Action::EnterTriage),
                 "triage",
-            )]
+            )
+            .into_iter()
+            .collect()
         }
         Screen::Inbox | Screen::Today | Screen::Tasks => Vec::new(),
         Screen::Projects => vec![Hint::new("enter/l", "open")],
@@ -157,90 +158,75 @@ pub fn screen_hints(model: &Model) -> Vec<Hint> {
     }
 }
 
-fn move_hints(model: &Model) -> Vec<Hint> {
-    let scope = if model.screen == Screen::Calendar {
-        KeyScope::Calendar
-    } else {
-        KeyScope::Today
-    };
-    let resize = format!(
-        "{}/{}",
-        key_label(model, scope, Action::ResizeBlockGrow, "+"),
-        key_label(model, scope, Action::ResizeBlockShrink, "-")
-    );
+/// Move mode reads its keys directly, so they are not remappable.
+fn move_hints() -> Vec<Hint> {
     vec![
         Hint::new("hjkl", "15m/day"),
-        Hint::new(resize, "resize"),
+        Hint::new("+/-", "resize"),
         Hint::new("enter", "save").essential(),
         Hint::new("esc", "cancel").essential(),
     ]
 }
 
 fn calendar_hints(model: &Model) -> Vec<Hint> {
-    let c = KeyScope::Calendar;
-    let k = |action: Action, fallback: &str| key_label(model, c, action, fallback);
+    let k = |action: Action| model.scoped_key(KeyScope::Calendar, action);
     let view = model.calendar.view;
-    let mut out = Vec::new();
+    let mut out: Vec<Option<Hint>> = Vec::new();
+    let mut add_shown = false;
     match view {
         CalendarView::ThreeDay | CalendarView::Week => {
             if let Some((b, _)) = model.selected_block_summary() {
                 let overlaps = model.blocks_at_cursor().len();
                 if overlaps > 1 {
-                    out.push(Hint::new(
-                        k(Action::CycleOverlap, "c"),
+                    out.push(Hint::bound(
+                        k(Action::CycleOverlap),
                         format!("next {}/{overlaps}", model.calendar.pick % overlaps + 1),
                     ));
                 }
                 if b.meet_url.is_some() {
-                    out.push(Hint::new(k(Action::OpenExternalUrl, "o"), "join"));
+                    out.push(Hint::bound(k(Action::OpenExternalUrl), "join"));
                 }
                 // Read-only events (ICS, read-only calendars, others' invites) cannot be
                 // moved or resized: no hint for keys that would only be refused.
                 if !b.read_only {
-                    out.push(Hint::new(k(Action::MoveBlock, "m"), "move"));
-                    out.push(Hint::new(
-                        format!(
-                            "{}/{}",
-                            k(Action::ResizeBlockGrow, "+"),
-                            k(Action::ResizeBlockShrink, "-")
+                    out.push(Hint::bound(k(Action::MoveBlock), "move"));
+                    out.push(Hint::bound(
+                        key_pair(
+                            k(Action::ResizeBlockGrow),
+                            k(Action::ResizeBlockShrink),
+                            "/",
                         ),
                         "resize",
                     ));
                 }
-                if let Some(undo) = super::global_key_label(model, Action::Undo) {
-                    out.push(Hint::new(undo, "undo"));
-                }
+                out.push(Hint::bound(model.global_key(Action::Undo), "undo"));
             } else {
-                out.push(Hint::new(k(Action::NewCalendarItem, "a"), "add"));
-                out.push(Hint::new("hjkl", "move"));
+                out.push(Hint::bound(k(Action::NewCalendarItem), "add"));
+                add_shown = true;
+                out.push(Some(Hint::new("hjkl", "move")));
             }
         }
         CalendarView::Month => {
-            out.push(Hint::new(k(Action::OpenDetail, "enter"), "open day"));
-            out.push(Hint::new("hjkl", "move"));
+            out.push(Hint::bound(k(Action::OpenDetail), "open day"));
+            out.push(Some(Hint::new("hjkl", "move")));
         }
         CalendarView::Year => {
-            out.push(Hint::new(k(Action::OpenDetail, "enter"), "month"));
+            out.push(Hint::bound(k(Action::OpenDetail), "month"));
         }
     }
-    out.push(Hint::new(
-        k(Action::CycleCalendarView, "v"),
+    out.push(Hint::bound(
+        k(Action::CycleCalendarView),
         view.next().label(),
     ));
-    out.push(Hint::new(
-        format!(
-            "{} {}",
-            k(Action::PrevPeriod, "["),
-            k(Action::NextPeriod, "]")
-        ),
+    out.push(Hint::bound(
+        key_pair(k(Action::PrevPeriod), k(Action::NextPeriod), " "),
         "period",
     ));
-    out.push(Hint::new(k(Action::JumpToday, "T"), "today"));
-    let add = k(Action::NewCalendarItem, "a");
-    if !out.iter().any(|h| h.key == add) {
-        out.push(Hint::new(add, "add"));
+    out.push(Hint::bound(k(Action::JumpToday), "today"));
+    if !add_shown {
+        out.push(Hint::bound(k(Action::NewCalendarItem), "add"));
     }
-    out
+    out.into_iter().flatten().collect()
 }
 
 fn home_hints(model: &Model) -> Vec<Hint> {
@@ -256,102 +242,93 @@ fn home_hints(model: &Model) -> Vec<Hint> {
             return Vec::new();
         }
         let le = KeyScope::LayoutEditor;
-        return vec![
-            Hint::new(
+        let k = |action: Action| model.scoped_key(le, action);
+        return [
+            Hint::bound(
                 joined(
                     model,
                     le,
                     &[
-                        (Action::MoveLeft, "h"),
-                        (Action::MoveDown, "j"),
-                        (Action::MoveUp, "k"),
-                        (Action::MoveRight, "l"),
+                        Action::MoveLeft,
+                        Action::MoveDown,
+                        Action::MoveUp,
+                        Action::MoveRight,
                     ],
-                    " ",
                 ),
                 "move",
             ),
-            Hint::new(
+            Hint::bound(
                 joined(
                     model,
                     le,
                     &[
-                        (Action::LayoutResizeLeft, "H"),
-                        (Action::LayoutResizeDown, "J"),
-                        (Action::LayoutResizeUp, "K"),
-                        (Action::LayoutResizeRight, "L"),
+                        Action::LayoutResizeLeft,
+                        Action::LayoutResizeDown,
+                        Action::LayoutResizeUp,
+                        Action::LayoutResizeRight,
                     ],
-                    " ",
                 ),
                 "resize",
             ),
-            Hint::new("tab", "select"),
-            Hint::new(key_label(model, le, Action::LayoutAddWidget, "a"), "add"),
-            Hint::new(
-                key_label(model, le, Action::LayoutRemoveWidget, "#"),
-                "remove",
-            ),
-            Hint::new(
-                key_label(model, le, Action::CloseOrBack, "esc"),
-                "save & exit",
-            )
-            .essential(),
-        ];
+            Some(Hint::new("tab", "select")),
+            Hint::bound(k(Action::LayoutAddWidget), "add"),
+            Hint::bound(k(Action::LayoutRemoveWidget), "remove"),
+            Hint::bound(k(Action::CloseOrBack), "save & exit").map(Hint::essential),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
     }
-    let h = KeyScope::Home;
+    let h = |action: Action| model.scoped_key(KeyScope::Home, action);
     if model.home.expanded {
-        return vec![Hint::new(
-            format!("{}/esc", key_label(model, h, Action::OpenDetail, "enter")),
-            "collapse",
-        )];
+        let keys = key_pair(
+            h(Action::OpenDetail),
+            model.global_key(Action::CloseOrBack),
+            "/",
+        );
+        return Hint::bound(keys, "collapse").into_iter().collect();
     }
-    vec![
-        Hint::new(
-            format!(
-                "{} {}",
-                key_label(model, h, Action::PrevHomePage, "["),
-                key_label(model, h, Action::NextHomePage, "]")
-            ),
+    [
+        Hint::bound(
+            key_pair(h(Action::PrevHomePage), h(Action::NextHomePage), " "),
             "pages",
         ),
-        Hint::new(
-            super::global_key_label(model, Action::CyclePaneNext).unwrap_or_else(|| "tab".into()),
-            "focus",
-        ),
-        Hint::new(key_label(model, h, Action::OpenDetail, "enter"), "open"),
-        Hint::new(key_label(model, h, Action::EditHomeLayout, "e"), "edit"),
-        Hint::new("/", "search"),
+        Hint::bound(model.global_key(Action::CyclePaneNext), "focus"),
+        Hint::bound(h(Action::OpenDetail), "open"),
+        Hint::bound(h(Action::EditHomeLayout), "edit"),
+        Hint::bound(model.global_key(Action::Filter), "search"),
     ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn feeds_hints(model: &Model) -> Vec<Hint> {
-    let f = KeyScope::Feeds;
-    let k = |action: Action, fallback: &str| key_label(model, f, action, fallback);
-    vec![
-        Hint::new("enter", "read"),
-        Hint::new(k(Action::OpenComments, "c"), "comments"),
-        Hint::new(k(Action::SaveReadLater, "s"), "save"),
-        Hint::new(k(Action::ItemToTask, "a"), "task"),
-        Hint::new(k(Action::MuteFeed, "m"), "mute"),
-        Hint::new(k(Action::OpenExternalUrl, "o"), "open"),
-        Hint::new(k(Action::FeedToggleSort, "t"), "sort"),
-        Hint::new(k(Action::RefreshWidget, "r"), "refresh"),
-        // Narrow terminals show one pane at a time: keep the pane switch visible.
-        Hint::new(
-            format!(
-                "{}/h/l",
-                super::global_key_label(model, Action::CyclePaneNext)
-                    .unwrap_or_else(|| "tab".into())
-            ),
-            "pane",
-        )
-        .essential(),
+    let k = |action: Action| model.scoped_key(KeyScope::Feeds, action);
+    // Narrow terminals show one pane at a time: keep the pane switch visible.
+    let pane = key_pair(
+        model.global_key(Action::CyclePaneNext),
+        Some("h/l".to_owned()),
+        "/",
+    );
+    [
+        Some(Hint::new("enter", "read")),
+        Hint::bound(k(Action::OpenComments), "comments"),
+        Hint::bound(k(Action::SaveReadLater), "save"),
+        Hint::bound(k(Action::ItemToTask), "task"),
+        Hint::bound(k(Action::MuteFeed), "mute"),
+        Hint::bound(k(Action::OpenExternalUrl), "open"),
+        Hint::bound(k(Action::FeedToggleSort), "sort"),
+        Hint::bound(k(Action::RefreshWidget), "refresh"),
+        Hint::bound(pane, "pane").map(Hint::essential),
     ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn proposal_hints(model: &Model) -> Vec<Hint> {
-    let p = KeyScope::Proposal;
-    let k = |action: Action, fallback: &str| key_label(model, p, action, fallback);
+    let k = |action: Action| model.scoped_key(KeyScope::Proposal, action);
     let toggle = model.planner.proposal.as_ref().map_or("week", |s| {
         if s.mode == crate::planner_ui::ProposalSpanMode::Day {
             "week"
@@ -359,30 +336,41 @@ fn proposal_hints(model: &Model) -> Vec<Hint> {
             "day"
         }
     });
-    vec![
-        Hint::new("j/k", "select").essential(),
-        Hint::new(k(Action::ProposalAcceptAll, "enter"), "accept").essential(),
-        Hint::new(k(Action::ProposalRejectSelected, "x"), "reject").essential(),
-        Hint::new(k(Action::ProposalToggleSpan, "w"), toggle),
-        Hint::new(k(Action::ProposalReroll, "r"), "AI"),
-        Hint::new(k(Action::CloseOrBack, "esc"), "cancel").essential(),
+    [
+        Some(Hint::new("j/k", "select").essential()),
+        Hint::bound(k(Action::ProposalAcceptAll), "accept").map(Hint::essential),
+        Hint::bound(k(Action::ProposalRejectSelected), "reject").map(Hint::essential),
+        Hint::bound(k(Action::ProposalToggleSpan), toggle),
+        Hint::bound(k(Action::ProposalReroll), "AI"),
+        Hint::bound(k(Action::CloseOrBack), "cancel").map(Hint::essential),
     ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn review_hints(model: &Model) -> Vec<Hint> {
+    // The picker and the wizards read their own keys directly; undo and the daily brief are
+    // global actions.
     let Some(w) = &model.review.wizard else {
-        return vec![
-            Hint::new("s", "shutdown").essential(),
-            Hint::new("w", "weekly").essential(),
-            Hint::new("j/k", "move"),
-            Hint::new("enter", "start"),
-            Hint::new("b", "daily brief"),
-        ];
+        return [
+            Some(Hint::new("s", "shutdown").essential()),
+            Some(Hint::new("w", "weekly").essential()),
+            Some(Hint::new("j/k", "move")),
+            Some(Hint::new("enter", "start")),
+            Hint::bound(model.global_key(Action::OpenDailyBrief), "daily brief"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
     };
     let hints = super::review::step_hints(w.kind, w.step);
     hints
         .iter()
-        .map(|(k, l)| {
+        .filter_map(|(k, l)| {
+            if *l == "undo" {
+                return Hint::bound(model.global_key(Action::Undo), *l);
+            }
             let k = if *k == "→" {
                 model.glyphs.right_key()
             } else {
@@ -390,11 +378,11 @@ fn review_hints(model: &Model) -> Vec<Hint> {
             };
             let h = Hint::new(k, *l);
             // Step navigation must stay visible on narrow terminals.
-            if matches!(k, "n" | "N" | "n/N" | "esc") {
+            Some(if matches!(k, "n" | "N" | "n/N" | "esc") {
                 h.essential()
             } else {
                 h
-            }
+            })
         })
         .collect()
 }

@@ -225,7 +225,7 @@ pub fn render_recurrence_prompt(
 ) {
     let popup = centered(area, 72.min(area.width.saturating_sub(4)).max(36), 9);
     frame.render_widget(Clear, popup);
-    let block = popup_block(model, format!(" {} ", state.kind.title()));
+    let block = popup_block(model, format!(" {} ", state.kind.title(model)));
     let inner = block.inner(popup);
     frame.render_widget(block, popup);
 

@@ -493,21 +493,15 @@ pub fn local_clock(model: &Model) -> (String, String) {
     )
 }
 
-/// Muster key tips rotated daily by the `tip` widget.
-pub const TIPS: [&str; 12] = [
-    "Press `a` anywhere to quick-add: `Ship docs @work +v1 tomorrow !3`.",
-    "`gv` opens saved views and smart lists such as Next up and Overdue.",
-    "`T` on the Inbox starts one-at-a-time triage: t todo, n next, s someday.",
-    "`f` starts a Pomodoro focus session on the selected task.",
-    "`[` / `]` (or H / L) switch Home pages; `e` edits the layout.",
-    "`ctrl-k` opens the command palette; type /words to search everything.",
-    "`w` cycles the Tasks layout: List, Board, Tree.",
-    "`@` switches context to one workspace (and its children).",
-    "`u` undoes any change; `ctrl-r` redoes it.",
-    "`ctrl-s` scrambles titles for screen sharing.",
-    "`S` on Today schedules the selected task at the next free slot.",
-    "`,` opens Settings: presets, themes, workspaces, layout presets.",
-];
+/// Today's Muster key tip (`tip` widget); the tips name the keys bound in `keys.toml`.
+#[must_use]
+pub fn tip_of_the_day(model: &Model) -> String {
+    let tips = model.key_tips();
+    if tips.is_empty() {
+        return "Bind keys in keys.toml to see tips here.".to_owned();
+    }
+    tips[day_index(model) % tips.len()].clone()
+}
 
 /// Day-of-year index used to rotate tips / quotes deterministically.
 #[must_use]

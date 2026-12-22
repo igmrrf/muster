@@ -15,13 +15,15 @@ use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Sparkline, Wrap};
 use tui_big_text::{BigText, PixelSize};
 
-use crate::home::data::{self, TIPS};
+use crate::home::data;
 use crate::home::editor::catalog;
 use crate::home::grid::{Cell, layout_grid, narrow_stack, reading_order};
 use crate::home::weather::{WeatherSource, describe_code};
 use crate::home::worker::CommandStatus;
 use crate::home::{HomeFileStatus, weather_query, widget_request_key};
-use crate::model::Model;
+use crate::key_labels::{legend, with_hint};
+use crate::keymap::{Action, KeyScope};
+use crate::model::{Model, Screen};
 use crate::view::Breakpoint;
 use crate::view::screens::panel_block;
 
@@ -86,13 +88,21 @@ pub fn render_home(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpo
         return;
     }
     let Some(page) = model.current_home_page() else {
+        let settings = model
+            .screen_key(Screen::Settings)
+            .map_or_else(String::new, |k| format!(" (`{k}`)"));
         let msg = Paragraph::new(vec![
             Line::from(Span::styled(
                 "No Home pages configured.",
                 model.theme.base_style(),
             )),
             Line::from(Span::styled(
-                "Press `e` to add widgets, or pick a preset in Settings (`,`).",
+                match (home_key(model, Action::EditHomeLayout), settings) {
+                    (Some(e), s) => {
+                        format!("Press `{e}` to add widgets, or pick a preset in Settings{s}.")
+                    }
+                    (None, s) => format!("Pick a preset in Settings{s}."),
+                },
                 model.theme.muted_style(),
             )),
         ]);
@@ -102,9 +112,11 @@ pub fn render_home(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpo
     if page.widget.is_empty() {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                format!(
-                    "Page `{}` has no widgets - press `e` then `a` to add one.",
-                    page.name
+                with_hint(
+                    &format!("Page `{}` has no widgets", page.name),
+                    home_key(model, Action::EditHomeLayout)
+                        .zip(model.scoped_key(KeyScope::LayoutEditor, Action::LayoutAddWidget))
+                        .map(|(e, a)| format!("press `{e}` then `{a}` to add one.")),
                 ),
                 model.theme.muted_style(),
             ))),
@@ -344,8 +356,10 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
             }
         }
         "inbox" => format!(
-            "{} to triage{sep}enter starts triage",
-            data::inbox(model).count
+            "{} to triage{}",
+            data::inbox(model).count,
+            home_key(model, Action::OpenDetail)
+                .map_or_else(String::new, |k| format!("{sep}{k} starts triage"))
         ),
         "focus" => {
             let f = data::focus(model);
@@ -393,7 +407,7 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
                 )
             },
         ),
-        "tip" => TIPS[data::day_index(model) % TIPS.len()].to_owned(),
+        "tip" => data::tip_of_the_day(model),
         "quote" => quote_text(model, w).0,
         "command" => command_summary(model, w),
         "markdown" => markdown_summary(model, w),
@@ -590,7 +604,15 @@ fn brief_lines(model: &Model, height: u16) -> Vec<Line<'static>> {
     ));
     let remaining = usize::from(height).saturating_sub(lines.len());
     if b.top3.is_empty() {
-        lines.push(muted(model, "Top 3: nothing open - `a` to add a task"));
+        lines.push(muted(
+            model,
+            with_hint(
+                "Top 3: nothing open",
+                model
+                    .global_key(Action::QuickAdd)
+                    .map(|k| format!("`{k}` to add a task")),
+            ),
+        ));
     } else if remaining > b.top3.len() {
         lines.push(muted(model, "Top 3:"));
         for (i, t) in b.top3.iter().enumerate() {
@@ -647,7 +669,14 @@ fn agenda_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
     }
     if a.items.is_empty() {
         lines.push(muted(model, "No events or time blocks."));
-        lines.push(muted(model, "`2` Today  `5` Calendar"));
+        let keys = legend(
+            &[
+                (ticked(model.screen_key(Screen::Today)), "Today"),
+                (ticked(model.screen_key(Screen::Calendar)), "Calendar"),
+            ],
+            "  ",
+        );
+        lines.push(muted(model, keys));
         return lines;
     }
     let mut last_date = None;
@@ -687,10 +716,14 @@ fn tasks_lines(model: &Model, w: &WidgetConfig, height: u16) -> Vec<Line<'static
     let (_, _, q, sort) = data::resolve_view(model, w.view.as_deref());
     let tasks = data::view_tasks(model, &q, sort);
     if tasks.is_empty() {
-        return vec![
-            muted(model, "Nothing here."),
-            muted(model, "`a` quick-add  `4` Tasks"),
-        ];
+        let keys = legend(
+            &[
+                (ticked(model.global_key(Action::QuickAdd)), "quick-add"),
+                (ticked(model.screen_key(Screen::Tasks)), "Tasks"),
+            ],
+            "  ",
+        );
+        return vec![muted(model, "Nothing here."), muted(model, keys)];
     }
     let open_ids = model.open_ids();
     let mut lines = Vec::new();
@@ -717,7 +750,10 @@ fn tasks_lines(model: &Model, w: &WidgetConfig, height: u16) -> Vec<Line<'static
         lines.truncate(max - 1);
         lines.push(muted(
             model,
-            format!("+{} more - enter opens the view", tasks.len() - (max - 1)),
+            with_hint(
+                &format!("+{} more", tasks.len() - (max - 1)),
+                home_key(model, Action::OpenDetail).map(|k| format!("{k} opens the view")),
+            ),
         ));
     }
     lines
@@ -738,9 +774,10 @@ fn inbox_lines(model: &Model) -> Vec<Line<'static>> {
         Span::styled(" untriaged", model.theme.base_style()),
         Span::styled(
             if d.count > 0 {
-                "  enter: triage"
+                home_key(model, Action::OpenDetail)
+                    .map_or_else(String::new, |k| format!("  {k}: triage"))
             } else {
-                "  inbox zero"
+                "  inbox zero".to_owned()
             },
             model.theme.muted_style(),
         ),
@@ -780,13 +817,21 @@ fn focus_lines(model: &Model) -> Vec<Line<'static>> {
                 ),
             ]));
             lines.push(Line::from(Span::styled(title, model.theme.base_style())));
-            lines.push(muted(model, "enter: open focus view"));
+            if let Some(k) = home_key(model, Action::OpenDetail) {
+                lines.push(muted(model, format!("{k}: open focus view")));
+            }
         }
         None => {
             lines.push(muted(model, "No focus session running."));
             match f.suggested {
                 Some(t) => lines.push(Line::from(vec![
-                    Span::styled("enter: focus on ", model.theme.muted_style()),
+                    Span::styled(
+                        home_key(model, Action::OpenDetail).map_or_else(
+                            || "Suggested: ".to_owned(),
+                            |k| format!("{k}: focus on "),
+                        ),
+                        model.theme.muted_style(),
+                    ),
                     Span::styled(t, model.theme.base_style()),
                 ])),
                 None => lines.push(muted(model, "Add a task to start a session.")),
@@ -1089,7 +1134,13 @@ fn weather_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
                 },
                 model.theme.warn_style(),
             )),
-            muted(model, "Retrying automatically (r refreshes)."),
+            muted(
+                model,
+                home_key(model, Action::RefreshWidget).map_or_else(
+                    || "Retrying automatically.".to_owned(),
+                    |k| format!("Retrying automatically ({k} refreshes)."),
+                ),
+            ),
         ],
         Some(Ok(o)) => {
             let r = &o.report;
@@ -1197,9 +1248,19 @@ fn render_system(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     }
 }
 
+/// Key bound to `action` in the Home scope.
+fn home_key(model: &Model, action: Action) -> Option<String> {
+    model.scoped_key(KeyScope::Home, action)
+}
+
+/// A key label in backticks.
+fn ticked(key: Option<String>) -> Option<String> {
+    key.map(|k| format!("`{k}`"))
+}
+
 /// `(text, note)` for the quote widget.
 fn quote_text(model: &Model, w: &WidgetConfig) -> (String, Option<String>) {
-    let tip = TIPS[data::day_index(model) % TIPS.len()].to_owned();
+    let tip = data::tip_of_the_day(model);
     if w.kind == "tip" {
         return (tip, None);
     }

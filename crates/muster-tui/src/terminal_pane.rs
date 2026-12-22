@@ -214,10 +214,6 @@ fn run(program: &str, args: &[String], cwd: &Path) -> Result<String, String> {
     Err(first.unwrap_or_else(|| out.status.to_string()))
 }
 
-fn key_label(model: &Model, action: Action, fallback: &str) -> String {
-    crate::view::global_key_label(model, action).unwrap_or_else(|| fallback.to_owned())
-}
-
 /// `ctrl-t` through a multiplexer: run the command and report the real outcome.
 pub fn open_in_multiplexer(
     model: &mut Model,
@@ -243,12 +239,10 @@ fn open_with(
             if let Some(pane) = created_pane(program, &stdout) {
                 model.terminal_pane = Some(pane);
             }
-            let toggle = key_label(model, Action::ToggleTerminalSize, "ctrl-y");
-            model.push_toast(
-                ToastLevel::Info,
-                format!("Opened {label} ({toggle} to toggle split/full)"),
-                now,
-            );
+            let toggle = model
+                .global_key(Action::ToggleTerminalSize)
+                .map_or_else(String::new, |k| format!(" ({k} to toggle split/full)"));
+            model.push_toast(ToastLevel::Info, format!("Opened {label}{toggle}"), now);
         }
         Err(err) => {
             tracing::warn!(program, %err, "terminal multiplexer command failed");
@@ -290,19 +284,17 @@ fn resize_with(
             }
         }
     }
-    let open = key_label(model, Action::OpenTerminal, "ctrl-t");
-    let msg = if env.has_multiplexer() {
-        format!(
-            "Terminal pane size: {} (no pane open; {open} opens one)",
-            size.label()
-        )
+    let open = model.global_key(Action::OpenTerminal);
+    let (why, opens) = if env.has_multiplexer() {
+        ("no pane open", "opens one")
     } else {
-        format!(
-            "Terminal pane size: {} (split unavailable without Rex or tmux; {open} opens a \
-             full-screen subshell)",
-            size.label()
+        (
+            "split unavailable without Rex or tmux",
+            "opens a full-screen subshell",
         )
     };
+    let open = open.map_or_else(String::new, |k| format!("; {k} {opens}"));
+    let msg = format!("Terminal pane size: {} ({why}{open})", size.label());
     model.push_toast(ToastLevel::Info, msg, now);
 }
 

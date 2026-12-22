@@ -10,7 +10,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::focus::format_tracked;
-use crate::model::Model;
+use crate::model::{Model, Screen};
 use crate::review::{ReviewKind, STEP_COUNT, Wizard};
 use crate::tasks_state::format_relative_due;
 use crate::view::Breakpoint;
@@ -728,7 +728,14 @@ fn weekly_lines(model: &Model, w: &Wizard, width: u16) -> Body {
                 lines.push(Line::from(""));
                 lines.push(muted(
                     model,
-                    "T jumps to Triage (one card at a time); 7 brings you back here.",
+                    model.screen_key(Screen::Review).map_or_else(
+                        || "T jumps to Triage (one card at a time).".to_owned(),
+                        |k| {
+                            format!(
+                                "T jumps to Triage (one card at a time); {k} brings you back here."
+                            )
+                        },
+                    ),
                 ));
             }
         }

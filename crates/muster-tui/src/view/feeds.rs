@@ -18,7 +18,9 @@ use crate::feeds::markdown::{
     render_markdown, render_markdown_with_images, render_thread, wrap_plain,
 };
 use crate::feeds::widgets::{age_label, widget_source_ids};
-use crate::feeds::{ArticleState, CommentsLoad, OFFLINE_HINT, ReaderPane, widget_key};
+use crate::feeds::{ArticleState, CommentsLoad, ReaderPane, widget_key};
+use crate::key_labels::with_hint;
+use crate::keymap::{Action, KeyScope};
 use crate::model::Model;
 use crate::view::Breakpoint;
 use crate::view::screens::panel_block;
@@ -220,7 +222,7 @@ pub fn news_summary(model: &Model, w: &WidgetConfig) -> String {
     }
     let Some(rows) = model.feeds.widget_views.get(&widget_key(w)) else {
         return if model.feeds.offline {
-            OFFLINE_HINT.to_owned()
+            model.offline_hint()
         } else {
             "loading cached items...".to_owned()
         };
@@ -241,7 +243,7 @@ pub fn news_summary(model: &Model, w: &WidgetConfig) -> String {
         {
             "no sources in feeds.toml".to_owned()
         }
-        None if model.feeds.offline => OFFLINE_HINT.to_owned(),
+        None if model.feeds.offline => model.offline_hint(),
         None => "no items yet".to_owned(),
     }
 }
@@ -271,7 +273,7 @@ pub fn render_news_widget(
             .as_ref()
             .is_some_and(|c| widget_source_ids(w, c, &model.config.feeds).is_empty());
     let footer: Vec<Line<'static>> = if model.feeds.offline && !unconfigured {
-        wrap_plain(OFFLINE_HINT, area.width, t.info_style())
+        wrap_plain(&model.offline_hint(), area.width, t.info_style())
     } else if model.feeds.refreshing && rows.is_some_and(|r| !r.is_empty()) {
         vec![muted(format!("{} refreshing...", model.glyphs.sync()))]
     } else {
@@ -325,7 +327,10 @@ pub fn render_news_widget(
             } else if model.feeds.refreshing {
                 format!("{} Fetching items...", model.glyphs.sync())
             } else {
-                "No items yet - press r to refresh".to_owned()
+                let refresh = model
+                    .scoped_key(KeyScope::Home, Action::RefreshWidget)
+                    .map(|k| format!("press {k} to refresh"));
+                with_hint("No items yet", refresh)
             };
             if !msg.is_empty() {
                 lines.extend(wrap_plain(&msg, area.width, t.muted_style()));
@@ -427,7 +432,10 @@ fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         return;
     }
     let status = if model.feeds.offline {
-        Some(Span::styled(format!("{OFFLINE_HINT}  "), t.info_style()))
+        Some(Span::styled(
+            format!("{}  ", model.offline_hint()),
+            t.info_style(),
+        ))
     } else if model.feeds.refreshing {
         Some(Span::styled(
             format!("{} refreshing  ", model.glyphs.sync()),
@@ -586,11 +594,19 @@ fn render_items(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         let msg = match (&f.cache, f.current_source()) {
             (None, _) => "Loading cached items...".to_owned(),
             (_, crate::feeds::widgets::ReaderSource::Saved) => {
-                "Nothing saved yet - press s on an item to read it later.".to_owned()
+                let save = model
+                    .scoped_key(KeyScope::Feeds, Action::SaveReadLater)
+                    .map(|k| format!("press {k} on an item to read it later"));
+                format!("{}.", with_hint("Nothing saved yet", save))
             }
-            _ if f.offline => OFFLINE_HINT.to_owned(),
+            _ if f.offline => model.offline_hint(),
             _ if f.refreshing => format!("{} Fetching items...", model.glyphs.sync()),
-            _ => "No items - press r to refresh.".to_owned(),
+            _ => {
+                let refresh = model
+                    .scoped_key(KeyScope::Feeds, Action::RefreshWidget)
+                    .map(|k| format!("press {k} to refresh"));
+                format!("{}.", with_hint("No items", refresh))
+            }
         };
         lines.extend(wrap_plain(&msg, inner.width, t.muted_style()));
     } else {
@@ -693,7 +709,9 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 l.extend(warn(format!("Couldn't load the article: {e}")));
                 l.push(Line::default());
                 l.extend(muted(format!("Link: {}", v.item.canonical_url)));
-                l.extend(muted("Press o to open it in the browser.".to_owned()));
+                if let Some(k) = model.scoped_key(KeyScope::Feeds, Action::OpenExternalUrl) {
+                    l.extend(muted(format!("Press {k} to open it in the browser.")));
+                }
                 l
             }
             None => {
@@ -718,8 +736,10 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     "enter loads the article (fetched once, cached 7 days; forever when saved)"
                         .to_owned(),
                 ));
-                if !crate::feeds::discussion_kinds(v).is_empty() {
-                    l.extend(muted("c opens the discussion".to_owned()));
+                if !crate::feeds::discussion_kinds(v).is_empty()
+                    && let Some(k) = model.scoped_key(KeyScope::Feeds, Action::OpenComments)
+                {
+                    l.extend(muted(format!("{k} opens the discussion")));
                 }
                 l
             }

@@ -9,7 +9,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
-use crate::keymap::{Action, KeyScope};
+use crate::keymap::Action;
 use crate::model::{ContextSwitcherState, HelpState, Model, Overlay, PaletteState, ToastLevel};
 use crate::quick_add::QuickAddState;
 use crate::tasks_state::{InlinePromptState, format_estimate};
@@ -376,7 +376,7 @@ fn render_inline_prompt(
         .border_set(model.glyphs.rounded_borders())
         .border_style(model.theme.border_style(true))
         .title(Span::styled(
-            format!(" {} ", state.kind.title()),
+            format!(" {} ", state.kind.title(model)),
             model.theme.accent_style(),
         ))
         .style(model.theme.surface_style());
@@ -561,7 +561,10 @@ fn render_context_switcher(
         .border_set(model.glyphs.rounded_borders())
         .border_style(model.theme.border_style(true))
         .title(Span::styled(
-            " Switch Context (@) ",
+            model.global_key(Action::OpenContextSwitcher).map_or_else(
+                || " Switch Context ".to_owned(),
+                |k| format!(" Switch Context ({k}) "),
+            ),
             model.theme.accent_style(),
         ))
         .style(model.theme.surface_style());
@@ -633,10 +636,7 @@ fn render_help(frame: &mut Frame<'_>, model: &Model, area: Rect, state: &HelpSta
     );
     frame.render_widget(Clear, popup);
 
-    let close_hint = match model
-        .keymap
-        .chord_for_action(KeyScope::Global, crate::keymap::Action::OpenHelp)
-    {
+    let close_hint = match model.global_key(Action::OpenHelp) {
         Some(chord) => format!("Esc/{chord} to close"),
         None => "Esc to close".to_owned(),
     };
@@ -764,7 +764,10 @@ fn render_quit_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         lines.push(Line::from("  [s] Stop timer & quit"));
         lines.push(Line::from("  [Esc] Cancel"));
     } else {
-        lines.push(Line::from("Leave Muster? (Tip: `Q` quits immediately)"));
+        let tip = model
+            .global_key(Action::QuitImmediate)
+            .map_or_else(String::new, |k| format!(" (Tip: `{k}` quits immediately)"));
+        lines.push(Line::from(format!("Leave Muster?{tip}")));
         lines.push(Line::from(""));
         lines.push(Line::from("  [y] Quit"));
         lines.push(Line::from("  [Esc] Cancel"));

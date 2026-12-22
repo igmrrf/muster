@@ -283,7 +283,12 @@ pub fn render_digest_widget(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         let empty = t.sections.iter().all(|(_, items)| items.is_empty());
         if empty {
             lines.push(Line::from(Span::styled(
-                "No unread feed items yet (R refreshes feeds).",
+                model
+                    .global_key(crate::keymap::Action::RefreshNow)
+                    .map_or_else(
+                        || "No unread feed items yet.".to_owned(),
+                        |k| format!("No unread feed items yet ({k} refreshes feeds)."),
+                    ),
                 muted,
             )));
         } else {

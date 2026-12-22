@@ -174,12 +174,26 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     );
 }
 
-/// Bound key label for an action in global scope (or `None` if unbound).
-pub(crate) fn global_key_label(model: &Model, action: crate::keymap::Action) -> Option<String> {
+/// Bound key of `screen` followed by `sep` for the navigation bars (empty when unbound).
+fn nav_key(model: &Model, screen: crate::model::Screen, sep: &str) -> String {
     model
-        .keymap
-        .chord_for_action(crate::keymap::KeyScope::Global, action)
-        .map(|c| c.to_string())
+        .screen_key(screen)
+        .map_or_else(String::new, |k| format!("{k}{sep}"))
+}
+
+/// `key label  key label` line for global actions; unbound actions are left out.
+fn key_legend(model: &Model, pairs: &[(crate::keymap::Action, &str)]) -> Line<'static> {
+    let mut spans = Vec::new();
+    for (action, label) in pairs {
+        let Some(key) = model.global_key(*action) else {
+            continue;
+        };
+        let gap = if spans.is_empty() { "" } else { "  " };
+        spans.push(Span::styled(gap, model.theme.muted_style()));
+        spans.push(Span::styled(key, model.theme.accent_style()));
+        spans.push(Span::styled(format!(" {label}"), model.theme.muted_style()));
+    }
+    Line::from(spans)
 }
 
 /// Status-bar label for the running timer / focus session: `<glyph> 12:34 <title>`

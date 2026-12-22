@@ -569,6 +569,7 @@ impl Model {
         let widgets = self.config.home.page[page].widget.clone();
         let mut editor = LayoutEditorState::new(page, &widgets);
         editor.selected = self.home.focused.min(widgets.len().saturating_sub(1));
+        editor.add_key = self.scoped_key(KeyScope::LayoutEditor, Action::LayoutAddWidget);
         self.home.editor = Some(editor);
         self.home.expanded = false;
         // The entry toast names the bound editor keys; the footer hides them while it shows.

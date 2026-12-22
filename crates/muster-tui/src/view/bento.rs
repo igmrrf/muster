@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 use crate::model::{Model, Screen};
-use crate::view::{Breakpoint, screens, status_bar_line};
+use crate::view::{Breakpoint, nav_key, screens, status_bar_line};
 
 pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let rows = Layout::default()
@@ -54,7 +54,7 @@ fn render_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         } else {
             String::new()
         };
-        let label = format!(" {} {}{} ", screen.key_label(), screen.title(), badge);
+        let label = format!(" {}{}{badge} ", nav_key(model, screen, " "), screen.title());
         let style = if active {
             model.theme.reversed_accent_style()
         } else {
@@ -68,7 +68,8 @@ fn render_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     } else {
         model.theme.muted_style()
     };
-    tabs.push(Span::styled(" , Settings ", settings_style));
+    let settings = format!(" {}Settings ", nav_key(model, Screen::Settings, " "));
+    tabs.push(Span::styled(settings, settings_style));
 
     frame.render_widget(Paragraph::new(Line::from(tabs)), inner);
 }

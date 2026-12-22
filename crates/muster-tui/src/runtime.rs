@@ -25,7 +25,6 @@ use crate::motion::MotionEngine;
 use crate::opener::{SystemOpener, UrlOpener};
 use crate::term_backend::AnchoredBackend;
 use crate::theme::ColorCapability;
-use crate::view;
 
 /// A TUI screen on backend `B`, with complex grapheme clusters anchored.
 type ScreenTerminal<B> = Terminal<AnchoredBackend<B>>;
@@ -218,10 +217,7 @@ fn run_event_loop(
                 // Key handlers (the Notifications modal's scroll clamp) read the size last
                 // drawn; no Resize event arrives for the size the TUI starts at.
                 model.viewport = (area.width, area.height);
-                view::render(frame, model);
-                if motion.is_active() {
-                    motion.process(elapsed, frame.buffer_mut(), area);
-                }
+                motion.render(frame, model, elapsed);
             })?;
             model.dirty = false;
             last_frame = now;
@@ -353,9 +349,15 @@ fn handle_effects(
             }
             EffectCmd::Suspend => {
                 if suspend_terminal(terminal)? == SuspendOutcome::NotSupported {
+                    let pane = model
+                        .global_key(crate::keymap::Action::OpenTerminal)
+                        .map(|k| format!("press {k} for terminal pane"));
                     model.push_toast(
                         crate::model::ToastLevel::Warn,
-                        "Suspend unavailable (no job-control shell) - press ctrl-t for terminal pane",
+                        crate::key_labels::with_hint(
+                            "Suspend unavailable (no job-control shell)",
+                            pane,
+                        ),
                         Instant::now(),
                     );
                 }

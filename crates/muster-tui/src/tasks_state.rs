@@ -101,32 +101,96 @@ impl InlinePromptKind {
         )
     }
 
+    /// Prompt title, naming the key that opens the prompt from a list when one is bound.
     #[must_use]
-    pub const fn title(&self) -> &'static str {
-        match self {
-            Self::EditTitle => "Edit Title (e)",
-            Self::SetDue => "Set Due Date (d) - YYYY-MM-DD, tomorrow, +3d, or empty to clear",
-            Self::SetScheduled => "Set Scheduled Date (D) - YYYY-MM-DD, tomorrow, +1d, or empty",
-            Self::EditTags => "Edit Tags (t) - comma or space separated (auto-creates new)",
-            Self::MoveWorkspaceProject => "Move (@workspace +project) (m)",
-            Self::SetCategory => "Set Category (c) - name or empty to clear",
-            Self::SnoozeCustom => "Snooze / Defer Until (zd) - YYYY-MM-DD, tomorrow, +3d",
-            Self::SetEstimate => "Set Estimate (minutes, e.g. 45 or 1h30m, empty to clear)",
-            Self::AddSubtask => "New Subtask Title",
-            Self::AddDependency => "Add Dependency (display ID, e.g. #1 or 1)",
-            Self::SetRecurrence => "Repeat - every:<phrase>, every!:<phrase>, blank clears",
-            Self::AddTimeEntry => "Log Time - 45m, 09:00-10:30, or YYYY-MM-DD 09:00 45m",
-            Self::EditTimeEntry(_) => "Edit Time Entry - YYYY-MM-DD HH:MM-HH:MM note",
-            Self::FilterTasks => "Filter (/) - e.g. status:open #review due:<=eow",
-            Self::SaveView => "Save current filter as view - name",
-            Self::EditViewQuery => "Edit view query",
-            Self::RenameView => "Rename view",
-            Self::NewTimeBlock => "New block - title (t: prefix = task, https:// link = meeting)",
-            Self::JumpToDate => "Jump to date (gd) - YYYY-MM-DD, today, tomorrow, +3d",
-            Self::SetProject => "Set Project - name or empty to clear",
-            Self::ConfirmCreateCategory { .. } => "New category",
-            Self::ConfirmCreateProject { .. } => "New project",
-        }
+    pub fn title(&self, model: &crate::model::Model) -> String {
+        use crate::keymap::{Action, KeyScope};
+
+        // Triage binds its own due / move keys.
+        let triage_or_lists = if model.triage_active() {
+            KeyScope::Triage
+        } else {
+            KeyScope::Lists
+        };
+        let (lists, global) = (KeyScope::Lists, KeyScope::Global);
+        let (name, scope, action, detail) = match self {
+            Self::EditTitle => ("Edit Title", lists, Action::EditInline, ""),
+            Self::SetDue => (
+                "Set Due Date",
+                triage_or_lists,
+                Action::SetDue,
+                " - YYYY-MM-DD, tomorrow, +3d, or empty to clear",
+            ),
+            Self::SetScheduled => (
+                "Set Scheduled Date",
+                lists,
+                Action::SetScheduled,
+                " - YYYY-MM-DD, tomorrow, +1d, or empty",
+            ),
+            Self::EditTags => (
+                "Edit Tags",
+                lists,
+                Action::EditTags,
+                " - comma or space separated (auto-creates new)",
+            ),
+            Self::MoveWorkspaceProject => (
+                "Move (@workspace +project)",
+                triage_or_lists,
+                Action::MoveTask,
+                "",
+            ),
+            Self::SetCategory => (
+                "Set Category",
+                lists,
+                Action::SetCategory,
+                " - name or empty to clear",
+            ),
+            Self::SnoozeCustom => (
+                "Snooze / Defer Until",
+                lists,
+                Action::SnoozeCustom,
+                " - YYYY-MM-DD, tomorrow, +3d",
+            ),
+            Self::FilterTasks => (
+                "Filter",
+                global,
+                Action::Filter,
+                " - e.g. status:open #review due:<=eow",
+            ),
+            Self::JumpToDate => (
+                "Jump to date",
+                global,
+                Action::GoDate,
+                " - YYYY-MM-DD, today, tomorrow, +3d",
+            ),
+            Self::SetEstimate => {
+                return "Set Estimate (minutes, e.g. 45 or 1h30m, empty to clear)".to_owned();
+            }
+            Self::AddSubtask => return "New Subtask Title".to_owned(),
+            Self::AddDependency => return "Add Dependency (display ID, e.g. #1 or 1)".to_owned(),
+            Self::SetRecurrence => {
+                return "Repeat - every:<phrase>, every!:<phrase>, blank clears".to_owned();
+            }
+            Self::AddTimeEntry => {
+                return "Log Time - 45m, 09:00-10:30, or YYYY-MM-DD 09:00 45m".to_owned();
+            }
+            Self::EditTimeEntry(_) => {
+                return "Edit Time Entry - YYYY-MM-DD HH:MM-HH:MM note".to_owned();
+            }
+            Self::SaveView => return "Save current filter as view - name".to_owned(),
+            Self::EditViewQuery => return "Edit view query".to_owned(),
+            Self::RenameView => return "Rename view".to_owned(),
+            Self::NewTimeBlock => {
+                return "New block - title (t: prefix = task, https:// link = meeting)".to_owned();
+            }
+            Self::SetProject => return "Set Project - name or empty to clear".to_owned(),
+            Self::ConfirmCreateCategory { .. } => return "New category".to_owned(),
+            Self::ConfirmCreateProject { .. } => return "New project".to_owned(),
+        };
+        let key = model
+            .scoped_key(scope, action)
+            .map_or_else(String::new, |k| format!(" ({k})"));
+        format!("{name}{key}{detail}")
     }
 }
 

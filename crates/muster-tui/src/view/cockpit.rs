@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::model::{Model, Screen};
-use crate::view::{Breakpoint, screens, status_bar_line};
+use crate::view::{Breakpoint, nav_key, screens, status_bar_line};
 
 pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let rows = Layout::default()
@@ -35,7 +35,11 @@ fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 
     for screen in Screen::PRIMARY {
         let active = model.screen == screen;
-        let label = format!(" {}:{} ", screen.key_label(), screen.title().to_uppercase());
+        let label = format!(
+            " {}{} ",
+            nav_key(model, screen, ":"),
+            screen.title().to_uppercase()
+        );
         let style = if active {
             model.theme.accent_style()
         } else {
@@ -44,11 +48,11 @@ fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         spans.push(Span::styled(label, style));
     }
 
-    let settings_label = if area.width >= 128 {
-        " ,:SETTINGS "
-    } else {
-        " ,:SET "
-    };
+    let settings_label = if area.width >= 128 { "SETTINGS" } else { "SET" };
+    let settings_label = format!(
+        " {}{settings_label} ",
+        nav_key(model, Screen::Settings, ":")
+    );
     let settings_style = if model.screen == Screen::Settings {
         model.theme.accent_style()
     } else {

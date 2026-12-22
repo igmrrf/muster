@@ -22,6 +22,7 @@ pub mod focus;
 pub mod home;
 pub mod icons;
 mod inline_prompt;
+mod key_labels;
 pub mod keymap;
 pub mod mac_shortcut;
 pub mod model;

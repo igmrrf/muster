@@ -415,7 +415,11 @@ pub fn render_time_entries_with_prompt(
     );
     if let Some(p) = prompt {
         let rule_w = usize::from(inner.width);
-        let title = format!("{} {} ", model.glyphs.h_rule().repeat(2), p.kind.title());
+        let title = format!(
+            "{} {} ",
+            model.glyphs.h_rule().repeat(2),
+            p.kind.title(model)
+        );
         let pad = rule_w.saturating_sub(title.chars().count());
         let input_style = if model.inline_prompt_select_all && !p.input.is_empty() {
             model.theme.reversed_accent_style()

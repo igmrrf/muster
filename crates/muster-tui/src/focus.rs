@@ -16,6 +16,8 @@ use muster_core::{TaskId, TimeEntry, TimeEntryId, TimeEntrySource};
 use muster_store::{FocusKind, FocusSession, TimeReport};
 
 use crate::db::DbRequest;
+use crate::key_labels::with_hint;
+use crate::keymap::{Action, KeyScope};
 use crate::model::{EffectCmd, Model, Overlay, ToastLevel};
 use crate::motion::MotionEvent;
 use crate::tasks_state::{
@@ -524,9 +526,12 @@ impl Model {
                 self.time.focus_mode = false;
                 self.dirty = true;
                 if session.is_some() {
+                    let back = self
+                        .global_key(Action::ToggleFocusTimer)
+                        .map(|k| format!("{k} to return"));
                     self.push_toast(
                         ToastLevel::Info,
-                        "Focus continues in background - f to return",
+                        with_hint("Focus continues in background", back),
                         now,
                     );
                 }
@@ -794,6 +799,10 @@ impl Model {
     ) -> Vec<EffectCmd> {
         let today = self.today_date();
         let now_ts = self.now_timestamp();
+        // The list's own toasts and the undo hint name the bound undo key; `u` always works.
+        let bound_undo = self
+            .keymap
+            .matches_action(KeyScope::Global, Action::Undo, key);
         match &mut self.overlay {
             Overlay::TimeEntries(state) => match key.code {
                 KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('T') => {
@@ -812,7 +821,7 @@ impl Model {
                     self.dirty = true;
                     Vec::new()
                 }
-                KeyCode::Char('u') => self.execute_action(crate::keymap::Action::Undo, now),
+                KeyCode::Char('u') => self.execute_action(Action::Undo, now),
                 KeyCode::Char('a') => {
                     let tid = state.task_id;
                     self.time.entries_backdrop = Some(state.clone());
@@ -861,6 +870,7 @@ impl Model {
                     }
                     vec![Self::focus_cmd(TimeRequest::DeleteEntry(entry.id))]
                 }
+                _ if bound_undo => self.execute_action(Action::Undo, now),
                 _ => Vec::new(),
             },
             Overlay::TimeReport(state) => match key.code {
