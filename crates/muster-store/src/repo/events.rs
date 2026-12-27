@@ -12,23 +12,42 @@ use crate::repo::audit_log::{
 };
 use crate::repo::{
     BatchTx, event_status_from_sql, event_status_to_sql, event_transparency_from_sql,
-    event_transparency_to_sql, ts_from_sql, ts_to_sql,
+    event_transparency_to_sql, fts_match_count_sql, ts_from_sql, ts_to_sql, workspace_ids_json,
 };
 
 pub const ENTITY_EVENT: &str = "event";
 
-/// SQL condition on events alias `e`: false for a mirror row shadowed by another account's
-/// copy of the same event (same provider, same remote calendar id, same remote event id), so a
-/// calendar shared by two signed-in accounts shows each event once. A visible copy wins over a
-/// hidden one; otherwise the copy with the smaller local calendar id.
-pub(crate) const NOT_SHADOWED_MIRROR_SQL: &str = "NOT EXISTS (
+/// `NOT EXISTS` condition behind the two rules below; `$scope` narrows which copies count.
+macro_rules! not_shadowed_sql {
+    ($scope:literal) => {
+        concat!(
+            "NOT EXISTS (
     SELECT 1 FROM events d
     JOIN calendars dc ON dc.id = d.calendar_id
     JOIN calendars ec ON ec.id = e.calendar_id
     WHERE d.provider_id = e.provider_id AND d.id <> e.id
       AND dc.provider = ec.provider AND dc.external_id = ec.external_id
-      AND dc.id <> ec.id
-      AND (d.visible > e.visible OR (d.visible = e.visible AND d.calendar_id < e.calendar_id)))";
+      AND dc.id <> ec.id",
+            $scope,
+            "
+      AND (d.visible > e.visible OR (d.visible = e.visible AND d.calendar_id < e.calendar_id)))"
+        )
+    };
+}
+
+/// SQL condition on events alias `e`: false for a mirror row shadowed by another account's
+/// copy of the same event (same provider, same remote calendar id, same remote event id), so a
+/// calendar shared by two signed-in accounts shows each event once. A visible copy wins over a
+/// hidden one; otherwise the copy with the smaller local calendar id.
+pub(crate) const NOT_SHADOWED_MIRROR_SQL: &str = not_shadowed_sql!("");
+
+/// SQL condition on events alias `e`: the event belongs to one of the workspaces in the JSON id
+/// array bound to `?1` ([`workspace_ids_json`]) and is not shadowed by a copy in one of them. A
+/// copy in any other workspace is ignored, as if it did not exist.
+pub(crate) const WITHIN_WORKSPACES_SQL: &str = concat!(
+    "e.workspace_id IN (SELECT value FROM json_each(?1)) AND ",
+    not_shadowed_sql!("\n      AND d.workspace_id IN (SELECT value FROM json_each(?1))")
+);
 
 pub(crate) const EVENT_SELECT_COLS: &str = "
     e.id, e.workspace_id, e.calendar_id, e.provider_id, e.etag, e.title,
@@ -295,6 +314,65 @@ impl EventsRepo {
         );
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map(params![query], |row| Ok(map_event_row(row)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
+    /// [`Self::list_range`] as if `workspaces` were the only ones: their events, with copies of
+    /// a shared calendar counted among them alone.
+    pub fn list_range_within(
+        conn: &Connection,
+        workspaces: &[WorkspaceId],
+        range_start: Timestamp,
+        range_end: Timestamp,
+    ) -> Result<Vec<Event>, StoreError> {
+        let sql = format!(
+            "SELECT {EVENT_SELECT_COLS}
+             FROM events e
+             WHERE {WITHIN_WORKSPACES_SQL}
+               AND e.end_at >= ?2 AND e.start_at <= ?3 AND e.visible = 1
+             ORDER BY e.start_at ASC;"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(
+            params![
+                workspace_ids_json(workspaces)?,
+                ts_to_sql(range_start),
+                ts_to_sql(range_end)
+            ],
+            |row| Ok(map_event_row(row)),
+        )?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
+    /// [`Self::search_fts`] as if `workspaces` were the only ones. Ordered by the number of
+    /// matches in the title, then in the location, then by start: `bm25` weighs words by how
+    /// often every indexed event uses them, which would let other workspaces move the hits.
+    pub fn search_fts_within(
+        conn: &Connection,
+        workspaces: &[WorkspaceId],
+        query: &str,
+    ) -> Result<Vec<Event>, StoreError> {
+        let sql = format!(
+            "SELECT {EVENT_SELECT_COLS}
+             FROM events_fts
+             JOIN events e ON e.rowid = events_fts.rowid
+             WHERE events_fts MATCH ?2 AND {WITHIN_WORKSPACES_SQL}
+             ORDER BY {} DESC, {} DESC, e.start_at ASC, e.id ASC;",
+            fts_match_count_sql("events_fts", 0, "e.title"),
+            fts_match_count_sql("events_fts", 1, "e.location"),
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![workspace_ids_json(workspaces)?, query], |row| {
+            Ok(map_event_row(row))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row??);

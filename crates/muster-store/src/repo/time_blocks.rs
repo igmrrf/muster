@@ -13,7 +13,7 @@ use crate::error::StoreError;
 use crate::repo::events::{EVENT_SELECT_COLS, EventsRepo, map_event_row};
 use crate::repo::tasks::{NewTask, TasksRepo};
 use crate::repo::time_entries::map_time_entry_row;
-use crate::repo::{BatchTx, ts_to_sql};
+use crate::repo::{BatchTx, ts_to_sql, workspace_ids_json};
 
 /// `calendar_id` used for events created locally in Muster (not mirrored from a provider).
 pub const LOCAL_CALENDAR_ID: &str = "local";
@@ -40,6 +40,27 @@ impl TimeBlocksRepo {
         );
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map([], |row| Ok(map_event_row(row)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
+    /// [`Self::list_events`] as if `workspaces` were the only ones: their events, with copies of
+    /// a shared calendar counted among them alone.
+    pub fn list_events_within(
+        conn: &Connection,
+        workspaces: &[WorkspaceId],
+    ) -> Result<Vec<Event>, StoreError> {
+        let sql = format!(
+            "SELECT {EVENT_SELECT_COLS} FROM events e WHERE {} ORDER BY e.start_at ASC;",
+            crate::repo::events::WITHIN_WORKSPACES_SQL
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![workspace_ids_json(workspaces)?], |row| {
+            Ok(map_event_row(row))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row??);

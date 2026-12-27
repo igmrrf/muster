@@ -2,8 +2,8 @@
 //! plus the synchronous local command layer (SPEC §13.2, §14).
 //!
 //! Local commands (`add`, `ls`, `today`, `next`, `done`, `start`, `stop`, `edit`, `cal`, `plan`,
-//! `summary --no-ai`, `launch`, `completions`, `doctor`, `init`, and every `feed` subcommand except
-//! `feed refresh`) open SQLite directly on the main thread through `muster-store`; no async runtime
+//! `summary --no-ai`, `launch`, `completions`, `doctor`, `init`, `mcp`, and every `feed` subcommand
+//! except `feed refresh`) open SQLite directly on the main thread through `muster-store`; no async runtime
 //! is ever constructed on these paths. `feed refresh` is the only network command: its short-lived
 //! runtime lives inside `muster_feeds::refresh_blocking`.
 
@@ -22,6 +22,7 @@ pub mod github_auth;
 pub mod google_auth;
 pub mod launch;
 pub mod linear_auth;
+pub mod mcp;
 pub mod output;
 pub mod plan;
 pub mod summary;
@@ -303,8 +304,14 @@ pub enum Commands {
         id: String,
     },
 
-    /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted).
+    /// Read-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, [mcp] exposure, environment (secrets redacted).
     Doctor,
+
+    /// Serve Muster to an AI agent as a Model Context Protocol (MCP) server on stdin/stdout. Read-only unless [mcp] read_only = false.
+    #[command(
+        after_help = "Speaks MCP (JSON-RPC 2.0, one message per line) on stdin/stdout until stdin closes; diagnostics go to stderr. Needs no daemon and no network.\n\nTools: list_tasks, get_task, get_today, get_calendar, search, get_summary, list_workspaces, propose_plan. With [mcp] read_only = false also create_task, update_task, complete_task, start_timer, stop_timer, log_time. Nothing can be deleted. Resources: muster://today, muster://focus/current, muster://workspaces.\n\nPrivacy: by default only workspaces whose AI setting is on are exposed (company and client workspaces are off unless you turn AI on for them). [mcp] allowed_workspaces = [...] exposes exactly the listed workspaces and their children; excluded_workspaces = [...] always hides its entries. A hidden workspace cannot be read, searched or written, and its tasks answer like missing ones.\n\nEvery write is recorded in the audit log with actor `mcp` and can be undone in the TUI. `muster doctor` shows what is exposed. See docs/mcp.md."
+    )]
+    Mcp,
 
     /// Run the first-run setup wizard (or headless `--defaults` bootstrap); idempotent.
     #[command(
@@ -502,6 +509,7 @@ mod tests {
             ("summary.rs", include_str!("summary.rs")),
             ("launch.rs", include_str!("launch.rs")),
             ("linear_auth.rs", include_str!("linear_auth.rs")),
+            ("mcp.rs", include_str!("mcp.rs")),
             ("output.rs", include_str!("output.rs")),
             ("plan.rs", include_str!("plan.rs")),
             ("atlassian.rs", include_str!("atlassian.rs")),

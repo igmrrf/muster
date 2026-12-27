@@ -2213,11 +2213,13 @@ dependencies = [
  "muster-core",
  "muster-daemon",
  "muster-feeds",
+ "muster-mcp",
  "muster-store",
  "muster-sync",
  "muster-tui",
  "rusqlite",
  "serde_json",
+ "signal-hook",
  "tempfile",
  "toml",
  "toml_edit",
@@ -2288,6 +2290,17 @@ dependencies = [
  "tracing",
  "url",
  "wiremock",
+]
+
+[[package]]
+name = "muster-mcp"
+version = "0.1.1"
+dependencies = [
+ "jiff",
+ "muster-core",
+ "muster-store",
+ "rusqlite",
+ "serde_json",
 ]
 
 [[package]]

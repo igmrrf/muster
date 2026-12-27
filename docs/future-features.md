@@ -232,6 +232,11 @@ Muster detects Rex via `$REX_BLOCK` (and optionally `rex whoami --json` when out
 **Goal:** Let external AI coding agents (Claude Code, Codex, Antigravity, etc.) read and update your Muster state safely, and give you a Home dashboard tile that monitors running agents/sessions in Rex.
 
 #### Part A: `muster mcp` (Stdio MCP Server)
+> **Status:** Part A is implemented, without the notes tools and the `muster://notes/today`
+> resource (they wait for the notes feature). `propose_plan` only proposes and is available in
+> read-only mode. The transport is hand-rolled (ADR 0009). User documentation: [mcp.md](mcp.md).
+> Part B is not started.
+
 - **Transport:** `muster mcp` speaks MCP over stdio (JSON-RPC 2.0) using `rmcp` (or a thin hand-rolled JSON-RPC stdio handler if keeping binary size under the 25 MB budget in `SPEC.md` §13.4 favors zero heavy proc-macro bloat — benchmark binary delta first).
 - **Tools exposed:**
   - *Read:* `list_tasks` (accepts Muster query syntax), `get_task`, `get_today`, `get_calendar`, `search` (FTS5 over tasks/events/notes/feeds), `get_summary`, `read_note`, `list_workspaces`.
@@ -453,6 +458,19 @@ These smaller issues were found during that round and while fixing them. The row
 | Cockpit status row | A long timer title is cut without an ellipsis and hides the open and inbox counts. | The title is shortened and the counts stay visible. |
 
 Not verified in that round: GitHub notifications against a real account, nerd icons, and the AI budget-reached dialog.
+
+#### Found While Building the MCP Server (2026-12-27)
+
+These smaller issues are open.
+
+| Area | Issue | Expected |
+|------|-------|----------|
+| Task updates | `update_task` can revert an edit made to the same task at the same moment. The CLI and the TUI share this. | Only the changed fields are written, or the conflict is reported. |
+| MCP `start_timer` | It stops a timer running on a task in a hidden workspace without saying so. | The answer says that another timer was stopped, without naming the hidden task. |
+| MCP `search` | Equally matching events are listed oldest first, and the answer does not say when the list was cut. | The most relevant events come first, and a cut list is marked. |
+| MCP `update_task` status | An unknown `status` returns a tool error, while the docs say `-32602`. | The docs and the server agree. |
+| Undo of agent changes | When more than 200 audited changes land between two TUI refreshes, the oldest agent changes cannot be undone with `u`. | Every agent change made while the TUI is open can be undone. |
+| Daemon test | `ipc_sync_delegates_to_the_engine_and_pushes_the_outbox` sometimes fails under load, also without the MCP server. | The test passes reliably. |
 
 ---
 

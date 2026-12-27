@@ -2,8 +2,8 @@
 
 use jiff::{SignedDuration, Timestamp};
 use muster_core::{
-    AuditActor, DomainError, Interval, TaskStatus, TimeEntry, TimeEntryId, TimeEntrySource,
-    resize_block, shift_block,
+    AuditActor, DomainError, Event, EventId, Interval, TaskStatus, TimeEntry, TimeEntryId,
+    TimeEntrySource, Workspace, WorkspaceKind, resize_block, shift_block,
 };
 use muster_store::{
     DEFAULT_WORKSPACE_SLUG, EventsRepo, LOCAL_CALENDAR_ID, NewLocalEvent, NewTask, Store,
@@ -278,4 +278,80 @@ fn list_events_and_time_entries_since() {
     let entries = TimeBlocksRepo::list_time_entries_since(store.connection(), base()).unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].task_id, task.id);
+}
+
+/// Mirrors of one shared calendar in two workspaces: the unscoped queries keep one copy by
+/// calendar id; the scoped ones pick among the given workspaces only.
+#[test]
+fn scoped_event_queries_ignore_copies_in_other_workspaces() {
+    let (_dir, mut store) = open_temp();
+    let home = WorkspacesRepo::get_by_slug(store.connection(), DEFAULT_WORKSPACE_SLUG)
+        .unwrap()
+        .unwrap()
+        .id;
+    let other = Workspace::new("Other", "other", WorkspaceKind::Company, None, base()).unwrap();
+    store
+        .batch(AuditActor::User, base(), |b| {
+            WorkspacesRepo::create(b, &other)
+        })
+        .unwrap();
+    let conn = store.connection();
+    let text = |t: Timestamp| t.strftime("%Y-%m-%dT%H:%M:%S.000000000Z").to_string();
+    let (from, to) = (base(), base().checked_add(mins(60)).unwrap());
+    let (start, end) = (text(from), text(to));
+    for (calendar, ws) in [("cal-1", other.id), ("cal-2", home)] {
+        conn.execute(
+            "INSERT INTO calendars (id, workspace_id, provider, external_id, name, updated_at,
+                                    account_id)
+             VALUES (?1, ?2, 'google', 'shared', 'Shared', ?3, ?1);",
+            params![calendar, ws.to_string(), start],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO events (id, workspace_id, calendar_id, provider_id, title, start_at,
+                                 end_at, updated_at)
+             VALUES (?1, ?2, ?3, 'e1', 'Shared review', ?4, ?5, ?4);",
+            params![
+                EventId::new().to_string(),
+                ws.to_string(),
+                calendar,
+                start,
+                end
+            ],
+        )
+        .unwrap();
+    }
+    let calendars =
+        |events: Vec<Event>| -> Vec<String> { events.into_iter().map(|e| e.calendar_id).collect() };
+    assert_eq!(
+        calendars(EventsRepo::list_range(conn, from, to).unwrap()),
+        ["cal-1"]
+    );
+    assert_eq!(
+        calendars(EventsRepo::search_fts(conn, "shared").unwrap()),
+        ["cal-1"]
+    );
+    assert_eq!(
+        calendars(TimeBlocksRepo::list_events(conn).unwrap()),
+        ["cal-1"]
+    );
+    for (scope, want) in [
+        (vec![home], vec!["cal-2"]),
+        (vec![other.id], vec!["cal-1"]),
+        (vec![home, other.id], vec!["cal-1"]),
+        (vec![], vec![]),
+    ] {
+        assert_eq!(
+            calendars(EventsRepo::list_range_within(conn, &scope, from, to).unwrap()),
+            want
+        );
+        assert_eq!(
+            calendars(EventsRepo::search_fts_within(conn, &scope, "shared").unwrap()),
+            want
+        );
+        assert_eq!(
+            calendars(TimeBlocksRepo::list_events_within(conn, &scope).unwrap()),
+            want
+        );
+    }
 }

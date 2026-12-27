@@ -501,6 +501,9 @@ pub struct Model {
     // Session undo / redo stacks (unlimited within session, backed by AuditLog)
     pub undo_stack: Vec<UndoEntry>,
     pub redo_stack: Vec<UndoEntry>,
+    /// Highest audit row seen in a snapshot; `None` until the first one. Agent (MCP) batches
+    /// above it join `undo_stack`.
+    pub agent_audit_seen: Option<i64>,
 
     // Store snapshot
     pub active_context: Context,
@@ -611,6 +614,7 @@ impl Model {
             views: TaskViewState::default(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            agent_audit_seen: None,
             active_context: Context::All,
             workspaces: Vec::new(),
             projects: Vec::new(),
@@ -1384,8 +1388,29 @@ impl Model {
         }
     }
 
+    /// Put the batches an MCP client wrote since the previous snapshot on the undo stack, so
+    /// the undo key reverses them like this session's own changes. What was already in the
+    /// database when the session started is not adopted.
+    fn adopt_agent_changes(&mut self, changes: &crate::db::AgentChanges) {
+        let Some(seen) = self.agent_audit_seen else {
+            self.agent_audit_seen = Some(changes.high_water);
+            return;
+        };
+        for (rowid, batch_id) in &changes.batches {
+            if *rowid > seen {
+                self.undo_stack.push(UndoEntry {
+                    token: UndoToken::new(batch_id.clone()),
+                    summary: "agent change (MCP)".to_owned(),
+                });
+                self.redo_stack.clear();
+            }
+        }
+        self.agent_audit_seen = Some(seen.max(changes.high_water));
+    }
+
     /// Apply a loaded [`StoreSnapshot`] directly to model state (also useful in snapshot tests).
     pub fn apply_snapshot(&mut self, snap: StoreSnapshot) {
+        self.adopt_agent_changes(&snap.agent_changes);
         let previous_workspaces = std::mem::replace(&mut self.workspaces, snap.workspaces);
         self.after_workspaces_reload(&previous_workspaces);
         self.summary_after_snapshot(&previous_workspaces);
@@ -4106,6 +4131,7 @@ quick_add = "q"
             linear: Default::default(),
             jira: Default::default(),
             fired_reminders: Vec::new(),
+            agent_changes: Default::default(),
         };
         model.update(
             Message::Db(DbResponse::MutationApplied {
@@ -4121,6 +4147,45 @@ quick_add = "q"
         // Selection and Detail must remain on the parent task, not jump to the new subtask.
         assert_eq!(model.selected_task().map(|t| t.id), Some(parent.id));
         assert_eq!(model.detail.as_ref().map(|d| d.task_id), Some(parent.id));
+    }
+
+    #[test]
+    fn agent_batches_written_after_the_first_snapshot_join_the_undo_stack() {
+        let now = Instant::now();
+        let mut model = Model::new(
+            MusterConfig::default(),
+            None,
+            ColorCapability::TrueColor,
+            now,
+        );
+        let snapshot = |high_water: i64, batches: &[(i64, &str)]| crate::db::StoreSnapshot {
+            agent_changes: crate::db::AgentChanges {
+                high_water,
+                batches: batches
+                    .iter()
+                    .map(|(r, id)| (*r, (*id).to_owned()))
+                    .collect(),
+            },
+            ..Default::default()
+        };
+        // What an agent did before this session started is history, not undoable here.
+        model.apply_snapshot(snapshot(10, &[(8, "old")]));
+        assert!(model.undo_stack.is_empty());
+        // Two agent writes arrive; a reload that reports them again adds nothing.
+        model.apply_snapshot(snapshot(14, &[(8, "old"), (12, "b1"), (14, "b2")]));
+        model.apply_snapshot(snapshot(14, &[(8, "old"), (12, "b1"), (14, "b2")]));
+        let tokens: Vec<&str> = model
+            .undo_stack
+            .iter()
+            .map(|e| e.token.batch_id())
+            .collect();
+        assert_eq!(tokens, ["b1", "b2"]);
+        // The undo key takes the newest one back.
+        let cmds = model.update(Message::Key(key('u')), now);
+        assert!(
+            matches!(&cmds[..], [EffectCmd::Db(DbRequest::Undo { token, .. })] if token.batch_id() == "b2"),
+            "{cmds:?}"
+        );
     }
 
     #[test]

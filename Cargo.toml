@@ -7,6 +7,7 @@ members = [
     "crates/muster-feeds",
     "crates/muster-ai",
     "crates/muster-daemon",
+    "crates/muster-mcp",
     "crates/muster-tui",
     "crates/muster-cli",
     "xtask",
@@ -28,6 +29,7 @@ muster-sync = { path = "crates/muster-sync" }
 muster-feeds = { path = "crates/muster-feeds" }
 muster-ai = { path = "crates/muster-ai" }
 muster-daemon = { path = "crates/muster-daemon" }
+muster-mcp = { path = "crates/muster-mcp" }
 muster-tui = { path = "crates/muster-tui" }
 muster-cli = { path = "crates/muster-cli" }
 

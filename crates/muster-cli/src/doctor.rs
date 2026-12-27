@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::Path;
 
+use muster_core::config::McpConfig;
 use muster_core::{Config, FeedsConfig, HomeConfig, KeysConfig, MusterPaths};
 use muster_store::LATEST_VERSION;
 use muster_sync::secrets::SecretStore;
@@ -378,8 +379,103 @@ pub fn collect_with_secrets(
         check("env", "gh CLI", Status::Info, "not found")
     });
 
+    out.extend(mcp_checks(paths));
     out.extend(daemon_checks(paths));
     out.push(log_check(&paths.logs_dir()));
+    out
+}
+
+/// What `muster mcp` would expose: whether `[mcp]` parses, the read-only switch, how many
+/// workspaces are exposed, and every listed slug that matches no workspace. An absent section
+/// is the default and never a failure. Read-only: `config.toml` and the DB are only read.
+fn mcp_checks(paths: &MusterPaths) -> Vec<Check> {
+    let text = fs::read_to_string(paths.config_file()).unwrap_or_default();
+    if toml::from_str::<toml::Table>(&text).is_err() {
+        // One syntax error is one failure, already reported for the file itself.
+        return vec![check(
+            "mcp",
+            "[mcp]",
+            Status::Warn,
+            "unknown: config.toml is not valid TOML (`muster mcp` will not start)",
+        )];
+    }
+    let (cfg, section) = match McpConfig::parse_section(&text) {
+        Ok(Some(cfg)) => (cfg, check("mcp", "[mcp]", Status::Ok, "valid")),
+        Ok(None) => (
+            McpConfig::default(),
+            check(
+                "mcp",
+                "[mcp]",
+                Status::Info,
+                "not present - defaults in use (read-only, AI-enabled workspaces only)",
+            ),
+        ),
+        Err(e) => {
+            return vec![check(
+                "mcp",
+                "[mcp]",
+                Status::Fail,
+                format!("does not parse: {e} (`muster mcp` will not start)"),
+            )];
+        }
+    };
+    let mut out = vec![
+        section,
+        check(
+            "mcp",
+            "mode",
+            Status::Info,
+            if cfg.read_only {
+                "read-only (write tools disabled)"
+            } else {
+                "read-write (read_only = false: agents can create and change tasks and time entries)"
+            },
+        ),
+    ];
+    let workspaces = open_read_only(&paths.db_file())
+        .and_then(|conn| muster_store::WorkspacesRepo::list(&conn).ok());
+    let Some(workspaces) = workspaces else {
+        out.push(check(
+            "mcp",
+            "workspaces",
+            Status::Info,
+            "database not created yet - nothing to expose",
+        ));
+        return out;
+    };
+    let exposure = muster_mcp::visibility::exposure(&cfg, &workspaces);
+    out.push(check(
+        "mcp",
+        "workspaces",
+        if exposure.exposed.is_empty() {
+            Status::Warn
+        } else {
+            Status::Info
+        },
+        if exposure.exposed.is_empty() {
+            format!("0 of {} exposed", exposure.total)
+        } else {
+            format!(
+                "{} of {} exposed: {}",
+                exposure.exposed.len(),
+                exposure.total,
+                exposure.exposed.join(", ")
+            )
+        },
+    ));
+    for (list, slugs) in [
+        ("allowed_workspaces", &exposure.unknown_allowed),
+        ("excluded_workspaces", &exposure.unknown_excluded),
+    ] {
+        for slug in slugs {
+            out.push(check(
+                "mcp",
+                list,
+                Status::Warn,
+                format!("`{slug}` matches no workspace"),
+            ));
+        }
+    }
     out
 }
 

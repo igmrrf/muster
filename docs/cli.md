@@ -123,7 +123,8 @@ existing one:
 | `muster summary [--daily\|--weekly\|--standup] [--ai\|--no-ai] [--provider <id>] [--model <id>] [--preview] [--copy]` | Daily, weekly (wins, slipped, time by workspace) or standup (Yesterday / Today / Blockers) summary. By default it uses AI when a provider is configured and falls back to the labelled template otherwise. `--ai` requires AI (exit `1` if none is configured). `--no-ai` is template only, with nothing sent. `--provider` / `--model` are one-shot overrides. `--preview` prints the exact redacted request and sends nothing. Consent is asked on a terminal; without one, nothing is sent and the template is printed. Refusal, timeout, network failure and the budget soft stop also print the template, with a note on stderr (exit `0`). On a terminal the reply streams. `--copy` writes an OSC 52 clipboard escape to stderr, or pipes the text to `$MUSTER_COPY_COMMAND` when set; it cannot be combined with `--preview` (exit `1`). See [docs/ai.md](ai.md). |
 | `muster launch [--dry-run]` | Open `[launch] terminal_app` running `muster`. There are built-in arguments for Ghostty, WezTerm, Alacritty, iTerm and Terminal, and `terminal_args` replaces them. Without a configured app, Muster uses `$TERM_PROGRAM`, then Terminal. `--dry-run` prints the command instead of running it. |
 | `muster completions <zsh\|bash\|fish> [--install]` | Print a completion script, or install it (conflict-aware, see above). |
-| `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, daemon (running / stale socket, scheduler lease holder, LaunchAgent), log errors. |
+| `muster mcp` | Serve Muster to an AI agent as a Model Context Protocol server on stdin/stdout. Started by the agent's client, not by hand. Read-only and limited to AI-enabled workspaces unless `[mcp]` says otherwise. stdout carries protocol messages only; `--json` has no effect. See `docs/mcp.md`. |
+| `muster doctor` | Read-only health report: TOML configs, SQLite (WAL, schema version against the latest, `quick_check`), `mr` alias and completions, Keychain, environment keys and `gh`, `[mcp]` exposure, daemon (running / stale socket, scheduler lease holder, LaunchAgent), log errors. |
 | `muster init [--defaults] [--no-shell] [--force]` | Setup wizard or headless bootstrap (see above). |
 | `muster feed [source] [--sort ranked\|newest] [--limit N] [--all]` | Print cached headlines with no network access. The merged view is ranked; a single source (`hn`, `lobsters`, `hn:top`, a feed name, ...) is newest first. Muted items are hidden unless you pass `--all`. An unknown source exits `2`. `--json` returns an array of items. |
 | `muster feed refresh [source] [--due]` | Fetch sources now with conditional GET, at most 50 items each. Aggregators are polled at most every 5 minutes. A failing source is reported and keeps its cached items. Exits `3` only when every polled source failed. When `muster daemon` runs, the daemon does the refresh and the output says `(via daemon)`. |
@@ -207,6 +208,10 @@ Doctor never creates or modifies anything:
   `default_workspace`, rule or `workspace_calendars` entry names a workspace the database does
   not have (items go to `personal`). `muster sync` prints the same warnings, run inline or through
   the daemon (and lists them under `warnings` with `--json`).
+- MCP (`mcp` group): whether `[mcp]` is present and valid (`fail` when it does not parse, because
+  `muster mcp` then refuses to start), the mode (read-only or read-write), which workspaces an
+  agent sees (`warn` when none), and a `warn` for every slug in `allowed_workspaces` or
+  `excluded_workspaces` that matches no workspace.
 - `home.toml keys`: keys that no `[[page]]` or `[[page.widget]]` field reads (a typo such as
   `x` for `col`). They are ignored, and the TUI shows the same warning when it loads the file.
 

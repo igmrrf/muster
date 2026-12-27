@@ -851,7 +851,7 @@ Using `tachyonfx`, all ≤ 200 ms, disabled globally with `animations = false` o
 
 ### 13.1 Crate layout (Cargo workspace)
 
-Muster ships as a **single binary** (`muster`, symlinked/aliased as `mr`) from `muster-cli`. `muster-daemon` is a **library crate** so the TUI (in-process fallback) and `mr daemon` run the exact same scheduler engine. `rmcp` / MCP server is omitted from the v1 workspace (Phase 5).
+Muster ships as a **single binary** (`muster`, symlinked/aliased as `mr`) from `muster-cli`. `muster-daemon` is a **library crate** so the TUI (in-process fallback) and `mr daemon` run the exact same scheduler engine. The MCP server (`muster-mcp`) is hand-rolled rather than built on `rmcp` (ADR-0009).
 
 ```
 muster/
@@ -862,6 +862,7 @@ muster/
 │  ├─ muster-feeds/    # feed fetchers, normaliser, readability extraction (async)
 │  ├─ muster-ai/       # multi-provider AI wire adapters (Anthropic, OpenAI-compat, Gemini), prompts, schemas, budget (async)
 │  ├─ muster-daemon/   # shared background scheduler engine, reminders, NDJSON IPC server/client, flock lease (lib)
+│  ├─ muster-mcp/      # stdio MCP server for AI agents: protocol, tools, workspace visibility (pure sync, no tokio)
 │  ├─ muster-tui/      # ratatui app: screens, widgets, themes, keymaps
 │  └─ muster-cli/      # single binary (muster / mr): clap CLI, TUI launcher, `mr daemon` entry point
 └─ xtask/              # release, completions, man pages, local perf harness
@@ -870,6 +871,7 @@ muster/
 **Strict layering rules:**
 - `muster-core` has zero I/O dependencies (no `tokio`, `rusqlite`, `reqwest`, or filesystem access).
 - `muster-store` is pure sync (`rusqlite` only, no `tokio`).
+- `muster-mcp` depends on `muster-core` and `muster-store` only: sync, no `tokio`, no network.
 - `muster-sync`, `muster-feeds`, and `muster-ai` depend on `muster-core` (async I/O via `tokio` + `reqwest`).
 - Error handling: library crates expose typed errors via `thiserror`; binary/TUI entry points (`muster-cli`, `muster-tui`) use `anyhow`. All API tokens and credentials are wrapped in a `SecretString` newtype whose `Debug`/`Display` always formats as `[REDACTED]`.
 
@@ -903,7 +905,7 @@ Latest stable on crates.io as of 2026-12-15:
 
 Google Calendar: call REST directly with `reqwest` + `oauth2` rather than the generated `google-calendar3` client, which is heavy.
 
-Also planned (versions to pin at implementation time): `serde`/`serde_json`, `thiserror`, `anyhow`, `toml_edit`, `rrule` (behind a `Recurrence` trait; ADR-0006), `interim`, `scraper`, `oauth2` (`default-features=false` + reqwest 0.13 adapter), `keyring-core`, `notify-rust`, `clap`, `tracing`, `ulid`, `nucleo` (fuzzy matching), `tachyonfx`, `ratatui-image` (`default-features=false`), `tui-big-text`, `tui-tree-widget`, `ansi-to-tui`, `sysinfo`. (`rmcp` deferred to Phase 5.) Full verdicts: research "Rust crate due diligence".
+Also planned (versions to pin at implementation time): `serde`/`serde_json`, `thiserror`, `anyhow`, `toml_edit`, `rrule` (behind a `Recurrence` trait; ADR-0006), `interim`, `scraper`, `oauth2` (`default-features=false` + reqwest 0.13 adapter), `keyring-core`, `notify-rust`, `clap`, `tracing`, `ulid`, `nucleo` (fuzzy matching), `tachyonfx`, `ratatui-image` (`default-features=false`), `tui-big-text`, `tui-tree-widget`, `ansi-to-tui`, `sysinfo`. (`rmcp` was measured and rejected for the MCP server; ADR-0009.) Full verdicts: research "Rust crate due diligence".
 
 ### 13.4 Performance budgets
 

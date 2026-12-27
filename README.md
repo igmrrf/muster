@@ -156,6 +156,7 @@ Muster ships no OAuth client IDs: every integration uses credentials you create.
 | GitHub, Linear, Jira (tokens, multiple accounts) | [docs/integrations.md](docs/integrations.md) |
 | AI providers, privacy, budget | [docs/ai.md](docs/ai.md) |
 | Daemon and `launchd` | [docs/daemon.md](docs/daemon.md) |
+| MCP server for AI agents (`muster mcp`) | [docs/mcp.md](docs/mcp.md) |
 | Design decisions | [docs/adr/](docs/adr/) |
 | Full specification | [SPEC.md](SPEC.md) |
 

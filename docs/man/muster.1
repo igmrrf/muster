@@ -84,7 +84,10 @@ muster\-worklog(1)
 Queue Jira worklogs for a synced task\*(Aqs finished time entries (at least a minute each, rounded up) that have none yet; the next `muster sync` (or the daemon) sends them. Needs push_worklogs = true on the account. Timer stops queue them automatically
 .TP
 muster\-doctor(1)
-Read\-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)
+Read\-only health check: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, [mcp] exposure, environment (secrets redacted)
+.TP
+muster\-mcp(1)
+Serve Muster to an AI agent as a Model Context Protocol (MCP) server on stdin/stdout. Read\-only unless [mcp] read_only = false
 .TP
 muster\-init(1)
 Run the first\-run setup wizard (or headless `\-\-defaults` bootstrap); idempotent

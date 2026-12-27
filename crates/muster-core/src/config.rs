@@ -92,6 +92,52 @@ pub struct Config {
     pub sync: crate::sync_config::SyncConfig,
     /// External work integrations keyed by provider (`[integrations.github.accounts.work]`, §9).
     pub integrations: BTreeMap<String, crate::sync_config::ProviderIntegration>,
+    /// What `muster mcp` exposes to MCP clients and whether they may write.
+    pub mcp: McpConfig,
+}
+
+/// `[mcp]` section of `config.toml`: the stdio MCP server started by `muster mcp`.
+///
+/// An absent section equals the defaults: read-only, and only workspaces whose effective AI
+/// setting is on are exposed. Unknown keys are an error, so a misspelt `excluded_workspaces`
+/// cannot silently expose a workspace.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct McpConfig {
+    /// `true` (default): only read tools and `propose_plan` exist. `false` adds the write tools.
+    pub read_only: bool,
+    /// When non-empty, exactly these workspaces (by slug) and their children are exposed,
+    /// whatever their AI setting.
+    pub allowed_workspaces: Vec<String>,
+    /// Workspaces (by slug) that are never exposed, with their children. Wins over
+    /// `allowed_workspaces` and over the default.
+    pub excluded_workspaces: Vec<String>,
+}
+
+impl Default for McpConfig {
+    fn default() -> Self {
+        Self {
+            read_only: true,
+            allowed_workspaces: Vec::new(),
+            excluded_workspaces: Vec::new(),
+        }
+    }
+}
+
+impl McpConfig {
+    /// Parse only the `[mcp]` table of `config.toml` content, so its state can be reported even
+    /// when another section is invalid. `Ok(None)` when the section is absent.
+    pub fn parse_section(content: &str) -> Result<Option<Self>, String> {
+        let doc: toml::Table = toml::from_str(content).map_err(|e| e.message().to_owned())?;
+        match doc.get("mcp") {
+            None => Ok(None),
+            Some(section) => section
+                .clone()
+                .try_into::<Self>()
+                .map(Some)
+                .map_err(|e| e.message().to_owned()),
+        }
+    }
 }
 
 /// `[daemon]` section of `config.toml`: background scheduler cadences (§6.8, §13.2).
@@ -1105,6 +1151,41 @@ fn byte_offset_to_line_col(content: &str, byte_offset: usize) -> (usize, usize) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mcp_section_defaults_to_read_only_and_rejects_unknown_keys() {
+        let config: Config = toml::from_str("").unwrap();
+        assert_eq!(config.mcp, McpConfig::default());
+        assert!(config.mcp.read_only);
+        assert!(config.mcp.allowed_workspaces.is_empty());
+        assert!(config.mcp.excluded_workspaces.is_empty());
+
+        let config: Config = toml::from_str(
+            "[mcp]\nread_only = false\nallowed_workspaces = [\"personal\"]\nexcluded_workspaces = [\"northwind\"]\n",
+        )
+        .unwrap();
+        assert!(!config.mcp.read_only);
+        assert_eq!(config.mcp.allowed_workspaces, ["personal"]);
+        assert_eq!(config.mcp.excluded_workspaces, ["northwind"]);
+
+        // A misspelt key must not silently fall back to "nothing excluded".
+        assert!(toml::from_str::<Config>("[mcp]\nexcluded_workspace = [\"northwind\"]\n").is_err());
+        assert!(toml::from_str::<Config>("[mcp]\nread_only = \"no\"\n").is_err());
+    }
+
+    #[test]
+    fn mcp_section_parses_on_its_own_even_when_another_section_is_invalid() {
+        assert_eq!(
+            McpConfig::parse_section("[ui]\ntheme = \"dusk\"\n"),
+            Ok(None)
+        );
+        let parsed =
+            McpConfig::parse_section("[ui]\nanimations = \"nope\"\n\n[mcp]\nread_only = false\n");
+        assert_eq!(parsed.unwrap().map(|m| m.read_only), Some(false));
+        assert!(McpConfig::parse_section("[mcp]\nread_only = 3\n").is_err());
+        assert!(McpConfig::parse_section("[mcp]\nallowed = []\n").is_err());
+        assert!(McpConfig::parse_section("[mcp\n").is_err());
+    }
 
     #[test]
     fn defaults_are_valid() {
