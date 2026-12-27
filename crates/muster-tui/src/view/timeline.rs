@@ -11,6 +11,8 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
 use crate::calendar_state::{DAY_MINUTES, HitColumn, ROW_MINUTES, TimelineBlock, floor_row};
+use crate::key_labels::{legend, with_hint};
+use crate::keymap::Action;
 use crate::model::Model;
 
 /// Calendar glyphs with an ASCII fallback (`icons = "ascii"` emits only ASCII).
@@ -475,12 +477,24 @@ pub fn render_time_grid(
                 buf,
                 cx,
                 ry,
-                "No events - a add block, tab timeline",
+                &empty_hint(model, false),
                 cw,
                 theme.muted_style(),
             );
         }
     }
+}
+
+/// `No events` with the keys that add a block and focus the timeline.
+fn empty_hint(model: &Model, timeline_first: bool) -> String {
+    let mut keys = [
+        (model.new_block_key(), "add block"),
+        (model.global_key(Action::CyclePaneNext), "timeline"),
+    ];
+    if timeline_first {
+        keys.reverse();
+    }
+    with_hint("No events", Some(legend(&keys, ", ")))
 }
 
 fn mark_occupied(occ: &mut [bool], start: usize, end: usize) {
@@ -689,7 +703,7 @@ pub fn render_horizontal_day(
             buf,
             area.x,
             cy,
-            "No events - tab timeline, a add block",
+            &empty_hint(model, true),
             area.width,
             theme.muted_style(),
         );

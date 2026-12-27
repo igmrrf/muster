@@ -8,6 +8,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
+use crate::keymap::Action;
 use crate::model::Model;
 use crate::task_views::TreeRowKind;
 use crate::tasks_state::format_relative_due;
@@ -33,12 +34,10 @@ pub fn render_tree(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     "No tasks in this view.",
                     model.theme.muted_style(),
                 )),
-                Line::from(vec![
-                    Span::styled("a", model.theme.accent_style()),
-                    Span::styled(" add task  ", model.theme.muted_style()),
-                    Span::styled("/", model.theme.accent_style()),
-                    Span::styled(" filter", model.theme.muted_style()),
-                ]),
+                crate::view::key_legend(
+                    model,
+                    &[(Action::QuickAdd, "add task"), (Action::Filter, "filter")],
+                ),
             ]),
             area,
         );

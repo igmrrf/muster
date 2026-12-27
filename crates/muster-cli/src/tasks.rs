@@ -359,7 +359,7 @@ pub fn ls(
     let mut q = parse_query(raw).map_err(|e| {
         CliError::user(format!("invalid query: {e}")).with_hint("see docs/queries.md")
     })?;
-    if !raw.contains("status:") {
+    if !q.constrains_status() {
         let open = parse_query("status:open").map_err(|e| CliError::internal(e.to_string()))?;
         q = q.and(open);
     }
@@ -861,24 +861,27 @@ fn missing_colon_filter_hints(raw: &str) -> Vec<(String, String)> {
             continue;
         }
         let (neg, body) = token.strip_prefix('-').map_or(("", token), |r| ("-", r));
-        for &key in FILTER_KEYS {
-            let Some(after_key) = body.strip_prefix(key) else {
-                continue;
-            };
-            for op in ["<=", ">=", "<", ">", "="] {
-                if let Some(rest) = after_key.strip_prefix(op)
-                    && !rest.is_empty()
-                {
-                    let suggested = if op == "=" {
-                        format!("{neg}{key}:{rest}")
-                    } else {
-                        format!("{neg}{key}:{op}{rest}")
-                    };
-                    hints.push((token.to_owned(), suggested));
-                    break;
-                }
+        // Longest key first, so `scheduled<x` is not taken for `sched` + `uled<x`.
+        let key = FILTER_KEYS
+            .iter()
+            .filter(|key| body.starts_with(**key))
+            .max_by_key(|key| key.len());
+        let Some(&key) = key else {
+            continue;
+        };
+        let after_key = &body[key.len()..];
+        for op in ["<=", ">=", "<", ">", "="] {
+            if let Some(rest) = after_key.strip_prefix(op)
+                && !rest.is_empty()
+            {
+                let suggested = if op == "=" {
+                    format!("{neg}{key}:{rest}")
+                } else {
+                    format!("{neg}{key}:{op}{rest}")
+                };
+                hints.push((token.to_owned(), suggested));
+                break;
             }
-            break;
         }
     }
     hints
@@ -905,5 +908,33 @@ mod tests {
         assert!(missing_colon_filter_hints("due:<2026-12-25").is_empty());
         assert!(missing_colon_filter_hints("\"due<2026-12-25\"").is_empty());
         assert!(missing_colon_filter_hints("due date").is_empty());
+    }
+
+    #[test]
+    fn missing_colon_filter_hints_prefers_the_longest_key() {
+        for (raw, suggested) in [
+            ("scheduled<2026-12-25", "scheduled:<2026-12-25"),
+            ("sched<2026-12-25", "sched:<2026-12-25"),
+            ("estimate<30m", "estimate:<30m"),
+            ("est>=1h", "est:>=1h"),
+            ("prio<high", "prio:<high"),
+            ("priority>=high", "priority:>=high"),
+            ("pri=urgent", "pri:urgent"),
+            ("modified>-2d", "modified:>-2d"),
+            ("-completed<=today", "-completed:<=today"),
+        ] {
+            assert_eq!(
+                missing_colon_filter_hints(raw),
+                vec![(raw.to_owned(), suggested.to_owned())],
+                "{raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn ls_status_alias_and_completed_skip_the_open_only_default() {
+        assert!(parse_query("st:done").unwrap().constrains_status());
+        assert!(parse_query("completed:>=-7d").unwrap().constrains_status());
+        assert!(!parse_query("\"status:done\"").unwrap().constrains_status());
     }
 }

@@ -20,7 +20,8 @@ use ratatui::layout::Rect;
 
 use crate::db::DbRequest;
 use crate::detail::DetailState;
-use crate::keymap::Action;
+use crate::key_labels::{key_pair, legend, with_hint};
+use crate::keymap::{Action, KeyScope};
 use crate::model::{
     EffectCmd, FocusPane, Model, Overlay, PaletteCommand, PaletteItem, Screen, ToastLevel,
 };
@@ -626,11 +627,18 @@ impl Model {
     /// Move the selected task(s) to the adjacent Board column (`H` / `L`), persisted + undoable.
     pub fn board_move_task(&mut self, delta: isize, now: Instant) -> Vec<EffectCmd> {
         if !self.layout_active(TaskLayout::Board) {
-            self.push_toast(
-                ToastLevel::Info,
-                "H / L move tasks between Board columns - press w to switch layout",
-                now,
+            let columns = key_pair(
+                self.scoped_key(KeyScope::Lists, Action::BoardLeft),
+                self.scoped_key(KeyScope::Lists, Action::BoardRight),
+                " / ",
+            )
+            .unwrap_or_else(|| "Column keys".to_owned());
+            let msg = with_hint(
+                &format!("{columns} move tasks between Board columns"),
+                self.scoped_key(KeyScope::Lists, Action::CycleLayout)
+                    .map(|k| format!("press {k} to switch layout")),
             );
+            self.push_toast(ToastLevel::Info, msg, now);
             return Vec::new();
         }
         let Some(task) = self.selected_task() else {
@@ -703,11 +711,21 @@ impl Model {
     /// Tree folds: `za` toggle, `zo` open, `zc` close (vim semantics on the containing fold).
     pub fn tree_fold(&mut self, mode: FoldMode, now: Instant) -> Vec<EffectCmd> {
         if !self.layout_active(TaskLayout::Tree) {
-            self.push_toast(
-                ToastLevel::Info,
-                "Folds (za / zo / zc) apply to the Tree layout - press w to switch",
-                now,
+            let folds: Vec<String> = [Action::FoldToggle, Action::FoldOpen, Action::FoldClose]
+                .into_iter()
+                .filter_map(|a| self.scoped_key(KeyScope::Lists, a))
+                .collect();
+            let folds = if folds.is_empty() {
+                "Folds".to_owned()
+            } else {
+                format!("Folds ({})", folds.join(" / "))
+            };
+            let msg = with_hint(
+                &format!("{folds} apply to the Tree layout"),
+                self.scoped_key(KeyScope::Lists, Action::CycleLayout)
+                    .map(|k| format!("press {k} to switch")),
             );
+            self.push_toast(ToastLevel::Info, msg, now);
             return Vec::new();
         }
         let rows = self.tree_rows();
@@ -797,9 +815,12 @@ impl Model {
             InlinePromptKind::SaveView => {
                 let query = self.save_view_query();
                 if query.is_empty() {
+                    let filter = self
+                        .global_key(Action::Filter)
+                        .map_or_else(String::new, |k| format!("{k} "));
                     self.push_toast(
                         ToastLevel::Warn,
-                        "Nothing to save - set a / filter or apply a view first",
+                        format!("Nothing to save - set a {filter}filter or apply a view first"),
                         now,
                     );
                     return Vec::new();
@@ -833,7 +854,7 @@ impl Model {
             }
             _ => return Vec::new(),
         };
-        self.overlay = Overlay::InlinePrompt(InlinePromptState {
+        self.open_inline_prompt(InlinePromptState {
             kind,
             target_ids: Vec::new(),
             input,
@@ -992,7 +1013,13 @@ impl Model {
             items.push(PaletteItem {
                 label: format!("Layout: {}", layout.label()),
                 category: "Layout",
-                hint: "w cycles".to_owned(),
+                hint: legend(
+                    &[(
+                        self.scoped_key(KeyScope::Lists, Action::CycleLayout),
+                        "cycles",
+                    )],
+                    "",
+                ),
                 command: PaletteCommand::SetLayout(layout),
             });
         }
@@ -1017,7 +1044,7 @@ impl Model {
         items.push(PaletteItem {
             label: "View: Delete active view".to_owned(),
             category: "View",
-            hint: "u undo".to_owned(),
+            hint: legend(&[(self.global_key(Action::Undo), "undo")], ""),
             command: PaletteCommand::DeleteActiveView,
         });
         items.push(PaletteItem {
@@ -1126,9 +1153,19 @@ impl Model {
         self.focus = FocusPane::Primary;
         self.selected_index = 0;
         let n = self.ordered_visible_tasks().len();
+        let key = |a| self.scoped_key(KeyScope::Triage, a);
+        let keys = legend(
+            &[
+                (key(Action::TriageTodo), "todo"),
+                (key(Action::TriageNext), "next"),
+                (key(Action::TriageSomeday), "someday"),
+                (key(Action::CloseOrBack), "exit"),
+            ],
+            "  ",
+        );
         self.push_toast(
             ToastLevel::Info,
-            format!("Triage: {n} item(s) - t todo  n next  s someday  esc exit"),
+            with_hint(&format!("Triage: {n} item(s)"), Some(keys)),
             now,
         );
         vec![EffectCmd::TriggerMotion(MotionEvent::ScreenSwitch)]
@@ -1283,9 +1320,20 @@ impl Model {
                 Vec::new()
             }
             Action::ReorderDown | Action::ReorderUp if board || tree => {
+                let pair = |a, b| {
+                    key_pair(
+                        self.scoped_key(KeyScope::Lists, a),
+                        self.scoped_key(KeyScope::Lists, b),
+                        " / ",
+                    )
+                };
+                // One of the reorder keys was pressed, so the first pair is never empty.
+                let reorder = pair(Action::ReorderDown, Action::ReorderUp).unwrap_or_default();
+                let columns = pair(Action::BoardLeft, Action::BoardRight)
+                    .map_or_else(String::new, |k| format!(" ({k} move Board columns)"));
                 self.push_toast(
                     ToastLevel::Info,
-                    "J / K reorder works in List layout (H / L move Board columns)",
+                    format!("{reorder} reorder works in List layout{columns}"),
                     now,
                 );
                 Vec::new()
@@ -1337,7 +1385,7 @@ impl Model {
                     || "Live filter - enter keeps it, esc restores, empty clears".to_owned(),
                     |e| format!("Error: {e}"),
                 );
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::FilterTasks,
                     target_ids: Vec::new(),
                     input: self.text_filter.clone(),

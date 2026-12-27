@@ -77,7 +77,12 @@ fn render_breakdown(frame: &mut Frame<'_>, model: &Model, area: Rect, m: &Breakd
         format!(
             " {} ",
             trunc(
-                &format!("Breakdown #{} · {}", m.display_id, m.pill),
+                &format!(
+                    "Breakdown #{} {} {}",
+                    m.display_id,
+                    model.glyphs.sep_dot(),
+                    m.pill
+                ),
                 inner_w.saturating_sub(2)
             )
         ),
@@ -159,7 +164,7 @@ fn render_ask(frame: &mut Frame<'_>, model: &Model, area: Rect, m: &AskModal) {
     frame.render_widget(Clear, popup);
     let inner_w = usize::from(w.saturating_sub(2));
     let title = match &m.pill {
-        Some(p) => format!(" Ask Muster · {p} "),
+        Some(p) => format!(" Ask Muster {} {p} ", model.glyphs.sep_dot()),
         None => " Ask Muster ".to_owned(),
     };
     let block = framed(model, trunc(&title, inner_w));

@@ -88,6 +88,11 @@ pub struct LayoutEditorState {
     /// Last bounds / overlap message (shown in the editor footer).
     pub message: Option<String>,
     pub changed: bool,
+    /// Id of the entry toast that lists the editor keys; the footer hints stay hidden while
+    /// that toast is on screen so the keys are not shown twice.
+    pub hint_toast: Option<u64>,
+    /// Key bound to "add widget" (`keys.toml`), named when the page has no widget to edit.
+    pub add_key: Option<String>,
 }
 
 impl LayoutEditorState {
@@ -111,6 +116,8 @@ impl LayoutEditorState {
             widget_search: PaneSearch::default(),
             message: None,
             changed: false,
+            hint_toast: None,
+            add_key: None,
         }
     }
 
@@ -131,7 +138,12 @@ impl LayoutEditorState {
 
     fn try_set(&mut self, cand: Cell, verb: &str) -> bool {
         let Some(w) = self.widgets.get(self.selected) else {
-            self.message = Some("No widget selected - press a to add one".to_owned());
+            self.message = Some(crate::key_labels::with_hint(
+                "No widget selected",
+                self.add_key
+                    .as_ref()
+                    .map(|k| format!("press {k} to add one")),
+            ));
             return false;
         };
         let current = Cell::new(w.config.col, w.config.row, w.config.w, w.config.h);

@@ -1172,14 +1172,19 @@ impl Scheduler {
 
     /// Per-job counters for `status`.
     ///
-    /// `runs` / `last_*` count this process; `last_logged` is the newest `scheduler_runs` row for
-    /// the job from any lease holder (so a job the previous holder just ran shows up here).
+    /// With a `store`, `runs` counts the job's persisted `scheduler_runs` rows from every lease
+    /// holder (a TUI that fired reminders before this daemon started counts too), so it agrees
+    /// with `last_logged`, the newest such row. `runs_here` / `last_*` count this process only.
+    /// Without a store, `runs` falls back to this process's count.
     #[must_use]
     pub fn stats_json(&self, store: Option<&Store>) -> Value {
         let mut jobs = serde_json::Map::new();
         for job in Job::ALL {
             let enabled = self.settings.jobs.enabled(job);
             let s = self.stats.get(&job).cloned().unwrap_or_default();
+            let runs = store
+                .and_then(|st| SchedulerRunsRepo::count(st.connection(), job.as_str()).ok())
+                .map_or(s.runs, |logged| logged.max(s.runs));
             let logged = store
                 .and_then(|st| SchedulerRunsRepo::last(st.connection(), job.as_str()).ok())
                 .flatten()
@@ -1195,7 +1200,8 @@ impl Scheduler {
                 job.as_str().to_owned(),
                 json!({
                     "enabled": enabled,
-                    "runs": s.runs,
+                    "runs": runs,
+                    "runs_here": s.runs,
                     "last_run_at": s.last_run_at.map(|t| t.to_string()),
                     "last_outcome": s.last_outcome,
                     "last_detail": s.last_detail,

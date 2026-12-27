@@ -13,6 +13,7 @@ use muster_store::{CiState, GithubItem, GithubItemKind, PulseSample};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
+use crate::keymap::Action;
 use crate::model::Model;
 
 /// Widget kinds implemented here.
@@ -71,7 +72,10 @@ fn empty_state(model: &Model, what: &str) -> Vec<Line<'static>> {
                 model.theme.muted_style(),
             )),
             Line::from(Span::styled(
-                "Syncs every few minutes; R syncs now.",
+                model.global_key(Action::RefreshNow).map_or_else(
+                    || "Syncs every few minutes.".to_owned(),
+                    |k| format!("Syncs every few minutes; {k} syncs now."),
+                ),
                 model.theme.muted_style(),
             )),
         ]

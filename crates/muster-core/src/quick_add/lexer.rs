@@ -169,10 +169,12 @@ pub(crate) fn parse_identifier_value(raw: &str) -> Option<&str> {
 }
 
 /// Parse a priority token (`p0`–`p4`, `!0`–`!4`, `!`–`!!!!`, `!none`/`!low`/`!med`/`!medium`/`!high`/`!urgent`).
+///
+/// `p0`–`p4` are lowercase only, so titles such as "Review P2 incident" keep `P2`.
 pub(crate) fn parse_priority_word(word: &str) -> Option<crate::task::Priority> {
     use crate::task::Priority;
 
-    if let Some(rest) = word.strip_prefix('p').or_else(|| word.strip_prefix('P')) {
+    if let Some(rest) = word.strip_prefix('p') {
         return match rest {
             "0" => Some(Priority::None),
             "1" => Some(Priority::Low),

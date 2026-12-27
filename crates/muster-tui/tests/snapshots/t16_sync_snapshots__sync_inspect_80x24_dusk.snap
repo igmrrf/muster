@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  M   │ Settings                              ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Settings                                                                 
- 2 ☀ │ Appearance   Workspaces   Home layout  ▸Sync   AI    h/l switch          
+ 2 ☀ │ Appearance   Workspaces   Home layout  ▸Sync   AI                        
  3 ◇ │                                                                          
  4 ☑ │ Accounts (2)                                                             
  5 ▦ │ ● fixture/alpha  auth ok  last sync 2m ago  rate-limited 4m              
@@ -23,23 +23,23 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │ created    2026-12-15T09:07:00Z                                          
      │ last error HTTP 500: boom (retry 1/5)                                    
      │ payload    {"from":"todo","remote_id":"r1","to":"done"}                  
-     │ r retry  R retry all  d discard  enter inspect  1 local  2 remote        
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │2 open · 2 inbox · 🔑  fixture auth expired      ctrl-k cmd  ? help  q quit
+     │2 open · 2 inbox · 🔑  fixture auth expired    r retry  h/l [ ] tab  ? help
 -- styles (cells) --
-  887 fg #dce0e8 bg #1a1d26 -
-  330 fg #dce0e8 bg #111318 -
-  303 fg #808898 bg #1a1d26 -
+  965 fg #dce0e8 bg #1a1d26 -
+  328 fg #dce0e8 bg #111318 -
+  225 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-   66 fg #808898 bg #111318 -
+   67 fg #808898 bg #111318 -
    37 fg #111318 bg #7aa2f7 bold
    32 fg #ecb866 bg #1a1d26 -
    22 fg #eb6f80 bg #111318 -
-   17 fg #7aa2f7 bg #111318 bold
+   18 fg #7aa2f7 bg #111318 bold
    14 fg #eb6f80 bg #1a1d26 -
    13 fg #808898 bg #1a1d26 bold
    12 fg #7aa2f7 bg #1a1d26 bold
     9 fg #8ac492 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
     1 fg reset bg reset -
--- style runs (row, columns, style) hash 2bba732c66b357dc --
+-- style runs (row, columns, style) hash b7ba06de8d55eab7 --

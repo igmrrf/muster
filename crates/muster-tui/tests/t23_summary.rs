@@ -678,3 +678,74 @@ fn snapshots_overlay_and_home_widgets() {
         }
     }
 }
+
+/// AC-C5: in ASCII icon mode every `AI`/`Template` header (consent dialog, streaming, done,
+/// cached, template, Home widgets) uses the ASCII separator, and an accented workspace name in
+/// the scope pill is shown as the user typed it.
+#[test]
+fn c5_ascii_mode_summary_headers_use_ascii_separators_and_keep_names() {
+    const NAME: &str = "Caf\u{e9} Zo\u{eb}";
+    let ascii_fixture = || {
+        let mut m = fixture("dusk");
+        m.config.config.ui.icons = IconSet::Ascii;
+        m.glyphs = muster_tui::icons::Glyphs::new(IconSet::Ascii);
+        m.workspaces
+            .iter_mut()
+            .find(|w| w.slug == "personal")
+            .unwrap()
+            .name = NAME.into();
+        m
+    };
+    let check = |m: &Model, want: &str| {
+        for (w, h) in [(80, 24), (120, 40)] {
+            let out = render_buf(m, w, h);
+            assert!(out.contains(want), "{w}x{h}: `{want}` missing\n{out}");
+            // The modal can cover part of the name in the sidebar, so skip its letters.
+            let bad: Vec<char> = out
+                .chars()
+                .filter(|c| !c.is_ascii() && !NAME.contains(*c))
+                .collect();
+            assert!(bad.is_empty(), "{w}x{h}: non-ASCII {bad:?}\n{out}");
+        }
+    };
+    let pill = format!("AI | fixture | {NAME} | 1 workspace excluded");
+
+    // Streaming, then done.
+    let mut m = ascii_fixture();
+    let (job, _) = start_brief(&mut m);
+    check(&m, &pill);
+    m.update(
+        Message::Ai(AiEvent::Finished {
+            job,
+            result: Ok(resp(BRIEF, FinishReason::Stop)),
+            cancelled: false,
+        }),
+        Instant::now(),
+    );
+    check(&m, "AI | fixture | fx-model");
+
+    // Template fallback.
+    let mut m = ascii_fixture();
+    start_brief(&mut m);
+    m.update(key(KeyCode::Esc), Instant::now());
+    check(&m, "Template | cancelled");
+
+    // Consent dialog title.
+    let mut m = ascii_fixture();
+    m.update(key(KeyCode::Char('b')), Instant::now());
+    let d = data(&m, SummaryKind::Brief, Context::All);
+    gathered(&mut m, d, Vec::new());
+    loaded(&mut m, AiData::default());
+    assert!(m.ai.dialog.is_some(), "consent dialog");
+    check(&m, &pill);
+
+    // Cached rows: Home widgets, then the overlay.
+    let mut m = ascii_fixture();
+    with_cache(&mut m);
+    check(&m, "AI | fixture | fx-model | 08:42");
+    m.update(key(KeyCode::Char('b')), Instant::now());
+    let d = data(&m, SummaryKind::Brief, Context::All);
+    let row = cached_row(&m, SummaryKind::Brief, BRIEF);
+    gathered(&mut m, d, vec![row]);
+    check(&m, "AI | fixture | fx-model | cached 08:42");
+}

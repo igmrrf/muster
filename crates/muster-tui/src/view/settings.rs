@@ -64,14 +64,7 @@ fn render_tabs(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         spans.push(Span::styled(format!("{mark}{} ", tab.title()), style));
         spans.push(Span::raw(" "));
     }
-    let used: usize = spans.iter().map(|s| s.content.chars().count()).sum();
-    // Shorter hint when the full one would be clipped (five tabs at 80 columns).
-    let hint = if used + 23 <= area.width as usize {
-        "  h/l or [ ] switch tab"
-    } else {
-        "  h/l switch"
-    };
-    spans.push(Span::styled(hint, model.theme.muted_style()));
+    // Tab keys are in the bottom hint line (one hint line per screen).
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
@@ -83,11 +76,8 @@ fn render_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             InputPurpose::RenameWorkspace => "Rename workspace",
             InputPurpose::WorkHours => "Work hours Mon-Fri HH:MM-HH:MM (empty = inherit)",
         };
-        Line::from(vec![
-            Span::styled(format!(" {label}: "), model.theme.accent_style()),
-            Span::styled(format!("{}_", input.buffer), model.theme.base_style()),
-            Span::styled("  enter save  esc cancel", model.theme.muted_style()),
-        ])
+        render_input_prompt(frame, model, area, label, &input.buffer);
+        return;
     } else if st.confirm_delete {
         let prompt = if let Some(ws) = model.settings_workspaces().get(st.ws_row) {
             let tasks = model
@@ -110,24 +100,65 @@ fn render_prompt(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         ))
     } else if st.search.is_visible() {
         st.search.render_bar(&model.theme)
+    } else if st.tab == SettingsTab::Appearance {
+        // Keys are in the bottom hint line (one hint line per screen); this row says what
+        // a change does.
+        Line::from(Span::styled(
+            " Changes apply live and are saved to config.toml",
+            model.theme.muted_style(),
+        ))
     } else {
-        let hint = match st.tab {
-            SettingsTab::Appearance => {
-                " j/k select  enter/space cycle (live, saved to config.toml)"
-            }
-            SettingsTab::Workspaces if st.ws_field.is_some() => {
-                " j/k field  enter edit/cycle  esc back to list"
-            }
-            SettingsTab::Workspaces => " j/k select  enter edit fields  a add  r rename  # delete",
-            SettingsTab::HomeLayout => " j/k preview preset  enter apply  e open layout editor",
-            SettingsTab::Sync => {
-                " r retry  R retry all  d discard  enter inspect  1 local  2 remote"
-            }
-            SettingsTab::Ai => " t test request  + / - budget 1M  p always preview  r refresh",
-        };
-        Line::from(Span::styled(hint, model.theme.muted_style()))
+        Line::default()
     };
     frame.render_widget(Paragraph::new(line), area);
+}
+
+/// Settings text prompt: label, then the input scrolled to keep its end and cursor visible
+/// (B21), then the key hint when there is room for it next to a usable input field.
+fn render_input_prompt(
+    frame: &mut Frame<'_>,
+    model: &Model,
+    area: Rect,
+    label: &str,
+    buffer: &str,
+) {
+    const HINT: &str = "  enter save  esc cancel";
+    const MIN_INPUT: u16 = 12;
+    let label = format!(" {label}: ");
+    let label_w = u16::try_from(label.chars().count()).unwrap_or(u16::MAX);
+    let hint_w = u16::try_from(HINT.len()).unwrap_or(u16::MAX);
+    let hint_w = if area.width >= label_w + MIN_INPUT + hint_w {
+        hint_w
+    } else {
+        0
+    };
+    let label_w = label_w.min(area.width.saturating_sub(MIN_INPUT.min(area.width)));
+    let [label_area, input_area, hint_area] = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Length(label_w),
+            Constraint::Min(1),
+            Constraint::Length(hint_w),
+        ])
+        .areas(area);
+    frame.render_widget(
+        Paragraph::new(Span::styled(label, model.theme.accent_style())),
+        label_area,
+    );
+    crate::view::input_line::render_scrolled(
+        frame,
+        Line::from(vec![
+            Span::styled(buffer.to_owned(), model.theme.base_style()),
+            Span::styled("_", model.theme.base_style()),
+        ]),
+        input_area,
+    );
+    if hint_w > 0 {
+        frame.render_widget(
+            Paragraph::new(Span::styled(HINT, model.theme.muted_style())),
+            hint_area,
+        );
+    }
 }
 
 fn row_style(model: &Model, selected: bool) -> ratatui::style::Style {
@@ -192,13 +223,22 @@ fn render_appearance(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     .iter()
     .map(|(glyph, name)| format!("{glyph} {name}"))
     .collect();
-    for row in super::fit::wrap_items(&legend, "  ", usize::from(area.width).saturating_sub(1)) {
+    for row in super::fit::wrap_items_for(
+        &legend,
+        "  ",
+        usize::from(area.width).saturating_sub(1),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    ) {
         lines.push(Line::from(Span::styled(
             format!(" {row}"),
             model.theme.base_style(),
         )));
     }
-    let lines = super::fit::fit_lines(lines, usize::from(area.width));
+    let lines = super::fit::fit_lines_for(
+        lines,
+        usize::from(area.width),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -357,7 +397,11 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
             )));
         }
     }
-    let lines = super::fit::fit_lines(lines, usize::from(left.width));
+    let lines = super::fit::fit_lines_for(
+        lines,
+        usize::from(left.width),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(lines), left);
 
     let Some(preset) = all.get(st.preset_row) else {
@@ -372,7 +416,7 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
     let header = Rect::new(right.x, right.y, right.width, 1);
     let pages: Vec<&str> = preset.home.page.iter().map(|p| p.name.as_str()).collect();
     frame.render_widget(
-        Paragraph::new(super::fit::fit_line(
+        Paragraph::new(super::fit::fit_line_for(
             Line::from(vec![
                 Span::styled(" Live preview ", model.theme.reversed_accent_style()),
                 Span::styled(
@@ -381,6 +425,7 @@ fn render_layouts(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoi
                 ),
             ]),
             usize::from(header.width),
+            model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
         )),
         header,
     );

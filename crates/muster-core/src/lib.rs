@@ -66,6 +66,7 @@ pub use quick_add::{
 pub use recurrence::{
     InstanceDates, PREVIEW_COUNT, RRuleRecurrence, Recurrence, RecurrenceMode, RecurrenceSeries,
     describe_rrule, instance_date, local_timestamp, normalize_rrule, project_instance,
+    recurrence_token_label,
 };
 pub use rollover::{
     ROLLOVER_REVIEW_THRESHOLD, apply_rollover, is_rollover_candidate, needs_rollover_review,

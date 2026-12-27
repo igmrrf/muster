@@ -227,6 +227,100 @@ impl Glyphs {
         }
     }
 
+    /// Arrow used in prose such as `feature -> provider` or `Settings -> AI`.
+    #[must_use]
+    pub const fn arrow(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "->",
+            IconSet::Nerd | IconSet::Unicode => "→",
+        }
+    }
+
+    /// Label of the right-arrow key in key hints.
+    #[must_use]
+    pub const fn right_key(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "right",
+            IconSet::Nerd | IconSet::Unicode => "→",
+        }
+    }
+
+    /// Dash used as a clause separator or an empty-value placeholder.
+    #[must_use]
+    pub const fn dash(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "-",
+            IconSet::Nerd | IconSet::Unicode => "—",
+        }
+    }
+
+    /// List bullet.
+    #[must_use]
+    pub const fn bullet(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "*",
+            IconSet::Nerd | IconSet::Unicode => "•",
+        }
+    }
+
+    /// Single chevron for a selected row or an ordered chain (`a > b > c`).
+    #[must_use]
+    pub const fn chevron(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => ">",
+            IconSet::Nerd | IconSet::Unicode => "›",
+        }
+    }
+
+    /// Checkbox for a markdown task item.
+    #[must_use]
+    pub const fn checkbox(self, done: bool) -> &'static str {
+        match (self.icon_set, done) {
+            (IconSet::Ascii, false) => "[ ]",
+            (IconSet::Ascii, true) => "[x]",
+            (IconSet::Nerd | IconSet::Unicode, false) => "☐",
+            (IconSet::Nerd | IconSet::Unicode, true) => "☑",
+        }
+    }
+
+    /// Degree sign for temperatures (omitted in ASCII mode).
+    #[must_use]
+    pub const fn degree(self) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => "",
+            IconSet::Nerd | IconSet::Unicode => "°",
+        }
+    }
+
+    /// Temperature unit suffix: `°C` / `°F`, or `C` / `F` in ASCII mode.
+    #[must_use]
+    pub const fn temp_unit(self, fahrenheit: bool) -> &'static str {
+        match (self.icon_set, fahrenheit) {
+            (IconSet::Ascii, false) => "C",
+            (IconSet::Ascii, true) => "F",
+            (IconSet::Nerd | IconSet::Unicode, false) => "°C",
+            (IconSet::Nerd | IconSet::Unicode, true) => "°F",
+        }
+    }
+
+    /// Condition glyph for a WMO weather code (ASCII stand-in in ASCII mode).
+    #[must_use]
+    pub const fn weather(self, code: i64) -> &'static str {
+        match self.icon_set {
+            IconSet::Ascii => crate::home::weather::describe_code_ascii(code),
+            IconSet::Nerd | IconSet::Unicode => crate::home::weather::describe_code(code).1,
+        }
+    }
+
+    /// Dotted column guide in the layout editor grid.
+    #[must_use]
+    pub const fn grid_guide(self) -> char {
+        match self.icon_set {
+            IconSet::Ascii => ':',
+            IconSet::Nerd | IconSet::Unicode => '┆',
+        }
+    }
+
     /// Navigation screen short icon (used in collapsed 5-col `rail` strip).
     #[must_use]
     pub const fn screen_icon(self, index: u8) -> &'static str {
@@ -351,12 +445,26 @@ mod tests {
             glyphs.interest_badge(),
             glyphs.sep_dot(),
             glyphs.h_rule(),
+            glyphs.arrow(),
+            glyphs.right_key(),
+            glyphs.dash(),
+            glyphs.bullet(),
+            glyphs.chevron(),
+            glyphs.checkbox(false),
+            glyphs.checkbox(true),
+            glyphs.degree(),
             glyphs.v_rule(),
+            glyphs.temp_unit(false),
+            glyphs.temp_unit(true),
         ] {
             assert!(sym.is_ascii(), "expected ASCII glyph, got `{sym}`");
         }
         for i in 1..=8 {
             assert!(glyphs.screen_icon(i).is_ascii());
         }
+        for code in [0, 1, 3, 45, 51, 61, 71, 95, -1] {
+            assert!(glyphs.weather(code).is_ascii(), "weather {code}");
+        }
+        assert!(glyphs.grid_guide().is_ascii());
     }
 }

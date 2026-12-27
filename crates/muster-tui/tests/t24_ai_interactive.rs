@@ -1566,3 +1566,57 @@ fn p42_x_after_ai_reroll_keeps_the_ai_layout() {
         "AI slot kept"
     );
 }
+
+/// AC-C5: in ASCII icon mode the scope pill in the Quick-add note, the breakdown modal and the
+/// Ask modal uses the ASCII separator.
+#[test]
+fn c5_ascii_mode_scope_pills_use_ascii_separators() {
+    let ascii_world = |tag: &str| {
+        let (tmp, db, mut m) = open_world(tag);
+        m.config.config.ui.icons = IconSet::Ascii;
+        m.glyphs = muster_tui::icons::Glyphs::new(IconSet::Ascii);
+        (tmp, db, m)
+    };
+    let check = |m: &Model, want: &str| {
+        for (w, h) in [(80, 24), (120, 40)] {
+            let out = render(m, w, h);
+            assert!(out.contains(want), "{w}x{h}: `{want}` missing\n{out}");
+            let bad: Vec<char> = out.chars().filter(|c| !c.is_ascii()).collect();
+            assert!(bad.is_empty(), "{w}x{h}: non-ASCII {bad:?}\n{out}");
+        }
+    };
+
+    let (_tmp, db, mut m) = ascii_world("ascii-parse");
+    press(&mut m, key('a'));
+    type_text(&mut m, "renew passport friday 5pm");
+    let cmds = press(&mut m, ctrl('a'));
+    drain(&mut m, &db, cmds);
+    let cmds = finish(
+        &mut m,
+        r#"{"title":"Renew passport","workspace":"personal","project":"","tags":[],
+            "priority":2,"due":"2026-12-18T17:00","scheduled":"","estimate_min":60,
+            "energy":"","description":""}"#,
+        FinishReason::Stop,
+    );
+    drain(&mut m, &db, cmds);
+    check(&m, "(AI | fixture |"); // the rest wraps at 80 columns
+
+    let (_tmp, db, mut m) = ascii_world("ascii-breakdown");
+    select_task(&mut m, "Gamma ship docs");
+    let cmds = press(&mut m, key('B'));
+    drain(&mut m, &db, cmds);
+    let cmds = finish(
+        &mut m,
+        r#"{"subtasks":[{"title":"Outline docs","estimate_min":15}]}"#,
+        FinishReason::Stop,
+    );
+    drain(&mut m, &db, cmds);
+    check(&m, "| AI | fixture | Personal");
+
+    let (_tmp, db, mut m) = ascii_world("ascii-ask");
+    press(&mut m, ctrl('k'));
+    type_text(&mut m, "?which alpha");
+    let cmds = press(&mut m, code(KeyCode::Enter));
+    drain(&mut m, &db, cmds);
+    check(&m, "Ask Muster | AI | fixture | Personal");
+}

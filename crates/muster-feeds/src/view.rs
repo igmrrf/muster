@@ -87,11 +87,17 @@ impl FeedItemView {
     /// Combined source badges, e.g. `HN 412 · Lobsters 45`.
     #[must_use]
     pub fn badge_line(&self) -> String {
+        self.badge_line_with("·")
+    }
+
+    /// [`Self::badge_line`] joined with another separator glyph (e.g. `|` for ASCII displays).
+    #[must_use]
+    pub fn badge_line_with(&self, sep: &str) -> String {
         self.badges
             .iter()
             .map(SourceBadge::text)
             .collect::<Vec<_>>()
-            .join(" · ")
+            .join(&format!(" {sep} "))
     }
 
     /// Publication time, or first-seen time when the source gives none.

@@ -65,19 +65,19 @@ impl Screen {
         Self::Review,
     ];
 
-    /// Numeric/chord key label (`1`–`7`, `gp` for Projects, `,` for Settings).
+    /// The global action that opens this screen (its key label is [`Model::screen_key`]).
     #[must_use]
-    pub const fn key_label(self) -> &'static str {
+    pub const fn action(self) -> Action {
         match self {
-            Self::Home => "1",
-            Self::Today => "2",
-            Self::Inbox => "3",
-            Self::Tasks => "4",
-            Self::Projects => "gp",
-            Self::Calendar => "5",
-            Self::Feeds => "6",
-            Self::Review => "7",
-            Self::Settings => ",",
+            Self::Home => Action::ScreenHome,
+            Self::Today => Action::ScreenToday,
+            Self::Inbox => Action::ScreenInbox,
+            Self::Tasks => Action::ScreenTasks,
+            Self::Projects => Action::GoProject,
+            Self::Calendar => Action::ScreenCalendar,
+            Self::Feeds => Action::ScreenFeeds,
+            Self::Review => Action::ScreenReview,
+            Self::Settings => Action::ScreenSettings,
         }
     }
 
@@ -331,6 +331,10 @@ pub(crate) fn help_search_lines(keymap: &Keymap, screen: Screen) -> Vec<String> 
 #[derive(Debug, Clone, Default)]
 pub struct NotificationsState {
     pub scroll: usize,
+    /// `/` in-modal search (B6) over the rendered lines.
+    pub search: crate::pane_search::PaneSearch,
+    /// Plain text of the lines drawn last frame, the `/` search's items.
+    pub search_lines: std::cell::RefCell<Vec<String>>,
 }
 
 /// Active global overlay (modal precedence layer).
@@ -398,6 +402,10 @@ pub enum EffectCmd {
     OpenUrl(String),
     Suspend,
     OpenTerminal {
+        size: TerminalPaneSize,
+    },
+    /// `ctrl-y`: resize the open terminal pane to `size` (or report the next pane's size).
+    ResizeTerminal {
         size: TerminalPaneSize,
     },
     Quit,
@@ -530,6 +538,8 @@ pub struct Model {
     pub dirty: bool,
     pub should_quit: bool,
     pub terminal_size: TerminalPaneSize,
+    /// Terminal pane `ctrl-t` opened in Rex / tmux, so `ctrl-y` can resize it (B5).
+    pub terminal_pane: Option<crate::terminal_pane::OpenPane>,
     pub last_db_poll: Instant,
     /// Task ID to keep selected after Today `<` / `>` due-date mutations.
     pending_cursor_task_id: Option<TaskId>,
@@ -624,6 +634,7 @@ impl Model {
             dirty: true,
             should_quit: false,
             terminal_size: TerminalPaneSize::Split,
+            terminal_pane: None,
             last_db_poll: now,
             pending_cursor_task_id: None,
             calendar: crate::calendar_state::CalendarUi::default(),
@@ -661,14 +672,16 @@ impl Model {
         ts_to_local_zoned(self.now_timestamp()).date()
     }
 
-    /// Push a transient toast notification.
+    /// Push a transient toast notification. The undo marker of a mutation summary shows the
+    /// undo key bound in `keys.toml`.
     pub fn push_toast(&mut self, level: ToastLevel, message: impl Into<String>, now: Instant) {
+        let message = self.localize_undo_hint(message.into());
         let id = self.next_toast_id;
         self.next_toast_id += 1;
         self.toasts.push(Toast {
             id,
             level,
-            message: message.into(),
+            message,
             expires_at: now + TOAST_TTL,
         });
         if self.toasts.len() > 4 {
@@ -722,13 +735,14 @@ impl Model {
         }
     }
 
-    /// Whether the active `/` filter or saved view explicitly queries `status:`.
+    /// Whether the active `/` filter or saved view constrains status or completion
+    /// (`status:` / `st:` / `completed:`), judged on the parsed query, not the raw text.
     fn has_explicit_status_filter(&self) -> bool {
-        (self.views.filter_error.is_none() && self.text_filter.contains("status:"))
+        (self.views.filter_error.is_none() && self.views.filter_query.constrains_status())
             || (self.screen == Screen::Tasks
-                && self
-                    .active_view()
-                    .is_some_and(|v| v.query.contains("status:")))
+                && self.active_view().is_some_and(|v| {
+                    muster_core::parse_query(&v.query).is_ok_and(|q| q.constrains_status())
+                }))
     }
 
     /// Tasks visible under the active [`Context`], trash toggle, project filter, and text filter.
@@ -1071,12 +1085,14 @@ impl Model {
             }
             Message::Key(key) => {
                 let cmds = self.handle_key(key, now);
+                self.drop_stale_entries_backdrop();
                 let mut cmds = self.intercept_series_edits(cmds);
                 cmds.extend(self.calendar_event_view_cmds());
                 cmds
             }
             Message::Mouse(ev) => {
                 let cmds = self.handle_mouse(ev, now);
+                self.drop_stale_entries_backdrop();
                 let mut cmds = self.intercept_series_edits(cmds);
                 cmds.extend(self.calendar_event_view_cmds());
                 cmds
@@ -1252,6 +1268,11 @@ impl Model {
             }
             DbResponse::UndoApplied { snapshot, summary } => {
                 self.apply_snapshot(snapshot);
+                // Name the redo key bound in `keys.toml` (B22), not a fixed `ctrl-r`.
+                let summary = match self.global_key(Action::Redo) {
+                    Some(redo) => format!("{summary} - {redo} redo"),
+                    None => summary,
+                };
                 self.push_toast(ToastLevel::Info, summary, now);
                 let mut cmds = vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)];
                 if let Some(d) = &mut self.detail
@@ -1345,14 +1366,9 @@ impl Model {
     }
 
     fn handle_key(&mut self, key: KeyEvent, now: Instant) -> Vec<EffectCmd> {
-        let was_inline_prompt = matches!(self.overlay, Overlay::InlinePrompt(_));
         let cmds = self.handle_key_inner(key, now);
-        if !was_inline_prompt {
-            self.inline_prompt_select_all = matches!(
-                &self.overlay,
-                Overlay::InlinePrompt(p) if !p.input.is_empty()
-            );
-        } else if !matches!(self.overlay, Overlay::InlinePrompt(_)) {
+        // The select-all state is set by `open_inline_prompt`; drop it once no prompt is open.
+        if !matches!(self.overlay, Overlay::InlinePrompt(_)) {
             self.inline_prompt_select_all = false;
         }
         cmds
@@ -1639,7 +1655,7 @@ impl Model {
                 if self.screen == Screen::Home {
                     return self.run_palette_command(PaletteCommand::StartSearch, now);
                 }
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::FilterTasks,
                     target_ids: Vec::new(),
                     input: self.text_filter.clone(),
@@ -1671,15 +1687,9 @@ impl Model {
             }],
             Action::ToggleTerminalSize => {
                 self.terminal_size = self.terminal_size.toggle();
-                self.push_toast(
-                    ToastLevel::Info,
-                    format!(
-                        "Terminal pane size: {} (ctrl-t to open)",
-                        self.terminal_size.label()
-                    ),
-                    now,
-                );
-                Vec::new()
+                vec![EffectCmd::ResizeTerminal {
+                    size: self.terminal_size,
+                }]
             }
             Action::ToggleScramble => {
                 self.scramble = !self.scramble;
@@ -1935,7 +1945,7 @@ impl Model {
                 let Some(task) = self.selected_task() else {
                     return Vec::new();
                 };
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTitle,
                     target_ids: vec![task.id],
                     input: task.title.clone(),
@@ -1960,7 +1970,7 @@ impl Model {
                     .and_then(|t| t.due_at)
                     .map(|ts| ts_to_local_zoned(ts).date().to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetDue,
                     target_ids: ids,
                     input: initial,
@@ -1979,7 +1989,7 @@ impl Model {
                     .and_then(|t| t.scheduled_for)
                     .map(|d| d.to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetScheduled,
                     target_ids: ids,
                     input: initial,
@@ -1999,7 +2009,7 @@ impl Model {
                     .selected_task()
                     .map(|t| self.tag_names_for(t).join(", "))
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTags,
                     target_ids: ids,
                     input: initial,
@@ -2024,7 +2034,7 @@ impl Model {
                         }
                     })
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::MoveWorkspaceProject,
                     target_ids: ids,
                     input: initial,
@@ -2045,7 +2055,7 @@ impl Model {
                     .unwrap_or_default();
                 let available: Vec<&str> =
                     self.categories.iter().map(|c| c.name.as_str()).collect();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetCategory,
                     target_ids: ids,
                     input: initial,
@@ -2062,7 +2072,7 @@ impl Model {
                 if ids.is_empty() {
                     return Vec::new();
                 }
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SnoozeCustom,
                     target_ids: ids,
                     input: String::new(),
@@ -2142,9 +2152,12 @@ impl Model {
                 self.visual_mode = false;
                 self.visual_selected.clear();
                 let msg = if self.show_trash {
-                    "Trash view ON - press r to restore, X to exit"
+                    let exit = self
+                        .scoped_key(KeyScope::Lists, Action::ToggleTrash)
+                        .map_or_else(String::new, |k| format!(", {k} to exit"));
+                    format!("Trash view ON - press r to restore{exit}")
                 } else {
-                    "Trash view OFF"
+                    "Trash view OFF".to_owned()
                 };
                 self.push_toast(ToastLevel::Info, msg, now);
                 Vec::new()
@@ -2412,7 +2425,7 @@ impl Model {
                 }
             }
             KeyCode::Char('a') => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::AddSubtask,
                     target_ids: vec![tid],
                     input: String::new(),
@@ -2440,7 +2453,7 @@ impl Model {
         };
         match field {
             DetailField::Title => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTitle,
                     target_ids: vec![tid],
                     input: task.title,
@@ -2494,7 +2507,7 @@ impl Model {
                 } else {
                     format!("@{ws}")
                 };
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::MoveWorkspaceProject,
                     target_ids: vec![tid],
                     input: initial,
@@ -2508,7 +2521,7 @@ impl Model {
                     .category_id
                     .map(|cid| self.category_name(cid))
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetCategory,
                     target_ids: vec![tid],
                     input: initial,
@@ -2522,7 +2535,7 @@ impl Model {
                     .due_at
                     .map(|ts| ts_to_local_zoned(ts).date().to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetDue,
                     target_ids: vec![tid],
                     input: initial,
@@ -2536,7 +2549,7 @@ impl Model {
                     .scheduled_for
                     .map(|d| d.to_string())
                     .unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetScheduled,
                     target_ids: vec![tid],
                     input: initial,
@@ -2547,7 +2560,7 @@ impl Model {
             }
             DetailField::Estimate => {
                 let initial = task.estimate_min.map(|m| m.to_string()).unwrap_or_default();
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::SetEstimate,
                     target_ids: vec![tid],
                     input: initial,
@@ -2558,7 +2571,7 @@ impl Model {
             }
             DetailField::Tags => {
                 let initial = self.tag_names_for(&task).join(", ");
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::EditTags,
                     target_ids: vec![tid],
                     input: initial,
@@ -2575,7 +2588,7 @@ impl Model {
                 Vec::new()
             }
             DetailField::Subtasks => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::AddSubtask,
                     target_ids: vec![tid],
                     input: String::new(),
@@ -2585,7 +2598,7 @@ impl Model {
                 Vec::new()
             }
             DetailField::Dependencies => {
-                self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                self.open_inline_prompt(InlinePromptState {
                     kind: InlinePromptKind::AddDependency,
                     target_ids: vec![tid],
                     input: String::new(),
@@ -2609,6 +2622,9 @@ impl Model {
         }
         if matches!(self.overlay, Overlay::SeriesScope(_)) {
             return self.handle_series_scope_key(key, now);
+        }
+        if let Some(cmds) = self.overlay_search_key(key) {
+            return cmds;
         }
         if matches!(
             self.overlay,
@@ -2641,7 +2657,10 @@ impl Model {
                     Vec::new()
                 }
                 KeyCode::Char('j') | KeyCode::Down => {
-                    state.scroll = state.scroll.saturating_add(1);
+                    let max = crate::view::notifications::max_scroll(self);
+                    if let Overlay::Notifications(state) = &mut self.overlay {
+                        state.scroll = state.scroll.saturating_add(1).min(max);
+                    }
                     self.dirty = true;
                     Vec::new()
                 }
@@ -2650,16 +2669,7 @@ impl Model {
                     self.dirty = true;
                     Vec::new()
                 }
-                KeyCode::Char('R') | KeyCode::Char('r') => {
-                    self.push_toast(ToastLevel::Info, "Refreshing notifications...", now);
-                    vec![
-                        EffectCmd::Daemon(crate::daemon_link::LinkCmd::Sync {
-                            provider: Some("github".to_owned()),
-                            full: false,
-                        }),
-                        EffectCmd::Db(DbRequest::LoadSnapshot),
-                    ]
-                }
+                KeyCode::Char('R') | KeyCode::Char('r') => self.refresh_notifications(now),
                 _ => Vec::new(),
             },
             Overlay::QuitPrompt => match key.code {
@@ -2791,7 +2801,7 @@ impl Model {
                 }
                 _ => Vec::new(),
             },
-            Overlay::CommandPalette(state) => match key.code {
+            Overlay::CommandPalette(state) => match crate::overlay_search::palette_nav_code(key) {
                 KeyCode::Esc => {
                     self.overlay = Overlay::None;
                     self.dirty = true;
@@ -3131,6 +3141,13 @@ impl Model {
                 if prompt.kind == InlinePromptKind::FilterTasks && self.views.filter_error.is_some()
                 {
                     // Malformed query: keep the prompt open with the inline error.
+                    self.overlay = Overlay::InlinePrompt(prompt);
+                    self.dirty = true;
+                    return Vec::new();
+                }
+                if let Some(err) = self.inline_prompt_error(&prompt) {
+                    // B21: validate before closing; keep the input and show the error inline.
+                    prompt.hint = format!("Error: {err}");
                     self.overlay = Overlay::InlinePrompt(prompt);
                     self.dirty = true;
                     return Vec::new();
@@ -3515,6 +3532,8 @@ impl Model {
     }
 
     pub(crate) fn build_palette_state(&self) -> PaletteState {
+        // Rows show the key bound in `keys.toml`; an unbound action has no hint.
+        let global = |action| self.global_key(action).unwrap_or_default();
         let mut items = Vec::new();
         for screen in [
             Screen::Home,
@@ -3530,7 +3549,7 @@ impl Model {
             items.push(PaletteItem {
                 label: format!("Go to {}", screen.title()),
                 category: "Screen",
-                hint: screen.key_label().to_owned(),
+                hint: global(screen.action()),
                 command: PaletteCommand::SwitchScreen(screen),
             });
         }
@@ -3575,31 +3594,33 @@ impl Model {
         items.push(PaletteItem {
             label: "Toggle Trash View".to_owned(),
             category: "Action",
-            hint: "X".to_owned(),
+            hint: self
+                .scoped_key(KeyScope::Lists, Action::ToggleTrash)
+                .unwrap_or_default(),
             command: PaletteCommand::ToggleTrash,
         });
         items.push(PaletteItem {
             label: "Toggle Scramble (Privacy) Mode".to_owned(),
             category: "Action",
-            hint: "ctrl-s".to_owned(),
+            hint: global(Action::ToggleScramble),
             command: PaletteCommand::ToggleScramble,
         });
         items.push(PaletteItem {
             label: "Toggle Left Rail".to_owned(),
             category: "Action",
-            hint: "ctrl-b".to_owned(),
+            hint: global(Action::ToggleRail),
             command: PaletteCommand::ToggleRail,
         });
         items.push(PaletteItem {
             label: "Sync / refresh now".to_owned(),
             category: "Action",
-            hint: "R".to_owned(),
+            hint: global(Action::RefreshNow),
             command: PaletteCommand::RefreshNow,
         });
         items.push(PaletteItem {
             label: "Open Help".to_owned(),
             category: "Action",
-            hint: "?".to_owned(),
+            hint: global(Action::OpenHelp),
             command: PaletteCommand::OpenHelp,
         });
         items.push(PaletteItem {
@@ -3623,7 +3644,7 @@ impl Model {
         items.push(PaletteItem {
             label: "Quit Muster".to_owned(),
             category: "Action",
-            hint: "q".to_owned(),
+            hint: global(Action::QuitPrompt),
             command: PaletteCommand::QuitPrompt,
         });
 
@@ -3633,7 +3654,7 @@ impl Model {
             items.push(PaletteItem {
                 label: kind.title().to_owned(),
                 category: "Review",
-                hint: format!("gr{}", kind.key()),
+                hint: self.review_keys(kind).unwrap_or_default(),
                 command: PaletteCommand::StartReview(kind),
             });
         }
@@ -4127,17 +4148,17 @@ quick_add = "q"
             }]
         ));
 
-        model.update(
+        let fx = model.update(
             Message::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL)),
             now,
         );
         assert_eq!(model.terminal_size, TerminalPaneSize::Full);
-        assert!(
-            model
-                .toasts
-                .last()
-                .is_some_and(|t| t.message.contains("full"))
-        );
+        assert!(matches!(
+            fx.as_slice(),
+            [EffectCmd::ResizeTerminal {
+                size: TerminalPaneSize::Full
+            }]
+        ));
 
         let fx = model.update(
             Message::Key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL)),

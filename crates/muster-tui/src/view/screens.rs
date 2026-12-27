@@ -12,6 +12,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row, Table, TableState, Wrap};
 
 use crate::detail::DetailField;
+use crate::keymap::{Action, KeyScope};
 use crate::model::{FocusPane, Model, Screen};
 use crate::task_views::TaskLayout;
 use crate::tasks_state::{GroupBy, format_estimate, format_relative_due};
@@ -80,10 +81,9 @@ pub fn panel_block<'a>(model: &Model, title: String, focused: bool) -> Block<'a>
 
 fn render_inbox(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let mut title = format!("Inbox ({})", model.inbox_count());
+    // The `T triage` key is in the bottom hint line (one hint line per screen).
     if model.triage_active() {
         title.push_str(" - Triage");
-    } else if model.inbox_count() > 0 && !model.show_trash {
-        title.push_str(" - T triage");
     }
     if !model.text_filter.is_empty() {
         title.push_str(&format!(" [/{}]", model.text_filter));
@@ -103,7 +103,12 @@ fn render_inbox(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint
 fn render_tasks(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let count = model.ordered_visible_tasks().len();
     let mut title = if model.show_trash {
-        format!("Trash ({count}) [r restore, X exit]")
+        {
+            let exit = model
+                .scoped_key(KeyScope::Lists, Action::ToggleTrash)
+                .map_or_else(String::new, |k| format!(", {k} exit"));
+            format!("Trash ({count}) [r restore{exit}]")
+        }
     } else if let Some(view) = model.active_view() {
         format!("{} ({count})", view.name)
     } else {
@@ -165,7 +170,7 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let projects = model.visible_projects();
     let block = panel_block(
         model,
-        format!("Projects ({}) - enter/l to open", projects.len()),
+        format!("Projects ({})", projects.len()),
         model.focus == FocusPane::Primary,
     );
     let inner = block.inner(area);
@@ -178,7 +183,10 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 model.theme.muted_style(),
             )),
             Line::from(Span::styled(
-                "Press `a` and include +project to create one.",
+                model.global_key(Action::QuickAdd).map_or_else(
+                    || "Quick-add a task with +project to create one.".to_owned(),
+                    |k| format!("Press `{k}` and include +project to create one."),
+                ),
                 model.theme.muted_style(),
             )),
         ];
@@ -224,11 +232,15 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     !t.is_deleted() && !t.is_deferred_at(now) && t.project_id == Some(proj.id)
                 })
                 .collect();
-            let total = proj_tasks.len();
+            // `open` matches what the drill-down (Tasks filtered to this project) lists:
+            // non-deleted, not snoozed, open status. Progress is done / (open + done);
+            // cancelled tasks are neither work left nor work finished.
+            let open = proj_tasks.iter().filter(|t| t.status.is_open()).count();
             let done = proj_tasks
                 .iter()
                 .filter(|t| t.status == TaskStatus::Done)
                 .count();
+            let total = open + done;
             let pct = (done * 100).checked_div(total).unwrap_or(0);
             let bar_width = 12usize;
             let filled = (done * bar_width).checked_div(total).unwrap_or(0);
@@ -246,7 +258,7 @@ fn render_projects(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     row_style,
                 ),
                 Span::styled(
-                    format!("  {bar} {done}/{total} ({pct}%)"),
+                    format!("  {open} open  {bar} {done}/{total} done ({pct}%)"),
                     model.theme.muted_style(),
                 ),
             ]));
@@ -695,7 +707,7 @@ pub fn render_task_detail_inner(frame: &mut Frame<'_>, model: &Model, inner: Rec
             ),
         ]));
         for rec in detail.audit_records.iter().rev().take(6) {
-            let formatted = crate::detail::format_activity_line(rec);
+            let formatted = crate::detail::format_activity_line(rec, model.glyphs.ellipsis());
             lines.push(Line::from(Span::styled(
                 format!("  {formatted}"),
                 model.theme.muted_style(),
@@ -858,25 +870,30 @@ pub fn render_task_list(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Br
     let total_tasks: usize = grouped.iter().map(|(_, list)| list.len()).sum();
     if total_tasks == 0 {
         let empty = if model.show_trash {
-            vec![
-                Line::from(Span::styled("Trash is empty.", model.theme.muted_style())),
-                Line::from(Span::styled(
-                    "Press X to return to active tasks.",
+            let mut lines = vec![Line::from(Span::styled(
+                "Trash is empty.",
+                model.theme.muted_style(),
+            ))];
+            if let Some(k) = model.scoped_key(KeyScope::Lists, Action::ToggleTrash) {
+                lines.push(Line::from(Span::styled(
+                    format!("Press {k} to return to active tasks."),
                     model.theme.muted_style(),
-                )),
-            ]
+                )));
+            }
+            lines
         } else {
             vec![
                 Line::from(Span::styled(
                     "No tasks in this view.",
                     model.theme.muted_style(),
                 )),
-                Line::from(vec![
-                    Span::styled("a", model.theme.accent_style()),
-                    Span::styled(" add task  ", model.theme.muted_style()),
-                    Span::styled("@", model.theme.accent_style()),
-                    Span::styled(" switch context", model.theme.muted_style()),
-                ]),
+                crate::view::key_legend(
+                    model,
+                    &[
+                        (Action::QuickAdd, "add task"),
+                        (Action::OpenContextSwitcher, "switch context"),
+                    ],
+                ),
             ]
         };
         frame.render_widget(Paragraph::new(empty), area);

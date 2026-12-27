@@ -1927,3 +1927,56 @@ async fn r1_6_a_cursor_without_ids_is_asked_unconditionally_once() {
         );
     }
 }
+
+/// B4 (no real GitHub account available, so a fixture stands in for `GET /notifications`):
+/// what the Notifications modal reads back has the right unread count, newest-first order, one
+/// row per thread id, and parsed `updated_at` timestamps (a malformed one becomes `None`).
+#[test]
+fn notifications_cache_counts_unread_orders_newest_first_dedups_and_parses_times() {
+    let fixture = json!([
+        {"id": "201", "unread": true, "reason": "mention", "updated_at": "2026-12-01T09:00:00Z",
+         "subject": {"title": "Old title", "url": null, "type": "Issue"},
+         "repository": {"full_name": "acme/web"}},
+        {"id": "202", "unread": true, "reason": "review_requested", "updated_at": "2026-12-01T11:00:00Z",
+         "subject": {"title": "Newest", "url": null, "type": "PullRequest"},
+         "repository": {"full_name": "acme/web"}},
+        {"id": "201", "unread": true, "reason": "mention", "updated_at": "2026-12-01T10:00:00Z",
+         "subject": {"title": "Updated title", "url": null, "type": "Issue"},
+         "repository": {"full_name": "acme/web"}},
+        {"id": "203", "unread": false, "reason": "subscribed", "updated_at": "2026-12-01T12:00:00Z",
+         "subject": {"title": "Already read", "url": null, "type": "Issue"},
+         "repository": {"full_name": "example/lib"}},
+        {"id": "204", "unread": true, "reason": "assign", "updated_at": "yesterday",
+         "subject": {"title": "Bad timestamp", "url": null, "type": "Issue"},
+         "repository": {"full_name": "example/lib"}}
+    ]);
+    let threads: Vec<super::model::Thread> = serde_json::from_value(fixture).unwrap();
+    let rows: Vec<_> = threads.iter().map(|t| t.cache_row("gh")).collect();
+
+    let store = Store::open_in_memory().unwrap();
+    let synced: Timestamp = "2026-12-01T08:00:00Z".parse().unwrap();
+    GithubRepo::persist(
+        store.connection(),
+        &muster_store::GithubCacheUpdate {
+            account_id: "gh".to_owned(),
+            notifications: Some(rows),
+            ..Default::default()
+        },
+        synced,
+    )
+    .unwrap();
+
+    let list = GithubRepo::notifications(store.connection()).unwrap();
+    let ids: Vec<&str> = list.iter().map(|n| n.thread_id.as_str()).collect();
+    assert_eq!(
+        ids,
+        vec!["202", "201", "204"],
+        "unread only, one row per id, newest first (no timestamp sorts by sync time)"
+    );
+    assert_eq!(list[1].title, "Updated title", "the later duplicate wins");
+    assert_eq!(
+        list[0].updated_at,
+        Some("2026-12-01T11:00:00Z".parse().unwrap())
+    );
+    assert_eq!(list[2].updated_at, None, "malformed timestamp is dropped");
+}

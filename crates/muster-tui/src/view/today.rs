@@ -11,6 +11,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::calendar_state::TodayBucket;
+use crate::key_labels::legend;
+use crate::keymap::{Action, KeyScope};
 use crate::model::{FocusPane, Model};
 use crate::tasks_state::format_estimate;
 use crate::view::Breakpoint;
@@ -110,7 +112,7 @@ pub fn render_today(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Break
     );
 }
 
-/// Capacity bar (or move-mode hint) for the Today footer. When the full capacity text does not
+/// Capacity bar (or move-mode status) for the Today footer. When the full capacity text does not
 /// fit in `width` columns, a compact form is used instead of clipping mid-word.
 #[must_use]
 pub fn today_footer_line(model: &Model, width: u16) -> Line<'static> {
@@ -123,16 +125,8 @@ pub fn today_footer_line(model: &Model, width: u16) -> Line<'static> {
         return Line::from(vec![
             Span::styled(" MOVE ", theme.reversed_accent_style()),
             Span::styled(
-                format!(
-                    " {:02}:{:02}-{:02}:{:02}  hjkl 15m/day {} +/- resize {} enter save {} esc cancel",
-                    s / 60,
-                    s % 60,
-                    e / 60,
-                    e % 60,
-                    model.glyphs.sep_dot(),
-                    model.glyphs.sep_dot(),
-                    model.glyphs.sep_dot()
-                ),
+                // Keys are in the bottom hint line.
+                format!(" {:02}:{:02}-{:02}:{:02}", s / 60, s % 60, e / 60, e % 60,),
                 theme.base_style(),
             ),
         ]);
@@ -195,8 +189,10 @@ pub fn today_footer_line(model: &Model, width: u16) -> Line<'static> {
                 theme.accent_style(),
             ),
         ];
-        if b.meet_url.is_some() {
-            extra.push(Span::styled(" (o join)", theme.muted_style()));
+        if b.meet_url.is_some()
+            && let Some(k) = model.timeline_key(Action::OpenExternalUrl)
+        {
+            extra.push(Span::styled(format!(" ({k} join)"), theme.muted_style()));
         }
     }
     // At 80 columns or narrower, always use the compact form (`Cap 3h15m/9h45m · …`); on wider
@@ -280,8 +276,11 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
             bucket.label().to_owned()
         };
         let mut heading = format!("{label} ({})", list.len());
-        if *bucket == TodayBucket::UnscheduledNext && width >= 34 {
-            heading.push_str("  S schedule");
+        if *bucket == TodayBucket::UnscheduledNext
+            && width >= 34
+            && let Some(k) = model.scoped_key(KeyScope::Today, Action::ScheduleNextSlot)
+        {
+            heading.push_str(&format!("  {k} schedule"));
         }
         let style = if *bucket == TodayBucket::Overdue {
             theme.danger_style().add_modifier(Modifier::BOLD)
@@ -344,7 +343,17 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
         let hint = vec![
             Line::from(Span::styled(empty_msg, theme.muted_style())),
             Line::from(Span::styled(
-                "a add  /  tab timeline  /  S schedule",
+                legend(
+                    &[
+                        (model.global_key(Action::QuickAdd), "add"),
+                        (model.global_key(Action::CyclePaneNext), "timeline"),
+                        (
+                            model.scoped_key(KeyScope::Today, Action::ScheduleNextSlot),
+                            "schedule",
+                        ),
+                    ],
+                    "  /  ",
+                ),
                 theme.muted_style(),
             )),
         ];

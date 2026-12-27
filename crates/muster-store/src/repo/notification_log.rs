@@ -13,13 +13,37 @@ pub struct NotificationLogEntry {
     pub key: String,
     pub kind: String,
     pub fired_at: Timestamp,
+    /// What the reminder was about, resolved from the key by [`NotificationLogRepo::list_recent`]:
+    /// the task or event title, or `Daily brief`. `None` when the subject no longer exists.
+    pub title: Option<String>,
+}
+
+/// Title of the subject a `notification_log` key points at (`due:<task>:…`, `due-date:<task>:…`,
+/// `block:<task>:…`, `event:<event>:…`, `focus-end:<session>:…`, `brief:<date>`).
+fn subject_title(conn: &Connection, key: &str) -> Result<Option<String>, StoreError> {
+    let mut parts = key.splitn(3, ':');
+    let (Some(prefix), Some(id)) = (parts.next(), parts.next()) else {
+        return Ok(None);
+    };
+    let sql = match prefix {
+        "due" | "due-date" | "block" => "SELECT title FROM tasks WHERE id = ?1;",
+        "event" => "SELECT title FROM events WHERE id = ?1;",
+        "focus-end" => {
+            "SELECT t.title FROM focus_sessions f JOIN tasks t ON t.id = f.task_id WHERE f.id = ?1;"
+        }
+        "brief" => return Ok(Some("Daily brief".to_owned())),
+        _ => return Ok(None),
+    };
+    Ok(conn
+        .query_row(sql, params![id], |r| r.get::<_, String>(0))
+        .optional()?)
 }
 
 /// Repository for the `notification_log` de-duplication table.
 pub struct NotificationLogRepo;
 
 impl NotificationLogRepo {
-    /// List the most recently fired reminders, newest first.
+    /// List the most recently fired reminders, newest first, with each subject's title.
     pub fn list_recent(
         conn: &Connection,
         limit: usize,
@@ -43,7 +67,12 @@ impl NotificationLogRepo {
                 key,
                 kind,
                 fired_at: ts_from_sql(&fired_at, "notification_log.fired_at")?,
+                title: None,
             });
+        }
+        drop(stmt);
+        for entry in &mut out {
+            entry.title = subject_title(conn, &entry.key)?;
         }
         Ok(out)
     }

@@ -39,27 +39,27 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │21:30                                                                                            
                       │22:00                         ╭────────────────────────────────────────────────────────────────╮ 
                       │22:30                         │Move: hjkl 15m / day steps, +/- resize, enter save, esc cancel  │ 
-                      │ MOVE  09:30-10:00  hjkl 15m/d╰────────────────────────────────────────────────────────────────╯ 
+                      │ MOVE  09:30-10:00            ╰────────────────────────────────────────────────────────────────╯ 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │6 open · 0 inbox     hjkl 15m/day  +/- resize  enter save  esc cancel  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 3391 fg #dce0e8 bg #1a1d26 -
-  454 fg #dce0e8 bg #111318 -
+ 3403 fg #dce0e8 bg #1a1d26 -
+  392 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   198 fg #74b2e8 bg #1a1d26 -
   120 fg #808898 bg #1a1d26 -
+   98 fg #808898 bg #111318 -
    76 fg #808898 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
    44 fg #363c4a bg #1a1d26 -
    35 fg #111318 bg #7aa2f7 bold
    34 fg #7aa2f7 bg #1a1d26 bold
    33 fg #dce0e8 bg #1a1d26 bold
    29 fg #38bdf8 bg #1a1d26 -
+   29 fg #7aa2f7 bg #111318 bold
    28 fg #eb6f80 bg #1a1d26 -
    21 fg #ecb866 bg #1a1d26 -
-   14 fg #7aa2f7 bg #111318 bold
    11 fg #eb6f80 bg #1a1d26 bold
     7 fg #dce0e8 bg #111318 bold
     6 fg #7aa2f7 bg #1a1d26 -
     2 fg #38bdf8 bg #1a1d26 bold
--- style runs (row, columns, style) hash b39ac7e65cd59546 --
+-- style runs (row, columns, style) hash 0ccf7980b5adb489 --

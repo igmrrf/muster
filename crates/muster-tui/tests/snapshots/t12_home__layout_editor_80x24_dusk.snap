@@ -11,30 +11,30 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  5 ▦ │┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛│                       │
  6 ▤ │╭ Tasks ────────────────────────────────────────╮│                       │
  7 ◈ ││tasks · col 0 row 4                            ││                       │
- , ⚙ ││8 x 6                                          │╰───────────────────────╯
-     ││                                               │┆      ┆     ┆     ┆     
+ , ⚙ ││8 x 6                                          ││                       │
+     ││                                               │╰───────────────────────╯
      │╰───────────────────────────────────────────────╯┆      ┆     ┆     ┆     
      │╭ GitHub Trending ──────────────────╮╭ Feed ─────────────────────────────╮
      ││github_trending · col 0 row 10     ││feed · col 6 row 10                │
      ││6 x 6                              ││6 x 6                              │
      ││                                   ││                                   │
+     ││                                   ││                                   │
      │╰───────────────────────────────────╯╰───────────────────────────────────╯
      │┆     ┆     ┆      ┆     ┆     ┆     ┆     ┆     ┆      ┆     ┆     ┆     
      │┆     ┆     ┆      ┆     ┆     ┆     ┆     ┆     ┆      ┆     ┆     ┆     
      │┆     ┆     ┆      ┆     ┆     ┆     ┆     ┆     ┆      ┆     ┆     ┆     
-     │ EDIT  hjkl move  HJKL size  tab next  a add  # del  esc save             
-     │ Cannot move: another widget is in the way                                
+     │ EDIT  Cannot move: another widget is in the way                          
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 2 inbox                                ctrl-k cmd  ? help  q quit
+     │6 open · 2 inbox    hjkl move  HJKL resize  a add  esc save & exit  ? help
 -- styles (cells) --
-  515 fg #dce0e8 bg #111318 -
-  464 fg #808898 bg #111318 -
-  458 fg #363c4a bg #111318 -
-  196 fg #dce0e8 bg #1a1d26 -
-  107 fg #808898 bg #1a1d26 -
+  580 fg #dce0e8 bg #111318 -
+  464 fg #363c4a bg #111318 -
+  462 fg #808898 bg #111318 -
+  177 fg #dce0e8 bg #1a1d26 -
    89 fg #7aa2f7 bg #1a1d26 bold
+   52 fg #808898 bg #1a1d26 -
    42 fg #ecb866 bg #1a1d26 -
    31 fg #111318 bg #7aa2f7 bold
-   13 fg #7aa2f7 bg #111318 bold
+   18 fg #7aa2f7 bg #111318 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash f91ec5c1c6d238ac --
+-- style runs (row, columns, style) hash 492d8047141be323 --

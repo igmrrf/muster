@@ -348,6 +348,27 @@ fn step1_ascii_bento_live_preview_120x40_dusk() {
     insta::assert_snapshot!(muster_tui::snapshot::styled(out));
 }
 
+/// AC-C5: with Icons = ascii the whole onboarding screen, Live preview border included,
+/// is pure ASCII at both sizes and on every preset.
+#[test]
+fn step1_ascii_live_preview_is_pure_ascii() {
+    for preset in [UiPreset::Rail, UiPreset::Bento, UiPreset::Cockpit] {
+        for (w, h) in [(80, 24), (120, 40)] {
+            let mut cfg = MusterConfig::default();
+            cfg.config.ui.icons = IconSet::Ascii;
+            cfg.config.ui.preset = preset;
+            let mut s = OnboardingState::new(&cfg, env(MrStatus::Free));
+            let out = render(&mut s, w, h);
+            assert!(out.contains("Live preview"), "{preset:?} {w}x{h}:\n{out}");
+            let bad: Vec<char> = out.chars().filter(|c| !c.is_ascii()).collect();
+            assert!(
+                bad.is_empty(),
+                "{preset:?} {w}x{h}: non-ASCII {bad:?}\n{out}"
+            );
+        }
+    }
+}
+
 #[test]
 fn step3_all_ai_keys_wrap_indented_80x24_dusk() {
     let mut cfg = MusterConfig::default();

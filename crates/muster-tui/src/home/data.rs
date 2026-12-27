@@ -42,7 +42,9 @@ pub struct BriefData {
     pub top3: Vec<String>,
     pub overdue: usize,
     pub due_today: usize,
-    pub new_external: usize,
+    /// Tasks captured from feeds (`provider = "feed"`) in the last 24h; synced
+    /// GitHub/Jira/Linear issues are not captures and are not counted.
+    pub from_feeds: usize,
     pub wins_yesterday: usize,
 }
 
@@ -206,8 +208,13 @@ pub fn brief(model: &Model) -> BriefData {
         .filter(|t| t.status.is_open() && t.due_at.is_some_and(|d| local_date(d, tz) == today))
         .count();
     let day_ago = now.as_second() - 86_400;
-    let new_external = live_tasks(model)
-        .filter(|t| t.external_ref.is_some() && t.created_at.as_second() >= day_ago)
+    let from_feeds = live_tasks(model)
+        .filter(|t| {
+            t.external_ref
+                .as_ref()
+                .is_some_and(|r| r.provider == "feed")
+                && t.created_at.as_second() >= day_ago
+        })
         .count();
     let wins_yesterday = live_tasks(model)
         .filter(|t| {
@@ -224,7 +231,7 @@ pub fn brief(model: &Model) -> BriefData {
         top3,
         overdue,
         due_today,
-        new_external,
+        from_feeds,
         wins_yesterday,
     }
 }
@@ -486,21 +493,15 @@ pub fn local_clock(model: &Model) -> (String, String) {
     )
 }
 
-/// Muster key tips rotated daily by the `tip` widget.
-pub const TIPS: [&str; 12] = [
-    "Press `a` anywhere to quick-add: `Ship docs @work +v1 tomorrow !3`.",
-    "`gv` opens saved views and smart lists such as Next up and Overdue.",
-    "`T` on the Inbox starts one-at-a-time triage: t todo, n next, s someday.",
-    "`f` starts a Pomodoro focus session on the selected task.",
-    "`[` / `]` (or H / L) switch Home pages; `e` edits the layout.",
-    "`ctrl-k` opens the command palette; type /words to search everything.",
-    "`w` cycles the Tasks layout: List, Board, Tree.",
-    "`@` switches context to one workspace (and its children).",
-    "`u` undoes any change; `ctrl-r` redoes it.",
-    "`ctrl-s` scrambles titles for screen sharing.",
-    "`S` on Today schedules the selected task at the next free slot.",
-    "`,` opens Settings: presets, themes, workspaces, layout presets.",
-];
+/// Today's Muster key tip (`tip` widget); the tips name the keys bound in `keys.toml`.
+#[must_use]
+pub fn tip_of_the_day(model: &Model) -> String {
+    let tips = model.key_tips();
+    if tips.is_empty() {
+        return "Bind keys in keys.toml to see tips here.".to_owned();
+    }
+    tips[day_index(model) % tips.len()].clone()
+}
 
 /// Day-of-year index used to rotate tips / quotes deterministically.
 #[must_use]

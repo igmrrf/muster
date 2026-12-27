@@ -270,7 +270,7 @@ editor, but shift+Home/End do nothing (Terminal.app sends no bytes for them).
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` (or a custom provider's `api_key_env`) | AI credentials; each wins over the Keychain item `ai_<provider>_api_key` (see [`docs/ai.md`](ai.md)) |
 | `MUSTER_SECRET_STORE` | Development builds only (`--features dev-fixtures`): `file:<path>` (sandbox JSON file), `memory` or `keychain`. Release builds ignore it and always use the macOS Keychain. See [secrets.md](secrets.md). |
 | `MUSTER_BROWSER_OPENER` | Development builds only: `print` (default there), `fetch` or `system` for the Google and Jira OAuth sign-in. Release builds always open the system browser. |
-| `MUSTER_NOTIFIER` | Development builds only: `stderr` writes notifications to standard error instead of posting them. |
+| `MUSTER_NOTIFIER` | Desktop notification backend override, honoured by release and development builds: `none` or `off` posts nothing (use it for sandboxed test runs), `log` writes notifications to the log file, `stderr` writes one line per notification to standard error. Unset uses `[notifications].backend`; an unknown value logs a warning and also uses `[notifications].backend`. |
 
 ## `muster summary --json`
 

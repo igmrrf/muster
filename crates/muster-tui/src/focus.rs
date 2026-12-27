@@ -16,6 +16,8 @@ use muster_core::{TaskId, TimeEntry, TimeEntryId, TimeEntrySource};
 use muster_store::{FocusKind, FocusSession, TimeReport};
 
 use crate::db::DbRequest;
+use crate::key_labels::with_hint;
+use crate::keymap::{Action, KeyScope};
 use crate::model::{EffectCmd, Model, Overlay, ToastLevel};
 use crate::motion::MotionEvent;
 use crate::tasks_state::{
@@ -66,6 +68,8 @@ pub struct TimeEntriesState {
     pub entries: Vec<TimeEntry>,
     pub selected: usize,
     pub loaded: bool,
+    /// `/` in-list search (B6).
+    pub search: crate::pane_search::PaneSearch,
 }
 
 impl TimeEntriesState {
@@ -76,6 +80,7 @@ impl TimeEntriesState {
             entries: Vec::new(),
             selected: 0,
             loaded: false,
+            search: crate::pane_search::PaneSearch::default(),
         }
     }
 }
@@ -521,9 +526,12 @@ impl Model {
                 self.time.focus_mode = false;
                 self.dirty = true;
                 if session.is_some() {
+                    let back = self
+                        .global_key(Action::ToggleFocusTimer)
+                        .map(|k| format!("{k} to return"));
                     self.push_toast(
                         ToastLevel::Info,
-                        "Focus continues in background - f to return",
+                        with_hint("Focus continues in background", back),
                         now,
                     );
                 }
@@ -729,6 +737,21 @@ impl Model {
         }
     }
 
+    /// Forget the time-entry list kept behind an add/edit prompt once that prompt is gone
+    /// (cancelled with `esc`, submitted, or replaced), so a stale list never resurfaces.
+    pub(crate) fn drop_stale_entries_backdrop(&mut self) {
+        let prompt_open = matches!(
+            &self.overlay,
+            Overlay::InlinePrompt(p) if matches!(
+                p.kind,
+                InlinePromptKind::AddTimeEntry | InlinePromptKind::EditTimeEntry(_)
+            )
+        );
+        if !prompt_open {
+            self.time.entries_backdrop = None;
+        }
+    }
+
     /// Open the time-entry list for `task_id` (`T` in the Detail pane).
     pub(crate) fn open_time_entries(&mut self, task_id: TaskId) -> Vec<EffectCmd> {
         self.time.entries_backdrop = None;
@@ -776,6 +799,10 @@ impl Model {
     ) -> Vec<EffectCmd> {
         let today = self.today_date();
         let now_ts = self.now_timestamp();
+        // The list's own toasts and the undo hint name the bound undo key; `u` always works.
+        let bound_undo = self
+            .keymap
+            .matches_action(KeyScope::Global, Action::Undo, key);
         match &mut self.overlay {
             Overlay::TimeEntries(state) => match key.code {
                 KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('T') => {
@@ -794,11 +821,11 @@ impl Model {
                     self.dirty = true;
                     Vec::new()
                 }
-                KeyCode::Char('u') => self.execute_action(crate::keymap::Action::Undo, now),
+                KeyCode::Char('u') => self.execute_action(Action::Undo, now),
                 KeyCode::Char('a') => {
                     let tid = state.task_id;
                     self.time.entries_backdrop = Some(state.clone());
-                    self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    self.open_inline_prompt(InlinePromptState {
                         kind: InlinePromptKind::AddTimeEntry,
                         target_ids: vec![tid],
                         input: String::new(),
@@ -820,7 +847,7 @@ impl Model {
                         return Vec::new();
                     }
                     self.time.entries_backdrop = Some(state.clone());
-                    self.overlay = Overlay::InlinePrompt(InlinePromptState {
+                    self.open_inline_prompt(InlinePromptState {
                         kind: InlinePromptKind::EditTimeEntry(entry.id),
                         target_ids: vec![entry.task_id],
                         input: time_entry_prompt_text(&entry, now_ts),
@@ -843,6 +870,7 @@ impl Model {
                     }
                     vec![Self::focus_cmd(TimeRequest::DeleteEntry(entry.id))]
                 }
+                _ if bound_undo => self.execute_action(Action::Undo, now),
                 _ => Vec::new(),
             },
             Overlay::TimeReport(state) => match key.code {
@@ -892,6 +920,15 @@ impl Model {
             return Vec::new();
         };
         let backdrop_entries = self.time.entries_backdrop.take();
+        // The list behind the prompt holds the edited entry; the prompt itself replaced the
+        // list overlay, so `self.overlay` cannot be used to look up the entry's source.
+        let edited_source = match prompt.kind {
+            InlinePromptKind::EditTimeEntry(id) => backdrop_entries
+                .as_ref()
+                .and_then(|s| s.entries.iter().find(|e| e.id == id))
+                .map(|e| e.source),
+            _ => None,
+        };
         let reopen = |m: &mut Self| {
             m.overlay = Overlay::TimeEntries(
                 backdrop_entries
@@ -910,22 +947,14 @@ impl Model {
             }
         };
         let req = match prompt.kind {
-            InlinePromptKind::EditTimeEntry(id) => {
-                let source = match &self.overlay {
-                    Overlay::TimeEntries(s) => {
-                        s.entries.iter().find(|e| e.id == id).map(|e| e.source)
-                    }
-                    _ => None,
-                };
-                TimeRequest::UpdateEntry(TimeEntry {
-                    id,
-                    task_id,
-                    start,
-                    end: Some(end),
-                    source: source.unwrap_or(TimeEntrySource::Manual),
-                    note,
-                })
-            }
+            InlinePromptKind::EditTimeEntry(id) => TimeRequest::UpdateEntry(TimeEntry {
+                id,
+                task_id,
+                start,
+                end: Some(end),
+                source: edited_source.unwrap_or(TimeEntrySource::Manual),
+                note,
+            }),
             _ => TimeRequest::CreateEntry(TimeEntry {
                 id: TimeEntryId::new(),
                 task_id,

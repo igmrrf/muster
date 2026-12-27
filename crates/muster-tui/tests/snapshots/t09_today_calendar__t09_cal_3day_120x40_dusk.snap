@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
  Muster  [rail]       │ Calendar                                                     ◉ All · ⟳ local · Tue 15 Dec 12:05 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Calendar · 3-day                                                                                
- 2 Today              │ Tue 15 Dec – Thu 17 Dec 2026  v Week · [ ] period · T today · a add                             
+ 2 Today              │ Tue 15 Dec – Thu 17 Dec 2026                                                                    
  3 Inbox              │      │Tue 15                       │Wed 16                       │Thu 17 ⚑1                     
  4 Tasks              │allday│▇▇ Release freeze            │                             │▇▇ Team offsite               
  5 Calendar           │06:00 │                             │                             │                              
@@ -39,23 +39,23 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
                       │20:00 │                             │                             │                              
                       │20:30 │                             │                             │                              
                       │21:00 │                             │                             │                              
-                      │ Standup Tue 15 Dec 09:00-09:30 · o join · m move · +/- resize · u undo                          
+                      │ Standup Tue 15 Dec 09:00-09:30                                                                  
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │6 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │6 open · 0 inbox   o join  m move  +/- resize  u undo  v Week  [ ] period  T today  a add  ? help
 -- styles (cells) --
- 3667 fg #dce0e8 bg #1a1d26 -
-  278 fg #dce0e8 bg #111318 -
-  277 fg #808898 bg #1a1d26 -
+ 3745 fg #dce0e8 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
-   63 fg #808898 bg #111318 -
+  226 fg #dce0e8 bg #111318 -
+  199 fg #808898 bg #1a1d26 -
+  110 fg #808898 bg #111318 -
    59 fg #7aa2f7 bg #1a1d26 bold
    44 fg #363c4a bg #1a1d26 -
    40 fg #111318 bg #7aa2f7 bold
    39 fg #38bdf8 bg #1a1d26 -
    26 fg #808898 bg #1a1d26 bold
+   22 fg #7aa2f7 bg #111318 bold
    21 fg #7aa2f7 bg #1a1d26 -
-   17 fg #7aa2f7 bg #111318 bold
    14 fg #dce0e8 bg #1a1d26 bold
    14 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash bcf045e83552be2e --
+-- style runs (row, columns, style) hash b641db236f758299 --

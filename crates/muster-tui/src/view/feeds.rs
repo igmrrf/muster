@@ -18,12 +18,14 @@ use crate::feeds::markdown::{
     render_markdown, render_markdown_with_images, render_thread, wrap_plain,
 };
 use crate::feeds::widgets::{age_label, widget_source_ids};
-use crate::feeds::{ArticleState, CommentsLoad, OFFLINE_HINT, ReaderPane, widget_key};
+use crate::feeds::{ArticleState, CommentsLoad, ReaderPane, widget_key};
+use crate::key_labels::with_hint;
+use crate::keymap::{Action, KeyScope};
 use crate::model::Model;
 use crate::view::Breakpoint;
 use crate::view::screens::panel_block;
 
-fn truncate(s: &str, max: usize) -> String {
+fn truncate(model: &Model, s: &str, max: usize) -> String {
     if max == 0 {
         return String::new();
     }
@@ -40,7 +42,7 @@ fn truncate(s: &str, max: usize) -> String {
         out.push(c);
         w += cw;
     }
-    out.push('…');
+    out.push_str(model.glyphs.ellipsis());
     out
 }
 
@@ -62,7 +64,7 @@ fn fit_meta_spans(
     let sep = model.glyphs.sep_dot();
 
     let mut left = Vec::new();
-    let badges = v.badge_line();
+    let badges = v.badge_line_with(sep);
     if !badges.is_empty() {
         left.push(Span::styled(badges, t.info_style()));
     }
@@ -99,7 +101,7 @@ fn fit_meta_spans(
     }
     let avail = max.saturating_sub(indent_w);
     if left.is_empty() {
-        out.extend(clip_spans(right_plain, avail));
+        out.extend(clip_spans(model, right_plain, avail));
         return out;
     }
 
@@ -110,7 +112,7 @@ fn fit_meta_spans(
     let right_w: usize = right_with_sep.iter().map(Span::width).sum();
 
     if avail > right_w + 1 {
-        let clipped_left = clip_spans(left, avail - right_w);
+        let clipped_left = clip_spans(model, left, avail - right_w);
         if !clipped_left.is_empty() {
             out.extend(clipped_left);
             out.extend(right_with_sep);
@@ -118,11 +120,11 @@ fn fit_meta_spans(
         }
     }
 
-    out.extend(clip_spans(right_plain, avail));
+    out.extend(clip_spans(model, right_plain, avail));
     out
 }
 
-fn clip_spans(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
+fn clip_spans(model: &Model, spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
     let mut out = Vec::new();
     let mut used = 0;
     for s in spans {
@@ -133,7 +135,7 @@ fn clip_spans(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
         } else {
             let room = max.saturating_sub(used);
             if room > 1 {
-                out.push(Span::styled(truncate(&s.content, room), s.style));
+                out.push(Span::styled(truncate(model, &s.content, room), s.style));
             }
             break;
         }
@@ -174,26 +176,29 @@ fn item_lines(
     };
     let title = model.display_text(&v.item.title);
     if compact {
-        let badge = v.badge_line();
+        let badge = v.badge_line_with(model.glyphs.sep_dot());
         let title_w = w.saturating_sub(2).saturating_sub(if badge.is_empty() {
             0
         } else {
             (Span::raw(badge.as_str()).width() + 2).min(w / 3)
         });
-        let mut spans = vec![dot, Span::styled(truncate(&title, title_w), title_style)];
+        let mut spans = vec![
+            dot,
+            Span::styled(truncate(model, &title, title_w), title_style),
+        ];
         let used: usize = spans.iter().map(Span::width).sum();
         if !badge.is_empty() && w > used + 3 {
             spans.push(Span::styled(
-                format!("  {}", truncate(&badge, w - used - 2)),
+                format!("  {}", truncate(model, &badge, w - used - 2)),
                 t.info_style(),
             ));
         }
-        return vec![Line::from(clip_spans(spans, w))];
+        return vec![Line::from(clip_spans(model, spans, w))];
     }
     vec![
         Line::from(vec![
             dot,
-            Span::styled(truncate(&title, w.saturating_sub(2)), title_style),
+            Span::styled(truncate(model, &title, w.saturating_sub(2)), title_style),
         ]),
         Line::from(fit_meta_spans(model, v, Some(Span::raw("  ")), w)),
     ]
@@ -217,7 +222,7 @@ pub fn news_summary(model: &Model, w: &WidgetConfig) -> String {
     }
     let Some(rows) = model.feeds.widget_views.get(&widget_key(w)) else {
         return if model.feeds.offline {
-            OFFLINE_HINT.to_owned()
+            model.offline_hint()
         } else {
             "loading cached items...".to_owned()
         };
@@ -238,7 +243,7 @@ pub fn news_summary(model: &Model, w: &WidgetConfig) -> String {
         {
             "no sources in feeds.toml".to_owned()
         }
-        None if model.feeds.offline => OFFLINE_HINT.to_owned(),
+        None if model.feeds.offline => model.offline_hint(),
         None => "no items yet".to_owned(),
     }
 }
@@ -268,7 +273,7 @@ pub fn render_news_widget(
             .as_ref()
             .is_some_and(|c| widget_source_ids(w, c, &model.config.feeds).is_empty());
     let footer: Vec<Line<'static>> = if model.feeds.offline && !unconfigured {
-        wrap_plain(OFFLINE_HINT, area.width, t.info_style())
+        wrap_plain(&model.offline_hint(), area.width, t.info_style())
     } else if model.feeds.refreshing && rows.is_some_and(|r| !r.is_empty()) {
         vec![muted(format!("{} refreshing...", model.glyphs.sync()))]
     } else {
@@ -322,7 +327,10 @@ pub fn render_news_widget(
             } else if model.feeds.refreshing {
                 format!("{} Fetching items...", model.glyphs.sync())
             } else {
-                "No items yet - press r to refresh".to_owned()
+                let refresh = model
+                    .scoped_key(KeyScope::Home, Action::RefreshWidget)
+                    .map(|k| format!("press {k} to refresh"));
+                with_hint("No items yet", refresh)
             };
             if !msg.is_empty() {
                 lines.extend(wrap_plain(&msg, area.width, t.muted_style()));
@@ -392,7 +400,10 @@ pub fn render_feeds(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Break
                 } else {
                     model.theme.base_style()
                 };
-                Line::from(Span::styled(format!(" {}  {} ", i + 1, d.label()), style))
+                Line::from(Span::styled(
+                    format!(" {}  {} ", i + 1, d.label_with(model.glyphs.sep_dot())),
+                    style,
+                ))
             })
             .collect();
         popup(
@@ -421,7 +432,10 @@ fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         return;
     }
     let status = if model.feeds.offline {
-        Some(Span::styled(format!("{OFFLINE_HINT}  "), t.info_style()))
+        Some(Span::styled(
+            format!("{}  ", model.offline_hint()),
+            t.info_style(),
+        ))
     } else if model.feeds.refreshing {
         Some(Span::styled(
             format!("{} refreshing  ", model.glyphs.sync()),
@@ -430,18 +444,17 @@ fn render_footer(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     } else {
         None
     };
-    let hints = if area.width >= 90 {
-        "enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane"
-    } else {
-        "enter read  c comments  s save  a task  m mute  o open  r refresh"
-    };
+    // Status only: the reader keys are in the bottom hint line (one hint line per screen).
     let mut spans = vec![Span::raw(" ")];
     if let Some(s) = status {
         spans.push(s);
     }
-    spans.push(Span::styled(hints, t.muted_style()));
     frame.render_widget(
-        Paragraph::new(Line::from(clip_spans(spans, usize::from(area.width)))),
+        Paragraph::new(Line::from(clip_spans(
+            model,
+            spans,
+            usize::from(area.width),
+        ))),
         area,
     );
 }
@@ -501,7 +514,7 @@ fn render_sources(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             .map(|n| n.to_string())
             .unwrap_or_default();
         let label_w = w.saturating_sub(count.len() + 1);
-        let label = truncate(s.label(), label_w);
+        let label = truncate(model, s.label(), label_w);
         let pad = w.saturating_sub(Span::raw(label.as_str()).width() + count.len());
         let style = if i == f.source_idx {
             if focused {
@@ -539,16 +552,17 @@ fn render_source_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let line = Line::from(vec![
         Span::styled(format!(" {} ", src.label()), t.reversed_accent_style()),
         Span::styled(
-            format!(
-                " {count} {noun} {} {sort}  {} h/l panes  tab cycle",
-                model.glyphs.sep_dot(),
-                model.glyphs.sep_dot()
-            ),
+            // Pane keys are in the bottom hint line (one hint line per screen).
+            format!(" {count} {noun} {} {sort}", model.glyphs.sep_dot()),
             t.muted_style(),
         ),
     ]);
     frame.render_widget(
-        Paragraph::new(Line::from(clip_spans(line.spans, usize::from(area.width)))),
+        Paragraph::new(Line::from(clip_spans(
+            model,
+            line.spans,
+            usize::from(area.width),
+        ))),
         area,
     );
 }
@@ -580,11 +594,19 @@ fn render_items(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         let msg = match (&f.cache, f.current_source()) {
             (None, _) => "Loading cached items...".to_owned(),
             (_, crate::feeds::widgets::ReaderSource::Saved) => {
-                "Nothing saved yet - press s on an item to read it later.".to_owned()
+                let save = model
+                    .scoped_key(KeyScope::Feeds, Action::SaveReadLater)
+                    .map(|k| format!("press {k} on an item to read it later"));
+                format!("{}.", with_hint("Nothing saved yet", save))
             }
-            _ if f.offline => OFFLINE_HINT.to_owned(),
+            _ if f.offline => model.offline_hint(),
             _ if f.refreshing => format!("{} Fetching items...", model.glyphs.sync()),
-            _ => "No items - press r to refresh.".to_owned(),
+            _ => {
+                let refresh = model
+                    .scoped_key(KeyScope::Feeds, Action::RefreshWidget)
+                    .map(|k| format!("press {k} to refresh"));
+                format!("{}.", with_hint("No items", refresh))
+            }
         };
         lines.extend(wrap_plain(&msg, inner.width, t.muted_style()));
     } else {
@@ -687,7 +709,9 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 l.extend(warn(format!("Couldn't load the article: {e}")));
                 l.push(Line::default());
                 l.extend(muted(format!("Link: {}", v.item.canonical_url)));
-                l.extend(muted("Press o to open it in the browser.".to_owned()));
+                if let Some(k) = model.scoped_key(KeyScope::Feeds, Action::OpenExternalUrl) {
+                    l.extend(muted(format!("Press {k} to open it in the browser.")));
+                }
                 l
             }
             None => {
@@ -712,8 +736,10 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                     "enter loads the article (fetched once, cached 7 days; forever when saved)"
                         .to_owned(),
                 ));
-                if !crate::feeds::discussion_kinds(v).is_empty() {
-                    l.extend(muted("c opens the discussion".to_owned()));
+                if !crate::feeds::discussion_kinds(v).is_empty()
+                    && let Some(k) = model.scoped_key(KeyScope::Feeds, Action::OpenComments)
+                {
+                    l.extend(muted(format!("{k} opens the discussion")));
                 }
                 l
             }
@@ -735,7 +761,11 @@ fn render_preview(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 
 fn item_header(model: &Model, v: &FeedItemView, width: u16) -> Line<'static> {
     Line::from(Span::styled(
-        truncate(&model.display_text(&v.item.title), usize::from(width)),
+        truncate(
+            model,
+            &model.display_text(&v.item.title),
+            usize::from(width),
+        ),
         model.theme.accent_style().add_modifier(Modifier::BOLD),
     ))
 }
@@ -780,7 +810,7 @@ fn render_mute_picker(
     let t = &model.theme;
     let width = usize::from(area.width.saturating_sub(8).min(60));
     let mut lines = vec![Line::from(Span::styled(
-        truncate(&p.item_title, width),
+        truncate(model, &p.item_title, width),
         t.muted_style(),
     ))];
     lines.push(Line::default());
@@ -830,7 +860,7 @@ fn render_mute_picker(
         lines.push(Line::from(vec![
             Span::styled(if sel { "> " } else { "  " }, t.accent_style()),
             Span::styled(format!("{:<8}", kind.as_str()), style),
-            Span::styled(truncate(&shown, width.saturating_sub(10)), style),
+            Span::styled(truncate(model, &shown, width.saturating_sub(10)), style),
         ]));
     }
     popup(

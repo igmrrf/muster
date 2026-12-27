@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  M   │ Calendar                              ◉ All · ⟳ local · Tue 15 Dec 08:05 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Calendar · Week                                                          
- 2 ☀ │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add     
+ 2 ☀ │ Mon 14 Dec – Sun 20 Dec 2026                                             
  3 ◇ │      │14      │15      │16      │17      │18      │19      │20           
  4 ☑ │allday│        │        │        │        │        │        │             
  5 ▦ │07:30 │        │        │        │        │        │        │             
@@ -23,20 +23,20 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │13:30 │        │        │        │        │        │        │             
      │14:00 │        │        │        │        │        │        │             
      │14:30 │        │        │        │        │        │        │             
-     │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · read-only · u undo              
+     │ Town hall (ICS) Tue 15 Dec 10:00-11:00 · read-only                       
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox       u undo  v Month  [ ] period  T today  a add  ? help
 -- styles (cells) --
- 1174 fg #181c24 bg #eceff4 -
-  253 fg #646e80 bg #eceff4 -
+ 1222 fg #181c24 bg #eceff4 -
+  205 fg #646e80 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-  122 fg #181c24 bg #f8f9fb -
+   97 fg #181c24 bg #f8f9fb -
+   88 fg #646e80 bg #f8f9fb -
    65 fg #2563eb bg #eceff4 bold
-   63 fg #646e80 bg #f8f9fb -
    27 fg #f8f9fb bg #2563eb bold
    17 fg #2563eb bg #f8f9fb bold
    12 fg #646e80 bg #eceff4 bold
     8 fg #cc2936 bg #eceff4 -
     5 fg #c4cad6 bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 576ba82bb742196a --
+-- style runs (row, columns, style) hash 989a07e586a6d5f3 --

@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::model::{Model, Screen};
-use crate::view::{Breakpoint, screens, status_bar_line};
+use crate::view::{Breakpoint, nav_key, screens, status_bar_line};
 
 pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let rows = Layout::default()
@@ -35,7 +35,11 @@ fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 
     for screen in Screen::PRIMARY {
         let active = model.screen == screen;
-        let label = format!(" {}:{} ", screen.key_label(), screen.title().to_uppercase());
+        let label = format!(
+            " {}{} ",
+            nav_key(model, screen, ":"),
+            screen.title().to_uppercase()
+        );
         let style = if active {
             model.theme.accent_style()
         } else {
@@ -44,11 +48,11 @@ fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         spans.push(Span::styled(label, style));
     }
 
-    let settings_label = if area.width >= 128 {
-        " ,:SETTINGS "
-    } else {
-        " ,:SET "
-    };
+    let settings_label = if area.width >= 128 { "SETTINGS" } else { "SET" };
+    let settings_label = format!(
+        " {}{settings_label} ",
+        nav_key(model, Screen::Settings, ":")
+    );
     let settings_style = if model.screen == Screen::Settings {
         model.theme.accent_style()
     } else {
@@ -75,26 +79,13 @@ fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 }
 
 fn render_key_hint_row(frame: &mut Frame<'_>, model: &Model, area: Rect) {
-    let hints = Line::from(vec![
-        Span::styled(" 1-7", model.theme.accent_style()),
-        Span::styled(" screens  ", model.theme.muted_style()),
-        Span::styled(",", model.theme.accent_style()),
-        Span::styled(" settings  ", model.theme.muted_style()),
-        Span::styled("@", model.theme.accent_style()),
-        Span::styled(" context  ", model.theme.muted_style()),
-        Span::styled("ctrl-k", model.theme.accent_style()),
-        Span::styled(" palette  ", model.theme.muted_style()),
-        Span::styled("ctrl-s", model.theme.accent_style()),
-        Span::styled(" scramble  ", model.theme.muted_style()),
-        Span::styled(
-            super::global_key_label(model, crate::keymap::Action::OpenHelp)
-                .unwrap_or_else(|| "?".to_owned()),
-            model.theme.accent_style(),
-        ),
-        Span::styled(" help  ", model.theme.muted_style()),
-        Span::styled("q/Q", model.theme.accent_style()),
-        Span::styled(" quit", model.theme.muted_style()),
-    ]);
+    // The one hint row: the screen's keys merged with the global keys.
+    let hints = super::hints::frame_hint_line(
+        model,
+        super::hints::GlobalSet::Cockpit,
+        usize::from(area.width),
+        true,
+    );
     frame.render_widget(Paragraph::new(hints).style(model.theme.base_style()), area);
 }
 

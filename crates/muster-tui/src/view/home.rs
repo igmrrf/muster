@@ -15,13 +15,15 @@ use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Sparkline, Wrap};
 use tui_big_text::{BigText, PixelSize};
 
-use crate::home::data::{self, TIPS};
+use crate::home::data;
 use crate::home::editor::catalog;
 use crate::home::grid::{Cell, layout_grid, narrow_stack, reading_order};
 use crate::home::weather::{WeatherSource, describe_code};
 use crate::home::worker::CommandStatus;
 use crate::home::{HomeFileStatus, weather_query, widget_request_key};
-use crate::model::Model;
+use crate::key_labels::{legend, with_hint};
+use crate::keymap::{Action, KeyScope};
+use crate::model::{Model, Screen};
 use crate::view::Breakpoint;
 use crate::view::screens::panel_block;
 
@@ -86,13 +88,21 @@ pub fn render_home(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpo
         return;
     }
     let Some(page) = model.current_home_page() else {
+        let settings = model
+            .screen_key(Screen::Settings)
+            .map_or_else(String::new, |k| format!(" (`{k}`)"));
         let msg = Paragraph::new(vec![
             Line::from(Span::styled(
                 "No Home pages configured.",
                 model.theme.base_style(),
             )),
             Line::from(Span::styled(
-                "Press `e` to add widgets, or pick a preset in Settings (`,`).",
+                match (home_key(model, Action::EditHomeLayout), settings) {
+                    (Some(e), s) => {
+                        format!("Press `{e}` to add widgets, or pick a preset in Settings{s}.")
+                    }
+                    (None, s) => format!("Pick a preset in Settings{s}."),
+                },
                 model.theme.muted_style(),
             )),
         ]);
@@ -102,9 +112,11 @@ pub fn render_home(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpo
     if page.widget.is_empty() {
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                format!(
-                    "Page `{}` has no widgets - press `e` then `a` to add one.",
-                    page.name
+                with_hint(
+                    &format!("Page `{}` has no widgets", page.name),
+                    home_key(model, Action::EditHomeLayout)
+                        .zip(model.scoped_key(KeyScope::LayoutEditor, Action::LayoutAddWidget))
+                        .map(|(e, a)| format!("press `{e}` then `{a}` to add one.")),
                 ),
                 model.theme.muted_style(),
             ))),
@@ -197,17 +209,15 @@ fn render_page_strip(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             model.theme.warn_style(),
         ));
     }
-    let hint = if model.home.editor.is_some() {
-        " LAYOUT EDITOR".to_owned()
+    // Mode label only: the page keys are in the bottom hint line (one hint line per screen).
+    if model.home.editor.is_some() {
+        spans.push(Span::styled(" LAYOUT EDITOR", model.theme.muted_style()));
     } else if model.home.expanded {
-        format!(" {} expanded - enter/esc collapse", g.sep_dot())
-    } else {
-        format!(
-            " {} [ ] pages  tab focus  enter open  e edit  / search",
-            g.sep_dot()
-        )
-    };
-    spans.push(Span::styled(hint, model.theme.muted_style()));
+        spans.push(Span::styled(
+            format!(" {} expanded", g.sep_dot()),
+            model.theme.muted_style(),
+        ));
+    }
     let line = super::fit::fit_line_for(
         Line::from(spans),
         usize::from(area.width),
@@ -282,7 +292,11 @@ fn render_kpi_band(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             ));
         let inner = block.inner(cols[i]);
         frame.render_widget(block, cols[i]);
-        if inner.height >= 4 && inner.width >= 4 * u16::try_from(value.len()).unwrap_or(8) {
+        // BigText draws with block glyphs, so ASCII icon mode falls back to plain text.
+        if model.glyphs.icon_set != IconSet::Ascii
+            && inner.height >= 4
+            && inner.width >= 4 * u16::try_from(value.len()).unwrap_or(8)
+        {
             let big = BigText::builder()
                 .pixel_size(PixelSize::Quadrant)
                 .style(model.theme.accent_style())
@@ -342,8 +356,10 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
             }
         }
         "inbox" => format!(
-            "{} to triage{sep}enter starts triage",
-            data::inbox(model).count
+            "{} to triage{}",
+            data::inbox(model).count,
+            home_key(model, Action::OpenDetail)
+                .map_or_else(String::new, |k| format!("{sep}{k} starts triage"))
         ),
         "focus" => {
             let f = data::focus(model);
@@ -391,7 +407,7 @@ pub fn widget_summary(model: &Model, w: &WidgetConfig) -> String {
                 )
             },
         ),
-        "tip" => TIPS[data::day_index(model) % TIPS.len()].to_owned(),
+        "tip" => data::tip_of_the_day(model),
         "quote" => quote_text(model, w).0,
         "command" => command_summary(model, w),
         "markdown" => markdown_summary(model, w),
@@ -463,33 +479,36 @@ pub fn render_widget(
                 Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }),
                 inner,
             ),
-            None => body(frame, brief_lines(model, inner.height), inner),
+            None => body(frame, model, brief_lines(model, inner.height), inner),
         },
-        "agenda" => body(frame, agenda_lines(model, w), inner),
-        "tasks" => body(frame, tasks_lines(model, w, inner.height), inner),
-        "inbox" => body(frame, inbox_lines(model), inner),
-        "focus" => body(frame, focus_lines(model), inner),
+        "agenda" => body(frame, model, agenda_lines(model, w), inner),
+        "tasks" => body(frame, model, tasks_lines(model, w, inner.height), inner),
+        "inbox" => body(frame, model, inbox_lines(model), inner),
+        "focus" => body(frame, model, focus_lines(model), inner),
         "capacity" => render_capacity(frame, model, inner),
-        "stats" => body(frame, stats_lines(model, inner.width), inner),
-        "countdown" => body(frame, countdown_lines(model, w), inner),
+        "stats" => body(frame, model, stats_lines(model, inner.width), inner),
+        "countdown" => body(frame, model, countdown_lines(model, w), inner),
         "clock" => render_clock(frame, model, w, inner),
         super::jira_widget::KIND => body(
             frame,
+            model,
             super::jira_widget::lines(model, w, inner.width, inner.height),
             inner,
         ),
-        "weather" => body(frame, weather_lines(model, w), inner),
+        "weather" => body(frame, model, weather_lines(model, w), inner),
         "system" => render_system(frame, model, inner),
         "quote" | "tip" => render_quote(frame, model, w, inner),
         "command" => render_command(frame, model, w, inner),
-        "markdown" => body(frame, markdown_lines(model, w), inner),
+        "markdown" => body(frame, model, markdown_lines(model, w), inner),
         k if super::github_widgets::KINDS.contains(&k) => body(
             frame,
+            model,
             super::github_widgets::lines(model, w, inner.width, inner.height),
             inner,
         ),
         super::linear_widget::KIND => body(
             frame,
+            model,
             super::linear_widget::lines(model, w, inner.width, inner.height),
             inner,
         ),
@@ -500,6 +519,7 @@ pub fn render_widget(
         }
         other => body(
             frame,
+            model,
             vec![
                 Line::from(Span::styled(
                     format!("unknown widget `{other}`"),
@@ -516,8 +536,12 @@ pub fn render_widget(
 }
 
 /// Tile body: a line wider than the tile ends with `…` instead of being cut mid-word.
-fn body(frame: &mut Frame<'_>, lines: Vec<Line<'static>>, area: Rect) {
-    let lines = super::fit::fit_lines(lines, usize::from(area.width));
+fn body(frame: &mut Frame<'_>, model: &Model, lines: Vec<Line<'static>>, area: Rect) {
+    let lines = super::fit::fit_lines_for(
+        lines,
+        usize::from(area.width),
+        model.glyphs.icon_set == IconSet::Ascii,
+    );
     frame.render_widget(Paragraph::new(lines), area);
 }
 
@@ -564,11 +588,11 @@ fn brief_lines(model: &Model, height: u16) -> Vec<Line<'static>> {
         format!("{}  {} due today", b.overdue, b.due_today),
         overdue_style,
     ));
-    if b.new_external > 0 {
+    if b.from_feeds > 0 {
         lines.push(kv(
             model,
-            "Captured",
-            b.new_external.to_string(),
+            "From feeds",
+            format!("{} captured", b.from_feeds),
             model.theme.info_style(),
         ));
     }
@@ -580,7 +604,15 @@ fn brief_lines(model: &Model, height: u16) -> Vec<Line<'static>> {
     ));
     let remaining = usize::from(height).saturating_sub(lines.len());
     if b.top3.is_empty() {
-        lines.push(muted(model, "Top 3: nothing open - `a` to add a task"));
+        lines.push(muted(
+            model,
+            with_hint(
+                "Top 3: nothing open",
+                model
+                    .global_key(Action::QuickAdd)
+                    .map(|k| format!("`{k}` to add a task")),
+            ),
+        ));
     } else if remaining > b.top3.len() {
         lines.push(muted(model, "Top 3:"));
         for (i, t) in b.top3.iter().enumerate() {
@@ -637,7 +669,14 @@ fn agenda_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
     }
     if a.items.is_empty() {
         lines.push(muted(model, "No events or time blocks."));
-        lines.push(muted(model, "`2` Today  `5` Calendar"));
+        let keys = legend(
+            &[
+                (ticked(model.screen_key(Screen::Today)), "Today"),
+                (ticked(model.screen_key(Screen::Calendar)), "Calendar"),
+            ],
+            "  ",
+        );
+        lines.push(muted(model, keys));
         return lines;
     }
     let mut last_date = None;
@@ -677,10 +716,14 @@ fn tasks_lines(model: &Model, w: &WidgetConfig, height: u16) -> Vec<Line<'static
     let (_, _, q, sort) = data::resolve_view(model, w.view.as_deref());
     let tasks = data::view_tasks(model, &q, sort);
     if tasks.is_empty() {
-        return vec![
-            muted(model, "Nothing here."),
-            muted(model, "`a` quick-add  `4` Tasks"),
-        ];
+        let keys = legend(
+            &[
+                (ticked(model.global_key(Action::QuickAdd)), "quick-add"),
+                (ticked(model.screen_key(Screen::Tasks)), "Tasks"),
+            ],
+            "  ",
+        );
+        return vec![muted(model, "Nothing here."), muted(model, keys)];
     }
     let open_ids = model.open_ids();
     let mut lines = Vec::new();
@@ -707,7 +750,10 @@ fn tasks_lines(model: &Model, w: &WidgetConfig, height: u16) -> Vec<Line<'static
         lines.truncate(max - 1);
         lines.push(muted(
             model,
-            format!("+{} more - enter opens the view", tasks.len() - (max - 1)),
+            with_hint(
+                &format!("+{} more", tasks.len() - (max - 1)),
+                home_key(model, Action::OpenDetail).map(|k| format!("{k} opens the view")),
+            ),
         ));
     }
     lines
@@ -728,9 +774,10 @@ fn inbox_lines(model: &Model) -> Vec<Line<'static>> {
         Span::styled(" untriaged", model.theme.base_style()),
         Span::styled(
             if d.count > 0 {
-                "  enter: triage"
+                home_key(model, Action::OpenDetail)
+                    .map_or_else(String::new, |k| format!("  {k}: triage"))
             } else {
-                "  inbox zero"
+                "  inbox zero".to_owned()
             },
             model.theme.muted_style(),
         ),
@@ -770,13 +817,21 @@ fn focus_lines(model: &Model) -> Vec<Line<'static>> {
                 ),
             ]));
             lines.push(Line::from(Span::styled(title, model.theme.base_style())));
-            lines.push(muted(model, "enter: open focus view"));
+            if let Some(k) = home_key(model, Action::OpenDetail) {
+                lines.push(muted(model, format!("{k}: open focus view")));
+            }
         }
         None => {
             lines.push(muted(model, "No focus session running."));
             match f.suggested {
                 Some(t) => lines.push(Line::from(vec![
-                    Span::styled("enter: focus on ", model.theme.muted_style()),
+                    Span::styled(
+                        home_key(model, Action::OpenDetail).map_or_else(
+                            || "Suggested: ".to_owned(),
+                            |k| format!("{k}: focus on "),
+                        ),
+                        model.theme.muted_style(),
+                    ),
                     Span::styled(t, model.theme.base_style()),
                 ])),
                 None => lines.push(muted(model, "Add a task to start a session.")),
@@ -983,7 +1038,10 @@ fn render_clock(frame: &mut Frame<'_>, model: &Model, w: &WidgetConfig, area: Re
     let zone_h = u16::try_from(zones.len())
         .unwrap_or(0)
         .min(area.height.saturating_sub(1));
-    let (pixel, big_h, big_w) = if area.height >= 8 + 1 + zone_h && area.width >= 40 {
+    // BigText draws with block glyphs, so ASCII icon mode uses the plain-text clock.
+    let (pixel, big_h, big_w) = if model.glyphs.icon_set == IconSet::Ascii {
+        (PixelSize::Full, 0, 0)
+    } else if area.height >= 8 + 1 + zone_h && area.width >= 40 {
         (PixelSize::Full, 8, 40)
     } else if area.height >= 4 + 1 + zone_h && area.width >= 20 {
         (PixelSize::Quadrant, 4, 20)
@@ -1044,11 +1102,12 @@ fn weather_summary(model: &Model, w: &WidgetConfig) -> String {
         None => "fetching...".to_owned(),
         Some(Err(_)) => "offline".to_owned(),
         Some(Ok(o)) => {
-            let (desc, glyph) = describe_code(o.report.weather_code);
+            let (desc, _) = describe_code(o.report.weather_code);
             format!(
-                "{glyph} {:.0}{} {desc}",
+                "{} {:.0}{} {desc}",
+                model.glyphs.weather(o.report.weather_code),
                 o.report.temperature,
-                o.report.unit()
+                model.glyphs.temp_unit(o.report.fahrenheit)
             )
         }
     }
@@ -1075,15 +1134,26 @@ fn weather_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
                 },
                 model.theme.warn_style(),
             )),
-            muted(model, "Retrying automatically (r refreshes)."),
+            muted(
+                model,
+                home_key(model, Action::RefreshWidget).map_or_else(
+                    || "Retrying automatically.".to_owned(),
+                    |k| format!("Retrying automatically ({k} refreshes)."),
+                ),
+            ),
         ],
         Some(Ok(o)) => {
             let r = &o.report;
-            let (desc, glyph) = describe_code(r.weather_code);
+            let (desc, _) = describe_code(r.weather_code);
+            let glyph = model.glyphs.weather(r.weather_code);
             let mut lines = vec![Line::from(vec![
                 Span::styled(format!("{glyph} "), model.theme.accent_style()),
                 Span::styled(
-                    format!("{:.1}{}", r.temperature, r.unit()),
+                    format!(
+                        "{:.1}{}",
+                        r.temperature,
+                        model.glyphs.temp_unit(r.fahrenheit)
+                    ),
                     model.theme.accent_style().add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(format!("  {desc}"), model.theme.base_style()),
@@ -1093,7 +1163,8 @@ fn weather_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             }
             let mut today = Vec::new();
             if let (Some(h), Some(l)) = (r.high, r.low) {
-                today.push(format!("H {h:.0}° L {l:.0}°"));
+                let deg = model.glyphs.degree();
+                today.push(format!("H {h:.0}{deg} L {l:.0}{deg}"));
             }
             if let Some(p) = r.precipitation_probability {
                 today.push(format!("rain {p:.0}%"));
@@ -1122,7 +1193,12 @@ fn mem_label(used: u64, total: u64) -> String {
 fn render_system(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let history = &model.home.runtime.system;
     let Some(last) = history.last() else {
-        body(frame, vec![muted(model, "Sampling CPU / memory...")], area);
+        body(
+            frame,
+            model,
+            vec![muted(model, "Sampling CPU / memory...")],
+            area,
+        );
         return;
     };
     let mut lines = vec![
@@ -1172,9 +1248,19 @@ fn render_system(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     }
 }
 
+/// Key bound to `action` in the Home scope.
+fn home_key(model: &Model, action: Action) -> Option<String> {
+    model.scoped_key(KeyScope::Home, action)
+}
+
+/// A key label in backticks.
+fn ticked(key: Option<String>) -> Option<String> {
+    key.map(|k| format!("`{k}`"))
+}
+
 /// `(text, note)` for the quote widget.
 fn quote_text(model: &Model, w: &WidgetConfig) -> (String, Option<String>) {
-    let tip = TIPS[data::day_index(model) % TIPS.len()].to_owned();
+    let tip = data::tip_of_the_day(model);
     if w.kind == "tip" {
         return (tip, None);
     }
@@ -1242,6 +1328,7 @@ fn render_command(frame: &mut Frame<'_>, model: &Model, w: &WidgetConfig, area: 
     let Some(key) = widget_request_key(w) else {
         body(
             frame,
+            model,
             vec![
                 muted(model, "No command configured."),
                 muted(model, "Add command = \"gh pr status\" in home.toml."),
@@ -1251,7 +1338,7 @@ fn render_command(frame: &mut Frame<'_>, model: &Model, w: &WidgetConfig, area: 
         return;
     };
     let Some(out) = model.home.runtime.commands.get(&key) else {
-        body(frame, vec![muted(model, "Running...")], area);
+        body(frame, model, vec![muted(model, "Running...")], area);
         return;
     };
     let mut text: Text<'static> = out
@@ -1346,7 +1433,10 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             .or_else(|| trimmed.strip_prefix("* [ ] "))
         {
             Line::from(vec![
-                Span::styled("☐ ", model.theme.muted_style()),
+                Span::styled(
+                    format!("{} ", model.glyphs.checkbox(false)),
+                    model.theme.muted_style(),
+                ),
                 Span::styled(rest.to_owned(), model.theme.base_style()),
             ])
         } else if let Some(rest) = trimmed
@@ -1354,7 +1444,10 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             .or_else(|| trimmed.strip_prefix("- [X] "))
         {
             Line::from(vec![
-                Span::styled("☑ ", model.theme.ok_style()),
+                Span::styled(
+                    format!("{} ", model.glyphs.checkbox(true)),
+                    model.theme.ok_style(),
+                ),
                 Span::styled(
                     rest.to_owned(),
                     model
@@ -1368,11 +1461,17 @@ fn markdown_lines(model: &Model, w: &WidgetConfig) -> Vec<Line<'static>> {
             .or_else(|| trimmed.strip_prefix("* "))
         {
             Line::from(vec![
-                Span::styled("• ", model.theme.accent_style()),
+                Span::styled(
+                    format!("{} ", model.glyphs.bullet()),
+                    model.theme.accent_style(),
+                ),
                 Span::styled(rest.to_owned(), model.theme.base_style()),
             ])
         } else if let Some(rest) = trimmed.strip_prefix("> ") {
-            Line::from(Span::styled(format!("│ {rest}"), model.theme.muted_style()))
+            Line::from(Span::styled(
+                format!("{} {rest}", model.glyphs.v_rule()),
+                model.theme.muted_style(),
+            ))
         } else {
             Line::from(Span::styled(t.replace("**", ""), model.theme.base_style()))
         };
@@ -1392,7 +1491,7 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let Some(ed) = &model.home.editor else {
         return;
     };
-    let footer_h = 2u16.min(area.height);
+    let footer_h = 1u16.min(area.height);
     let (grid_area, footer) = (
         Rect::new(area.x, area.y, area.width, area.height - footer_h),
         Rect::new(
@@ -1411,10 +1510,11 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     // Grid guide: a dotted line at each of the 12 column boundaries (same rounding as tiles).
     let w = u32::from(grid_area.width.max(1));
     let starts: Vec<u32> = (0..12u32).map(|c| (c * w + 6) / 12).collect();
+    let guide = model.glyphs.grid_guide();
     let ticks: String = (0..grid_area.width)
         .map(|x| {
             if starts.contains(&u32::from(x)) {
-                '┆'
+                guide
             } else {
                 ' '
             }
@@ -1477,8 +1577,11 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
                 muted(
                     model,
                     format!(
-                        "{} · col {} row {}",
-                        w.config.kind, w.config.col, w.config.row
+                        "{} {} col {} row {}",
+                        w.config.kind,
+                        model.glyphs.sep_dot(),
+                        w.config.col,
+                        w.config.row
                     ),
                 ),
                 muted(model, format!("{} x {}", w.config.w, w.config.h)),
@@ -1486,29 +1589,6 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             inner,
         );
     }
-    // A shorter hint row when the full one does not fit (80 columns), then `…` if needed.
-    // Omit the footer hints while the entry hint toast is visible so they aren't shown twice.
-    const HINTS: &str = " hjkl move  HJKL resize  tab select  a add  # remove  esc save & exit";
-    const SHORT_HINTS: &str = " hjkl move  HJKL size  tab next  a add  # del  esc save";
-    let hint_toast_visible = model
-        .toasts
-        .last()
-        .is_some_and(|t| t.message.starts_with("Layout editor:"));
-    let hints = if hint_toast_visible {
-        ""
-    } else if usize::from(footer.width) >= 6 + super::fit::display_width(HINTS) {
-        HINTS
-    } else {
-        SHORT_HINTS
-    };
-    let mut foot = vec![super::fit::fit_line_for(
-        Line::from(vec![
-            Span::styled(" EDIT ", model.theme.reversed_accent_style()),
-            Span::styled(hints, model.theme.muted_style()),
-        ]),
-        usize::from(footer.width),
-        model.glyphs.icon_set == IconSet::Ascii,
-    )];
     let msg = ed.message.clone().unwrap_or_else(|| {
         ed.widgets.get(ed.selected).map_or_else(
             || "No widgets on this page.".to_owned(),
@@ -1522,20 +1602,29 @@ fn render_layout_editor(frame: &mut Frame<'_>, model: &Model, area: Rect) {
             },
         )
     });
-    foot.push(Line::from(Span::styled(
-        format!(" {msg}"),
-        if ed
-            .message
-            .as_deref()
-            .is_some_and(|m| m.starts_with("Cannot"))
-        {
-            model.theme.warn_style()
-        } else {
-            model.theme.base_style()
-        },
-    )));
+    // Badge and status only: the editor keys are in the bottom hint line.
+    let foot = Line::from(vec![
+        Span::styled(" EDIT ", model.theme.reversed_accent_style()),
+        Span::styled(
+            format!(" {msg}"),
+            if ed
+                .message
+                .as_deref()
+                .is_some_and(|m| m.starts_with("Cannot"))
+            {
+                model.theme.warn_style()
+            } else {
+                model.theme.base_style()
+            },
+        ),
+    ]);
     frame.render_widget(
-        Paragraph::new(foot).style(model.theme.surface_style()),
+        Paragraph::new(super::fit::fit_line_for(
+            foot,
+            usize::from(footer.width),
+            model.glyphs.icon_set == IconSet::Ascii,
+        ))
+        .style(model.theme.surface_style()),
         footer,
     );
 
@@ -1679,7 +1768,7 @@ mod tests {
 
         // Height 5 inner: 4 header lines + 1 remaining line -> must not show empty "Top 3:"
         let lines_h5 = render_to_lines(60, 5, |frame, area| {
-            body(frame, brief_lines(&model, area.height), area);
+            body(frame, &model, brief_lines(&model, area.height), area);
         });
         let joined_h5 = lines_h5.join("\n");
         assert!(
@@ -1693,7 +1782,7 @@ mod tests {
 
         // Height 7 inner: 4 header lines + 3 remaining -> "Top 3:", " 1. ...", " +2 more"
         let lines_h7 = render_to_lines(60, 7, |frame, area| {
-            body(frame, brief_lines(&model, area.height), area);
+            body(frame, &model, brief_lines(&model, area.height), area);
         });
         let joined_h7 = lines_h7.join("\n");
         assert!(
@@ -1703,7 +1792,7 @@ mod tests {
 
         // Height 8 inner: all 3 fit, no overflow marker
         let lines_h8 = render_to_lines(60, 8, |frame, area| {
-            body(frame, brief_lines(&model, area.height), area);
+            body(frame, &model, brief_lines(&model, area.height), area);
         });
         let joined_h8 = lines_h8.join("\n");
         assert!(
@@ -1786,7 +1875,21 @@ mod tests {
             assigned_to_me: false,
         });
         model.tasks.push(t);
+        // A synced GitHub issue is not a feed capture and must not be counted.
+        let mut gh = Task::new(DisplayId::new(11).unwrap(), "Synced issue", ws_id, now).unwrap();
+        gh.external_ref = Some(ExternalRef {
+            provider: "github".to_owned(),
+            account_id: None,
+            id: "o/r#1".to_owned(),
+            url: None,
+            synced_at: None,
+            remote_status: None,
+            remote_mapped: None,
+            assigned_to_me: true,
+        });
+        model.tasks.push(gh);
 
+        assert_eq!(data::brief(&model).from_feeds, 1);
         let lines = brief_lines(&model, 12);
         let joined: String = lines
             .iter()
@@ -1803,8 +1906,8 @@ mod tests {
             "should not use cryptic 'New ext.' label:\n{joined}"
         );
         assert!(
-            joined.contains("Captured"),
-            "should use clear 'Captured' label:\n{joined}"
+            joined.contains("From feeds 1 captured"),
+            "should label feed captures clearly and count only them:\n{joined}"
         );
     }
 

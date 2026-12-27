@@ -3,11 +3,14 @@
 
 use std::time::Duration;
 
-use muster_core::config::UiPreset;
+use muster_core::config::{IconSet, UiPreset};
+use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use tachyonfx::{EffectManager, Interpolation, Motion, fx};
+
+use crate::model::Model;
 
 /// Logical UI transition triggers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,13 +136,35 @@ impl MotionEngine {
     }
 
     /// Advance active effects on the rendered frame buffer.
-    pub fn process(&mut self, elapsed: Duration, buf: &mut Buffer, area: Rect) {
+    ///
+    /// `icons` is the icon set of this frame, not of the trigger, so a switch to ASCII takes
+    /// effect in the middle of a running effect.
+    pub fn process(&mut self, elapsed: Duration, buf: &mut Buffer, area: Rect, icons: IconSet) {
         if !self.enabled || !self.effects.is_running() {
             return;
         }
         let fx_dur =
             tachyonfx::Duration::from_millis(elapsed.as_millis().min(u128::from(u32::MAX)) as u32);
+        if icons != IconSet::Ascii {
+            self.effects.process_effects(fx_dur, buf, area);
+            return;
+        }
+        // Slides draw their leading edge with partial blocks, which have no ASCII form: blank
+        // those cells, which leaves a hard edge. Content (accented titles) is kept.
+        let before: Vec<String> = buf.content.iter().map(|c| c.symbol().to_owned()).collect();
         self.effects.process_effects(fx_dur, buf, area);
+        for (cell, old) in buf.content.iter_mut().zip(&before) {
+            if !cell.symbol().is_ascii() && cell.symbol() != old {
+                cell.set_symbol(" ");
+            }
+        }
+    }
+
+    /// Draw one frame: the view, then the running effects on top of it.
+    pub fn render(&mut self, frame: &mut Frame<'_>, model: &Model, elapsed: Duration) {
+        crate::view::render(frame, model);
+        let area = frame.area();
+        self.process(elapsed, frame.buffer_mut(), area, model.glyphs.icon_set);
     }
 }
 
@@ -198,7 +223,7 @@ mod tests {
         let mut buf = Buffer::empty(area);
         buf[(0, 0)].set_fg(Color::Rgb(200, 200, 200));
         buf[(3, 3)].set_fg(Color::Rgb(200, 200, 200));
-        on.process(Duration::from_millis(20), &mut buf, area);
+        on.process(Duration::from_millis(20), &mut buf, area, IconSet::Unicode);
         assert_eq!(
             buf[(0, 0)].fg,
             Color::Rgb(200, 200, 200),
@@ -209,7 +234,7 @@ mod tests {
             Color::Rgb(200, 200, 200),
             "tile starts faded"
         );
-        on.process(Duration::from_millis(220), &mut buf, area);
+        on.process(Duration::from_millis(220), &mut buf, area, IconSet::Unicode);
         assert!(!on.is_active());
     }
 
@@ -226,7 +251,7 @@ mod tests {
 
         let area = Rect::new(0, 0, 20, 5);
         let mut buf = Buffer::empty(area);
-        engine.process(Duration::from_millis(220), &mut buf, area);
+        engine.process(Duration::from_millis(220), &mut buf, area, IconSet::Unicode);
         assert!(!engine.is_active());
     }
 }

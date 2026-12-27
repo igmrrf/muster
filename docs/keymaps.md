@@ -40,6 +40,25 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `gv` | Go to saved views / smart lists (palette pre-filtered to `View:`) |
 | `gr` then `s` / `w` | Review picker; `grs` opens the Shutdown review, `grw` the Weekly review (see [reviews.md](reviews.md)) |
 
+### In-pane search and the command palette
+
+Long panes and overlays take `/` for incremental in-pane search: the help overlay, Feeds
+sources and items, the Home layout editor lists, the Settings Appearance / Workspaces /
+Home layout / Sync lists, the Notifications modal and the time-entry list (`T`). Type to jump
+to the first match, `enter` keeps the query, `n` / `N` jump to the next / previous match and
+`esc` clears the search (a second `esc` then closes the overlay). The query and its matches
+belong to the list they were typed on: switching Settings tab, entering or leaving the
+workspace field editor, or switching Feeds source clears it, and a list refresh re-runs it
+against the new rows. The Settings AI tab is a status panel with single-key actions, not a
+list, so it has no `/` search. On task lists `/` stays the query-language filter.
+
+The command palette (`ctrl-k` / `:`) is a text input: the typed query **is** its in-pane
+filter, so it has no separate `/` search and no `n` / `N` (those letters are typed into the
+query). A leading `/` switches it to global FTS5 search over tasks, events and feed items.
+Move between results with `down` / `up` or `ctrl-n` / `ctrl-p`; `ctrl-u` clears the query,
+`enter` runs the selected result and `esc` closes. A query wider than the palette scrolls to
+keep its end visible.
+
 ### Lists (`[lists]`) — Tasks, Inbox list, Today task pane
 
 | Key | Action |

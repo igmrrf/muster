@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 09:12 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Work   · [ ] pages  tab focus  enter open  e edit  / search             
+ 1 ⌂ │ ▸Work                                                                    
  2 ☀ │ ▸ GitHub Inbox ──────────────────────────────────────────────────────────
  3 ◇ │ 2 reviews · 1 assigned · 1 failing CI · 1 mention                        
  4 ☑ │ review   example/lib#8 PR ●  Add streaming parser                        
@@ -25,21 +25,21 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ Repo Pulse acme/api ★ 119 (-1)                                           
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
 -- styles (cells) --
   817 fg #181c24 bg #eceff4 -
+  324 fg #181c24 bg #f8f9fb -
   320 fg #c4cad6 bg #f8f9fb -
-  301 fg #181c24 bg #f8f9fb -
-  144 fg #646e80 bg #f8f9fb -
+  115 fg #646e80 bg #f8f9fb -
    83 fg #646e80 bg #eceff4 -
    82 fg #2563eb bg #eceff4 bold
    59 fg #1d70b8 bg #eceff4 -
    49 fg #181c24 bg #f8f9fb bold
    34 fg #646e80 bg #f8f9fb bold
-   13 fg #2563eb bg #f8f9fb bold
+   19 fg #2563eb bg #f8f9fb bold
    10 fg #f8f9fb bg #2563eb bold
     5 fg #c4cad6 bg #eceff4 -
     1 fg #22863a bg #eceff4 -
     1 fg #b46e0c bg #eceff4 -
     1 fg #cc2936 bg #eceff4 -
--- style runs (row, columns, style) hash ef51cefa76eaa4ce --
+-- style runs (row, columns, style) hash 20e996de38cf07fd --

@@ -19,7 +19,7 @@ use muster_tui::feeds::worker::{
     FeedRequest, FeedResponse, FeedWorker, FeedWorkerConfig, LoadedArticle, NewsCache,
     RefreshSummary, StoreTarget,
 };
-use muster_tui::feeds::{ArticleState, CommentsLoad, OFFLINE_HINT, ReaderPane, widget_key};
+use muster_tui::feeds::{ArticleState, CommentsLoad, ReaderPane, widget_key};
 use muster_tui::{
     ColorCapability, DbRequest, DbResponse, DbWorker, EffectCmd, Message, Model, MotionEvent,
     Screen, view,
@@ -28,6 +28,9 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+/// Offline message with the default keys.
+const OFFLINE_HINT: &str = "Offline - press R to refresh when connected";
 
 fn key(c: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)

@@ -276,6 +276,7 @@ fn render_appearance(
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(theme.border_style(true))
+        .border_set(Glyphs::new(state.icons()).plain_borders())
         .title(Span::styled(" Live preview ", theme.accent_style()));
     let inner = block.inner(preview);
     frame.render_widget(block, preview);

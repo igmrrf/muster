@@ -13,8 +13,8 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
  7 ◈ │  [w] Weekly review                                                       
  , ⚙ │      Inbox, waiting & someday, projects, stats, summary                  
      │                                                                          
-     │s shutdown  w weekly  j/k move  enter start  b daily brief                
-     │Also grs / grw, or ctrl-k "Shutdown review" / "Weekly review".            
+     │                                                                          
+     │                                                                          
      │                                                                          
      │                                                                          
      │                                                                          
@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
+     │13 open · 2 inbox      s shutdown  w weekly  j/k move  enter start  ? help
 -- styles (cells) --
- 1257 fg #dce0e8 bg #1a1d26 -
-  260 fg #808898 bg #1a1d26 -
+ 1379 fg #dce0e8 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-   70 fg #dce0e8 bg #111318 -
-   63 fg #808898 bg #111318 -
-   33 fg #7aa2f7 bg #1a1d26 bold
+  149 fg #808898 bg #1a1d26 -
+   85 fg #808898 bg #111318 -
+   45 fg #dce0e8 bg #111318 -
    26 fg #dce0e8 bg #111318 bold
-   15 fg #7aa2f7 bg #111318 bold
+   22 fg #7aa2f7 bg #1a1d26 bold
+   18 fg #7aa2f7 bg #111318 bold
    15 fg #dce0e8 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
     4 fg #111318 bg #7aa2f7 bold
--- style runs (row, columns, style) hash 41b275b663047a15 --
+-- style runs (row, columns, style) hash 20175bd8b0e352c3 --

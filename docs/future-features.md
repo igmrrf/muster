@@ -426,6 +426,27 @@ A full pass over every screen, theme and keymap, run on release build `f9b4659` 
 | B36 (Fixed) | Docs drift | The palette entry is `Refresh Local Store`, while the docs describe `R` as "Sync / refresh now". At 80 cols the capacity bar keeps its full form instead of the `Cap 3h15m/9h45m · …` form the docs describe. The onboarding live preview shows a fixed date (`Mon 15 Dec`). | Labels, docs and previews agree with the app. |
 | B37 (Fixed) | Test hygiene | Sandboxed runs of the release build posted a real "4 missed reminders" notification to the macOS Notification Center (release builds ignore `MUSTER_NOTIFIER`). | A config or env switch that turns desktop notifications off for test runs. |
 
+#### Open After the Follow-Up Fixes (2026-12-22)
+
+B6 to B37 were first marked fixed in v0.1.1. Fifteen of them were only partly fixed; a follow-up round finished them.
+These smaller issues were found during that round and remain open.
+
+| Area | Issue | Expected |
+|------|-------|----------|
+| Time entries, remapped undo | The list matches its own letters before the bound undo key. With `undo = "alt-d"` the toast says `alt-d undo`, but `alt-d` deletes another entry. A prefix key such as `gz` does nothing there. `u` still undoes. | The bound undo key undoes in this list. Fix this one first: following the hint removes data. |
+| Toasts, remapped undo | A toast that ends in a task title ending in ` - u undo` shows altered text. The stored title is unchanged. | Titles are shown as stored. |
+| Headers, remapped keys | Long key names are cut off in the Bento and Cockpit headers and navigation bar at 80 columns, and in Today's empty-timeline hint. | Labels shorten or wrap cleanly. |
+| Cockpit hint | It shows `1-7 screens` even when one of those keys is unbound, and `alt-a-alt-f screens` after a remap. | The hint lists the bound keys readably. |
+| Labels outside the TUI | The daemon notification `press b in Muster`, the CLI planner's `press B` and the `home.toml` header comment ignore `keys.toml`. | They name the bound key or no key. |
+| ASCII icon mode | A toast created in unicode mode keeps its `↻` after a live switch to ASCII until it expires. | Pure ASCII once ascii is picked. |
+| Settings at 80×24 | The invalid work-hours toast covers the Settings input. | The input stays visible. |
+| Terminal pane | At Full size, `ctrl-t` opens a Rex window that Muster doesn't record, so the next `ctrl-y` says no pane is open. | The window is tracked. |
+| Notifications | The footer says `R sync & refresh` even with no GitHub account. The scroll position isn't re-clamped when the window grows. | The hint shows only when sync is available. The view follows the resize. |
+| Hint line | On busy screens the merged hint line drops `quit`, and at 80 columns the palette key. | The essential keys always show. |
+| Settings, AI tab | `/` opens the global Filter. | `/` searches the tab or does nothing. |
+
+Not verified in that round: GitHub notifications against a real account, nerd icons, and the AI budget-reached dialog.
+
 ---
 
 ## Promotion Checklist (Moving a Feature Into `SPEC.md`)

@@ -365,20 +365,22 @@ fn manual_time_entry_crud_in_detail_with_undo() {
     };
     assert_eq!(state.entries.len(), 1);
 
-    // Invalid input keeps the entry list and warns.
+    // Invalid input keeps the add prompt open with the typed text and the error inline
+    // (B21), with the entry list still drawn behind it.
     send(&mut model, &db, key('a'), now);
     type_str(&mut model, &db, "banana", now);
     send(&mut model, &db, code(KeyCode::Enter), now);
-    assert!(matches!(model.overlay, Overlay::TimeEntries(_)));
-    assert!(
-        model
-            .toasts
-            .iter()
-            .any(|t| t.message.contains("Could not parse"))
-    );
+    let Overlay::InlinePrompt(p) = &model.overlay else {
+        panic!("invalid time entry closed the prompt");
+    };
+    assert_eq!(p.input, "banana");
+    assert!(p.hint.starts_with("Error: ") && p.hint.contains("Could not parse"));
+    assert!(render(&model, 200, 60).contains("Could not parse"));
 
     // Detail pane shows planned vs actual once time is tracked.
-    send(&mut model, &db, code(KeyCode::Esc), now);
+    while !matches!(model.overlay, Overlay::None) {
+        send(&mut model, &db, code(KeyCode::Esc), now);
+    }
     assert!(render(&model, 200, 60).contains("Tracked:   1h30m of ~45m (+45m over)"));
 }
 

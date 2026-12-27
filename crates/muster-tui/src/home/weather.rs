@@ -165,6 +165,23 @@ pub const fn describe_code(code: i64) -> (&'static str, &'static str) {
     }
 }
 
+/// ASCII stand-in for [`describe_code`]'s glyph (used when `icons = "ascii"`). Never `-`, `+` or
+/// `~`: next to the temperature those would read as a sign or "about".
+#[must_use]
+pub const fn describe_code_ascii(code: i64) -> &'static str {
+    match code {
+        0 => "*",
+        1 | 2 => "o",
+        3 => "%",
+        45 | 48 => "=",
+        51..=57 => ",",
+        61..=67 | 80..=82 => "/",
+        71..=77 | 85 | 86 => "x",
+        95..=99 => "!",
+        _ => "?",
+    }
+}
+
 /// Async Open-Meteo client with a TTL cache and stale fallback.
 #[derive(Debug)]
 pub struct WeatherClient {

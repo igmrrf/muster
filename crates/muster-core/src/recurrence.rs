@@ -129,12 +129,20 @@ impl RecurrenceSeries {
     /// Quick-add style label, e.g. `every:monthly on the last day`.
     #[must_use]
     pub fn label(&self) -> String {
-        format!(
-            "{}{}",
-            self.mode.token_prefix(),
-            describe_rrule(&self.rrule)
-        )
+        recurrence_token_label(self.mode, &self.rrule)
     }
+}
+
+/// Format a recurrence rule as a quick-add style token (`every:<desc>` / `every!:<desc>`).
+///
+/// Strips any leading `"every "` from [`describe_rrule`] so `every weekday` renders as
+/// `every:weekday` rather than `every:every weekday`. Shared by every surface that shows a
+/// repeat label (quick-add chip, Detail, toasts, CLI).
+#[must_use]
+pub fn recurrence_token_label(mode: RecurrenceMode, rrule: &str) -> String {
+    let desc = describe_rrule(rrule);
+    let rest = desc.strip_prefix("every ").unwrap_or(&desc);
+    format!("{}{rest}", mode.token_prefix())
 }
 
 /// Pure `jiff`-based boundary trait for evaluating recurrence schedules (ADR-0006).
@@ -821,6 +829,24 @@ pub fn local_timestamp(date: Date, time: Time, tz: &TimeZone) -> Result<Timestam
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recurrence_token_label_strips_every_prefix() {
+        use super::{RecurrenceMode, recurrence_token_label};
+        let weekday = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR";
+        assert_eq!(
+            recurrence_token_label(RecurrenceMode::Fixed, weekday),
+            "every:weekday"
+        );
+        assert_eq!(
+            recurrence_token_label(RecurrenceMode::AfterCompletion, "FREQ=WEEKLY;INTERVAL=2"),
+            "every!:2 weeks"
+        );
+        assert_eq!(
+            recurrence_token_label(RecurrenceMode::Fixed, "FREQ=DAILY"),
+            "every:daily"
+        );
+    }
+
     use jiff::ToSpan;
 
     use super::*;

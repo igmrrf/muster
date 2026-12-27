@@ -12,7 +12,9 @@ pub mod feeds;
 pub mod fit;
 pub mod focus;
 pub mod github_widgets;
+pub mod hints;
 pub mod home;
+pub mod input_line;
 pub mod jira_widget;
 pub mod linear_widget;
 pub mod notifications;
@@ -160,32 +162,38 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
 
     screens::render_active_screen(frame, model, chunks[1], Breakpoint::Compact);
 
-    let mut footer_spans = Vec::new();
-    if let Some(add_key) = global_key_label(model, crate::keymap::Action::QuickAdd) {
-        footer_spans.push(Span::styled(add_key, model.theme.accent_style()));
-        footer_spans.push(Span::styled(" add  ", model.theme.muted_style()));
-    }
-    if let Some(help_key) = global_key_label(model, crate::keymap::Action::OpenHelp) {
-        footer_spans.push(Span::styled(help_key, model.theme.accent_style()));
-        footer_spans.push(Span::styled(" help  ", model.theme.muted_style()));
-    }
-    if let Some(quit_key) = global_key_label(model, crate::keymap::Action::QuitPrompt) {
-        footer_spans.push(Span::styled(quit_key, model.theme.accent_style()));
-        footer_spans.push(Span::styled(" quit", model.theme.muted_style()));
-    }
-    let footer = Line::from(footer_spans);
+    let footer = hints::frame_hint_line(
+        model,
+        hints::GlobalSet::Compact,
+        usize::from(chunks[2].width),
+        false,
+    );
     frame.render_widget(
         Paragraph::new(footer).style(model.theme.surface_style()),
         chunks[2],
     );
 }
 
-/// Bound key label for an action in global scope (or `None` if unbound).
-pub(crate) fn global_key_label(model: &Model, action: crate::keymap::Action) -> Option<String> {
+/// Bound key of `screen` followed by `sep` for the navigation bars (empty when unbound).
+fn nav_key(model: &Model, screen: crate::model::Screen, sep: &str) -> String {
     model
-        .keymap
-        .chord_for_action(crate::keymap::KeyScope::Global, action)
-        .map(|c| c.to_string())
+        .screen_key(screen)
+        .map_or_else(String::new, |k| format!("{k}{sep}"))
+}
+
+/// `key label  key label` line for global actions; unbound actions are left out.
+fn key_legend(model: &Model, pairs: &[(crate::keymap::Action, &str)]) -> Line<'static> {
+    let mut spans = Vec::new();
+    for (action, label) in pairs {
+        let Some(key) = model.global_key(*action) else {
+            continue;
+        };
+        let gap = if spans.is_empty() { "" } else { "  " };
+        spans.push(Span::styled(gap, model.theme.muted_style()));
+        spans.push(Span::styled(key, model.theme.accent_style()));
+        spans.push(Span::styled(format!(" {label}"), model.theme.muted_style()));
+    }
+    Line::from(spans)
 }
 
 /// Status-bar label for the running timer / focus session: `<glyph> 12:34 <title>`
@@ -513,13 +521,56 @@ mod tests {
             "Help should group global keys into sections:\n{scrolled}"
         );
 
-        // Feeds section must be present when scrolling Help (and at top on Feeds).
-        model.update(Message::Key(key('G')), now);
-        let end_help = render_to_lines(&model, 100, 30).join("\n");
-        assert!(
-            end_help.contains("Feeds") || scrolled.contains("Feeds"),
-            "Help should include Feeds section"
-        );
+        // Every scope has its own section with keys only that scope lists. Scroll through the
+        // whole overlay a line at a time and collect what it showed.
+        model.update(Message::Key(key('g')), now);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..model.keymap.help_line_count(model.screen) {
+            seen.extend(
+                render_to_lines(&model, 100, 30)
+                    .into_iter()
+                    .map(|l| l.trim().to_owned()),
+            );
+            model.update(Message::Key(key('j')), now);
+        }
+        let all = seen.into_iter().collect::<Vec<_>>().join("\n");
+        for (section, scope_only_key) in [
+            ("Feeds", "Open comments"),
+            ("Proposal", "AI re-roll proposal"),
+            ("Triage", "Move to someday"),
+            ("Layout editor", "Add widget from catalog"),
+        ] {
+            assert!(
+                all.contains(&format!("[{section}]")),
+                "Help should have a [{section}] section header:\n{all}"
+            );
+            assert!(
+                all.contains(scope_only_key),
+                "Help {section} section should list `{scope_only_key}`:\n{all}"
+            );
+        }
+    }
+
+    #[test]
+    fn b22_help_sections_cover_proposal_triage_and_layout_editor_scopes() {
+        let km = crate::keymap::Keymap::from_config(&muster_core::KeysConfig::default());
+        let sections = km.help_sections(Screen::Home);
+        for (title, description) in [
+            ("Feeds", "Open comments"),
+            ("Proposal", "AI re-roll proposal"),
+            ("Triage", "Move to someday"),
+            ("Layout editor", "Add widget from catalog"),
+        ] {
+            let section = sections
+                .iter()
+                .find(|s| s.title == title)
+                .unwrap_or_else(|| panic!("no {title} section"));
+            assert!(
+                section.entries.iter().any(|e| e.description == description),
+                "{title}: {:?}",
+                section.entries
+            );
+        }
     }
 
     #[test]

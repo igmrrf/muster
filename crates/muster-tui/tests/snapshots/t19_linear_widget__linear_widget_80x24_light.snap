@@ -4,7 +4,7 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
 ---
  M   │ Home                                 ◉ All · ⟳ 2m ago · Mon 15 Dec 12:00 
 ─────│──────────────────────────────────────────────────────────────────────────
- 1 ⌂ │ ▸Work   · [ ] pages  tab focus  enter open  e edit  / search             
+ 1 ⌂ │ ▸Work                                                                    
  2 ☀ │ ▸ Linear ────────────────────────────────────────────────────────────────
  3 ◇ │ ENG Cycle 12 · 5 issues · 7d left                                        
  4 ☑ │ In Progress (1)                                                          
@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ Inbox (0) 0 to triage · enter starts triage                              
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
 -- styles (cells) --
   975 fg #181c24 bg #eceff4 -
-  254 fg #181c24 bg #f8f9fb -
+  277 fg #181c24 bg #f8f9fb -
   246 fg #c4cad6 bg #f8f9fb -
-  150 fg #646e80 bg #f8f9fb -
   127 fg #646e80 bg #eceff4 -
   123 fg #2563eb bg #eceff4 bold
-   13 fg #2563eb bg #f8f9fb bold
+  121 fg #646e80 bg #f8f9fb -
+   19 fg #2563eb bg #f8f9fb bold
    11 fg #646e80 bg #f8f9fb bold
    10 fg #f8f9fb bg #2563eb bold
     6 fg #cc2936 bg #eceff4 -
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash 62a3d9925507c3f2 --
+-- style runs (row, columns, style) hash 6bf80e97a3be2211 --

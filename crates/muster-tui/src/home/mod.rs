@@ -569,13 +569,23 @@ impl Model {
         let widgets = self.config.home.page[page].widget.clone();
         let mut editor = LayoutEditorState::new(page, &widgets);
         editor.selected = self.home.focused.min(widgets.len().saturating_sub(1));
+        editor.add_key = self.scoped_key(KeyScope::LayoutEditor, Action::LayoutAddWidget);
         self.home.editor = Some(editor);
         self.home.expanded = false;
+        // The entry toast names the bound editor keys; the footer hides them while it shows.
+        let keys: Vec<String> = crate::view::hints::screen_hints(self)
+            .iter()
+            .map(|h| format!("{} {}", h.key, h.label))
+            .collect();
         self.push_toast(
             ToastLevel::Info,
-            "Layout editor: hjkl move  HJKL resize  a add  # remove  esc save",
+            format!("Layout editor: {}", keys.join("  ")),
             now,
         );
+        let toast_id = self.toasts.last().map(|t| t.id);
+        if let Some(ed) = &mut self.home.editor {
+            ed.hint_toast = toast_id;
+        }
         self.dirty = true;
         vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
     }

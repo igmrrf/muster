@@ -86,6 +86,12 @@ impl Prepared {
         self.scope.pill()
     }
 
+    /// Scope pill with another separator (see [`Scope::pill_with`]).
+    #[must_use]
+    pub fn pill_with(&self, sep: &str) -> String {
+        self.scope.pill_with(sep)
+    }
+
     /// The exact JSON body that will be sent.
     #[must_use]
     pub fn body(&self) -> Value {

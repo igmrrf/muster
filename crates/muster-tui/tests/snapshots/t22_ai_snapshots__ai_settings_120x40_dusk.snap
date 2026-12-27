@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster  [rail]       │ Settings                                                     ◉ All · ⟳ local · Mon 15 Dec 09:12 
 ──────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home               │ Settings                                                                                        
- 2 Today              │ Appearance   Workspaces   Home layout   Sync  ▸AI    h/l or [ ] switch tab                      
+ 2 Today              │ Appearance   Workspaces   Home layout   Sync  ▸AI                                               
  3 Inbox (3)          │                                                                                                 
  4 Tasks              │ Provider auto → anthropic / claude-opus-5-5                                                     
  5 Calendar           │ AI on  always preview off                                                                       
@@ -39,18 +39,18 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │ t test request  + / - budget 1M  p always preview  r refresh                                    
+                      │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │3 open · 3 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │3 open · 3 inbox  t test request  +/- budget 1M  p always preview  r refresh  h/l [ ] tab  ? help
 -- styles (cells) --
- 2881 fg #dce0e8 bg #111318 -
-  988 fg #dce0e8 bg #1a1d26 -
+ 2828 fg #dce0e8 bg #111318 -
+ 1072 fg #dce0e8 bg #1a1d26 -
+  242 fg #808898 bg #111318 -
   234 fg #363c4a bg #111318 -
-  195 fg #808898 bg #111318 -
-  135 fg #808898 bg #1a1d26 -
-   80 fg #7aa2f7 bg #111318 bold
+   86 fg #7aa2f7 bg #111318 bold
    68 fg #808898 bg #111318 bold
    59 fg #ecb866 bg #111318 bold
+   51 fg #808898 bg #1a1d26 -
    50 fg #8ac492 bg #111318 -
    44 fg #363c4a bg #1a1d26 -
    14 fg #dce0e8 bg #1a1d26 bold
@@ -60,4 +60,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     7 fg #dce0e8 bg #111318 bold
     4 fg #111318 bg #7aa2f7 bold
     4 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 417f7a61fed66da2 --
+-- style runs (row, columns, style) hash 735f5a165072ead3 --

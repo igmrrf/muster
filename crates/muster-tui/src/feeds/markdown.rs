@@ -2,6 +2,8 @@
 //! lines with hanging indents (so scroll bounds are exact), inline `**bold**` / `*italic*` /
 //! `` `code` `` / `[links](…)`, headings, lists, quotes, fenced code and text image placeholders.
 
+use std::borrow::Cow;
+
 use jiff::Timestamp;
 use muster_feeds::CommentThread;
 use ratatui::layout::Size;
@@ -173,6 +175,11 @@ pub fn render_markdown_with_images(
     model: &Model,
     image_size: &dyn Fn(&str) -> Option<Size>,
 ) -> (Vec<Line<'static>>, Vec<ImageSlot>) {
+    // The fetcher ends a cut-off excerpt or article with `…`; ASCII icon mode spells it out.
+    let md = match md.strip_suffix('…') {
+        Some(head) => Cow::Owned(format!("{head}{}", model.glyphs.ellipsis())),
+        None => Cow::Borrowed(md),
+    };
     let mut slots = Vec::new();
     let w = usize::from(width_cols.max(10));
     let t = &model.theme;
@@ -188,7 +195,8 @@ pub fn render_markdown_with_images(
         if in_code {
             let mut s: String = raw.replace('\t', "    ");
             if width(&s) + 2 > w {
-                s = s.chars().take(w.saturating_sub(3)).collect::<String>() + "…";
+                s = s.chars().take(w.saturating_sub(3)).collect::<String>()
+                    + model.glyphs.ellipsis();
             }
             out.push(Line::from(vec![
                 Span::styled("  ", muted),
@@ -260,7 +268,7 @@ pub fn render_markdown_with_images(
         let indent = body.len() - body.trim_start().len();
         let trimmed = body.trim_start();
         let marker = if let Some(r) = trimmed.strip_prefix("- ") {
-            Some(("•".to_owned(), r))
+            Some((model.glyphs.bullet().to_owned(), r))
         } else {
             trimmed
                 .split_once(". ")
@@ -366,7 +374,11 @@ pub fn render_thread(
         }
         if !meta.is_empty() {
             header.push(Span::styled(
-                format!(" {} {}", model.glyphs.sep_dot(), meta.join(" · ")),
+                format!(
+                    " {} {}",
+                    model.glyphs.sep_dot(),
+                    meta.join(&format!(" {} ", model.glyphs.sep_dot()))
+                ),
                 muted,
             ));
         }
@@ -434,6 +446,20 @@ mod tests {
         assert_eq!(slots[0].line, 1);
         // Without a size the caption is plain text (the fallback).
         assert_eq!(text(&render_markdown(md, 40, &m))[2], "[image: Chart]");
+    }
+
+    #[test]
+    fn cut_off_marker_follows_the_icon_set_and_feed_text_is_kept() {
+        use muster_core::config::IconSet;
+        let mut m = model();
+        for (icons, want) in [
+            (IconSet::Unicode, "Caf\u{e9} opens\u{2026}"),
+            (IconSet::Ascii, "Caf\u{e9} opens~"),
+        ] {
+            m.glyphs = crate::icons::Glyphs::new(icons);
+            let t = text(&render_markdown("Caf\u{e9} opens\u{2026}", 40, &m));
+            assert_eq!(t, [want]);
+        }
     }
 
     #[test]

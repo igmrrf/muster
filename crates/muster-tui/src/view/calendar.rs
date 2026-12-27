@@ -71,7 +71,7 @@ pub fn render_calendar(frame: &mut Frame<'_>, model: &Model, area: Rect, _bp: Br
     );
 }
 
-/// Period label plus view/period/add key hints.
+/// Period label (the keys are in the bottom hint line: one hint line per screen).
 fn period_line(model: &Model, width: u16) -> Line<'static> {
     let theme = &model.theme;
     let cg = cal_glyphs(model.glyphs.icon_set);
@@ -90,22 +90,14 @@ fn period_line(model: &Model, width: u16) -> Line<'static> {
         CalendarView::Month => cursor.strftime("%B %Y").to_string(),
         CalendarView::Year => cursor.strftime("%Y").to_string(),
     };
-    let sep = model.glyphs.sep_dot();
-    let head = format!(" {label} ");
-    let hints = format!(
-        " v {} {sep} [ ] period {sep} T today {sep} a add",
-        model.calendar.view.next().label()
-    );
     super::fit::fit_line_for(
-        Line::from(vec![
-            Span::styled(head, theme.accent_style()),
-            Span::styled(hints, theme.muted_style()),
-        ]),
+        Line::from(Span::styled(format!(" {label} "), theme.accent_style())),
         usize::from(width),
         model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
     )
 }
 
+/// Status of the cursor / selected block (keys are in the bottom hint line).
 fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
     let theme = &model.theme;
     let sep = format!(" {} ", model.glyphs.sep_dot());
@@ -113,7 +105,7 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
         return crate::view::today::today_footer_line(model, u16::MAX);
     }
     let cursor = model.calendar_cursor_date();
-    match model.calendar.view {
+    let line = match model.calendar.view {
         CalendarView::ThreeDay | CalendarView::Week => {
             if let Some((b, label)) = model.selected_block_summary() {
                 let mut spans = vec![
@@ -121,45 +113,15 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
                     Span::styled(model.display_text(&b.title), theme.accent_style()),
                     Span::styled(format!(" {label}"), theme.base_style()),
                 ];
-                // Key hints, each added only while the whole hint fits: a narrow
-                // footer drops trailing hints instead of cutting one mid-word.
-                let mut hints: Vec<String> = Vec::new();
-                // `c` cycles the blocks that share the cursor slot.
-                let overlaps = model.blocks_at_cursor().len();
-                if overlaps > 1 {
-                    hints.push(format!(
-                        "c next {}/{overlaps}",
-                        model.calendar.pick % overlaps + 1
-                    ));
-                }
-                if b.meet_url.is_some() {
-                    hints.push("o join".to_owned());
-                }
-                // Read-only events (ICS, read-only calendars, others' invites) cannot be moved
-                // or resized: no hint for keys that would only be refused.
                 if b.read_only {
-                    hints.push("read-only".to_owned());
-                } else {
-                    hints.push("m move".to_owned());
-                    hints.push("+/- resize".to_owned());
-                }
-                hints.push("u undo".to_owned());
-                let mut used = Line::from(spans.clone()).width();
-                for hint in hints {
-                    let text = format!("{sep}{hint}");
-                    let w = Line::from(text.as_str()).width();
-                    if used + w > usize::from(width) {
-                        break;
-                    }
-                    used += w;
-                    spans.push(Span::styled(text, theme.muted_style()));
+                    spans.push(Span::styled(format!("{sep}read-only"), theme.muted_style()));
                 }
                 Line::from(spans)
             } else {
                 let (_, minute) = model.timeline_cursor();
                 Line::from(Span::styled(
                     format!(
-                        " {} {:02}:{:02}{sep}a add block here{sep}hjkl move cursor",
+                        " {} {:02}:{:02}",
                         cursor.strftime("%a %d %b"),
                         minute / 60,
                         minute % 60
@@ -172,7 +134,7 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
             let (ev, tasks) = model.day_counts(cursor);
             Line::from(Span::styled(
                 format!(
-                    " {}: {ev} event(s), {tasks} task(s){sep}enter open day{sep}hjkl move",
+                    " {}: {ev} event(s), {tasks} task(s)",
                     cursor.strftime("%a %d %b")
                 ),
                 theme.muted_style(),
@@ -185,7 +147,7 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
             let total_focus: i64 = heat.values().map(|v| v.1).sum();
             Line::from(Span::styled(
                 format!(
-                    " {}: {done} done, {} focus{sep}{}: {total_done} done, {} focus{sep}enter month",
+                    " {}: {done} done, {} focus{sep}{}: {total_done} done, {} focus",
                     cursor.strftime("%a %d %b"),
                     format_duration_min(focus),
                     cursor.year(),
@@ -194,7 +156,12 @@ fn calendar_footer(model: &Model, width: u16) -> Line<'static> {
                 theme.muted_style(),
             ))
         }
-    }
+    };
+    super::fit::fit_line_for(
+        line,
+        usize::from(width),
+        model.glyphs.icon_set == muster_core::config::IconSet::Ascii,
+    )
 }
 
 fn render_month(frame: &mut Frame<'_>, model: &Model, area: Rect) {

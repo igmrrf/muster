@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  Muster  [rail]           │ Calendar                                                                                                                                 ◉ All · ⟳ local · Tue 15 Dec 08:05 
 ──────────────────────────│─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  1 Home                   │ Calendar · Week                                                                                                                                                             
- 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add                                                                                                        
+ 2 Today                  │ Mon 14 Dec – Sun 20 Dec 2026                                                                                                                                                
  3 Inbox                  │      │Mon 14                │Tue 15                │Wed 16                │Thu 17                │Fri 18                │Sat 19                │Sun 20                      
  4 Tasks                  │allday│                      │                      │                      │                      │                      │                      │                            
  5 Calendar               │00:00 │                      │                      │                      │                      │                      │                      │                            
@@ -59,22 +59,22 @@ expression: "muster_tui :: snapshot :: styled(out)"
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
                           │                                                                                                                                                                             
-                          │ Design sync Tue 15 Dec 11:30-12:30 · c next 2/2 · m move · +/- resize · u undo                                                                                              
+                          │ Design sync Tue 15 Dec 11:30-12:30                                                                                                                                          
                           │─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-                          │0 open · 0 inbox                                                                                                                                   ctrl-k cmd  ? help  q quit
+                          │0 open · 0 inbox                                                      c next 2/2  m move  +/- resize  u undo  v Month  [ ] period  T today  a add  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
-10220 fg #181c24 bg #eceff4 -
-  573 fg #646e80 bg #eceff4 -
-  467 fg #181c24 bg #f8f9fb -
+10303 fg #181c24 bg #eceff4 -
+  490 fg #646e80 bg #eceff4 -
   406 fg #c4cad6 bg #f8f9fb -
+  390 fg #181c24 bg #f8f9fb -
+  128 fg #646e80 bg #f8f9fb -
    64 fg #2563eb bg #eceff4 bold
-   63 fg #646e80 bg #f8f9fb -
    52 fg #c4cad6 bg #eceff4 -
    47 fg #646e80 bg #eceff4 bold
    33 fg #f8f9fb bg #2563eb bold
+   29 fg #2563eb bg #f8f9fb bold
    23 fg #181c24 bg #eceff4 bold
    22 fg #cc2936 bg #eceff4 -
-   17 fg #2563eb bg #f8f9fb bold
     7 fg #181c24 bg #f8f9fb bold
     6 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash ad6d516b96a00a59 --
+-- style runs (row, columns, style) hash af64d4631f05295d --

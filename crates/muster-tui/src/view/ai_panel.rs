@@ -62,8 +62,8 @@ fn cred_label(c: &Result<CredentialSource, String>) -> String {
     }
 }
 
-fn trunc(s: &str, max: usize) -> String {
-    super::fit::ellipsize(s, max)
+fn trunc(model: &Model, s: &str, max: usize) -> String {
+    super::fit::ellipsize_with(s, max, model.glyphs.ellipsis())
 }
 
 /// Settings → AI.
@@ -103,8 +103,9 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         Span::styled(format!("{} ", ai.provider), accent),
         Span::styled(
             format!(
-                "→ {}",
-                trunc(&resolved, area.width.saturating_sub(24) as usize)
+                "{} {}",
+                model.glyphs.arrow(),
+                trunc(model, &resolved, area.width.saturating_sub(24) as usize)
             ),
             model.theme.base_style(),
         ),
@@ -118,7 +119,15 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
     if wide {
         flags.push(Span::styled("  auto order ", muted));
         flags.push(Span::styled(
-            "anthropic › openai › gemini › xai › deepseek › openrouter",
+            [
+                "anthropic",
+                "openai",
+                "gemini",
+                "xai",
+                "deepseek",
+                "openrouter",
+            ]
+            .join(&format!(" {} ", model.glyphs.chevron())),
             muted,
         ));
     }
@@ -152,8 +161,10 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
             )
         } else {
             format!(
-                "{:<11}{:<25}{}",
-                "Provider", "Credential", "Month in/out/cache · est."
+                "{:<11}{:<25}Month in/out/cache {} est.",
+                "Provider",
+                "Credential",
+                model.glyphs.sep_dot()
             )
         },
         muted.add_modifier(Modifier::BOLD),
@@ -205,13 +216,16 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
                 if row.local {
                     "$0 (local)".to_owned()
                 } else {
-                    "—".to_owned()
+                    model.glyphs.dash().to_owned()
                 }
             },
-            |e| e.label(),
+            |e| match e {
+                pricing::Estimate::Unknown => model.glyphs.dash().to_owned(),
+                pricing::Estimate::Local | pricing::Estimate::Usd(_) => e.label(),
+            },
         );
         let month = if usage.is_empty() {
-            "—".to_owned()
+            model.glyphs.dash().to_owned()
         } else {
             format!(
                 "{}/{}/{}",
@@ -229,12 +243,12 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         let text = if wide {
             vec![
                 Span::styled(
-                    format!("{:<12}", trunc(&row.id, 11)),
+                    format!("{:<12}", trunc(model, &row.id, 11)),
                     model.theme.base_style(),
                 ),
                 Span::styled(format!("{:<15}", row.kind), muted),
                 Span::styled(
-                    format!("{:<26}", trunc(&cred_label(&row.credential), 25)),
+                    format!("{:<26}", trunc(model, &cred_label(&row.credential), 25)),
                     cred_style,
                 ),
                 Span::styled(format!("{month:<30}"), model.theme.base_style()),
@@ -243,14 +257,14 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         } else {
             vec![
                 Span::styled(
-                    format!("{:<11}", trunc(&row.id, 10)),
+                    format!("{:<11}", trunc(model, &row.id, 10)),
                     model.theme.base_style(),
                 ),
                 Span::styled(
-                    format!("{:<25}", trunc(&cred_label(&row.credential), 24)),
+                    format!("{:<25}", trunc(model, &cred_label(&row.credential), 24)),
                     cred_style,
                 ),
-                Span::styled(format!("{month} · {est}"), muted),
+                Span::styled(format!("{month} {} {est}", model.glyphs.sep_dot()), muted),
             ]
         };
         lines.push(Line::from(text));
@@ -266,9 +280,12 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
     }
     lines.push(Line::from(Span::styled(
         if wide {
-            "Routing (feature → provider / model / effort)"
+            format!(
+                "Routing (feature {} provider / model / effort)",
+                model.glyphs.arrow()
+            )
         } else {
-            "Routing"
+            "Routing".to_owned()
         },
         muted.add_modifier(Modifier::BOLD),
     )));
@@ -283,7 +300,7 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
                 };
                 spans.push(Span::styled(format!("{:<10}", f.key()), accent));
                 spans.push(Span::styled(
-                    format!("{:<48}", trunc(&text, 46)),
+                    format!("{:<48}", trunc(model, &text, 46)),
                     model.theme.base_style(),
                 ));
             }
@@ -305,7 +322,10 @@ pub fn render_ai_tab(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Break
         for (target, fs) in groups {
             lines.push(Line::from(vec![
                 Span::styled(format!("{} ", fs.join(" ")), accent),
-                Span::styled(format!("→ {target}"), model.theme.base_style()),
+                Span::styled(
+                    format!("{} {target}", model.glyphs.arrow()),
+                    model.theme.base_style(),
+                ),
             ]));
         }
     }
@@ -369,7 +389,11 @@ pub fn render_ai_dialog(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     frame.render_widget(Clear, popup);
     let title = format!(
         " {} ",
-        trunc(&d.prepared.pill(), w.saturating_sub(4) as usize)
+        trunc(
+            model,
+            &d.prepared.pill_with(model.glyphs.sep_dot()),
+            w.saturating_sub(4) as usize
+        )
     );
     let block = Block::default()
         .borders(Borders::ALL)
@@ -499,7 +523,10 @@ fn stage_lines(model: &Model, d: &AiDialog) -> (Vec<Line<'static>>, Line<'static
                 model.theme.danger_style().add_modifier(Modifier::BOLD),
             )));
             out.push(Line::from(Span::styled(
-                "Automatic AI calls are paused until next month. Send this request anyway, or raise ai.monthly_token_budget in Settings → AI.",
+                format!(
+                    "Automatic AI calls are paused until next month. Send this request anyway, or raise ai.monthly_token_budget in Settings {} AI.",
+                    model.glyphs.arrow()
+                ),
                 base,
             )));
             (
@@ -545,7 +572,12 @@ fn stage_lines(model: &Model, d: &AiDialog) -> (Vec<Line<'static>>, Line<'static
                 "…"
             };
             out.push(Line::from(Span::styled(
-                format!("{} · {} {dots}", provider.display_name, p.route.model),
+                format!(
+                    "{} {} {} {dots}",
+                    provider.display_name,
+                    model.glyphs.sep_dot(),
+                    p.route.model
+                ),
                 muted,
             )));
             out.push(Line::from(""));
@@ -570,11 +602,12 @@ fn stage_lines(model: &Model, d: &AiDialog) -> (Vec<Line<'static>>, Line<'static
             };
             out.push(Line::from(Span::styled(
                 format!(
-                    "finish {} · {} in / {} out / {} cache-read tokens · logged to ai_usage",
+                    "finish {} {sep} {} in / {} out / {} cache-read tokens {sep} logged to ai_usage",
                     finish.as_str(),
                     usage.input_tokens,
                     usage.output_tokens,
-                    usage.cache_read_tokens
+                    usage.cache_read_tokens,
+                    sep = model.glyphs.sep_dot(),
                 ),
                 style,
             )));

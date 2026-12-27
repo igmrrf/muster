@@ -23,22 +23,22 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
      │                                                                          
      │Selected #1 Fix webhook retry                                             
      │  Mon 14 09:40-10:25 · 45m high                                           
-     │ PROPOSAL  Day · 4 blocks · 3h10m  j/k · enter · x · w week · r AI · esc  
+     │ PROPOSAL  Day · 4 blocks · 3h10m                                         
      │──────────────────────────────────────────────────────────────────────────
-     │5 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │5 open · 0 inbox    j/k select  enter accept  x reject  esc cancel  ? help
 -- styles (cells) --
- 1038 fg #dce0e8 bg #1a1d26 -
+ 1076 fg #dce0e8 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-  155 fg #808898 bg #1a1d26 -
-  149 fg #dce0e8 bg #111318 -
+  121 fg #dce0e8 bg #111318 -
+  117 fg #808898 bg #1a1d26 -
    92 fg #7aa2f7 bg #1a1d26 bold+italic
+   86 fg #808898 bg #111318 -
    84 fg #7aa2f7 bg #1a1d26 -
    75 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
    55 fg #111318 bg #7aa2f7 bold
-   14 fg #7aa2f7 bg #111318 bold
+   19 fg #7aa2f7 bg #111318 bold
    14 fg #808898 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
     2 fg #7aa2f7 bg #7aa2f7 bold+italic
     2 fg #ecb866 bg #1a1d26 -
--- style runs (row, columns, style) hash d1d630c51d6896e0 --
+-- style runs (row, columns, style) hash 36991f1b291003a0 --

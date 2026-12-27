@@ -775,11 +775,67 @@ impl Model {
         vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
     }
 
+    /// Rows the Settings `/` search runs over: the list the current tab (or the workspace
+    /// field editor) shows, in display order.
+    fn settings_search_items(&self) -> Vec<String> {
+        let st = &self.home.settings;
+        match st.tab {
+            SettingsTab::Appearance => APPEARANCE_ROWS.iter().map(|s| (*s).to_owned()).collect(),
+            SettingsTab::Workspaces if st.ws_field.is_some() => {
+                WORKSPACE_FIELDS.iter().map(|s| (*s).to_owned()).collect()
+            }
+            SettingsTab::Workspaces => self
+                .settings_workspaces()
+                .iter()
+                .map(|w| format!("{} {}", self.display_text(&w.name), w.slug))
+                .collect(),
+            SettingsTab::HomeLayout => presets()
+                .iter()
+                .map(|p| format!("{} {}", p.name, p.description))
+                .collect(),
+            SettingsTab::Sync => self
+                .sync_rows()
+                .iter()
+                .map(|r| self.sync_row_search_text(r))
+                .collect(),
+            SettingsTab::Ai => Vec::new(),
+        }
+    }
+
+    /// `/` search, `n` / `N`, `esc` on the Settings list panes. Matches are recomputed against
+    /// the rows on screen before every key, so a stale index (list reloaded, tab or field
+    /// editor changed elsewhere) can never select a row that does not exist.
+    fn settings_search_key(&mut self, key: KeyEvent) -> Option<Vec<EffectCmd>> {
+        let items = self.settings_search_items();
+        let search = &mut self.home.settings.search;
+        search.refresh_matches(&items);
+        let SearchKeyOutcome::Consumed { jump_to } = search.handle_key(key, || &items) else {
+            return None;
+        };
+        if let Some(idx) = jump_to.filter(|i| *i < items.len()) {
+            let st = &mut self.home.settings;
+            match st.tab {
+                SettingsTab::Appearance => st.appearance_row = idx,
+                SettingsTab::Workspaces if st.ws_field.is_some() => st.ws_field = Some(idx),
+                SettingsTab::Workspaces => self.settings_select_row(idx),
+                SettingsTab::HomeLayout => st.preset_row = idx,
+                SettingsTab::Sync => {
+                    self.sync.row = idx;
+                    self.sync.inspect = false;
+                }
+                SettingsTab::Ai => {}
+            }
+        }
+        Some(Vec::new())
+    }
+
     fn settings_switch_tab(&mut self, delta: isize) {
         let n = SettingsTab::ALL.len() as isize;
         let idx = (self.home.settings.tab.index() as isize + delta).rem_euclid(n) as usize;
         self.home.settings.tab = SettingsTab::ALL[idx];
         self.home.settings.ws_field = None;
+        // B6: a query and its row indices belong to the tab they were typed on.
+        self.home.settings.search.clear();
         self.home.settings.confirm_delete = false;
         self.home.settings.confirm_preset = false;
     }
@@ -885,50 +941,13 @@ impl Model {
             return Some(Vec::new());
         }
 
-        if matches!(
-            st.tab,
-            SettingsTab::Appearance | SettingsTab::Workspaces | SettingsTab::HomeLayout
-        ) {
-            let tab = st.tab;
-            let editing_ws_field = st.ws_field.is_some();
-            let ws_labels: Vec<String> = if tab == SettingsTab::Workspaces && !editing_ws_field {
-                self.settings_workspaces()
-                    .iter()
-                    .map(|w| format!("{} {}", self.display_text(&w.name), w.slug))
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            let outcome = self.home.settings.search.handle_key(key, || match tab {
-                SettingsTab::Appearance => APPEARANCE_ROWS
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect::<Vec<_>>(),
-                SettingsTab::Workspaces if editing_ws_field => WORKSPACE_FIELDS
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect::<Vec<_>>(),
-                SettingsTab::Workspaces => ws_labels,
-                SettingsTab::HomeLayout => presets()
-                    .iter()
-                    .map(|p| format!("{} {}", p.name, p.description))
-                    .collect::<Vec<_>>(),
-                SettingsTab::Sync | SettingsTab::Ai => Vec::new(),
-            });
-            if let SearchKeyOutcome::Consumed { jump_to } = outcome {
-                if let Some(idx) = jump_to {
-                    match tab {
-                        SettingsTab::Appearance => self.home.settings.appearance_row = idx,
-                        SettingsTab::Workspaces if editing_ws_field => {
-                            self.home.settings.ws_field = Some(idx);
-                        }
-                        SettingsTab::Workspaces => self.settings_select_row(idx),
-                        SettingsTab::HomeLayout => self.home.settings.preset_row = idx,
-                        SettingsTab::Sync | SettingsTab::Ai => {}
-                    }
-                }
-                return Some(Vec::new());
+        if st.tab != SettingsTab::Ai {
+            if let Some(cmds) = self.settings_search_key(key) {
+                return Some(cmds);
             }
+        } else {
+            // The AI tab is a status panel with single-key actions, not a list pane.
+            self.home.settings.search.clear();
         }
         let st = &mut self.home.settings;
 
@@ -982,6 +1001,7 @@ impl Model {
                     } else if matches!(key.code, KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left)
                     {
                         st.ws_field = None;
+                        st.search.clear();
                     } else {
                         return None;
                     }
@@ -994,6 +1014,7 @@ impl Model {
                     KeyCode::Enter => {
                         if ws_count > 0 {
                             st.ws_field = Some(0);
+                            st.search.clear();
                         }
                     }
                     KeyCode::Char('a') => {
@@ -1232,5 +1253,149 @@ mod tests {
                 .map(|i| i.buffer.as_str()),
             Some("badx")
         );
+    }
+
+    fn settings_model_with_workspaces(n: usize) -> (crate::model::Model, Instant) {
+        let now = Instant::now();
+        let mut model = crate::model::Model::new(
+            muster_core::MusterConfig::default(),
+            None,
+            crate::theme::ColorCapability::TrueColor,
+            now,
+        );
+        let ts = model.now_timestamp();
+        model.workspaces = (0..n)
+            .map(|i| {
+                muster_core::Workspace::new(
+                    format!("ws-{i:02}"),
+                    format!("ws-{i:02}"),
+                    WorkspaceKind::Company,
+                    None,
+                    ts,
+                )
+                .unwrap()
+            })
+            .collect();
+        model.screen = crate::model::Screen::Settings;
+        model.home.settings.tab = SettingsTab::Workspaces;
+        (model, now)
+    }
+
+    fn press(model: &mut crate::model::Model, code: KeyCode, now: Instant) {
+        model.update(
+            crate::model::Message::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+            now,
+        );
+    }
+
+    fn search(model: &mut crate::model::Model, query: &str, now: Instant) {
+        press(model, KeyCode::Char('/'), now);
+        for c in query.chars() {
+            press(model, KeyCode::Char(c), now);
+        }
+        press(model, KeyCode::Enter, now);
+    }
+
+    /// AC-S1: switching tab clears the search; `n` afterwards never selects a row index that
+    /// came from the previous tab's list.
+    #[test]
+    fn b6_settings_search_cleared_on_tab_switch() {
+        let (mut model, now) = settings_model_with_workspaces(14);
+        search(&mut model, "ws-1", now);
+        assert_eq!(model.home.settings.search.matches, vec![10, 11, 12, 13]);
+        press(&mut model, KeyCode::Char(']'), now);
+        assert_eq!(model.home.settings.tab, SettingsTab::HomeLayout);
+        assert!(
+            !model.home.settings.search.is_visible(),
+            "search survived tab switch"
+        );
+        let before = model.home.settings.preset_row;
+        press(&mut model, KeyCode::Char('n'), now);
+        assert_eq!(model.home.settings.preset_row, before);
+        assert!(model.home.settings.preset_row < presets().len());
+    }
+
+    /// AC-S1: entering and leaving the workspace field editor clears the search, so `n`
+    /// never jumps to a field index taken from the workspace list (or the reverse).
+    #[test]
+    fn b6_settings_search_cleared_on_ws_field_enter_and_leave() {
+        let (mut model, now) = settings_model_with_workspaces(14);
+        search(&mut model, "ws-11", now);
+        assert_eq!(model.home.settings.ws_row, 11);
+        press(&mut model, KeyCode::Enter, now);
+        assert_eq!(model.home.settings.ws_field, Some(0));
+        assert!(!model.home.settings.search.is_visible());
+        press(&mut model, KeyCode::Char('n'), now);
+        assert_eq!(model.home.settings.ws_field, Some(0));
+
+        // Search the field list, then leave the editor: the field query is gone.
+        search(&mut model, "hours", now);
+        assert_eq!(model.home.settings.ws_field, Some(3));
+        press(&mut model, KeyCode::Esc, now); // clears the search
+        press(&mut model, KeyCode::Esc, now); // leaves the field editor
+        assert_eq!(model.home.settings.ws_field, None);
+        search(&mut model, "kind", now);
+        press(&mut model, KeyCode::Esc, now);
+        press(&mut model, KeyCode::Enter, now);
+        press(&mut model, KeyCode::Char('h'), now);
+        assert_eq!(model.home.settings.ws_field, None);
+        assert!(!model.home.settings.search.is_visible());
+    }
+
+    /// AC-S1: a workspace reload that shrinks the list never lets `n` select a missing row.
+    #[test]
+    fn b6_settings_n_stays_in_range_after_list_shrinks() {
+        let (mut model, now) = settings_model_with_workspaces(14);
+        search(&mut model, "ws-0", now);
+        for _ in 0..5 {
+            press(&mut model, KeyCode::Char('n'), now);
+        }
+        assert_eq!(model.home.settings.ws_row, 5);
+        model.workspaces.truncate(3);
+        press(&mut model, KeyCode::Char('n'), now);
+        assert!(
+            model.home.settings.ws_row < 3,
+            "row {}",
+            model.home.settings.ws_row
+        );
+        assert!(model.home.settings.search.matches.iter().all(|m| *m < 3));
+    }
+
+    /// AC-S2: the Sync tab's outbox / conflict list takes `/`, `n` / `N` and `esc`.
+    #[test]
+    fn b6_settings_sync_tab_search() {
+        let (mut model, now) = settings_model_with_workspaces(1);
+        let ts = model.now_timestamp();
+        model.sync.health.ops = (0..14)
+            .map(|i| muster_store::OutboxOp {
+                id: format!("op-{i}"),
+                provider: if i % 6 == 5 { "jira" } else { "github" }.to_owned(),
+                account_id: None,
+                entity_type: "task".to_owned(),
+                entity_id: format!("entity-{i}"),
+                operation: "update".to_owned(),
+                payload_json: "{}".to_owned(),
+                status: muster_store::OutboxStatus::Pending,
+                attempts: 0,
+                retries: 0,
+                next_retry_at: None,
+                last_error: None,
+                created_at: ts,
+                updated_at: ts,
+            })
+            .collect();
+        model.home.settings.tab = SettingsTab::Sync;
+        search(&mut model, "jira", now);
+        assert_eq!(model.sync.row, 5);
+        press(&mut model, KeyCode::Char('n'), now);
+        assert_eq!(model.sync.row, 11);
+        model.update(
+            crate::model::Message::Key(KeyEvent::new(KeyCode::Char('N'), KeyModifiers::SHIFT)),
+            now,
+        );
+        assert_eq!(model.sync.row, 5);
+        press(&mut model, KeyCode::Esc, now);
+        assert!(!model.home.settings.search.is_visible());
+        assert_eq!(model.home.settings.tab, SettingsTab::Sync);
     }
 }

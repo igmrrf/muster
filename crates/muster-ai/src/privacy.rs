@@ -74,17 +74,24 @@ impl Scope {
     /// Compact scope pill: `AI · Anthropic · Personal · 1 workspace excluded`.
     #[must_use]
     pub fn pill(&self) -> String {
+        self.pill_with("·")
+    }
+
+    /// [`Self::pill`] with another separator (the TUI passes `|` in ASCII icon mode). Workspace
+    /// and provider names are kept as they are.
+    #[must_use]
+    pub fn pill_with(&self, sep: &str) -> String {
         let scope = match self.included.as_slice() {
             [] => format!("AI off for {}", self.context_label),
             [one] => one.name.clone(),
             [a, b] => format!("{}, {}", a.name, b.name),
             many => format!("{} workspaces", many.len()),
         };
-        let mut pill = format!("AI · {} · {scope}", self.provider_name);
+        let mut pill = format!("AI {sep} {} {sep} {scope}", self.provider_name);
         match self.excluded.len() {
             0 => {}
-            1 => pill.push_str(" · 1 workspace excluded"),
-            n => pill.push_str(&format!(" · {n} workspaces excluded")),
+            1 => pill.push_str(&format!(" {sep} 1 workspace excluded")),
+            n => pill.push_str(&format!(" {sep} {n} workspaces excluded")),
         }
         pill
     }

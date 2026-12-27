@@ -23,21 +23,21 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │                                                                          
-     │n/N next/back                                                             
+     │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
+     │13 open · 2 inbox                n/N next/back  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 1105 fg #181c24 bg #eceff4 -
+ 1120 fg #181c24 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
-  148 fg #181c24 bg #f8f9fb -
+  133 fg #181c24 bg #f8f9fb -
   122 fg #22863a bg #eceff4 -
-   90 fg #646e80 bg #eceff4 -
    79 fg #c4cad6 bg #eceff4 -
-   67 fg #2563eb bg #eceff4 bold
-   63 fg #646e80 bg #f8f9fb -
+   78 fg #646e80 bg #eceff4 -
+   75 fg #646e80 bg #f8f9fb -
+   64 fg #2563eb bg #eceff4 bold
    33 fg #1d70b8 bg #eceff4 bold
-   15 fg #2563eb bg #f8f9fb bold
+   18 fg #2563eb bg #f8f9fb bold
    13 fg #f8f9fb bg #2563eb bold
    12 fg #181c24 bg #f8f9fb bold
     1 fg #22863a bg #eceff4 bold
--- style runs (row, columns, style) hash f5d3a718525c5d51 --
+-- style runs (row, columns, style) hash 48dffdda1f811793 --

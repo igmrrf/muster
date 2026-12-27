@@ -119,6 +119,27 @@ impl PaneSearch {
         self.current_match()
     }
 
+    /// Recompute `matches` against a changed item list (refresh, source switch) while keeping
+    /// the query and, when it still matches, the current match. Every stored index is then
+    /// in range for `items`, so `n` / `N` can never jump past the end of a shrunk list.
+    pub fn refresh_matches<I, S>(&mut self, items: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        if self.query.trim().is_empty() {
+            self.matches.clear();
+            self.match_cursor = 0;
+            return;
+        }
+        let previous = self.current_match();
+        let cursor = self.match_cursor;
+        self.update_matches(items);
+        self.match_cursor = previous
+            .and_then(|p| self.matches.iter().position(|m| *m == p))
+            .unwrap_or_else(|| cursor.min(self.matches.len().saturating_sub(1)));
+    }
+
     /// Handle a key event for in-pane search.
     ///
     /// `items` is invoked only when the query changes so callers avoid allocating on unrelated keys.
@@ -209,6 +230,33 @@ mod tests {
 
     fn k(code: KeyCode) -> KeyEvent {
         KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn refresh_matches_keeps_indices_in_range_and_current_match() {
+        let mut s = PaneSearch::default();
+        for c in ['/', 't'] {
+            s.handle_key(k(KeyCode::Char(c)), || ["a", "t1", "b", "t2", "t3"]);
+        }
+        s.handle_key(k(KeyCode::Enter), || ["a", "t1", "b", "t2", "t3"]);
+        s.handle_key(k(KeyCode::Char('n')), || ["a", "t1", "b", "t2", "t3"]);
+        assert_eq!(s.current_match(), Some(3));
+        // The list shrank: the old match at index 3 is gone.
+        s.refresh_matches(["t1", "x"]);
+        assert_eq!(s.matches, vec![0]);
+        assert_eq!(s.current_match(), Some(0));
+        assert_eq!(
+            s.handle_key(k(KeyCode::Char('n')), || ["t1", "x"]),
+            SearchKeyOutcome::Consumed { jump_to: Some(0) }
+        );
+        // A refresh that still contains the current match keeps it selected.
+        s.refresh_matches(["x", "y", "t1", "t9"]);
+        assert_eq!(s.matches, vec![2, 3]);
+        s.handle_key(k(KeyCode::Char('n')), || ["x", "y", "t1", "t9"]);
+        assert_eq!(s.current_match(), Some(3));
+        s.refresh_matches(["t0", "x", "y", "t1", "t9"]);
+        assert_eq!(s.matches, vec![0, 3, 4]);
+        assert_eq!(s.current_match(), Some(3));
     }
 
     #[test]

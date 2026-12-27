@@ -8,7 +8,8 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::model::Model;
+use crate::keymap::{Action, KeyScope};
+use crate::model::{Model, Screen};
 use crate::tasks_state::{format_estimate, format_relative_due};
 use crate::view::screens::status_color_style;
 
@@ -49,10 +50,18 @@ pub fn render_inbox_zero(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         lines.push(Line::from(Span::styled(stats, model.theme.muted_style())));
         lines.push(Line::from(""));
     }
-    let mut hints = key_hint(model, "a", "capture");
-    hints.extend(key_hint(model, "4", "tasks"));
-    if model.triage_active() {
-        hints.extend(key_hint(model, "esc", "exit triage"));
+    let mut hints = Vec::new();
+    let exit = model
+        .scoped_key(KeyScope::Triage, Action::CloseOrBack)
+        .filter(|_| model.triage_active());
+    for (key, label) in [
+        (model.global_key(Action::QuickAdd), "capture"),
+        (model.screen_key(Screen::Tasks), "tasks"),
+        (exit, "exit triage"),
+    ] {
+        if let Some(key) = key {
+            hints.extend(key_hint(model, &key, label));
+        }
     }
     lines.push(Line::from(hints));
 
@@ -171,33 +180,40 @@ pub fn render_triage(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     }
     frame.render_widget(Paragraph::new(body).wrap(Wrap { trim: false }), chunks[1]);
 
-    let skip = if model.glyphs.icon_set == IconSet::Ascii {
-        "right"
-    } else {
-        "→"
-    };
+    let t = |action| model.scoped_key(KeyScope::Triage, action);
+    // The default skip key is the right arrow, drawn as an arrow where the icon set has one.
+    let skip = t(Action::TriageSkip).map(|k| {
+        if k == "right" {
+            model.glyphs.right_key().to_owned()
+        } else {
+            k
+        }
+    });
     // Wrap the legend by whole `key label` pairs so a key never separates from its label.
     let width = usize::from(chunks[2].width).max(1);
     let mut legend: Vec<Line<'static>> = Vec::new();
     let mut current: Vec<Span<'static>> = Vec::new();
     let mut used = 0usize;
     for (key, label) in [
-        ("t", "todo"),
-        ("n", "next"),
-        ("s", "someday"),
-        ("d", "due"),
-        ("m", "move"),
-        ("#", "delete"),
+        (t(Action::TriageTodo), "todo"),
+        (t(Action::TriageNext), "next"),
+        (t(Action::TriageSomeday), "someday"),
+        (t(Action::SetDue), "due"),
+        (t(Action::MoveTask), "move"),
+        (t(Action::DeleteTask), "delete"),
         (skip, "skip"),
-        ("u", "undo"),
-        ("esc", "exit"),
+        (model.global_key(Action::Undo), "undo"),
+        (t(Action::CloseOrBack), "exit"),
     ] {
+        let Some(key) = key else {
+            continue;
+        };
         let pair_width = key.chars().count() + label.chars().count() + 3;
         if used > 0 && used + pair_width > width {
             legend.push(Line::from(std::mem::take(&mut current)));
             used = 0;
         }
-        current.extend(key_hint(model, key, label));
+        current.extend(key_hint(model, &key, label));
         used += pair_width;
     }
     if !current.is_empty() {

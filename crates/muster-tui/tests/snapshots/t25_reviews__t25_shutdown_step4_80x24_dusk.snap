@@ -22,20 +22,20 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │  - #3 Call plumber                                                       
      │                                                                          
      │Due / scheduled today:                                                    
+     │  - #1 Write report                                                       
      │… (enter for the full summary)                                            
-     │enter show  r regenerate  y copy  n/N next/back                           
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox                               ctrl-k cmd  ? help  q quit
+     │13 open · 2 inbox  enter show  r regenerate  y copy  n/N next/back  ? help
 -- styles (cells) --
- 1156 fg #dce0e8 bg #1a1d26 -
-  201 fg #dce0e8 bg #111318 -
+ 1186 fg #dce0e8 bg #1a1d26 -
+  191 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-  113 fg #808898 bg #1a1d26 -
+   89 fg #808898 bg #111318 -
    79 fg #363c4a bg #1a1d26 -
-   67 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
+   74 fg #808898 bg #1a1d26 -
+   57 fg #7aa2f7 bg #1a1d26 bold
    26 fg #8ac492 bg #1a1d26 -
+   18 fg #7aa2f7 bg #111318 bold
    15 fg #111318 bg #7aa2f7 bold
-   15 fg #7aa2f7 bg #111318 bold
    13 fg #dce0e8 bg #111318 bold
--- style runs (row, columns, style) hash 7c7252e29682bf76 --
+-- style runs (row, columns, style) hash b724f39a952531aa --

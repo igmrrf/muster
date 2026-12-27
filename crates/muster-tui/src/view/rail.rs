@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::model::{FocusPane, Model, Screen};
-use crate::view::{Breakpoint, screens, status_bar_line};
+use crate::view::{Breakpoint, nav_key, screens, status_bar_line};
 
 pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let rail_width = if model.rail_collapsed || bp == Breakpoint::Narrow {
@@ -33,6 +33,15 @@ pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) 
     render_main(frame, model, cols[2], bp);
 }
 
+/// Icon-only row: the key fits only when it is one character wide.
+fn icon_label(model: &Model, screen: Screen) -> String {
+    let key = model
+        .screen_key(screen)
+        .filter(|k| k.chars().count() == 1)
+        .unwrap_or_else(|| " ".to_owned());
+    format!(" {key} {}", model.glyphs.screen_icon(screen.index()))
+}
+
 fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool) {
     let g = model.glyphs;
     let rail_focused = model.focus == FocusPane::Rail;
@@ -51,10 +60,7 @@ fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool
             } else {
                 model.theme.muted_style()
             };
-            lines.push(Line::from(Span::styled(
-                format!(" {} {}", screen.key_label(), g.screen_icon(screen.index())),
-                style,
-            )));
+            lines.push(Line::from(Span::styled(icon_label(model, screen), style)));
         }
         let settings_style = if model.screen == Screen::Settings {
             model.theme.reversed_accent_style()
@@ -62,7 +68,7 @@ fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool
             model.theme.muted_style()
         };
         lines.push(Line::from(Span::styled(
-            format!(" , {}", g.screen_icon(8)),
+            icon_label(model, Screen::Settings),
             settings_style,
         )));
     } else {
@@ -88,7 +94,7 @@ fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool
             } else {
                 String::new()
             };
-            let label = format!(" {} {}{badge}", screen.key_label(), screen.title());
+            let label = format!(" {}{}{badge}", nav_key(model, screen, " "), screen.title());
             let style = if active {
                 model.theme.selected_style()
             } else {
@@ -101,7 +107,8 @@ fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool
         } else {
             model.theme.muted_style()
         };
-        lines.push(Line::from(Span::styled(" , Settings", settings_style)));
+        let settings = format!(" {}Settings", nav_key(model, Screen::Settings, " "));
+        lines.push(Line::from(Span::styled(settings, settings_style)));
 
         lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
@@ -225,26 +232,22 @@ fn render_main(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint)
         rows[3],
     );
 
+    // One hint line: the screen's keys merged with the global keys, right of the status.
+    let status = status_bar_line(model);
+    // Keep at least two spaces between the status and the hints.
+    let room = usize::from(rows[4].width).saturating_sub(status.width() + 2);
+    let hints = super::hints::frame_hint_line(model, super::hints::GlobalSet::Rail, room, false);
     let footer_cols = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Min(10), Constraint::Length(26)])
+        .constraints([
+            Constraint::Min(0),
+            Constraint::Length(u16::try_from(hints.width()).unwrap_or(u16::MAX)),
+        ])
         .split(rows[4]);
     frame.render_widget(
-        Paragraph::new(status_bar_line(model)).style(model.theme.base_style()),
+        Paragraph::new(status).style(model.theme.base_style()),
         footer_cols[0],
     );
-    let hints = Line::from(vec![
-        Span::styled("ctrl-k", model.theme.accent_style()),
-        Span::styled(" cmd  ", model.theme.muted_style()),
-        Span::styled(
-            super::global_key_label(model, crate::keymap::Action::OpenHelp)
-                .unwrap_or_else(|| "?".to_owned()),
-            model.theme.accent_style(),
-        ),
-        Span::styled(" help  ", model.theme.muted_style()),
-        Span::styled("q", model.theme.accent_style()),
-        Span::styled(" quit", model.theme.muted_style()),
-    ]);
     frame.render_widget(
         Paragraph::new(hints)
             .alignment(ratatui::layout::Alignment::Right)

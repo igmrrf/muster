@@ -39,20 +39,20 @@ expression: "muster_tui::snapshot::styled(picker)"
                       │                                                                                                 
                       │                                                                                                 
                       │                                                                                                 
-                      │ enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab pane             
+                      │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │0 open · 0 inbox                                                       ctrl-k cmd  ? help  q quit
+                      │0 open · 0 inbox     enter read  c comments  s save  a task  m mute  o open  tab/h/l pane  ? help
 -- styles (cells) --
  2992 fg #dce0e8 bg #1a1d26 -
-  419 fg #dce0e8 bg #111318 -
+  452 fg #dce0e8 bg #111318 -
   286 fg #808898 bg #1a1d26 -
   255 fg #7aa2f7 bg #1a1d26 bold
   234 fg #363c4a bg #111318 -
   148 fg #dce0e8 bg #111318 bold
-  147 fg #808898 bg #111318 -
   107 fg #74b2e8 bg #1a1d26 -
+  104 fg #808898 bg #111318 -
   103 fg #363c4a bg #1a1d26 -
    66 fg #dce0e8 bg #1a1d26 bold
    29 fg #808898 bg #1a1d26 bold
-   14 fg #7aa2f7 bg #111318 bold
--- style runs (row, columns, style) hash bb5b3b3acdd29cd4 --
+   24 fg #7aa2f7 bg #111318 bold
+-- style runs (row, columns, style) hash 2e780e0a2166d5d9 --

@@ -5,7 +5,7 @@ expression: "muster_tui :: snapshot :: styled(out)"
  M   │ Calendar                              ◉ All · ⟳ local · Tue 15 Dec 08:05 
 ─────│──────────────────────────────────────────────────────────────────────────
  1 ⌂ │ Calendar · Week                                                          
- 2 ☀ │ Mon 14 Dec – Sun 20 Dec 2026  v Month · [ ] period · T today · a add     
+ 2 ☀ │ Mon 14 Dec – Sun 20 Dec 2026                                             
  3 ◇ │      │14      │15      │16      │17      │18      │19      │20           
  4 ☑ │allday│        │        │        │        │        │        │             
  5 ▦ │07:30 │        │        │        │        │        │        │             
@@ -25,19 +25,19 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │14:30 │        │     │Read-only: this event cannot be moved or resized  │ 
      │ Town hall (ICS) Tue ╰──────────────────────────────────────────────────╯ 
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox                                ctrl-k cmd  ? help  q quit
+     │0 open · 0 inbox       u undo  v Month  [ ] period  T today  a add  ? help
 -- styles (cells) --
- 1067 fg #dce0e8 bg #1a1d26 -
-  222 fg #808898 bg #1a1d26 -
+ 1106 fg #dce0e8 bg #1a1d26 -
+  183 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
   156 fg #ecb866 bg #1a1d26 -
-  104 fg #dce0e8 bg #111318 -
+   88 fg #808898 bg #111318 -
+   79 fg #dce0e8 bg #111318 -
    65 fg #7aa2f7 bg #1a1d26 bold
-   63 fg #808898 bg #111318 -
    27 fg #111318 bg #7aa2f7 bold
    17 fg #7aa2f7 bg #111318 bold
    12 fg #808898 bg #1a1d26 bold
     8 fg #eb6f80 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash 10eab59e5fba2f2e --
+-- style runs (row, columns, style) hash 67ab2b2ea129085c --
