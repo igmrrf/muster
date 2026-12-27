@@ -41,19 +41,19 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │13 open · 2 inbox         f follow up  o reopen  c archive  x done  u undo  n/N next/back  ? help
+                      │13 open · 2 inbox     f follow up  o reopen  c archive  n/N next/back  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  3899 fg #dce0e8 bg #1a1d26 -
   234 fg #363c4a bg #111318 -
-  153 fg #dce0e8 bg #111318 -
+  149 fg #dce0e8 bg #111318 -
   141 fg #363c4a bg #1a1d26 -
-  107 fg #808898 bg #111318 -
+  106 fg #808898 bg #111318 -
    76 fg #808898 bg #1a1d26 -
    37 fg #74b2e8 bg #1a1d26 bold
    32 fg #7aa2f7 bg #1a1d26 bold
    29 fg #dce0e8 bg #1a1d26 bold
    24 fg #dce0e8 bg #111318 bold
-   16 fg #7aa2f7 bg #111318 bold
+   21 fg #7aa2f7 bg #111318 bold
    14 fg #74b2e8 bg #1a1d26 -
    11 fg #111318 bg #7aa2f7 bold
    11 fg #808898 bg #1a1d26 bold
@@ -61,4 +61,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
     3 fg #ecb866 bg #1a1d26 -
     2 fg #3e64cb bg #1a1d26 -
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash a1dfacdd32b594b4 --
+-- style runs (row, columns, style) hash 5d6730a73e0934e3 --

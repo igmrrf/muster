@@ -68,6 +68,7 @@ pub use editor::{
     run_external_editor, run_shell_shortcut, serialize_task_frontmatter,
 };
 pub use icons::Glyphs;
+pub use key_labels::UNDO_HINT;
 pub use keymap::{Action, DispatchContext, DispatchOutcome, KeyChord, KeyScope, KeyStroke, Keymap};
 pub use model::{
     ContextSwitcherState, EffectCmd, FocusPane, HelpState, Message, Model, Overlay, PaletteCommand,

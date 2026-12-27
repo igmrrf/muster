@@ -529,12 +529,12 @@ impl Model {
         if rolled == 0 {
             return Vec::new();
         }
-        let glyph = self.glyphs.rollover();
-        self.push_toast(
-            ToastLevel::Info,
-            format!("{glyph} Rolled {rolled} task(s) forward to today"),
-            now,
-        );
+        self.push_glyph_toast(ToastLevel::Info, now, |m| {
+            format!(
+                "{} Rolled {rolled} task(s) forward to today",
+                m.glyphs.rollover()
+            )
+        });
         vec![EffectCmd::TriggerMotion(MotionEvent::ToastAppear)]
     }
 }

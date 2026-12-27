@@ -238,7 +238,7 @@ fn p_on_today_enters_proposal_with_ghosts_and_reasoned_unplaced() {
     assert_eq!(st.proposal.unplaced.len(), 1);
     assert_eq!(
         st.proposal.unplaced[0].reason.to_string(),
-        "needs 4h; max slot 2h50m \u{2014} press B to break down"
+        "needs 4h; max slot 2h50m"
     );
     let out = render(&m, 120, 40);
     assert!(out.contains("PROPOSAL"), "{out}");
@@ -336,7 +336,10 @@ fn enter_emits_one_atomic_apply_request_and_r_requests_an_ai_reroll() {
         .collect();
     assert_eq!(
         reqs,
-        vec![(4, "Planned 4 blocks (3h10m) - u undo".to_owned())]
+        vec![(
+            4,
+            format!("Planned 4 blocks (3h10m){}", muster_tui::UNDO_HINT)
+        )]
     );
     assert!(!m.proposal_active());
 }
@@ -676,7 +679,10 @@ fn p43_s_warns_when_an_open_prerequisite_is_unscheduled() {
             _ => None,
         })
         .expect("SetTimeBlock");
-    assert!(summary.contains(" - needs #1 first - u undo"), "{summary}");
+    assert!(
+        summary.ends_with(&format!(" - needs #1 first{}", muster_tui::UNDO_HINT)),
+        "{summary}"
+    );
     // The whole result toast, `u undo` included, fits an 80-column terminal.
     m.push_toast(ToastLevel::Success, summary, Instant::now());
     let out = render(&m, 80, 24);

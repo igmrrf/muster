@@ -25,20 +25,20 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │                                                                          
      │──────────────────────────────────────────────────────────────────────────
-     │13 open · 2 inbox   x done  > tomorrow  u undo  n next  esc picker  ? help
+     │13 open · 2 inbox   x done  n next  esc picker  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1164 fg #dce0e8 bg #1a1d26 -
   184 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-   91 fg #808898 bg #111318 -
    90 fg #dce0e8 bg #111318 -
+   86 fg #808898 bg #111318 -
    79 fg #363c4a bg #1a1d26 -
    37 fg #7aa2f7 bg #1a1d26 bold
    26 fg #74b2e8 bg #1a1d26 -
+   20 fg #7aa2f7 bg #111318 bold
    16 fg #dce0e8 bg #111318 bold
-   15 fg #7aa2f7 bg #111318 bold
    13 fg #111318 bg #7aa2f7 bold
    12 fg #dce0e8 bg #1a1d26 bold
    12 fg #ecb866 bg #1a1d26 -
     9 fg #eb6f80 bg #1a1d26 -
--- style runs (row, columns, style) hash be5dcbaef707711e --
+-- style runs (row, columns, style) hash 48d4d8e9554bd64b --

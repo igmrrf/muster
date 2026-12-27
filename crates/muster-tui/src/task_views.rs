@@ -20,6 +20,7 @@ use ratatui::layout::Rect;
 
 use crate::db::DbRequest;
 use crate::detail::DetailState;
+use crate::key_labels::UNDO_HINT;
 use crate::key_labels::{key_pair, legend, with_hint};
 use crate::keymap::{Action, KeyScope};
 use crate::model::{
@@ -692,7 +693,7 @@ impl Model {
         }
         self.views.pending_select = Some(id);
         let summary = format!(
-            "Moved {} task(s) -> {} - u undo",
+            "Moved {} task(s) -> {}{UNDO_HINT}",
             movable.len(),
             target.as_str()
         );
@@ -983,7 +984,7 @@ impl Model {
         }
         vec![EffectCmd::Db(DbRequest::DeleteView {
             id: view.id,
-            summary: format!("Deleted view `{}` - u undo", view.name),
+            summary: format!("Deleted view `{}`{UNDO_HINT}", view.name),
         })]
     }
 
@@ -1193,7 +1194,7 @@ impl Model {
         };
         let id = task.id;
         let summary = format!(
-            "Triage #{} -> {} - u undo",
+            "Triage #{} -> {}{UNDO_HINT}",
             task.display_id.get(),
             target.as_str()
         );

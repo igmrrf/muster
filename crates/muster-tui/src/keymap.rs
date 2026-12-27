@@ -717,6 +717,16 @@ impl Keymap {
             .is_some_and(|(bound, _, _)| *bound == action)
     }
 
+    /// Return `true` if a two-key binding for `action` in `scope` starts with `prefix`.
+    #[must_use]
+    pub fn has_prefix_binding(&self, scope: KeyScope, action: Action, prefix: char) -> bool {
+        self.bindings.get(&scope).is_some_and(|map| {
+            map.iter().any(|(chord, (bound, _, _))| {
+                *bound == action && matches!(chord, KeyChord::Prefix(p, _) if *p == prefix)
+            })
+        })
+    }
+
     /// Grouped sections for the `?` Help overlay, ordered with the active screen first.
     #[must_use]
     pub fn help_sections(&self, screen: crate::model::Screen) -> Vec<HelpSection> {

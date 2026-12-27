@@ -21,6 +21,7 @@ use crate::calendar_state::{
 };
 use crate::db::{DbRequest, NewBlockKind};
 use crate::detail::DetailState;
+use crate::key_labels::UNDO_HINT;
 use crate::key_labels::with_hint;
 use crate::keymap::{Action, KeyScope};
 use crate::model::{EffectCmd, FocusPane, Model, Overlay, Screen, ToastLevel};
@@ -262,7 +263,7 @@ impl Model {
                     self.push_toast(ToastLevel::Info, "Block unchanged", now);
                     return Vec::new();
                 }
-                let summary = format!("Moved block to {} - u undo", self.block_label(mv.current));
+                let summary = format!("Moved block to {}{UNDO_HINT}", self.block_label(mv.current));
                 return vec![self.set_block_cmd(mv.target, mv.current, summary)];
             }
             _ => return Vec::new(),
@@ -561,7 +562,7 @@ impl Model {
                 NewBlockKind::Task {
                     title: title.clone(),
                 },
-                format!("Time-blocked task `{title}` {label} - u undo"),
+                format!("Time-blocked task `{title}` {label}{UNDO_HINT}"),
             )
         } else {
             (
@@ -569,7 +570,7 @@ impl Model {
                     title: title.clone(),
                     meet_url,
                 },
-                format!("Created event `{title}` {label} - u undo"),
+                format!("Created event `{title}` {label}{UNDO_HINT}"),
             )
         };
         vec![EffectCmd::Db(DbRequest::CreateTimeBlock {
@@ -650,7 +651,7 @@ impl Model {
         match resize_block(block.interval, delta) {
             Ok(next) => {
                 let summary = format!(
-                    "Resized `{}` to {} - u undo",
+                    "Resized `{}` to {}{UNDO_HINT}",
                     block.title,
                     format_duration_min(next.duration_min())
                 );
@@ -750,17 +751,15 @@ impl Model {
                     .as_ref()
                     .and_then(|_| self.timeline_key(Action::OpenExternalUrl))
                     .map_or_else(String::new, |k| format!(" - {k} join"));
-                let ws = self.workspace_name(block.workspace_id);
-                self.push_toast(
-                    ToastLevel::Info,
+                self.push_glyph_toast(ToastLevel::Info, now, |m| {
                     format!(
-                        "{} {sep} {} {sep} {ws}{link}",
-                        self.display_text(&block.title),
-                        self.block_label(block.interval),
-                        sep = self.glyphs.sep_dot(),
-                    ),
-                    now,
-                );
+                        "{} {sep} {} {sep} {}{link}",
+                        m.display_text(&block.title),
+                        m.block_label(block.interval),
+                        m.workspace_name(block.workspace_id),
+                        sep = m.glyphs.sep_dot(),
+                    )
+                });
                 Vec::new()
             }
         }
@@ -805,26 +804,24 @@ impl Model {
                     format!(" - needs {} first", unscheduled.join(", "))
                 };
                 let summary = format!(
-                    "Scheduled #{} {}{warning} - u undo",
+                    "Scheduled #{} {}{warning}{UNDO_HINT}",
                     task.display_id.get(),
                     self.block_label(slot)
                 );
                 vec![self.set_block_cmd(BlockRef::Task(task.id), slot, summary)]
             }
             Err(reason) => {
-                self.push_toast(
-                    ToastLevel::Warn,
+                self.push_glyph_toast(ToastLevel::Warn, now, |m| {
                     format!(
                         "No free slot for #{} ({}) in work hours on {date}: {}",
                         task.display_id.get(),
                         format_duration_min(i64::from(
                             task.estimate_min
-                                .unwrap_or(self.config.config.planner.default_estimate_min)
+                                .unwrap_or(m.config.config.planner.default_estimate_min)
                         )),
-                        self.unplaced_reason(&reason)
-                    ),
-                    now,
-                );
+                        m.unplaced_reason(&reason)
+                    )
+                });
                 Vec::new()
             }
         }
@@ -965,7 +962,7 @@ impl Model {
                 }
                 let verb = if drag.resize { "Resized" } else { "Moved" };
                 let summary = format!(
-                    "{verb} block to {} - u undo",
+                    "{verb} block to {}{UNDO_HINT}",
                     self.block_label(drag.current)
                 );
                 let (date, minute) = ts_local_parts(drag.current.start, &self.calendar.tz);

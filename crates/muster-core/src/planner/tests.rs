@@ -83,7 +83,7 @@ fn unplaced_reasons_render_one_line() {
             max_slot_min: 70
         }
         .to_string(),
-        "needs 2h; max slot 1h10m \u{2014} press B to break down"
+        "needs 2h; max slot 1h10m"
     );
     assert_eq!(
         UnplacedReason::BlockedBy {

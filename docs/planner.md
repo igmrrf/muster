@@ -113,7 +113,7 @@ A task without an estimate is planned at `default_estimate_min` (30 minutes) and
 
   | Reason | When |
   |--------|------|
-  | `needs 2h; max slot 1h10m — press B to break down` | The task is longer than the largest usable free slot of the day (gaps shorter than `quick_win_min` do not count). It wins over `cap reached` while the cap still has room, because it would not fit even then. |
+  | `needs 2h; max slot 1h10m` | The task is longer than the largest usable free slot of the day (gaps shorter than `quick_win_min` do not count). It wins over `cap reached` while the cap still has room, because it would not fit even then. In Proposal mode the reason ends with the key bound to AI breakdown (`— press B to break down` by default); `muster plan` prints the reason without a key. |
   | `cap reached: @personal 2h limit` | Placing it would exceed the workspace's daily focus cap. A cap that is already used up always wins. |
   | `no free slot` | It would fit an empty day, but the free time is used up (or the day has no free time at all). |
   | `blocked by <title>` | A prerequisite in the proposal could not be placed (cascade skip), or the tasks depend on each other in a cycle. |

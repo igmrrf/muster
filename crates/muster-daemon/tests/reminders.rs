@@ -310,6 +310,8 @@ fn daily_brief_ready_fires_once_per_day() {
     let sent = rec.sent();
     assert_eq!(sent.len(), 2);
     assert_eq!(sent[0].kind, NotificationKind::DailyBrief);
+    // The daemon cannot know the key bound to the brief, so the text names none.
+    assert_eq!(sent[0].body, "Your brief for 2026-12-16 is ready in Muster");
 
     let cfg = NotificationsConfig {
         daily_brief: false,

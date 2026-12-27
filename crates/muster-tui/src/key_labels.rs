@@ -9,10 +9,12 @@ use muster_core::UnplacedReason;
 use crate::keymap::{Action, KeyScope, Keymap};
 use crate::model::{Model, Screen};
 use crate::review::ReviewKind;
+use crate::view::fit::display_width;
 
-/// Undo marker in mutation summaries. The DB worker and the undo stack carry it verbatim;
-/// [`Model::push_toast`] swaps in the bound key.
-const UNDO_MARKER: &str = " - u undo";
+/// Undo hint at the end of a mutation summary. The DB worker and the undo stack carry it
+/// verbatim; [`Model::push_toast`] swaps in the bound key. The trailing unit separator is never
+/// drawn: it tells the hint apart from a title that ends in the same words.
+pub const UNDO_HINT: &str = " - u undo\u{1f}";
 
 impl Keymap {
     /// Label of the primary key bound to `action` in `scope`.
@@ -59,22 +61,17 @@ impl Model {
         Some(format!("{go}{gap}{}", kind.key()))
     }
 
-    /// Replace the undo marker of a mutation summary with the bound undo key, or drop it when
-    /// undo is unbound. Only the marker's own positions count (the end, or before a ` - `
-    /// suffix the worker added), so a title that contains the same words is left alone.
+    /// Replace the undo hint of a mutation summary with the bound undo key, or drop it when
+    /// undo is unbound. Text without the hint (a title that reads ` - u undo`) is left alone.
     #[must_use]
     pub(crate) fn localize_undo_hint(&self, message: String) -> String {
-        let Some(at) = message.rfind(UNDO_MARKER) else {
-            return message;
-        };
-        let (head, tail) = (&message[..at], &message[at + UNDO_MARKER.len()..]);
-        if !(tail.is_empty() || tail.starts_with(" - ")) {
+        if !message.contains(UNDO_HINT) {
             return message;
         }
-        match self.global_key(Action::Undo) {
-            Some(key) => format!("{head} - {key} undo{tail}"),
-            None => format!("{head}{tail}"),
-        }
+        let hint = self
+            .global_key(Action::Undo)
+            .map_or_else(String::new, |key| format!(" - {key} undo"));
+        message.replace(UNDO_HINT, &hint)
     }
 
     /// Offline message for feeds, with the refresh key.
@@ -86,20 +83,17 @@ impl Model {
         )
     }
 
-    /// Why the planner could not place a task, with the breakdown key.
+    /// Why the planner could not place a task. A task too large for any slot also names the
+    /// breakdown key when one is bound.
     #[must_use]
     pub(crate) fn unplaced_reason(&self, reason: &UnplacedReason) -> String {
         let text = reason.to_string();
         if !matches!(reason, UnplacedReason::TooLarge { .. }) {
             return text;
         }
-        const HINT: &str = " \u{2014} press B to break down";
-        let Some(fact) = text.strip_suffix(HINT) else {
-            return text;
-        };
         match self.scoped_key(KeyScope::Lists, Action::AiBreakdown) {
-            Some(k) => format!("{fact} \u{2014} press {k} to break down"),
-            None => fact.to_owned(),
+            Some(k) => format!("{text} {} press {k} to break down", self.glyphs.dash()),
+            None => text,
         }
     }
 
@@ -210,6 +204,52 @@ pub(crate) fn legend(pairs: &[(Option<String>, &str)], sep: &str) -> String {
         .filter_map(|(key, label)| key.as_ref().map(|k| format!("{k} {label}")))
         .collect::<Vec<_>>()
         .join(sep)
+}
+
+/// [`legend`] wrapped into lines at most `width` cells wide. A `key label` pair is never
+/// split: a pair that does not fit starts the next line.
+#[must_use]
+pub(crate) fn legend_lines(
+    pairs: &[(Option<String>, &str)],
+    sep: &str,
+    width: usize,
+) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for (key, label) in pairs {
+        let Some(key) = key else { continue };
+        let pair = format!("{key} {label}");
+        match lines.last_mut() {
+            Some(line)
+                if display_width(line) + display_width(sep) + display_width(&pair) <= width =>
+            {
+                line.push_str(sep);
+                line.push_str(&pair);
+            }
+            _ => lines.push(pair),
+        }
+    }
+    lines
+}
+
+/// `text - legend` with as many leading `key label` pairs as fit in `width` cells; `text`
+/// alone when not even the first pair fits.
+#[must_use]
+pub(crate) fn with_fitting_legend(
+    text: &str,
+    pairs: &[(Option<String>, &str)],
+    sep: &str,
+    width: usize,
+) -> String {
+    let bound: Vec<&(Option<String>, &str)> = pairs.iter().filter(|(k, _)| k.is_some()).collect();
+    (0..=bound.len())
+        .rev()
+        .map(|n| {
+            let shown: Vec<(Option<String>, &str)> =
+                bound[..n].iter().map(|p| (*p).clone()).collect();
+            with_hint(text, Some(legend(&shown, sep)))
+        })
+        .find(|line| display_width(line) <= width)
+        .unwrap_or_else(|| text.to_owned())
 }
 
 /// Two keys joined with `sep`; one of them alone when the other is unbound.

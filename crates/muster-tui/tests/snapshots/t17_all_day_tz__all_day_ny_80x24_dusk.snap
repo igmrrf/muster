@@ -25,19 +25,19 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │13:30 │                     │                     │                       
      │ Fri 18 Dec 09:00                                                         
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox     a add  hjkl move  v Week  [ ] period  T today  ? help
+     │0 open · 0 inbox      a add  hjkl move  v Week  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1272 fg #dce0e8 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
   142 fg #808898 bg #1a1d26 -
-   87 fg #808898 bg #111318 -
-   71 fg #dce0e8 bg #111318 -
+   83 fg #808898 bg #111318 -
+   72 fg #dce0e8 bg #111318 -
    51 fg #7aa2f7 bg #1a1d26 bold
    31 fg #7aa2f7 bg #1a1d26 -
+   23 fg #7aa2f7 bg #111318 bold
    21 fg #dce0e8 bg #1a1d26 bold
    21 fg #eb6f80 bg #1a1d26 -
-   20 fg #7aa2f7 bg #111318 bold
    15 fg #111318 bg #7aa2f7 bold
    12 fg #808898 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash 1979f1ba1a98617e --
+-- style runs (row, columns, style) hash e0178f315398f31d --

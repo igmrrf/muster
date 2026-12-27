@@ -25,18 +25,18 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ Feed loading cached items...                                             
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 2 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
+     │6 open · 2 inbox  [ ] pages  tab focus  e edit  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
   618 fg #dce0e8 bg #1a1d26 -
   468 fg #363c4a bg #111318 -
   331 fg #dce0e8 bg #111318 -
-  206 fg #808898 bg #111318 -
+  205 fg #808898 bg #111318 -
   101 fg #7aa2f7 bg #1a1d26 bold
    87 fg #808898 bg #1a1d26 -
    40 fg #808898 bg #111318 bold
    21 fg #8ac492 bg #1a1d26 -
-   19 fg #7aa2f7 bg #111318 bold
+   20 fg #7aa2f7 bg #111318 bold
    14 fg #eb6f80 bg #1a1d26 -
    10 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash f2b29c7b28d84e64 --
+-- style runs (row, columns, style) hash 71a778e870cafbef --

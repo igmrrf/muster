@@ -877,6 +877,12 @@ pub fn render_toasts(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         bottom_y = bottom_y.saturating_sub(2);
     }
 
+    // Sit above the Settings text prompt (its row and the panel border below it), so an
+    // error about the typed value never covers the value.
+    if model.screen == crate::model::Screen::Settings && model.home.settings.input.is_some() {
+        bottom_y = bottom_y.saturating_sub(2);
+    }
+
     let max_box_w = area.width.saturating_sub(2);
     let min_box_w = 16u16.min(max_box_w);
 

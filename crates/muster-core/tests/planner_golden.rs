@@ -274,7 +274,7 @@ fn example_2_meeting_heavy_overflow() {
         vec![
             (
                 "Refactor payout state machine".to_owned(),
-                "needs 2h; max slot 1h10m \u{2014} press B to break down".to_owned()
+                "needs 2h; max slot 1h10m".to_owned()
             ),
             ("Update API changelog".to_owned(), "no free slot".to_owned()),
         ]

@@ -41,23 +41,23 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │1 open · 0 inbox · ⚠ 2 sync errors  r retry  R retry all  d discard  1 local  h/l [ ] tab  ? help
+                      │1 open · 0 inbox · ⚠ 2 sync errors  r retry  R retry all  h/l [ ] tab  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  3533 fg #dce0e8 bg #1a1d26 -
   369 fg #808898 bg #1a1d26 -
   318 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
-   97 fg #808898 bg #111318 -
+   92 fg #808898 bg #111318 -
    44 fg #363c4a bg #1a1d26 -
    38 fg #808898 bg #1a1d26 bold
    31 fg #7aa2f7 bg #1a1d26 bold
    29 fg #dce0e8 bg #1a1d26 bold
    27 fg #ecb866 bg #1a1d26 -
-   21 fg #7aa2f7 bg #111318 bold
+   26 fg #7aa2f7 bg #111318 bold
    18 fg #8ac492 bg #1a1d26 -
    15 fg #eb6f80 bg #111318 -
    11 fg #eb6f80 bg #1a1d26 -
     7 fg #dce0e8 bg #111318 bold
     6 fg #111318 bg #7aa2f7 bold
     2 fg #7aa2f7 bg #1a1d26 -
--- style runs (row, columns, style) hash b29561321f430000 --
+-- style runs (row, columns, style) hash 1e490e6331286110 --

@@ -41,18 +41,18 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 120, 40))"
 │20:30 │               │               │               │               │               │               │               │
 │ Standup Tue 15 Dec 09:00-09:30                                                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-6 open · 0 inbox     o join  m move  +/- resize  u undo  v Month  [ ] period  T today  a add  @ ctx  ctrl-k cmd  ? help 
+6 open · 0 inbox    o join  m move  +/- resize  u undo  v Month  [ ] period  T today  a add  ctrl-k cmd  ? help  q quit 
 -- styles (cells) --
  3506 fg #dce0e8 bg #111318 -
   384 fg #7aa2f7 bg #111318 bold
   371 fg #808898 bg #111318 -
   197 fg #363c4a bg #111318 -
-   93 fg #dce0e8 bg #1a1d26 -
-   88 fg #808898 bg #1a1d26 -
+   92 fg #dce0e8 bg #1a1d26 -
+   89 fg #808898 bg #1a1d26 -
    42 fg #808898 bg #111318 bold
    38 fg #111318 bg #7aa2f7 bold
    28 fg #38bdf8 bg #111318 -
    27 fg #7aa2f7 bg #1a1d26 bold
    19 fg #7aa2f7 bg #111318 -
     7 fg #eb6f80 bg #111318 -
--- style runs (row, columns, style) hash 3a4e2ba6fee369cd --
+-- style runs (row, columns, style) hash 034516dee4c47171 --

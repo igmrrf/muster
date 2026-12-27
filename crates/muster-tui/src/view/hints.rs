@@ -21,6 +21,8 @@ pub struct Hint {
     pub label: String,
     /// Kept before any optional hint when the line is too narrow.
     pub essential: bool,
+    /// Order among essential hints when not even those all fit: higher is kept first.
+    rank: u8,
 }
 
 impl Hint {
@@ -29,6 +31,7 @@ impl Hint {
             key: key.into(),
             label: label.into(),
             essential: false,
+            rank: 0,
         }
     }
 
@@ -37,8 +40,14 @@ impl Hint {
         key.map(|k| Self::new(k, label))
     }
 
-    fn essential(mut self) -> Self {
+    /// A key of the screen's current mode that must stay visible.
+    fn essential(self) -> Self {
+        self.ranked(RANK_SCREEN)
+    }
+
+    fn ranked(mut self, rank: u8) -> Self {
         self.essential = true;
+        self.rank = rank;
         self
     }
 
@@ -83,49 +92,118 @@ impl GlobalSet {
     }
 }
 
-/// Global keys for a frame, from `keys.toml`. The help key is essential: it lists every key
-/// the line has no room for. Unbound actions are left out.
+/// Ranks of essential hints: help, quit and the palette key, then the screen's mode keys.
+/// A mode that reads its own keys puts those before help.
+const RANK_HELP: u8 = 5;
+const RANK_QUIT: u8 = 4;
+const RANK_PALETTE: u8 = 3;
+const RANK_SCREEN: u8 = 2;
+const RANK_HELP_IN_MODE: u8 = 1;
+
+/// Narrowest frame whose hint line always shows the palette key.
+const PALETTE_MIN_WIDTH: u16 = 80;
+
+/// Global keys for a frame `frame_width` cells wide, from `keys.toml`. Help is essential:
+/// it lists every key the line has no room for. Quit is essential too, and on frames of 80
+/// columns or more so is the palette key, which reaches every command; `mode_keys_only`
+/// leaves those two optional for a mode that reads its own keys (Proposal, move, layout
+/// editor). Unbound actions are left out.
 #[must_use]
-pub fn global_hints(model: &Model, set: GlobalSet) -> Vec<Hint> {
+pub fn global_hints(
+    model: &Model,
+    set: GlobalSet,
+    frame_width: u16,
+    mode_keys_only: bool,
+) -> Vec<Hint> {
     let g = |action: Action| model.global_key(action);
     let mut out = Vec::new();
-    let mut push = |key: Option<String>, label: &str| {
+    let mut push = |key: Option<String>, label: &str, rank: Option<u8>| {
         if let Some(key) = key {
-            out.push(Hint::new(key, label));
+            let hint = Hint::new(key, label);
+            out.push(match rank {
+                Some(rank) => hint.ranked(rank),
+                None => hint,
+            });
         }
     };
+    let palette = (!mode_keys_only && frame_width >= PALETTE_MIN_WIDTH).then_some(RANK_PALETTE);
     match set {
         GlobalSet::Rail => {
-            push(g(Action::OpenCommandPalette), "cmd");
+            push(g(Action::OpenCommandPalette), "cmd", palette);
         }
         GlobalSet::Bento => {
-            push(g(Action::OpenContextSwitcher), "ctx");
-            push(g(Action::OpenCommandPalette), "cmd");
+            push(g(Action::OpenContextSwitcher), "ctx", None);
+            push(g(Action::OpenCommandPalette), "cmd", palette);
         }
         GlobalSet::Cockpit => {
-            let screens = match (g(Action::ScreenHome), g(Action::ScreenReview)) {
-                (Some(a), Some(b)) => Some(format!("{a}-{b}")),
-                _ => None,
-            };
-            push(screens, "screens");
-            push(g(Action::ScreenSettings), "settings");
-            push(g(Action::OpenContextSwitcher), "context");
-            push(g(Action::OpenCommandPalette), "palette");
-            push(g(Action::ToggleScramble), "scramble");
+            push(screen_keys(model), "screens", None);
+            push(g(Action::ScreenSettings), "settings", None);
+            push(g(Action::OpenContextSwitcher), "context", None);
+            push(g(Action::OpenCommandPalette), "palette", palette);
+            push(g(Action::ToggleScramble), "scramble", None);
         }
         GlobalSet::Compact => {
-            push(g(Action::QuickAdd), "add");
+            push(g(Action::QuickAdd), "add", None);
         }
     }
-    if let Some(help) = g(Action::OpenHelp) {
-        out.push(Hint::new(help, "help").essential());
-    }
+    let help = if mode_keys_only {
+        RANK_HELP_IN_MODE
+    } else {
+        RANK_HELP
+    };
+    push(g(Action::OpenHelp), "help", Some(help));
     let quit = match (set, g(Action::QuitPrompt), g(Action::QuitImmediate)) {
         (GlobalSet::Cockpit, Some(q), Some(qq)) => Some(format!("{q}/{qq}")),
         (_, q, _) => q,
     };
-    if let Some(quit) = quit {
-        out.push(Hint::new(quit, "quit"));
+    push(quit, "quit", (!mode_keys_only).then_some(RANK_QUIT));
+    out
+}
+
+/// The bound screen keys as one short key cell: `1-7`, `1-5 7` with a key unbound,
+/// `alt-a..alt-g` after a remap. `None` when no screen key is bound or the keys form more
+/// than two runs (the help overlay lists them).
+fn screen_keys(model: &Model) -> Option<String> {
+    let keys: Vec<String> = Screen::PRIMARY
+        .into_iter()
+        .filter_map(|s| model.screen_key(s))
+        .collect();
+    let runs = key_runs(&keys);
+    (!runs.is_empty() && runs.len() <= 2).then(|| runs.join(" "))
+}
+
+/// Group `keys` into runs of consecutive keys (`1`, `2`, `3` or `alt-a`, `alt-b`, `alt-c`).
+/// A run of three or more is written `first-last` (`first..last` for longer key names);
+/// in a shorter run the keys are listed (`1 2`).
+fn key_runs(keys: &[String]) -> Vec<String> {
+    // A key is its modifier prefix plus one final character.
+    let split = |k: &str| {
+        let last = k.chars().next_back()?;
+        Some((k[..k.len() - last.len_utf8()].to_owned(), last))
+    };
+    let follows = |a: &str, b: &str| match (split(a), split(b)) {
+        (Some((pa, ca)), Some((pb, cb))) => pa == pb && u32::from(ca) + 1 == u32::from(cb),
+        _ => false,
+    };
+    let mut out = Vec::new();
+    let mut start = 0;
+    for i in 1..=keys.len() {
+        if i < keys.len() && follows(&keys[i - 1], &keys[i]) {
+            continue;
+        }
+        let run = &keys[start..i];
+        if run.len() >= 3 {
+            let (first, last) = (&run[0], &run[run.len() - 1]);
+            let sep = if first.chars().count() == 1 {
+                "-"
+            } else {
+                ".."
+            };
+            out.push(format!("{first}{sep}{last}"));
+        } else {
+            out.push(run.join(" "));
+        }
+        start = i;
     }
     out
 }
@@ -437,11 +515,32 @@ fn settings_hints(model: &Model) -> Vec<Hint> {
     out
 }
 
+/// Mark the hints of `all` that fit in `width` cells when placed in `order`, two cells apart,
+/// and return the width they take.
+fn place(
+    all: &[&Hint],
+    order: impl IntoIterator<Item = usize>,
+    width: usize,
+) -> (Vec<bool>, usize) {
+    const SEP: usize = 2;
+    let mut keep = vec![false; all.len()];
+    let mut used = 0;
+    for i in order {
+        let w = all[i].width() + if used > 0 { SEP } else { 0 };
+        if used + w <= width {
+            keep[i] = true;
+            used += w;
+        }
+    }
+    (keep, used)
+}
+
 /// Merge `screen` and `global` hints into one line at most `width` cells wide.
 ///
-/// Essential hints are placed first, then the other screen hints, then the other global
-/// keys; a hint is either shown whole or left out (never cut mid-word). Screen hints keep
-/// their order and come before the global keys. `lead` adds one space of left padding.
+/// Essential hints are placed first, by rank: help, quit and the palette key, then the
+/// screen's mode keys. The other screen hints follow, then the other global keys; a hint is
+/// either shown whole or left out (never cut mid-word). Screen hints keep their order and
+/// come before the global keys. `lead` adds one space of left padding.
 #[must_use]
 pub fn hint_line(
     model: &Model,
@@ -450,23 +549,11 @@ pub fn hint_line(
     width: usize,
     lead: bool,
 ) -> Line<'static> {
-    const SEP: usize = 2;
     let all: Vec<&Hint> = screen.iter().chain(global).collect();
-    let mut keep = vec![false; all.len()];
-    let mut used = usize::from(lead);
-    let n_screen = screen.len();
-    // Pass order: essential hints, other screen hints, other global keys.
-    let order = (0..all.len())
-        .filter(|&i| all[i].essential)
-        .chain((0..n_screen).filter(|&i| !all[i].essential))
-        .chain((n_screen..all.len()).filter(|&i| !all[i].essential));
-    for i in order {
-        let w = all[i].width() + if keep.contains(&true) { SEP } else { 0 };
-        if used + w <= width {
-            keep[i] = true;
-            used += w;
-        }
-    }
+    // Essential hints by rank (a stable sort keeps the order within a rank), then the rest.
+    let mut order: Vec<usize> = (0..all.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(all[i].essential.then_some(all[i].rank)));
+    let (keep, _) = place(&all, order, width.saturating_sub(usize::from(lead)));
 
     let mut spans = Vec::new();
     if lead {
@@ -488,13 +575,57 @@ pub fn hint_line(
 }
 
 /// The frame's bottom hint line: the active screen's keys merged with `set`'s global keys.
+/// `width` is the room for the line, `frame_width` the width of the whole frame.
 #[must_use]
-pub fn frame_hint_line(model: &Model, set: GlobalSet, width: usize, lead: bool) -> Line<'static> {
-    hint_line(
-        model,
-        &screen_hints(model),
-        &global_hints(model, set),
-        width,
-        lead,
+pub fn frame_hint_line(
+    model: &Model,
+    set: GlobalSet,
+    width: usize,
+    frame_width: u16,
+    lead: bool,
+) -> Line<'static> {
+    let (screen, global) = frame_hints(model, set, frame_width);
+    hint_line(model, &screen, &global, width, lead)
+}
+
+/// The active screen's hints and `set`'s global hints.
+fn frame_hints(model: &Model, set: GlobalSet, frame_width: u16) -> (Vec<Hint>, Vec<Hint>) {
+    // Proposal mode, move mode and the layout editor read their own keys.
+    let on_grid = matches!(model.screen, Screen::Today | Screen::Calendar);
+    let mode_keys_only = (on_grid && (model.proposal_active() || model.calendar.moving.is_some()))
+        || model.home.editor.is_some();
+    (
+        screen_hints(model),
+        global_hints(model, set, frame_width, mode_keys_only),
     )
+}
+
+/// The status text and the hint line of a frame that shows both on one row of `width` cells
+/// (`rail`, `bento`). The essential hints get their room first, the status is shortened to
+/// what is left, and the optional hints fill the rest.
+#[must_use]
+pub fn status_and_hints(
+    model: &Model,
+    set: GlobalSet,
+    width: usize,
+    frame_width: u16,
+) -> (Line<'static>, Line<'static>) {
+    /// Least space between the status and the hints.
+    const GAP: usize = 2;
+    let (screen, global) = frame_hints(model, set, frame_width);
+    let mut essential: Vec<&Hint> = screen
+        .iter()
+        .chain(&global)
+        .filter(|h| h.essential)
+        .collect();
+    essential.sort_by_key(|h| std::cmp::Reverse(h.rank));
+    let (_, reserved) = place(&essential, 0..essential.len(), width);
+    let status = super::status_bar_line_within(model, width.saturating_sub(reserved + GAP));
+    // An empty status leaves the whole row to the hints.
+    let room = match super::spans_width(&status.spans) {
+        0 => width,
+        used => width.saturating_sub(used + GAP),
+    };
+    let hints = hint_line(model, &screen, &global, room, false);
+    (status, hints)
 }

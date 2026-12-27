@@ -41,21 +41,21 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │0 open · 0 inbox     enter read  c comments  s save  a task  m mute  o open  tab/h/l pane  ? help
+                      │0 open · 0 inbox         enter read  c comments  s save  tab/h/l pane  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  3057 fg #181c24 bg #eceff4 -
-  498 fg #181c24 bg #f8f9fb -
+  502 fg #181c24 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
   200 fg #181c24 bg #f8f9fb bold
   193 fg #646e80 bg #eceff4 -
   143 fg #2563eb bg #eceff4 bold
   110 fg #1d70b8 bg #eceff4 -
-  104 fg #646e80 bg #f8f9fb -
   103 fg #c4cad6 bg #eceff4 -
+   96 fg #646e80 bg #f8f9fb -
    45 fg #181c24 bg #eceff4 bold
    40 fg #646e80 bg #eceff4 italic
    29 fg #646e80 bg #eceff4 bold
-   24 fg #2563eb bg #f8f9fb bold
+   28 fg #2563eb bg #f8f9fb bold
    12 fg #181c24 bg #f8f9fb underlined
     8 fg #22863a bg #eceff4 -
--- style runs (row, columns, style) hash 1adab6e96c3d5033 --
+-- style runs (row, columns, style) hash c848dddbaa91fcdf --

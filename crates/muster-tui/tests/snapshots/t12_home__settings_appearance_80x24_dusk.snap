@@ -25,16 +25,16 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │                                                                          
      │ Changes apply live and are saved to config.toml                          
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 2 inbox        j/k select  enter/space cycle  h/l [ ] tab  ? help
+     │6 open · 2 inbox       j/k select  h/l [ ] tab  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1040 fg #dce0e8 bg #1a1d26 -
   339 fg #808898 bg #1a1d26 -
-  186 fg #dce0e8 bg #111318 -
+  185 fg #dce0e8 bg #111318 -
   172 fg #363c4a bg #111318 -
-   74 fg #808898 bg #111318 -
+   79 fg #808898 bg #111318 -
    43 fg #7aa2f7 bg #1a1d26 bold
-   31 fg #7aa2f7 bg #111318 bold
+   27 fg #7aa2f7 bg #111318 bold
    16 fg #111318 bg #7aa2f7 bold
    14 fg #dce0e8 bg #1a1d26 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash a0aff35d6e1e3d06 --
+-- style runs (row, columns, style) hash 4d4cd57c47d3a319 --

@@ -460,7 +460,7 @@ impl Model {
             }
             2 => {
                 let next = Glyphs::next_icon_set(self.glyphs.icon_set);
-                self.glyphs = Glyphs::new(next);
+                self.set_icon_set(next);
                 self.config.config.ui.icons = next;
                 let suffix = self.persist_ui("icons", Value::from(icons_name(next)), now);
                 (format!("Icons: {}", icons_name(next)), suffix, false)
@@ -887,6 +887,17 @@ impl Model {
             }
             return Some(Vec::new());
         }
+        // The AI tab has nothing to search: `/` and the bound filter key do nothing there
+        // instead of opening the task filter over Settings.
+        if self.home.settings.tab == SettingsTab::Ai
+            && self.keymap.matches_action(
+                crate::keymap::KeyScope::Global,
+                crate::keymap::Action::Filter,
+                key,
+            )
+        {
+            return Some(Vec::new());
+        }
         if key
             .modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
@@ -948,6 +959,9 @@ impl Model {
         } else {
             // The AI tab is a status panel with single-key actions, not a list pane.
             self.home.settings.search.clear();
+            if key.code == KeyCode::Char('/') {
+                return Some(Vec::new());
+            }
         }
         let st = &mut self.home.settings;
 

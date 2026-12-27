@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::model::{FocusPane, Model, Screen};
-use crate::view::{Breakpoint, nav_key, screens, status_bar_line};
+use crate::view::{BarFit, Breakpoint, nav_key, screens, spans_width};
 
 pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let rail_width = if model.rail_collapsed || bp == Breakpoint::Narrow {
@@ -40,6 +40,15 @@ fn icon_label(model: &Model, screen: Screen) -> String {
         .filter(|k| k.chars().count() == 1)
         .unwrap_or_else(|| " ".to_owned());
     format!(" {key} {}", model.glyphs.screen_icon(screen.index()))
+}
+
+/// `full` when it fits in `width` cells, else the label without a long key name.
+fn fit_label(full: String, short: impl FnOnce() -> String, width: u16) -> String {
+    if super::fit::display_width(&full) <= usize::from(width) {
+        full
+    } else {
+        short()
+    }
 }
 
 fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool) {
@@ -94,7 +103,14 @@ fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool
             } else {
                 String::new()
             };
-            let label = format!(" {}{}{badge}", nav_key(model, screen, " "), screen.title());
+            let label = |fit| {
+                format!(
+                    " {}{}{badge}",
+                    nav_key(model, screen, " ", fit),
+                    screen.title()
+                )
+            };
+            let label = fit_label(label(BarFit::Full), || label(BarFit::ShortKeys), area.width);
             let style = if active {
                 model.theme.selected_style()
             } else {
@@ -107,7 +123,12 @@ fn render_rail(frame: &mut Frame<'_>, model: &Model, area: Rect, icon_only: bool
         } else {
             model.theme.muted_style()
         };
-        let settings = format!(" {}Settings", nav_key(model, Screen::Settings, " "));
+        let settings = |fit| format!(" {}Settings", nav_key(model, Screen::Settings, " ", fit));
+        let settings = fit_label(
+            settings(BarFit::Full),
+            || settings(BarFit::ShortKeys),
+            area.width,
+        );
         lines.push(Line::from(Span::styled(settings, settings_style)));
 
         lines.push(Line::from(""));
@@ -233,15 +254,17 @@ fn render_main(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint)
     );
 
     // One hint line: the screen's keys merged with the global keys, right of the status.
-    let status = status_bar_line(model);
-    // Keep at least two spaces between the status and the hints.
-    let room = usize::from(rows[4].width).saturating_sub(status.width() + 2);
-    let hints = super::hints::frame_hint_line(model, super::hints::GlobalSet::Rail, room, false);
+    let (status, hints) = super::hints::status_and_hints(
+        model,
+        super::hints::GlobalSet::Rail,
+        usize::from(rows[4].width),
+        frame.area().width,
+    );
     let footer_cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
             Constraint::Min(0),
-            Constraint::Length(u16::try_from(hints.width()).unwrap_or(u16::MAX)),
+            Constraint::Length(u16::try_from(spans_width(&hints.spans)).unwrap_or(u16::MAX)),
         ])
         .split(rows[4]);
     frame.render_widget(

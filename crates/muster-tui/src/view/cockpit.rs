@@ -7,7 +7,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::model::{Model, Screen};
-use crate::view::{Breakpoint, nav_key, screens, status_bar_line};
+use crate::view::{
+    BarFit, Breakpoint, fitting_bar, nav_key, screens, spans_width, status_bar_line,
+};
 
 pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) {
     let rows = Layout::default()
@@ -28,49 +30,59 @@ pub fn render(frame: &mut Frame<'_>, model: &Model, area: Rect, bp: Breakpoint) 
 
 fn render_powerline_header(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     let g = model.glyphs;
-    let mut spans = vec![
-        Span::styled(" MUSTER ", model.theme.reversed_accent_style()),
-        Span::styled(" ", model.theme.surface_style()),
-    ];
+    let build = |fit: BarFit| {
+        // Between two entries: the end of one label and the start of the next.
+        let end = if fit < BarFit::Tight { " " } else { "" };
+        let mut spans = vec![
+            Span::styled(" MUSTER ", model.theme.reversed_accent_style()),
+            Span::styled(" ", model.theme.surface_style()),
+        ];
 
-    for screen in Screen::PRIMARY {
-        let active = model.screen == screen;
-        let label = format!(
-            " {}{} ",
-            nav_key(model, screen, ":"),
-            screen.title().to_uppercase()
+        for screen in Screen::PRIMARY {
+            let active = model.screen == screen;
+            let label = format!(
+                " {}{}{end}",
+                nav_key(model, screen, ":", fit),
+                screen.title().to_uppercase()
+            );
+            let style = if active {
+                model.theme.accent_style()
+            } else {
+                model.theme.muted_style()
+            };
+            spans.push(Span::styled(label, style));
+        }
+
+        let settings_label = if area.width >= 128 { "SETTINGS" } else { "SET" };
+        let settings_label = format!(
+            " {}{settings_label}{end}",
+            nav_key(model, Screen::Settings, ":", fit)
         );
-        let style = if active {
+        let settings_style = if model.screen == Screen::Settings {
             model.theme.accent_style()
         } else {
             model.theme.muted_style()
         };
-        spans.push(Span::styled(label, style));
-    }
-
-    let settings_label = if area.width >= 128 { "SETTINGS" } else { "SET" };
-    let settings_label = format!(
-        " {}{settings_label} ",
-        nav_key(model, Screen::Settings, ":")
-    );
-    let settings_style = if model.screen == Screen::Settings {
-        model.theme.accent_style()
-    } else {
-        model.theme.muted_style()
+        spans.push(Span::styled(settings_label, settings_style));
+        spans
     };
-    spans.push(Span::styled(settings_label, settings_style));
+    let mut spans = fitting_bar(usize::from(area.width), build);
 
-    spans.push(Span::styled(
-        format!(
-            " | {} {} | {} {} | {} ",
-            g.context_dot(),
-            model.active_context_label(),
-            g.sync(),
-            model.sync_status,
-            model.clock_label,
-        ),
-        model.theme.muted_style(),
-    ));
+    // Context, sync state and clock: each one is shown whole or left out.
+    let mut used = spans_width(&spans);
+    for part in [
+        format!("{} {}", g.context_dot(), model.active_context_label()),
+        format!("{} {}", g.sync(), model.sync_status),
+        model.clock_label.clone(),
+    ] {
+        let part = format!(" | {part}");
+        used += super::fit::display_width(&part);
+        if used > usize::from(area.width) {
+            break;
+        }
+        spans.push(Span::styled(part, model.theme.muted_style()));
+    }
+    spans.push(Span::styled(" ", model.theme.muted_style()));
 
     frame.render_widget(
         Paragraph::new(Line::from(spans)).style(model.theme.surface_style()),
@@ -84,6 +96,7 @@ fn render_key_hint_row(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         model,
         super::hints::GlobalSet::Cockpit,
         usize::from(area.width),
+        frame.area().width,
         true,
     );
     frame.render_widget(Paragraph::new(hints).style(model.theme.base_style()), area);

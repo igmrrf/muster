@@ -25,16 +25,16 @@ expression: "muster_tui::snapshot::styled(render_buf(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ Digest Terminals                                                         
      │──────────────────────────────────────────────────────────────────────────
-     │3 open · 0 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
+     │3 open · 0 inbox  [ ] pages  tab focus  e edit  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1061 fg #181c24 bg #eceff4 -
   302 fg #181c24 bg #f8f9fb -
   246 fg #c4cad6 bg #f8f9fb -
    97 fg #646e80 bg #eceff4 -
-   96 fg #646e80 bg #f8f9fb -
+   95 fg #646e80 bg #f8f9fb -
    76 fg #2563eb bg #eceff4 bold
-   19 fg #2563eb bg #f8f9fb bold
+   20 fg #2563eb bg #f8f9fb bold
    10 fg #f8f9fb bg #2563eb bold
     8 fg #646e80 bg #f8f9fb bold
     5 fg #c4cad6 bg #eceff4 -
--- style runs (row, columns, style) hash 1794c1c845a37555 --
+-- style runs (row, columns, style) hash 35d5856bf8735ee2 --

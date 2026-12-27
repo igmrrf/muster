@@ -292,7 +292,7 @@ impl fmt::Display for UnplacedReason {
                 max_slot_min,
             } => write!(
                 f,
-                "needs {}; max slot {} \u{2014} press B to break down",
+                "needs {}; max slot {}",
                 format_duration_min(*needs_min),
                 format_duration_min(*max_slot_min)
             ),

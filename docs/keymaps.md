@@ -40,6 +40,37 @@ Pressing a prefix key (`g`, `p`, `s`, `z`, `!`) displays a which-key continuatio
 | `gv` | Go to saved views / smart lists (palette pre-filtered to `View:`) |
 | `gr` then `s` / `w` | Review picker; `grs` opens the Shutdown review, `grw` the Weekly review (see [reviews.md](reviews.md)) |
 
+### The hint line
+
+Every screen has one hint line at the bottom. It shows the screen's keys first, then the
+global ones, and leaves out whole hints (never part of one) when the terminal is narrow.
+`help` and `quit` stay on the line down to 60 columns; from 80 columns the command palette key
+does too. Proposal mode, block move mode and the Home layout editor read their own keys, so
+there those come first.
+
+In the `rail` and `bento` presets the line shares its row with the status text (running timer,
+open and inbox counts, sync state). When both do not fit, those keys and the screen's own mode
+keys get their room first. Then the timer title is shortened, the counts are left out if that is
+not enough, and the other hints use what is left.
+
+The `cockpit` preset names the screen keys as a range (`1-7 screens`); with one of them unbound
+or after a remap it lists what is bound (`1-5 7`, `1 2 4-7`, `alt-a..alt-g`), and it leaves the
+hint out when the keys form more than two runs.
+
+The `bento` and `cockpit` navigation bars show each screen's key next to its name. No entry is
+cut when the bar is too narrow: key names longer than one character are left out first, then
+the entries move closer together and Settings reads `Set`, then the other keys are left out.
+Right of the entries `cockpit` shows the workspace, sync state and clock as far as they fit.
+
+### Notifications and the terminal pane
+
+| Key | Action |
+|-----|--------|
+| `j` / `k` | Notifications (command palette: "Notifications"): scroll |
+| `R` | Notifications: reload fired reminders; with a GitHub account configured it also syncs GitHub notifications, and only then the footer says `sync & refresh`. A single key bound to `refresh` works too and is the one the footer shows |
+| `ctrl-t` | Open a terminal pane: a split below Muster, or a new Rex window / tmux window at Full size (a full-screen subshell outside Rex and tmux) |
+| `ctrl-y` | Toggle the pane size between split and full. In Rex this acts on the pane `ctrl-t` opened, including a window opened at Full size: that window is moved below Muster as a split |
+
 ### In-pane search and the command palette
 
 Long panes and overlays take `/` for incremental in-pane search: the help overlay, Feeds
@@ -50,7 +81,8 @@ to the first match, `enter` keeps the query, `n` / `N` jump to the next / previo
 belong to the list they were typed on: switching Settings tab, entering or leaving the
 workspace field editor, or switching Feeds source clears it, and a list refresh re-runs it
 against the new rows. The Settings AI tab is a status panel with single-key actions, not a
-list, so it has no `/` search. On task lists `/` stays the query-language filter.
+list, so it has no `/` search: `/` (and a remapped `filter` key) does nothing there. On task
+lists `/` stays the query-language filter.
 
 The command palette (`ctrl-k` / `:`) is a text input: the typed query **is** its in-pane
 filter, so it has no separate `/` search and no `n` / `N` (those letters are typed into the
@@ -186,6 +218,10 @@ stored in SQLite and survives quitting, crashes and restarts.
 | `#` / `d` | Delete the selected entry |
 | `u` | Undo the last change |
 | `esc` / `q` | Close |
+
+The key bound to `undo` in `keys.toml` undoes here too and is read before the list's own
+letters: with `undo = "alt-d"`, `alt-d` undoes and `d` still deletes; a two-key binding such
+as `gz` works as well. `u` keeps working. The list reads its letters without `ctrl` or `alt`.
 
 ### Weekly Time Report (command palette: "Time: Weekly report")
 
