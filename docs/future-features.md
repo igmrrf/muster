@@ -459,6 +459,19 @@ These smaller issues were found during that round and while fixing them. The row
 
 Not verified in that round: GitHub notifications against a real account, nerd icons, and the AI budget-reached dialog.
 
+#### Found While Building the MCP Server (2026-12-27)
+
+These smaller issues are open.
+
+| Area | Issue | Expected |
+|------|-------|----------|
+| Task updates | `update_task` can revert an edit made to the same task at the same moment. The CLI and the TUI share this. | Only the changed fields are written, or the conflict is reported. |
+| MCP `start_timer` | It stops a timer running on a task in a hidden workspace without saying so. | The answer says that another timer was stopped, without naming the hidden task. |
+| MCP `search` | Equally matching events are listed oldest first, and the answer does not say when the list was cut. | The most relevant events come first, and a cut list is marked. |
+| MCP `update_task` status | An unknown `status` returns a tool error, while the docs say `-32602`. | The docs and the server agree. |
+| Undo of agent changes | When more than 200 audited changes land between two TUI refreshes, the oldest agent changes cannot be undone with `u`. | Every agent change made while the TUI is open can be undone. |
+| Daemon test | `ipc_sync_delegates_to_the_engine_and_pushes_the_outbox` sometimes fails under load, also without the MCP server. | The test passes reliably. |
+
 ---
 
 ## Promotion Checklist (Moving a Feature Into `SPEC.md`)
