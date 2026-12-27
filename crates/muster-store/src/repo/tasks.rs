@@ -14,8 +14,9 @@ use crate::repo::audit_log::{
     AUDIT_FIELD_CREATE, AUDIT_FIELD_DELETE, record_field_diff, record_raw,
 };
 use crate::repo::{
-    BatchTx, date_to_sql, energy_from_sql, energy_to_sql, opt_date_from_sql, opt_ts_from_sql,
-    priority_from_sql, task_status_from_sql, ts_from_sql, ts_to_sql,
+    BatchTx, date_to_sql, energy_from_sql, energy_to_sql, fts_match_count_sql, opt_date_from_sql,
+    opt_ts_from_sql, priority_from_sql, task_status_from_sql, ts_from_sql, ts_to_sql,
+    workspace_ids_json,
 };
 
 pub const ENTITY_TASK: &str = "task";
@@ -655,6 +656,36 @@ impl TasksRepo {
         );
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map(params![query], |row| Ok(map_task_row(conn, row)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row??);
+        }
+        Ok(out)
+    }
+
+    /// Live tasks of `workspaces` matching `query`, as if those were the only ones. Ordered by the
+    /// number of matches in the title, then in the description, then newest first: the `bm25`
+    /// order of [`Self::search_fts`] weighs words by how often every indexed task uses them,
+    /// which would let other workspaces move the hits.
+    pub fn search_fts_within(
+        conn: &Connection,
+        workspaces: &[WorkspaceId],
+        query: &str,
+    ) -> Result<Vec<Task>, StoreError> {
+        let sql = format!(
+            "SELECT {TASK_SELECT_COLS}
+             FROM tasks_fts
+             JOIN tasks t ON t.rowid = tasks_fts.rowid
+             WHERE tasks_fts MATCH ?2 AND t.deleted_at IS NULL
+               AND t.workspace_id IN (SELECT value FROM json_each(?1))
+             ORDER BY {} DESC, {} DESC, t.created_at DESC, t.short_id DESC;",
+            fts_match_count_sql("tasks_fts", 0, "t.title"),
+            fts_match_count_sql("tasks_fts", 1, "t.description"),
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![workspace_ids_json(workspaces)?, query], |row| {
+            Ok(map_task_row(conn, row))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row??);

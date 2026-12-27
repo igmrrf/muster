@@ -25,11 +25,14 @@ muster-ai.workspace = true
 muster-core.workspace = true
 muster-daemon.workspace = true
 muster-feeds.workspace = true
+muster-mcp.workspace = true
 muster-store.workspace = true
 muster-sync.workspace = true
 muster-tui.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
+# SIGTERM / SIGINT for `muster mcp`. Already in the graph via crossterm.
+signal-hook = "0.3.18"
 toml.workspace = true
 toml_edit.workspace = true
 tracing.workspace = true

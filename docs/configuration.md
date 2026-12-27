@@ -43,6 +43,8 @@ private with `chmod 600 ~/.config/muster/config.toml`.
 - `muster daemon` reads them at start. Restart it after an edit (`muster daemon stop`, then
   `muster daemon start`, or `launchctl kickstart -k gui/$(id -u)/dev.muster.daemon` under
   launchd).
+- `muster mcp` reads them at start. Restart the server (reconnect it in the agent's client) after
+  editing `[mcp]`.
 - Integration account settings (for example `push_status`) are copied into SQLite before every
   CLI write command and when a TUI starts.
 
@@ -266,6 +268,20 @@ someday = -2.0
 | `keep_alive` | `true` | launchd restarts the daemon after a crash |
 
 All four cadences must be greater than 0. See [daemon.md](daemon.md).
+
+### `[mcp]`
+
+What `muster mcp` (the MCP server for AI agents) exposes. The section is optional.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `read_only` | `true` | `false` adds the write tools (create / update / complete tasks, timers, time entries) |
+| `allowed_workspaces` | `[]` | When not empty, exactly these workspaces and their children are exposed, whatever their AI setting |
+| `excluded_workspaces` | `[]` | Never exposed, with their children; wins over `allowed_workspaces` and over the default |
+
+With both lists empty, only workspaces whose AI setting is on are exposed. Unlike other sections,
+an unknown key in `[mcp]` is an error, so a misspelt list name cannot expose a workspace. See
+[mcp.md](mcp.md).
 
 ### `[sync]`
 

@@ -1,0 +1,5 @@
+# Hand-rolled MCP server over stdio
+
+`muster mcp` implements the Model Context Protocol itself in `muster-mcp`: newline-delimited JSON-RPC 2.0 on stdin/stdout with `serde_json`, seven methods, one request at a time, on the main thread. The alternative was `rmcp`, the official Rust SDK. It was measured with the same minimal server built both ways: on a stripped Apple Silicon release build of 22,168,584 bytes, the hand-rolled spike added 115,840 bytes and `rmcp` 3.17.0 added 1,539,648 bytes, 1.4 MB more against a 25 MB budget (SPEC §13.4). `rmcp` also needs a Tokio runtime and procedural macros, while `muster mcp` is a local command, and local commands open SQLite synchronously and start no runtime. The protocol surface Muster needs is small: no subscriptions, prompts, sampling or HTTP transport.
+
+The cost is that Muster tracks protocol revisions itself: `PROTOCOL_VERSIONS` lists the ones it answers to, and a new revision is added after checking its changes to these seven methods. Reconsider `rmcp` if Muster needs the HTTP transport, server-initiated requests or subscriptions.

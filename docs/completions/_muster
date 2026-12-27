@@ -560,6 +560,14 @@ _arguments "${_arguments_options[@]}" : \
 '--help[Print help]' \
 && ret=0
 ;;
+(mcp)
+_arguments "${_arguments_options[@]}" : \
+'--no-color[Disable coloured output (also honours NO_COLOR)]' \
+'--json[Output machine-readable JSON (errors become {"error"\: {...}} objects)]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
 (init)
 _arguments "${_arguments_options[@]}" : \
 '--defaults[Run headlessly and write safe defaults]' \
@@ -777,6 +785,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
+(mcp)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
 (init)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -820,7 +832,8 @@ _muster_commands() {
 'auth:Inspect integration credentials or sign in to a provider. \`muster auth status\` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. \`muster auth google \[account\] \[--client-json PATH\]\` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. \`muster auth github \[account\]\` signs a GitHub account in (reuses \`gh auth token\` for the default account, else reads a personal access token from stdin without echo). \`muster auth linear \[account\]\` reads a Linear personal API key from stdin without echo, verifies it and stores it under linear_<account>_token. \`muster auth ai \[provider\] \[--no-verify\]\` lists AI credential sources and routing, or verifies and stores an AI provider key in the Keychain (ai_<provider>_api_key). \`muster auth atlassian \[account\]\` (alias \`muster auth jira\`) signs in to Jira Cloud\: scoped or classic API token read from stdin, or oauth_3lo with your own app (--client-id); stored under atlassian_<account>_token. Sign-in for other providers ships with each integration' \
 'comment:Post a comment to the remote item (GitHub issue / PR, Linear or Jira issue) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next \`muster sync\` (or the daemon). Refused when the task'\''s provider cannot post comments' \
 'worklog:Queue Jira worklogs for a synced task'\''s finished time entries (at least a minute each, rounded up) that have none yet; the next \`muster sync\` (or the daemon) sends them. Needs push_worklogs = true on the account. Timer stops queue them automatically' \
-'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)' \
+'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, \[mcp\] exposure, environment (secrets redacted)' \
+'mcp:Serve Muster to an AI agent as a Model Context Protocol (MCP) server on stdin/stdout. Read-only unless \[mcp\] read_only = false' \
 'init:Run the first-run setup wizard (or headless \`--defaults\` bootstrap); idempotent' \
 'completions:Print or install shell completions for \`muster\` (and \`mr\` when it is free)' \
 'help:Print this message or the help of the given subcommand(s)' \
@@ -1150,7 +1163,8 @@ _muster__subcmd__help_commands() {
 'auth:Inspect integration credentials or sign in to a provider. \`muster auth status\` (the default) lists configured accounts, whether a credential exists in the secret store (macOS Keychain; never its value) and the last auth state. \`muster auth google \[account\] \[--client-json PATH\]\` signs in to Google Calendar with your own Desktop OAuth client JSON (PKCE, loopback redirect on 127.0.0.1) and stores the refresh token under google_<account>_token. \`muster auth github \[account\]\` signs a GitHub account in (reuses \`gh auth token\` for the default account, else reads a personal access token from stdin without echo). \`muster auth linear \[account\]\` reads a Linear personal API key from stdin without echo, verifies it and stores it under linear_<account>_token. \`muster auth ai \[provider\] \[--no-verify\]\` lists AI credential sources and routing, or verifies and stores an AI provider key in the Keychain (ai_<provider>_api_key). \`muster auth atlassian \[account\]\` (alias \`muster auth jira\`) signs in to Jira Cloud\: scoped or classic API token read from stdin, or oauth_3lo with your own app (--client-id); stored under atlassian_<account>_token. Sign-in for other providers ships with each integration' \
 'comment:Post a comment to the remote item (GitHub issue / PR, Linear or Jira issue) a synced task mirrors. Comments are only ever sent on this explicit action; the op is queued in the sync outbox and sent by the next \`muster sync\` (or the daemon). Refused when the task'\''s provider cannot post comments' \
 'worklog:Queue Jira worklogs for a synced task'\''s finished time entries (at least a minute each, rounded up) that have none yet; the next \`muster sync\` (or the daemon) sends them. Needs push_worklogs = true on the account. Timer stops queue them automatically' \
-'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, environment (secrets redacted)' \
+'doctor:Read-only health check\: TOML configs, SQLite WAL/migrations, mr alias/completions, Keychain, \[mcp\] exposure, environment (secrets redacted)' \
+'mcp:Serve Muster to an AI agent as a Model Context Protocol (MCP) server on stdin/stdout. Read-only unless \[mcp\] read_only = false' \
 'init:Run the first-run setup wizard (or headless \`--defaults\` bootstrap); idempotent' \
 'completions:Print or install shell completions for \`muster\` (and \`mr\` when it is free)' \
 'help:Print this message or the help of the given subcommand(s)' \
@@ -1337,6 +1351,11 @@ _muster__subcmd__help__subcmd__ls_commands() {
     local commands; commands=()
     _describe -t commands 'muster help ls commands' commands "$@"
 }
+(( $+functions[_muster__subcmd__help__subcmd__mcp_commands] )) ||
+_muster__subcmd__help__subcmd__mcp_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster help mcp commands' commands "$@"
+}
 (( $+functions[_muster__subcmd__help__subcmd__next_commands] )) ||
 _muster__subcmd__help__subcmd__next_commands() {
     local commands; commands=()
@@ -1391,6 +1410,11 @@ _muster__subcmd__launch_commands() {
 _muster__subcmd__ls_commands() {
     local commands; commands=()
     _describe -t commands 'muster ls commands' commands "$@"
+}
+(( $+functions[_muster__subcmd__mcp_commands] )) ||
+_muster__subcmd__mcp_commands() {
+    local commands; commands=()
+    _describe -t commands 'muster mcp commands' commands "$@"
 }
 (( $+functions[_muster__subcmd__next_commands] )) ||
 _muster__subcmd__next_commands() {

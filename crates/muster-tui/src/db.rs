@@ -60,6 +60,43 @@ pub struct StoreSnapshot {
     pub jira: crate::home::jira::JiraCache,
     /// Recently fired reminders from `notification_log`.
     pub fired_reminders: Vec<muster_store::NotificationLogEntry>,
+    /// Recent changes made by an MCP client, for the session undo stack.
+    pub agent_changes: AgentChanges,
+}
+
+/// Mutation batches an MCP client (`muster mcp`) wrote, as seen in the newest audit rows.
+///
+/// The session undo stack only knows this session's own batches; the model adopts the ones
+/// listed here that arrived after its previous snapshot, so the undo key reverses an agent's
+/// write like any other.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AgentChanges {
+    /// Highest audit `rowid` when the snapshot was taken (0 for an empty log).
+    pub high_water: i64,
+    /// `(last audit rowid, batch id)` per batch with actor `mcp`, oldest first.
+    pub batches: Vec<(i64, String)>,
+}
+
+/// How many of the newest audit rows a snapshot scans for agent batches.
+const AGENT_CHANGE_WINDOW: usize = 200;
+
+fn load_agent_changes(store: &Store) -> Result<AgentChanges> {
+    // Newest first.
+    let recent = AuditLogRepo::list_recent(store.connection(), AGENT_CHANGE_WINDOW)?;
+    let high_water = recent.first().map_or(0, |r| r.rowid);
+    let mut batches: Vec<(i64, String)> = Vec::new();
+    for record in recent {
+        if record.entry.actor == AuditActor::Mcp
+            && !batches.iter().any(|(_, id)| *id == record.batch_id)
+        {
+            batches.push((record.rowid, record.batch_id));
+        }
+    }
+    batches.reverse();
+    Ok(AgentChanges {
+        high_water,
+        batches,
+    })
 }
 
 /// Kind of time block created with `a` at the cursor slot (§8.1).
@@ -1572,6 +1609,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
     let linear = muster_store::LinearRepo::cache(conn)?;
     let jira = crate::home::jira::load(store)?;
     let fired_reminders = muster_store::NotificationLogRepo::list_recent(conn, 100)?;
+    let agent_changes = load_agent_changes(store)?;
 
     Ok(StoreSnapshot {
         workspaces,
@@ -1592,6 +1630,7 @@ pub(crate) fn load_snapshot(store: &Store) -> Result<StoreSnapshot> {
         linear,
         jira,
         fired_reminders,
+        agent_changes,
     })
 }
 
@@ -1640,6 +1679,32 @@ mod tests {
             }
             other => panic!("unexpected response: {other:?}"),
         }
+    }
+
+    #[test]
+    fn snapshot_lists_agent_batches_oldest_first_and_ignores_user_batches() {
+        let mut store = Store::open_in_memory().unwrap();
+        let ws = WorkspacesRepo::get_by_slug(store.connection(), "personal")
+            .unwrap()
+            .unwrap();
+        let now = Timestamp::now();
+        let mut create = |actor: AuditActor, title: &str| {
+            store
+                .batch(actor, now, |batch| {
+                    TasksRepo::create(batch, NewTask::new(title, ws.id))
+                })
+                .unwrap()
+                .1
+        };
+        create(AuditActor::User, "Mine");
+        let first = create(AuditActor::Mcp, "Agent one");
+        create(AuditActor::User, "Mine too");
+        let second = create(AuditActor::Mcp, "Agent two");
+        let changes = load_snapshot(&store).unwrap().agent_changes;
+        let ids: Vec<&str> = changes.batches.iter().map(|(_, id)| id.as_str()).collect();
+        assert_eq!(ids, [first.batch_id(), second.batch_id()]);
+        assert!(changes.batches[0].0 < changes.batches[1].0);
+        assert_eq!(changes.high_water, changes.batches[1].0);
     }
 
     #[test]

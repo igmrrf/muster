@@ -33,12 +33,26 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use muster_core::{
     AuditActor, Energy, EventStatus, EventTransparency, Priority, TaskStatus, TimeEntrySource,
-    ViewLayout, WorkspaceKind,
+    ViewLayout, WorkspaceId, WorkspaceKind,
 };
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use ulid::Ulid;
 
 use crate::error::StoreError;
+
+/// `ids` as a JSON array, to bind to `... IN (SELECT value FROM json_each(?n))`.
+pub(crate) fn workspace_ids_json(ids: &[WorkspaceId]) -> Result<String, StoreError> {
+    let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+    Ok(serde_json::to_string(&ids)?)
+}
+
+/// SQL expression: how many matches of the current query FTS5 table `fts` has in its column
+/// number `column`, whose text is `text`. Depends on that row alone, unlike `bm25`.
+pub(crate) fn fts_match_count_sql(fts: &str, column: u8, text: &str) -> String {
+    format!(
+        "(length(COALESCE(highlight({fts}, {column}, '.', ''), '')) - length(COALESCE({text}, '')))"
+    )
+}
 
 /// Format a [`Timestamp`] as fixed-width RFC 3339 UTC (`YYYY-MM-DDTHH:MM:SS.NNNNNNNNNZ`)
 /// so SQLite lexicographical comparisons match chronological order exactly.

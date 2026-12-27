@@ -64,6 +64,16 @@ pub fn main_with_args(args: Vec<OsString>) -> u8 {
         }
     };
     let json = cli.json;
+    // `muster mcp` owns stdout for the protocol: nothing else may be printed there.
+    if matches!(cli.command, Some(Commands::Mcp)) {
+        return match run(cli) {
+            Ok((_, code)) => code,
+            Err(e) => {
+                eprintln!("{e}");
+                e.exit_code()
+            }
+        };
+    }
     match run(cli) {
         Ok((out, code)) => {
             if json {
@@ -124,6 +134,7 @@ pub fn run(cli: Cli) -> Result<(Output, u8), CliError> {
             let (out, failed) = doctor::render(&checks);
             Ok((out, u8::from(failed)))
         }
+        Commands::Mcp => crate::mcp::run(&paths).map(|code| (Output::new("", json!(null)), code)),
         Commands::Completions { shell, install } => ok(completions(shell, install)?),
         Commands::Launch { dry_run } => {
             let config = muster_daemon::load_all(&paths)?;

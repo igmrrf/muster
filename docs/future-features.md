@@ -232,6 +232,11 @@ Muster detects Rex via `$REX_BLOCK` (and optionally `rex whoami --json` when out
 **Goal:** Let external AI coding agents (Claude Code, Codex, Antigravity, etc.) read and update your Muster state safely, and give you a Home dashboard tile that monitors running agents/sessions in Rex.
 
 #### Part A: `muster mcp` (Stdio MCP Server)
+> **Status:** Part A is implemented, without the notes tools and the `muster://notes/today`
+> resource (they wait for the notes feature). `propose_plan` only proposes and is available in
+> read-only mode. The transport is hand-rolled (ADR 0009). User documentation: [mcp.md](mcp.md).
+> Part B is not started.
+
 - **Transport:** `muster mcp` speaks MCP over stdio (JSON-RPC 2.0) using `rmcp` (or a thin hand-rolled JSON-RPC stdio handler if keeping binary size under the 25 MB budget in `SPEC.md` §13.4 favors zero heavy proc-macro bloat — benchmark binary delta first).
 - **Tools exposed:**
   - *Read:* `list_tasks` (accepts Muster query syntax), `get_task`, `get_today`, `get_calendar`, `search` (FTS5 over tasks/events/notes/feeds), `get_summary`, `read_note`, `list_workspaces`.
