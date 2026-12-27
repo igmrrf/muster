@@ -632,10 +632,7 @@ fn render_drawer(frame: &mut Frame<'_>, model: &Model, state: &ProposalState, ar
                 theme.base_style(),
             ),
         ]));
-        let mut reason = model.unplaced_reason(&u.reason);
-        if model.glyphs.icon_set == IconSet::Ascii {
-            reason = reason.replace('\u{2014}', "-");
-        }
+        let reason = model.unplaced_reason(&u.reason);
         lines.push(Line::from(Span::styled(
             format!("  {reason}"),
             theme.muted_style(),

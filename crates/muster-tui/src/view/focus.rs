@@ -11,6 +11,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use tui_big_text::{BigText, PixelSize};
 
 use crate::focus::{TimeEntriesState, TimeReportState, format_clock, format_tracked};
+use crate::keymap::Action;
 use crate::model::Model;
 use crate::tasks_state::{format_estimate, ts_to_local_zoned};
 
@@ -456,9 +457,13 @@ pub fn render_time_entries_with_prompt(
             bottom,
         );
     } else {
+        // `u` always undoes here; a remapped undo key is the one the toasts name.
+        let undo = model
+            .global_key(Action::Undo)
+            .unwrap_or_else(|| "u".to_owned());
         frame.render_widget(
             Paragraph::new(Span::styled(
-                "a add  e edit  # delete  u undo  j/k move  / search  esc close",
+                format!("a add  e edit  # delete  {undo} undo  j/k move  / search  esc close"),
                 model.theme.muted_style(),
             )),
             bottom,

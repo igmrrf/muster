@@ -25,16 +25,16 @@ expression: "muster_tui :: snapshot :: styled(render(& m, 80, 24))"
      │                                                                          
      │ Tue 15 Dec: 1 done, 1h20m focus · 2026: 2 done, 4h20m focus              
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 0 inbox  enter month  v 3-day  [ ] period  T today  a add  ? help
+     │6 open · 0 inbox   enter month  v 3-day  a add  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1004 fg #dce0e8 bg #1a1d26 -
   560 fg #808898 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
-   89 fg #808898 bg #111318 -
-   38 fg #dce0e8 bg #111318 -
+   85 fg #808898 bg #111318 -
+   39 fg #dce0e8 bg #111318 -
    25 fg #7aa2f7 bg #1a1d26 bold
-   21 fg #7aa2f7 bg #111318 bold
+   24 fg #7aa2f7 bg #111318 bold
     5 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
     1 fg #8ac492 bg #1a1d26 -
--- style runs (row, columns, style) hash fb9504189de01b3a --
+-- style runs (row, columns, style) hash 39942ba123a413ee --

@@ -25,18 +25,18 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │ Tip of the day `gv` opens saved views and smart lists such as Next up and
      │ mystery_widget unknown widget `mystery_widget`                           
      │──────────────────────────────────────────────────────────────────────────
-     │6 open · 2 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
+     │6 open · 2 inbox  [ ] pages  tab focus  e edit  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
   672 fg #dce0e8 bg #111318 -
-  446 fg #808898 bg #111318 -
+  445 fg #808898 bg #111318 -
   249 fg #dce0e8 bg #1a1d26 -
   172 fg #363c4a bg #111318 -
   143 fg #808898 bg #111318 bold
    89 fg #7aa2f7 bg #1a1d26 bold
    81 fg #808898 bg #1a1d26 -
    21 fg #8ac492 bg #1a1d26 -
-   19 fg #7aa2f7 bg #111318 bold
+   20 fg #7aa2f7 bg #111318 bold
    14 fg #eb6f80 bg #1a1d26 -
     9 fg #111318 bg #7aa2f7 bold
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash b9b3b5cd95307d01 --
+-- style runs (row, columns, style) hash 91ebe52cc2877b46 --

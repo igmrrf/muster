@@ -40,13 +40,13 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                  ││                                              ││                                                  │
 └──────────────────┘└──────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
                                                                                                                         
- enter read  c comments  s save  a task  m mute  o open  t sort  r refresh  tab/h/l pane  1-7 screens  @ context  ? help
+ enter read  c comments  s save  a task  m mute  o open  t sort  tab/h/l pane  ctrl-k palette  ? help  q/Q quit         
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3657 fg #dce0e8 bg #111318 -
-  294 fg #808898 bg #111318 -
+ 3666 fg #dce0e8 bg #111318 -
+  281 fg #808898 bg #111318 -
   279 fg #363c4a bg #111318 -
-  212 fg #7aa2f7 bg #111318 bold
+  216 fg #7aa2f7 bg #111318 bold
   118 fg #808898 bg #1a1d26 -
    89 fg #dce0e8 bg #1a1d26 -
    44 fg #dce0e8 bg #1a1d26 bold
@@ -54,4 +54,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
    40 fg #dce0e8 bg #111318 bold
    18 fg #74b2e8 bg #111318 -
     9 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 4303730692014bb9 --
+-- style runs (row, columns, style) hash 49a5d269859bfd16 --

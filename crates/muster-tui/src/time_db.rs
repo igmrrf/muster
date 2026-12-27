@@ -16,6 +16,7 @@ use muster_store::{
 };
 
 use crate::db::{DbResponse, StoreSnapshot, load_snapshot};
+use crate::key_labels::UNDO_HINT;
 
 /// What a focus request did (used to phrase toasts).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,13 +195,13 @@ pub(crate) fn handle_time_request(store: &mut Store, req: TimeRequest) -> Result
             }))
         }
         TimeRequest::CreateEntry(entry) => {
-            let summary = "Logged time entry - u undo".to_owned();
+            let summary = format!("Logged time entry{UNDO_HINT}");
             entry_mutation(store, summary, |b| {
                 TimeEntriesRepo::create(b, &entry).map(|_| ())
             })
         }
         TimeRequest::UpdateEntry(mut entry) => {
-            let summary = "Updated time entry - u undo".to_owned();
+            let summary = format!("Updated time entry{UNDO_HINT}");
             entry_mutation(store, summary, |b| {
                 // An edit changes times and note only: a focus (or timer) entry keeps its
                 // source, whichever screen the edit came from.
@@ -211,7 +212,7 @@ pub(crate) fn handle_time_request(store: &mut Store, req: TimeRequest) -> Result
             })
         }
         TimeRequest::DeleteEntry(id) => {
-            let summary = "Deleted time entry - u undo".to_owned();
+            let summary = format!("Deleted time entry{UNDO_HINT}");
             entry_mutation(store, summary, |b| TimeEntriesRepo::delete(b, id))
         }
         TimeRequest::LoadReport { from, to } => {

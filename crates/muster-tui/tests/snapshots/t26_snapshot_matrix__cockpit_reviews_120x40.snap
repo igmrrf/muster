@@ -40,16 +40,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- s shutdown  w weekly  j/k move  enter start  b daily brief  1-7 screens  , settings  @ context  ctrl-k palette  ? help 
+ s shutdown  w weekly  j/k move  enter start  b daily brief  1-7 screens  , settings  ctrl-k palette  ? help  q/Q quit  
  NORMAL   4 open · 1 inbox                                                                                         dusk 
 -- styles (cells) --
- 3963 fg #dce0e8 bg #111318 -
-  337 fg #7aa2f7 bg #111318 bold
-  217 fg #808898 bg #111318 -
+ 3964 fg #dce0e8 bg #111318 -
+  339 fg #7aa2f7 bg #111318 bold
+  214 fg #808898 bg #111318 -
   117 fg #808898 bg #1a1d26 -
    89 fg #dce0e8 bg #1a1d26 -
    26 fg #111318 bg #7aa2f7 bold
    26 fg #dce0e8 bg #111318 bold
    15 fg #dce0e8 bg #1a1d26 bold
    10 fg #7aa2f7 bg #1a1d26 bold
--- style runs (row, columns, style) hash 0006bfdc27dd3e59 --
+-- style runs (row, columns, style) hash 606bc4780246bbe2 --

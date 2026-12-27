@@ -41,20 +41,20 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │0 open · 0 inbox     enter read  c comments  s save  a task  m mute  o open  tab/h/l pane  ? help
+                      │0 open · 0 inbox         enter read  c comments  s save  tab/h/l pane  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  3120 fg #dce0e8 bg #1a1d26 -
-  458 fg #dce0e8 bg #111318 -
+  462 fg #dce0e8 bg #111318 -
   234 fg #363c4a bg #111318 -
   189 fg #808898 bg #1a1d26 -
   171 fg #dce0e8 bg #111318 bold
   118 fg #7aa2f7 bg #1a1d26 bold
   110 fg #74b2e8 bg #1a1d26 -
-  104 fg #808898 bg #111318 -
+   96 fg #808898 bg #111318 -
    91 fg #363c4a bg #1a1d26 -
    42 fg #808898 bg #1a1d26 bold
    34 fg #dce0e8 bg #111318 underlined
-   24 fg #7aa2f7 bg #111318 bold
+   28 fg #7aa2f7 bg #111318 bold
    20 fg #808898 bg #1a1d26 italic
    11 fg #dce0e8 bg #1a1d26 bold
     8 fg #8ac492 bg #1a1d26 -
@@ -123,4 +123,4 @@ expression: "muster_tui::snapshot::styled(render(&m, 120, 40))"
     1 fg #f46ea0 bg #f44ea0 -
     1 fg #f4ada0 bg #f48da0 -
     1 fg #f4eaa0 bg #f4cda0 -
--- style runs (row, columns, style) hash 9eb4623c4944e539 --
+-- style runs (row, columns, style) hash e707ea8fe59fd470 --

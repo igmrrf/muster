@@ -22,8 +22,10 @@ const SPLIT_PERCENT: u8 = 35;
 /// An open terminal pane muster created, so `ctrl-y` can resize it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpenPane {
-    /// A Rex block id (`block:…`).
+    /// A Rex block id (`block:…`) split off below muster.
     Rex(String),
+    /// The Rex block of a window (tab) opened at Full size.
+    RexWindow(String),
     /// A tmux pane id (`%12`).
     Tmux(String),
 }
@@ -111,6 +113,7 @@ pub fn plan_terminal_launch(
                     "muster-shell".into(),
                     "--cwd".into(),
                     cwd_str,
+                    "--json".into(),
                 ],
                 label: "Rex window",
             },
@@ -150,18 +153,21 @@ pub fn plan_terminal_launch(
     TerminalLaunchPlan::Subshell { shell }
 }
 
-/// The pane a successful split created, from the command's stdout (`rex split --json`'s first
-/// `block_ids` entry, or tmux's `-P -F '#{pane_id}'` line).
+/// The pane a successful launch created, from the command's stdout (the first `block_ids`
+/// entry of `rex split --json` / `rex window new --json`, or tmux's `-P -F '#{pane_id}'`
+/// line). A Rex reply with a `window_id` is a new window, not a split.
 #[must_use]
 pub fn created_pane(program: &str, stdout: &str) -> Option<OpenPane> {
     match program {
-        "rex" => serde_json::from_str::<serde_json::Value>(stdout)
-            .ok()?
-            .get("block_ids")?
-            .as_array()?
-            .first()?
-            .as_str()
-            .map(|id| OpenPane::Rex(id.to_owned())),
+        "rex" => {
+            let reply = serde_json::from_str::<serde_json::Value>(stdout).ok()?;
+            let id = reply.get("block_ids")?.as_array()?.first()?.as_str()?;
+            Some(if reply.get("window_id").is_some_and(|w| !w.is_null()) {
+                OpenPane::RexWindow(id.to_owned())
+            } else {
+                OpenPane::Rex(id.to_owned())
+            })
+        }
         "tmux" => {
             let id = stdout.trim();
             id.starts_with('%').then(|| OpenPane::Tmux(id.to_owned()))
@@ -171,11 +177,26 @@ pub fn created_pane(program: &str, stdout: &str) -> Option<OpenPane> {
 }
 
 /// Command that resizes `pane` to `size`: Rex zooms the block (`--on` = full, `--off` =
-/// split); tmux toggles the pane's zoom.
+/// split); tmux toggles the pane's zoom. A Rex window going to split is moved below
+/// `anchor` (muster's own block) instead, which makes it a split pane.
 #[must_use]
-pub fn resize_command(pane: &OpenPane, size: TerminalPaneSize) -> (&'static str, Vec<String>) {
-    match pane {
-        OpenPane::Rex(block) => (
+pub fn resize_command(
+    pane: &OpenPane,
+    size: TerminalPaneSize,
+    anchor: Option<&str>,
+) -> (&'static str, Vec<String>) {
+    match (pane, size, anchor) {
+        (OpenPane::RexWindow(block), TerminalPaneSize::Split, Some(anchor)) => (
+            "rex",
+            vec![
+                "move".into(),
+                block.clone(),
+                "below".into(),
+                anchor.to_owned(),
+                format!("--ratio={SPLIT_PERCENT}"),
+            ],
+        ),
+        (OpenPane::Rex(block) | OpenPane::RexWindow(block), ..) => (
             "rex",
             vec![
                 "zoom".into(),
@@ -186,7 +207,7 @@ pub fn resize_command(pane: &OpenPane, size: TerminalPaneSize) -> (&'static str,
                 },
             ],
         ),
-        OpenPane::Tmux(id) => (
+        (OpenPane::Tmux(id), ..) => (
             "tmux",
             vec!["resize-pane".into(), "-Z".into(), "-t".into(), id.clone()],
         ),
@@ -267,9 +288,13 @@ fn resize_with(
 ) {
     let now = Instant::now();
     if let Some(pane) = model.terminal_pane.clone() {
-        let (program, args) = resize_command(&pane, size);
+        let (program, args) = resize_command(&pane, size, env.rex());
         match runner(program, &args, cwd) {
             Ok(_) => {
+                // A window moved below muster is a split pane from now on.
+                if let (OpenPane::RexWindow(block), "move") = (&pane, args[0].as_str()) {
+                    model.terminal_pane = Some(OpenPane::Rex(block.clone()));
+                }
                 model.push_toast(
                     ToastLevel::Info,
                     format!("Terminal pane: {}", size.label()),
@@ -364,6 +389,7 @@ mod tests {
                     "muster-shell".into(),
                     "--cwd".into(),
                     "/tmp/work".into(),
+                    "--json".into(),
                 ],
                 label: "Rex window",
             }
@@ -500,11 +526,16 @@ mod tests {
         assert_eq!(last_toast(&m).1, "Terminal pane: full");
 
         assert_eq!(
-            resize_command(&OpenPane::Rex("block:7".into()), TerminalPaneSize::Split).1,
+            resize_command(
+                &OpenPane::Rex("block:7".into()),
+                TerminalPaneSize::Split,
+                None
+            )
+            .1,
             vec!["zoom".to_owned(), "block:7".into(), "--off".into()]
         );
         assert_eq!(
-            resize_command(&OpenPane::Tmux("%3".into()), TerminalPaneSize::Full),
+            resize_command(&OpenPane::Tmux("%3".into()), TerminalPaneSize::Full, None),
             (
                 "tmux",
                 vec!["resize-pane".into(), "-Z".into(), "-t".into(), "%3".into()]
@@ -546,5 +577,51 @@ mod tests {
         assert_eq!(runs, 0, "nothing to resize");
         let msg = last_toast(&m).1;
         assert!(msg.contains("split unavailable"), "{msg}");
+    }
+    /// A window opened at Full size in Rex is recorded, and the next size toggle moves it
+    /// below muster as a split pane instead of reporting that no pane is open.
+    #[test]
+    fn full_size_rex_window_is_tracked_and_toggled() {
+        let env = TerminalEnv {
+            tmux: None,
+            ..rex_env()
+        };
+        let TerminalLaunchPlan::Multiplexer {
+            program,
+            args,
+            label,
+        } = plan_terminal_launch(TerminalPaneSize::Full, &env, Path::new("/tmp/work"))
+        else {
+            panic!("expected rex");
+        };
+        let mut m = model();
+        open_with(&mut m, program, &args, label, Path::new("/"), |_, a, _| {
+            assert!(a.contains(&"--json".to_owned()), "ids are requested: {a:?}");
+            Ok(r#"{"window_id":"window:9","block_ids":["block:w1"],"revision":2}"#.into())
+        });
+        assert_eq!(
+            m.terminal_pane,
+            Some(OpenPane::RexWindow("block:w1".into()))
+        );
+
+        let mut calls = Vec::new();
+        let mut toggle = |m: &mut Model, size| {
+            resize_with(m, size, &env, Path::new("/"), |p, a, _| {
+                calls.push(format!("{p} {}", a.join(" ")));
+                Ok(String::new())
+            });
+        };
+        toggle(&mut m, TerminalPaneSize::Split);
+        assert_eq!(last_toast(&m).1, "Terminal pane: split");
+        assert_eq!(m.terminal_pane, Some(OpenPane::Rex("block:w1".into())));
+        toggle(&mut m, TerminalPaneSize::Full);
+        assert_eq!(last_toast(&m).1, "Terminal pane: full");
+        assert_eq!(
+            calls,
+            vec![
+                "rex move block:w1 below blk-42 --ratio=35",
+                "rex zoom block:w1 --on"
+            ]
+        );
     }
 }

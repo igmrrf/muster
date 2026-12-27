@@ -41,13 +41,13 @@ expression: "muster_tui :: snapshot :: styled(out)"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │3 open · 3 inbox  t test request  +/- budget 1M  p always preview  r refresh  h/l [ ] tab  ? help
+                      │3 open · 3 inbox           t test request  +/- budget 1M  h/l [ ] tab  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
- 2828 fg #181c24 bg #f8f9fb -
+ 2837 fg #181c24 bg #f8f9fb -
  1072 fg #181c24 bg #eceff4 -
-  242 fg #646e80 bg #f8f9fb -
   234 fg #c4cad6 bg #f8f9fb -
-   86 fg #2563eb bg #f8f9fb bold
+  228 fg #646e80 bg #f8f9fb -
+   91 fg #2563eb bg #f8f9fb bold
    68 fg #646e80 bg #f8f9fb bold
    59 fg #b46e0c bg #f8f9fb bold
    51 fg #646e80 bg #eceff4 -
@@ -60,4 +60,4 @@ expression: "muster_tui :: snapshot :: styled(out)"
     7 fg #181c24 bg #f8f9fb bold
     4 fg #2563eb bg #eceff4 -
     4 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash f39b31f5eb7f7c4f --
+-- style runs (row, columns, style) hash 0c50fabc722e25aa --

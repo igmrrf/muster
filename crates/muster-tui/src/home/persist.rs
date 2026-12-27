@@ -21,7 +21,7 @@ pub struct EditedWidget {
 /// Header written when `home.toml` is created from scratch.
 pub const HOME_HEADER: &str = "# Muster Home dashboard layout (SPEC §7.1).\n\
 # Pages: [[page]]; widgets: [[page.widget]] with type, col, row, w, h on a 12-column grid.\n\
-# Edit by hand or press `e` on Home; comments and unknown keys are preserved.\n\n";
+# Edit by hand or with the layout editor on Home; comments and unknown keys are preserved.\n\n";
 
 /// Render a whole [`HomeConfig`] as TOML (used when no `home.toml` exists yet).
 pub fn render_home(home: &HomeConfig) -> Result<String, String> {
@@ -308,6 +308,16 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The header outlives any `keys.toml` remap, so it names the editor, not a key.
+    #[test]
+    fn new_home_file_header_names_no_key() {
+        let text = render_home(&HomeConfig::default()).unwrap();
+        let header: Vec<&str> = text.lines().take_while(|l| l.starts_with('#')).collect();
+        assert_eq!(header.len(), 3, "{text}");
+        assert!(header[2].contains("layout editor on Home"), "{header:?}");
+        assert!(!header.join("\n").contains("press"), "{header:?}");
+    }
 
     /// A widget added by the editor copies the indentation of the sibling
     /// `[[page.widget]]` tables (header and keys) in a hand-written, indented `home.toml`.

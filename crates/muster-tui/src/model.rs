@@ -22,6 +22,7 @@ use crate::db::{DbRequest, DbResponse, QuickAddSubmission, StoreSnapshot};
 use crate::detail::{DetailField, DetailState};
 use crate::editor::{ShellShortcutResult, format_yank_line};
 use crate::icons::Glyphs;
+use crate::key_labels::UNDO_HINT;
 use crate::keymap::{Action, DispatchContext, DispatchOutcome, KeyScope, Keymap};
 use crate::motion::MotionEvent;
 use crate::quick_add::{AutocompleteKind, QuickAddSaveMode, QuickAddState};
@@ -156,6 +157,9 @@ pub struct Toast {
     pub id: u64,
     pub level: ToastLevel,
     pub message: String,
+    /// `message` with Muster's own glyphs in their ASCII forms, when they differ. Shown after
+    /// a live switch to ASCII icons; user text is the same in both.
+    ascii: Option<String>,
     pub expires_at: Instant,
 }
 
@@ -682,10 +686,49 @@ impl Model {
             id,
             level,
             message,
+            ascii: None,
             expires_at: now + TOAST_TTL,
         });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
+        }
+        self.dirty = true;
+    }
+
+    /// [`Self::push_toast`] for a message with glyphs from [`Self::glyphs`] or a masked title.
+    /// `text` is also rendered with the ASCII set, so a later switch to ASCII icons can show
+    /// that form without guessing which characters belong to the user.
+    pub(crate) fn push_glyph_toast(
+        &mut self,
+        level: ToastLevel,
+        now: Instant,
+        text: impl Fn(&Self) -> String,
+    ) {
+        let message = text(self);
+        let current = std::mem::replace(
+            &mut self.glyphs,
+            Glyphs::new(muster_core::config::IconSet::Ascii),
+        );
+        let ascii = text(self);
+        self.glyphs = current;
+        let ascii = (ascii != message).then_some(ascii);
+        self.push_toast(level, message, now);
+        if let Some(toast) = self.toasts.last_mut() {
+            toast.ascii = ascii;
+        }
+    }
+
+    /// Switch the icon set live. Toasts already on screen were written with the old set's
+    /// glyphs: with ASCII picked they show their ASCII form, so no non-ASCII icon stays
+    /// visible. Titles and names in them are not touched.
+    pub(crate) fn set_icon_set(&mut self, icons: muster_core::config::IconSet) {
+        self.glyphs = Glyphs::new(icons);
+        if icons == muster_core::config::IconSet::Ascii {
+            for toast in &mut self.toasts {
+                if let Some(ascii) = toast.ascii.take() {
+                    toast.message = ascii;
+                }
+            }
         }
         self.dirty = true;
     }
@@ -1063,6 +1106,12 @@ impl Model {
         match msg {
             Message::Resize(w, h) => {
                 self.viewport = (w, h);
+                // A taller window shows more rows: keep the Notifications list on its last
+                // page instead of beyond it.
+                let max = crate::view::notifications::max_scroll(self);
+                if let Overlay::Notifications(state) = &mut self.overlay {
+                    state.scroll = state.scroll.min(max);
+                }
                 self.dirty = true;
                 Vec::new()
             }
@@ -1902,7 +1951,7 @@ impl Model {
                 if ids.is_empty() {
                     return Vec::new();
                 }
-                let summary = format!("Completed {} task(s) - u undo", ids.len());
+                let summary = format!("Completed {} task(s){UNDO_HINT}", ids.len());
                 vec![
                     EffectCmd::Db(DbRequest::TransitionStatus {
                         task_ids: ids,
@@ -2670,6 +2719,13 @@ impl Model {
                     Vec::new()
                 }
                 KeyCode::Char('R') | KeyCode::Char('r') => self.refresh_notifications(now),
+                // The footer names the refresh key bound in `keys.toml`.
+                _ if self
+                    .keymap
+                    .matches_action(KeyScope::Global, Action::RefreshNow, key) =>
+                {
+                    self.refresh_notifications(now)
+                }
                 _ => Vec::new(),
             },
             Overlay::QuitPrompt => match key.code {
@@ -2775,8 +2831,9 @@ impl Model {
                     if let Some(ctx) = chosen {
                         self.active_context = ctx;
                         self.selected_index = 0;
-                        let label = self.active_context_label();
-                        self.push_toast(ToastLevel::Success, format!("Context: {label}"), now);
+                        self.push_glyph_toast(ToastLevel::Success, now, |m| {
+                            format!("Context: {}", m.active_context_label())
+                        });
                     }
                     self.dirty = true;
                     Vec::new()
@@ -3470,15 +3527,16 @@ impl Model {
                 Vec::new()
             }
             PaletteCommand::SetIcons(icons) => {
-                self.glyphs = Glyphs::new(icons);
+                self.set_icon_set(icons);
                 self.push_toast(ToastLevel::Success, format!("Icons: {icons:?}"), now);
                 Vec::new()
             }
             PaletteCommand::SelectContext(ctx) => {
                 self.active_context = ctx;
                 self.selected_index = 0;
-                let label = self.active_context_label();
-                self.push_toast(ToastLevel::Success, format!("Context: {label}"), now);
+                self.push_glyph_toast(ToastLevel::Success, now, |m| {
+                    format!("Context: {}", m.active_context_label())
+                });
                 Vec::new()
             }
             PaletteCommand::ToggleTrash => self.execute_action(Action::ToggleTrash, now),

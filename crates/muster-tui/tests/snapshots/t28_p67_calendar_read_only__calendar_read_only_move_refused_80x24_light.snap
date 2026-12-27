@@ -25,19 +25,19 @@ expression: "muster_tui :: snapshot :: styled(out)"
      │14:30 │        │     │Read-only: this event cannot be moved or resized  │ 
      │ Town hall (ICS) Tue ╰──────────────────────────────────────────────────╯ 
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox       u undo  v Month  [ ] period  T today  a add  ? help
+     │0 open · 0 inbox   u undo  v Month  [ ] period  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  1106 fg #181c24 bg #eceff4 -
   183 fg #646e80 bg #eceff4 -
   172 fg #c4cad6 bg #f8f9fb -
   156 fg #b46e0c bg #eceff4 -
-   88 fg #646e80 bg #f8f9fb -
-   79 fg #181c24 bg #f8f9fb -
+   87 fg #646e80 bg #f8f9fb -
+   75 fg #181c24 bg #f8f9fb -
    65 fg #2563eb bg #eceff4 bold
    27 fg #f8f9fb bg #2563eb bold
-   17 fg #2563eb bg #f8f9fb bold
+   22 fg #2563eb bg #f8f9fb bold
    12 fg #646e80 bg #eceff4 bold
     8 fg #cc2936 bg #eceff4 -
     5 fg #c4cad6 bg #eceff4 -
     2 fg #2563eb bg #eceff4 -
--- style runs (row, columns, style) hash 6063583f72ab1194 --
+-- style runs (row, columns, style) hash d26d4fadea5a258a --

@@ -20,6 +20,7 @@ use muster_store::PlannedBlock;
 
 use crate::calendar_state::{CalendarView, week_start};
 use crate::db::DbRequest;
+use crate::key_labels::UNDO_HINT;
 use crate::keymap::{Action, DispatchContext, DispatchOutcome, KeyScope};
 use crate::model::{EffectCmd, Model, Screen, ToastLevel};
 
@@ -297,7 +298,7 @@ impl Model {
             })
             .collect();
         let summary = format!(
-            "Planned {} block{} ({}) - u undo",
+            "Planned {} block{} ({}){UNDO_HINT}",
             blocks.len(),
             if blocks.len() == 1 { "" } else { "s" },
             format_duration_min(state.proposal.total_min())

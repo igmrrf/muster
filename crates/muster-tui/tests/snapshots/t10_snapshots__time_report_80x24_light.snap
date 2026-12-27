@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(out)"
   │                                                                          │  
   │[ ] prev/next week  T this week  e export CSV  esc close                  │  
   ╰──────────────────────────────────────────────────────────────────────────╯──
-     │▶ 14:30 Write the focus spec · 2 open · 0 inbox         ctrl-k cmd  ? help
+     │▶ 14:30 Write the focus sp… · 2 open · 0 inbox  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
   912 fg #181c24 bg #eceff4 -
-  335 fg #181c24 bg #f8f9fb -
+  328 fg #181c24 bg #f8f9fb -
   240 fg #1d70b8 bg #eceff4 -
   233 fg #2563eb bg #eceff4 bold
    89 fg #646e80 bg #eceff4 -
-   60 fg #646e80 bg #f8f9fb -
-   28 fg #22863a bg #f8f9fb -
-   13 fg #2563eb bg #f8f9fb bold
+   67 fg #646e80 bg #f8f9fb -
+   27 fg #22863a bg #f8f9fb -
+   14 fg #2563eb bg #f8f9fb bold
     6 fg #c4cad6 bg #f8f9fb -
     2 fg #c4cad6 bg #eceff4 -
     2 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash 3f528a166840c066 --
+-- style runs (row, columns, style) hash f1d20b906609bef9 --

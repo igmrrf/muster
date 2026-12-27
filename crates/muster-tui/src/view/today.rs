@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::calendar_state::TodayBucket;
-use crate::key_labels::legend;
+use crate::key_labels::legend_lines;
 use crate::keymap::{Action, KeyScope};
 use crate::model::{FocusPane, Model};
 use crate::tasks_state::format_estimate;
@@ -340,23 +340,24 @@ pub fn render_today_list(frame: &mut Frame<'_>, model: &Model, area: Rect, focus
         } else {
             format!("No tasks on {}.", date.strftime("%a %d %b"))
         };
-        let hint = vec![
-            Line::from(Span::styled(empty_msg, theme.muted_style())),
-            Line::from(Span::styled(
-                legend(
-                    &[
-                        (model.global_key(Action::QuickAdd), "add"),
-                        (model.global_key(Action::CyclePaneNext), "timeline"),
-                        (
-                            model.scoped_key(KeyScope::Today, Action::ScheduleNextSlot),
-                            "schedule",
-                        ),
-                    ],
-                    "  /  ",
-                ),
-                theme.muted_style(),
-            )),
-        ];
+        let mut hint = vec![Line::from(Span::styled(empty_msg, theme.muted_style()))];
+        // Keys that do not fit on one row wrap to the next instead of being cut.
+        hint.extend(
+            legend_lines(
+                &[
+                    (model.global_key(Action::QuickAdd), "add"),
+                    (model.global_key(Action::CyclePaneNext), "timeline"),
+                    (
+                        model.scoped_key(KeyScope::Today, Action::ScheduleNextSlot),
+                        "schedule",
+                    ),
+                ],
+                "  /  ",
+                usize::from(area.width),
+            )
+            .into_iter()
+            .map(|l| Line::from(Span::styled(l, theme.muted_style()))),
+        );
         frame.render_widget(Paragraph::new(hint), area);
         return;
     }

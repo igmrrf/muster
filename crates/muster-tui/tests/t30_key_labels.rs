@@ -378,21 +378,21 @@ fn undo_toasts_name_the_bound_undo_key() {
     let unbound = "[global]\nundo = \"\"\n";
     for (summary, default, remapped, none) in [
         (
-            "Task deleted - u undo",
+            "Task deleted{hint}",
             "Task deleted - u undo",
             "Task deleted - alt-z undo",
             "Task deleted",
         ),
         // The worker appends to the summary of a completed recurring task.
         (
-            "Completed 1 task(s) - u undo - next 2026-12-20",
+            "Completed 1 task(s){hint} - next 2026-12-20",
             "Completed 1 task(s) - u undo - next 2026-12-20",
             "Completed 1 task(s) - alt-z undo - next 2026-12-20",
             "Completed 1 task(s) - next 2026-12-20",
         ),
         // A title with the same words is content, not a hint.
         (
-            "Created event `a - u undo b` - u undo",
+            "Created event `a - u undo b`{hint}",
             "Created event `a - u undo b` - u undo",
             "Created event `a - u undo b` - alt-z undo",
             "Created event `a - u undo b`",
@@ -406,6 +406,8 @@ fn undo_toasts_name_the_bound_undo_key() {
     ] {
         for (keys, want) in [("", default), (REMAP, remapped), (unbound, none)] {
             let mut m = rail(keys);
+            // `{hint}` stands for the undo hint a mutation summary carries.
+            let summary = summary.replace("{hint}", muster_tui::UNDO_HINT);
             m.push_toast(ToastLevel::Success, summary, Instant::now());
             assert_eq!(last_toast(&m), want);
         }

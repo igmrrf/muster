@@ -25,16 +25,16 @@ expression: "muster_tui :: snapshot :: styled(out)"
   │Connection test: confirm you can read the context by stating how many     │  
   │j/k scroll  enter back  esc back / cancel                                 │  
   ╰──────────────────────────────────────────────────────────────────────────╯──
-     │3 open · 3 inbox        t test request  +/- budget 1M  h/l [ ] tab  ? help
+     │3 open · 3 inbox   t test request  h/l [ ] tab  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
   759 fg #181c24 bg #eceff4 -
-  688 fg #181c24 bg #f8f9fb -
+  683 fg #181c24 bg #f8f9fb -
   256 fg #2563eb bg #eceff4 bold
-   83 fg #646e80 bg #f8f9fb -
+   84 fg #646e80 bg #f8f9fb -
    59 fg #b46e0c bg #eceff4 bold
    44 fg #646e80 bg #eceff4 -
-   21 fg #2563eb bg #f8f9fb bold
+   25 fg #2563eb bg #f8f9fb bold
     6 fg #c4cad6 bg #f8f9fb -
     2 fg #c4cad6 bg #eceff4 -
     2 fg #f8f9fb bg #2563eb bold
--- style runs (row, columns, style) hash bd3584873ba98177 --
+-- style runs (row, columns, style) hash be41808b5c41a295 --

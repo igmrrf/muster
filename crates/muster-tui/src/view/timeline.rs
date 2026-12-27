@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
 use crate::calendar_state::{DAY_MINUTES, HitColumn, ROW_MINUTES, TimelineBlock, floor_row};
-use crate::key_labels::{legend, with_hint};
+use crate::key_labels::with_fitting_legend;
 use crate::keymap::Action;
 use crate::model::Model;
 
@@ -477,7 +477,7 @@ pub fn render_time_grid(
                 buf,
                 cx,
                 ry,
-                &empty_hint(model, false),
+                &empty_hint(model, false, cw),
                 cw,
                 theme.muted_style(),
             );
@@ -485,8 +485,9 @@ pub fn render_time_grid(
     }
 }
 
-/// `No events` with the keys that add a block and focus the timeline.
-fn empty_hint(model: &Model, timeline_first: bool) -> String {
+/// `No events` with the keys that add a block and focus the timeline, as far as they fit in
+/// `width` cells: a key that does not fit is left out, never cut.
+fn empty_hint(model: &Model, timeline_first: bool, width: u16) -> String {
     let mut keys = [
         (model.new_block_key(), "add block"),
         (model.global_key(Action::CyclePaneNext), "timeline"),
@@ -494,7 +495,7 @@ fn empty_hint(model: &Model, timeline_first: bool) -> String {
     if timeline_first {
         keys.reverse();
     }
-    with_hint("No events", Some(legend(&keys, ", ")))
+    with_fitting_legend("No events", &keys, ", ", usize::from(width))
 }
 
 fn mark_occupied(occ: &mut [bool], start: usize, end: usize) {
@@ -703,7 +704,7 @@ pub fn render_horizontal_day(
             buf,
             area.x,
             cy,
-            &empty_hint(model, true),
+            &empty_hint(model, true, area.width),
             area.width,
             theme.muted_style(),
         );

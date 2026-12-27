@@ -17,7 +17,7 @@ use muster_store::{FocusKind, FocusSession, TimeReport};
 
 use crate::db::DbRequest;
 use crate::key_labels::with_hint;
-use crate::keymap::{Action, KeyScope};
+use crate::keymap::{Action, DispatchContext, DispatchOutcome, KeyScope};
 use crate::model::{EffectCmd, Model, Overlay, ToastLevel};
 use crate::motion::MotionEvent;
 use crate::tasks_state::{
@@ -70,6 +70,8 @@ pub struct TimeEntriesState {
     pub loaded: bool,
     /// `/` in-list search (B6).
     pub search: crate::pane_search::PaneSearch,
+    /// First key of a two-key undo binding (`gz`), waiting for the second one.
+    pub undo_prefix: Option<char>,
 }
 
 impl TimeEntriesState {
@@ -81,6 +83,7 @@ impl TimeEntriesState {
             selected: 0,
             loaded: false,
             search: crate::pane_search::PaneSearch::default(),
+            undo_prefix: None,
         }
     }
 }
@@ -330,15 +333,17 @@ impl Model {
         self.time.reattach_checked = true;
         if let Some(session) = self.time.focus_session.clone() {
             self.time.focus_mode = true;
-            let title = self.task_label(session.task_id);
-            self.push_toast(
-                ToastLevel::Info,
-                format!("Re-attached to {} session: {title}", session.kind.label()),
-                now,
-            );
+            self.push_glyph_toast(ToastLevel::Info, now, |m| {
+                format!(
+                    "Re-attached to {} session: {}",
+                    session.kind.label(),
+                    m.task_label(session.task_id)
+                )
+            });
         } else if let Some(run) = self.running_timer.clone() {
-            let title = self.task_label(run.task_id);
-            self.push_toast(ToastLevel::Info, format!("Timer running: {title}"), now);
+            self.push_glyph_toast(ToastLevel::Info, now, |m| {
+                format!("Timer running: {}", m.task_label(run.task_id))
+            });
         }
     }
 
@@ -799,10 +804,39 @@ impl Model {
     ) -> Vec<EffectCmd> {
         let today = self.today_date();
         let now_ts = self.now_timestamp();
-        // The list's own toasts and the undo hint name the bound undo key; `u` always works.
-        let bound_undo = self
-            .keymap
-            .matches_action(KeyScope::Global, Action::Undo, key);
+        if let Overlay::TimeEntries(state) = &mut self.overlay {
+            // The key bound to undo in `keys.toml` is read before the list's own letters, so
+            // `alt-d` undoes instead of deleting and a two-key binding (`gz`) works here too.
+            let global = DispatchContext {
+                modal: None,
+                focused_pane: None,
+                screen: None,
+            };
+            let prefix = state.undo_prefix.take();
+            match self.keymap.dispatch(global, prefix, key) {
+                DispatchOutcome::Action(Action::Undo, _) => {
+                    return self.execute_action(Action::Undo, now);
+                }
+                DispatchOutcome::Prefix(p)
+                    if self
+                        .keymap
+                        .has_prefix_binding(KeyScope::Global, Action::Undo, p) =>
+                {
+                    state.undo_prefix = Some(p);
+                    return Vec::new();
+                }
+                _ => {}
+            }
+            // The second key of an unfinished sequence, or a modified key the list does not
+            // read (`alt-d` is not `d`): do nothing.
+            if prefix.is_some()
+                || key
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+            {
+                return Vec::new();
+            }
+        }
         match &mut self.overlay {
             Overlay::TimeEntries(state) => match key.code {
                 KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('T') => {
@@ -870,7 +904,6 @@ impl Model {
                     }
                     vec![Self::focus_cmd(TimeRequest::DeleteEntry(entry.id))]
                 }
-                _ if bound_undo => self.execute_action(Action::Undo, now),
                 _ => Vec::new(),
             },
             Overlay::TimeReport(state) => match key.code {

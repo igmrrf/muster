@@ -181,7 +181,8 @@ pub fn render_home_toml() -> Result<String, CliError> {
     let body = toml::to_string(&HomeConfig::default())
         .map_err(|e| CliError::internal(format!("failed to render home.toml: {e}")))?;
     Ok(format!(
-        "# Muster Home dashboard pages and widget grid (edit in the TUI with `e`).\n\n{body}"
+        // The file outlives any `keys.toml` remap, so the header names the editor, not a key.
+        "# Muster Home dashboard pages and widget grid (edit in the TUI with the layout editor on Home).\n\n{body}"
     ))
 }
 
@@ -622,7 +623,14 @@ mod tests {
         assert!(feeds_text.contains("# releases = [\"ratatui/ratatui\""));
         assert!(feeds.releases.is_empty() && feeds.custom.is_empty() && feeds.mute.is_empty());
         assert!(!feeds.arxiv_enabled);
-        let home = HomeConfig::parse_toml(&render_home_toml().unwrap(), "home.toml").unwrap();
+        let text = render_home_toml().unwrap();
+        let header = text.lines().next().unwrap();
+        assert!(
+            header.starts_with('#') && header.contains("layout editor on Home"),
+            "{header}"
+        );
+        assert!(!header.contains('`'), "the header names no key: {header}");
+        let home = HomeConfig::parse_toml(&text, "home.toml").unwrap();
         assert_eq!(home, HomeConfig::default());
         assert_eq!(home.page.len(), 2);
     }

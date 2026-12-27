@@ -426,24 +426,31 @@ A full pass over every screen, theme and keymap, run on release build `f9b4659` 
 | B36 (Fixed) | Docs drift | The palette entry is `Refresh Local Store`, while the docs describe `R` as "Sync / refresh now". At 80 cols the capacity bar keeps its full form instead of the `Cap 3h15m/9h45m · …` form the docs describe. The onboarding live preview shows a fixed date (`Mon 15 Dec`). | Labels, docs and previews agree with the app. |
 | B37 (Fixed) | Test hygiene | Sandboxed runs of the release build posted a real "4 missed reminders" notification to the macOS Notification Center (release builds ignore `MUSTER_NOTIFIER`). | A config or env switch that turns desktop notifications off for test runs. |
 
-#### Open After the Follow-Up Fixes (2026-12-22)
+#### Found During the Follow-Up Fixes (2026-12-22)
 
 B6 to B37 were first marked fixed in v0.1.1. Fifteen of them were only partly fixed; a follow-up round finished them.
-These smaller issues were found during that round and remain open.
+These smaller issues were found during that round and while fixing them. The rows without (Fixed) are open.
 
 | Area | Issue | Expected |
 |------|-------|----------|
-| Time entries, remapped undo | The list matches its own letters before the bound undo key. With `undo = "alt-d"` the toast says `alt-d undo`, but `alt-d` deletes another entry. A prefix key such as `gz` does nothing there. `u` still undoes. | The bound undo key undoes in this list. Fix this one first: following the hint removes data. |
-| Toasts, remapped undo | A toast that ends in a task title ending in ` - u undo` shows altered text. The stored title is unchanged. | Titles are shown as stored. |
-| Headers, remapped keys | Long key names are cut off in the Bento and Cockpit headers and navigation bar at 80 columns, and in Today's empty-timeline hint. | Labels shorten or wrap cleanly. |
-| Cockpit hint | It shows `1-7 screens` even when one of those keys is unbound, and `alt-a-alt-f screens` after a remap. | The hint lists the bound keys readably. |
-| Labels outside the TUI | The daemon notification `press b in Muster`, the CLI planner's `press B` and the `home.toml` header comment ignore `keys.toml`. | They name the bound key or no key. |
-| ASCII icon mode | A toast created in unicode mode keeps its `↻` after a live switch to ASCII until it expires. | Pure ASCII once ascii is picked. |
-| Settings at 80×24 | The invalid work-hours toast covers the Settings input. | The input stays visible. |
-| Terminal pane | At Full size, `ctrl-t` opens a Rex window that Muster doesn't record, so the next `ctrl-y` says no pane is open. | The window is tracked. |
-| Notifications | The footer says `R sync & refresh` even with no GitHub account. The scroll position isn't re-clamped when the window grows. | The hint shows only when sync is available. The view follows the resize. |
-| Hint line | On busy screens the merged hint line drops `quit`, and at 80 columns the palette key. | The essential keys always show. |
-| Settings, AI tab | `/` opens the global Filter. | `/` searches the tab or does nothing. |
+| Time entries, remapped undo (Fixed) | The list matches its own letters before the bound undo key. With `undo = "alt-d"` the toast says `alt-d undo`, but `alt-d` deletes another entry. A prefix key such as `gz` does nothing there. `u` still undoes. | The bound undo key undoes in this list. Fix this one first: following the hint removes data. |
+| Toasts, remapped undo (Fixed) | A toast that ends in a task title ending in ` - u undo` shows altered text. The stored title is unchanged. | Titles are shown as stored. |
+| Headers, remapped keys (Fixed) | Long key names are cut off in the Bento and Cockpit headers and navigation bar at 80 columns, and in Today's empty-timeline hint. | Labels shorten or wrap cleanly. |
+| Cockpit hint (Fixed) | It shows `1-7 screens` even when one of those keys is unbound, and `alt-a-alt-f screens` after a remap. | The hint lists the bound keys readably. |
+| Labels outside the TUI (Fixed) | The daemon notification `press b in Muster`, the CLI planner's `press B` and the `home.toml` header comment ignore `keys.toml`. | They name the bound key or no key. |
+| ASCII icon mode (Fixed) | A toast created in unicode mode keeps its `↻` after a live switch to ASCII until it expires. | Pure ASCII once ascii is picked. |
+| Settings at 80×24 (Fixed) | The invalid work-hours toast covers the Settings input. | The input stays visible. |
+| Terminal pane (Fixed) | At Full size, `ctrl-t` opens a Rex window that Muster doesn't record, so the next `ctrl-y` says no pane is open. | The window is tracked. |
+| Notifications (Fixed) | The footer says `R sync & refresh` even with no GitHub account. The scroll position isn't re-clamped when the window grows. | The hint shows only when sync is available. The view follows the resize. |
+| Hint line (Fixed) | On busy screens the merged hint line drops `quit`, and at 80 columns the palette key. | The essential keys always show. |
+| Settings, AI tab (Fixed) | `/` opens the global Filter. | `/` searches the tab or does nothing. |
+| Time entries, redo | After an undo in the time-entries list the toast says `ctrl-r redo`, but `ctrl-r` does nothing until the list is closed. | The redo key works in the list. |
+| Settings, work hours | The prompt reads `Work hours Mon-Fri HH:MM-HH:MM`, but a value typed in that form (`Mon-Fri 09:00-17:00`) is rejected. Only `09:00-17:00` is accepted. | The prompt shows the accepted form, or the value may start with `Mon-Fri`. |
+| ASCII icon mode, scramble | With scramble mode on, a `Focus started` toast keeps its `•` characters after a live switch to ASCII until it expires. | Pure ASCII once ascii is picked. |
+| Scramble mode, toasts | The toasts for a new subtask or calendar event, and for undoing them, show the real title. So does a toast raised before scramble mode was turned on. | Titles are masked in toasts too. |
+| Proposal mode, hints | The hint line shows `? help` and, with room, `q quit`, the palette key and the screen keys, but Proposal mode ignores them. | The hint line shows only keys that work, or the keys work. |
+| Proposal mode, bento at 60 columns | With a running timer the status is cut to `▶ …`. | The status says something useful or is left out. |
+| Cockpit status row | A long timer title is cut without an ellipsis and hides the open and inbox counts. | The title is shortened and the counts stay visible. |
 
 Not verified in that round: GitHub notifications against a real account, nerd icons, and the AI budget-reached dialog.
 

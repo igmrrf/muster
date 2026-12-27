@@ -41,13 +41,13 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
                       │                                                                                                 
                       │                                                                                                 
                       │─────────────────────────────────────────────────────────────────────────────────────────────────
-                      │13 open · 2 inbox  s shutdown  w weekly  j/k move  enter start  b daily brief  ctrl-k cmd  ? help
+                      │13 open · 2 inbox         s shutdown  w weekly  j/k move  enter start  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
  4024 fg #181c24 bg #eceff4 -
   234 fg #c4cad6 bg #f8f9fb -
   140 fg #646e80 bg #eceff4 -
-  130 fg #181c24 bg #f8f9fb -
-  105 fg #646e80 bg #f8f9fb -
+  137 fg #181c24 bg #f8f9fb -
+   98 fg #646e80 bg #f8f9fb -
    44 fg #c4cad6 bg #eceff4 -
    33 fg #181c24 bg #f8f9fb bold
    27 fg #181c24 bg #eceff4 bold
@@ -56,4 +56,4 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
    11 fg #646e80 bg #eceff4 bold
     2 fg #2563eb bg #eceff4 -
     2 fg blue bg #eceff4 -
--- style runs (row, columns, style) hash ef857ee16250bda7 --
+-- style runs (row, columns, style) hash 5fbd203480395154 --

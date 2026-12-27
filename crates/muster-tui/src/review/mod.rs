@@ -27,6 +27,7 @@ use muster_core::{Task, TaskId, TaskStatus};
 
 use self::db::{ReviewData, ReviewDbOp, ReviewDbResult};
 use crate::db::DbRequest;
+use crate::key_labels::UNDO_HINT;
 use crate::keymap::Action;
 use crate::model::{EffectCmd, Model, Screen, ToastLevel};
 use crate::motion::MotionEvent;
@@ -520,7 +521,7 @@ impl Model {
         let mut cmds = vec![EffectCmd::Db(DbRequest::TransitionStatus {
             task_ids: vec![id],
             target,
-            summary: format!("{what} {label} - u undo"),
+            summary: format!("{what} {label}{UNDO_HINT}"),
             urgency_config: self.config.config.urgency.clone(),
         })];
         if target == TaskStatus::Done {
@@ -540,7 +541,7 @@ impl Model {
         let label = self.review_task_label(id);
         vec![EffectCmd::Db(DbRequest::UpdateTasks {
             tasks: vec![task],
-            summary: format!("{what} {label} - u undo"),
+            summary: format!("{what} {label}{UNDO_HINT}"),
             urgency_config: self.config.config.urgency.clone(),
         })]
     }

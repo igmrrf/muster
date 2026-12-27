@@ -396,7 +396,8 @@ pub fn brief_ready_notification(
     Ok(Some(Notification {
         kind,
         title: "Daily Brief ready".to_owned(),
-        body: format!("Your brief for {date} is ready - press b in Muster"),
+        // The daemon does not read `keys.toml`, so the text names no key.
+        body: format!("Your brief for {date} is ready in Muster"),
     }))
 }
 

@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ Inbox (0) 0 to triage · enter starts triage                              
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
+     │0 open · 0 inbox  [ ] pages  tab focus  e edit  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
   975 fg #dce0e8 bg #1a1d26 -
   277 fg #dce0e8 bg #111318 -
   246 fg #363c4a bg #111318 -
   127 fg #808898 bg #1a1d26 -
   123 fg #7aa2f7 bg #1a1d26 bold
-  121 fg #808898 bg #111318 -
-   19 fg #7aa2f7 bg #111318 bold
+  120 fg #808898 bg #111318 -
+   20 fg #7aa2f7 bg #111318 bold
    11 fg #808898 bg #111318 bold
    10 fg #111318 bg #7aa2f7 bold
     6 fg #eb6f80 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash b62c28a5dbeb00ae --
+-- style runs (row, columns, style) hash 5bb5f1bf3843e285 --

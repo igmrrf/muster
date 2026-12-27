@@ -25,17 +25,17 @@ expression: "muster_tui::snapshot::styled(render(&m, w, h))"
      │──────────────────────────────────────────────────────────────────────────
      │ Jira (other) no Jira data yet (muster auth jira, then muster sync)       
      │──────────────────────────────────────────────────────────────────────────
-     │0 open · 0 inbox  [ ] pages  tab focus  enter open  e edit  ? help  q quit
+     │0 open · 0 inbox  [ ] pages  tab focus  e edit  ctrl-k cmd  ? help  q quit
 -- styles (cells) --
   931 fg #dce0e8 bg #1a1d26 -
   260 fg #dce0e8 bg #111318 -
   246 fg #363c4a bg #111318 -
   160 fg #7aa2f7 bg #1a1d26 bold
-  141 fg #808898 bg #111318 -
+  140 fg #808898 bg #111318 -
   124 fg #808898 bg #1a1d26 -
-   19 fg #7aa2f7 bg #111318 bold
+   20 fg #7aa2f7 bg #111318 bold
    14 fg #808898 bg #111318 bold
    10 fg #111318 bg #7aa2f7 bold
    10 fg #8ac492 bg #1a1d26 -
     5 fg #363c4a bg #1a1d26 -
--- style runs (row, columns, style) hash a0644687c1f34faa --
+-- style runs (row, columns, style) hash ad7604a0d9afbcb1 --

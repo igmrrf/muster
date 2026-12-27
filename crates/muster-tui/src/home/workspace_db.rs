@@ -10,6 +10,7 @@ use muster_core::{AuditActor, Workspace, WorkspaceId};
 use muster_store::{Store, WorkspacesRepo};
 
 use crate::db::{DbResponse, load_snapshot};
+use crate::key_labels::UNDO_HINT;
 
 /// Workspace mutations requested from the Settings screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,9 +42,9 @@ pub(crate) fn handle_workspace_op(store: &mut Store, op: WorkspaceOp) -> Result<
         op => op,
     };
     let summary = match &op {
-        WorkspaceOp::Create(ws) => format!("Created workspace {} - u undo", ws.name),
-        WorkspaceOp::Update(ws) => format!("Updated workspace {} - u undo", ws.name),
-        WorkspaceOp::Delete { name, .. } => format!("Deleted workspace {name} - u undo"),
+        WorkspaceOp::Create(ws) => format!("Created workspace {}{UNDO_HINT}", ws.name),
+        WorkspaceOp::Update(ws) => format!("Updated workspace {}{UNDO_HINT}", ws.name),
+        WorkspaceOp::Delete { name, .. } => format!("Deleted workspace {name}{UNDO_HINT}"),
         // Answered above with its own response.
         WorkspaceOp::ApplyConfig(_) => String::new(),
     };

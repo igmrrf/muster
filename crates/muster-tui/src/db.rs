@@ -23,6 +23,7 @@ use muster_store::{
 use muster_store::{NewLocalEvent, TimeBlocksRepo};
 
 use crate::calendar_state::{BlockRef, CalendarData, EVENT_WINDOW_DAYS, TIME_ENTRY_LOOKBACK_DAYS};
+use crate::key_labels::UNDO_HINT;
 
 use crate::tasks_state::ts_to_local_zoned;
 
@@ -822,8 +823,8 @@ fn skip_instances(
         Ok(next_dates)
     })?;
     let summary = match next_dates.as_slice() {
-        [Some(d)] => format!("Skipped occurrence - next {d} - u undo"),
-        _ => format!("Skipped {} occurrence(s) - u undo", task_ids.len()),
+        [Some(d)] => format!("Skipped occurrence - next {d}{UNDO_HINT}"),
+        _ => format!("Skipped {} occurrence(s){UNDO_HINT}", task_ids.len()),
     };
     mutation_response(store, now, urgency_config, undo_token, summary)
 }
@@ -1391,9 +1392,9 @@ fn soft_delete_tasks(
     let _ = store.recompute_urgency(now, today_local(), urgency_config);
     let snapshot = load_snapshot(store)?;
     let summary = if count == 1 {
-        "Task deleted - u undo".to_owned()
+        format!("Task deleted{UNDO_HINT}")
     } else {
-        format!("{count} tasks deleted - u undo")
+        format!("{count} tasks deleted{UNDO_HINT}")
     };
     Ok(DbResponse::MutationApplied {
         snapshot,
@@ -1470,7 +1471,7 @@ fn run_undo(
     store.undo(token, &AuditActor::User, now)?;
     let _ = store.recompute_urgency(now, today_local(), urgency_config);
     let snapshot = load_snapshot(store)?;
-    let base = summary.strip_suffix(" - u undo").unwrap_or(&summary);
+    let base = summary.strip_suffix(UNDO_HINT).unwrap_or(&summary);
     Ok(DbResponse::UndoApplied {
         snapshot,
         // The model appends the bound redo key (`keys.toml`) to the toast.
@@ -1668,7 +1669,7 @@ mod tests {
         };
         worker.send(DbRequest::Undo {
             token: undo_token,
-            summary: "Completed 1 task(s) - u undo".to_owned(),
+            summary: format!("Completed 1 task(s){UNDO_HINT}"),
             urgency_config: UrgencyConfig::default(),
         });
         match worker.recv_timeout(Duration::from_secs(2)).unwrap() {

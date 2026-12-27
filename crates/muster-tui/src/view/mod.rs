@@ -166,6 +166,7 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
         model,
         hints::GlobalSet::Compact,
         usize::from(chunks[2].width),
+        frame.area().width,
         false,
     );
     frame.render_widget(
@@ -174,11 +175,48 @@ fn render_compact(frame: &mut Frame<'_>, model: &Model, area: Rect) {
     );
 }
 
-/// Bound key of `screen` followed by `sep` for the navigation bars (empty when unbound).
-fn nav_key(model: &Model, screen: crate::model::Screen, sep: &str) -> String {
+/// How much a navigation bar leaves out to fit its row, least first. Each step also applies
+/// the ones before it, so no entry is ever cut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum BarFit {
+    /// Every key and title.
+    Full,
+    /// No key names longer than one character.
+    ShortKeys,
+    /// Entries closer together, `Set` for Settings.
+    Tight,
+    /// No key names.
+    NoKeys,
+    /// No badges either.
+    TitlesOnly,
+}
+
+/// The fullest navigation bar `build` makes that fits in `width` cells.
+fn fitting_bar(width: usize, build: impl Fn(BarFit) -> Vec<Span<'static>>) -> Vec<Span<'static>> {
+    [
+        BarFit::Full,
+        BarFit::ShortKeys,
+        BarFit::Tight,
+        BarFit::NoKeys,
+    ]
+    .into_iter()
+    .map(&build)
+    .find(|bar| spans_width(bar) <= width)
+    .unwrap_or_else(|| build(BarFit::TitlesOnly))
+}
+
+/// Bound key of `screen` followed by `sep` for the navigation bars (empty when unbound or
+/// when `fit` leaves it out).
+fn nav_key(model: &Model, screen: crate::model::Screen, sep: &str, fit: BarFit) -> String {
     model
         .screen_key(screen)
+        .filter(|k| fit < BarFit::NoKeys && (fit == BarFit::Full || k.chars().count() == 1))
         .map_or_else(String::new, |k| format!("{k}{sep}"))
+}
+
+/// Total display width of `spans`.
+fn spans_width(spans: &[Span<'_>]) -> usize {
+    spans.iter().map(|s| fit::display_width(&s.content)).sum()
 }
 
 /// `key label  key label` line for global actions; unbound actions are left out.
@@ -196,78 +234,134 @@ fn key_legend(model: &Model, pairs: &[(crate::keymap::Action, &str)]) -> Line<'s
     Line::from(spans)
 }
 
-/// Status-bar label for the running timer / focus session: `<glyph> 12:34 <title>`
-/// (focus sessions show the remaining countdown, plain timers the elapsed time).
-fn timer_status_label(model: &Model) -> Option<String> {
-    let g = model.glyphs;
-    let now = model.now_timestamp();
-    let title_of = |id| {
-        model
-            .task_by_id(id)
-            .map(|t| model.display_text(&t.title))
-            .unwrap_or_else(|| "Focus".to_owned())
-    };
-    if let Some(s) = &model.time.focus_session {
-        let paused = if s.is_paused() { " (paused)" } else { "" };
-        return Some(format!(
-            "{} {} {}{paused}",
-            g.timer_play(),
-            focus::clock_label(s.remaining_secs(now)),
-            title_of(s.task_id)
-        ));
+/// Status-bar text of the running timer or focus session: `<glyph> 12:34 <title>`.
+struct TimerStatus {
+    /// Glyph and clock. Focus sessions show the remaining countdown, plain timers the elapsed
+    /// time.
+    clock: String,
+    title: String,
+    paused: bool,
+}
+
+impl TimerStatus {
+    fn new(model: &Model) -> Option<Self> {
+        let now = model.now_timestamp();
+        let (task_id, clock, paused) = if let Some(s) = &model.time.focus_session {
+            let left = focus::clock_label(s.remaining_secs(now));
+            (s.task_id, left, s.is_paused())
+        } else {
+            let timer = model.running_timer.as_ref()?;
+            let elapsed = now.as_second().saturating_sub(timer.start.as_second());
+            (timer.task_id, crate::focus::format_clock(elapsed), false)
+        };
+        Some(Self {
+            clock: format!("{} {clock}", model.glyphs.timer_play()),
+            title: model
+                .task_by_id(task_id)
+                .map_or_else(|| "Focus".to_owned(), |t| model.display_text(&t.title)),
+            paused,
+        })
     }
-    let timer = model.running_timer.as_ref()?;
-    let elapsed = now.as_second().saturating_sub(timer.start.as_second());
-    Some(format!(
-        "{} {} {}",
-        g.timer_play(),
-        crate::focus::format_clock(elapsed),
-        title_of(timer.task_id)
-    ))
+
+    fn label(&self, title: &str) -> String {
+        let gap = if title.is_empty() { "" } else { " " };
+        let paused = if self.paused { " (paused)" } else { "" };
+        format!("{}{gap}{title}{paused}", self.clock)
+    }
+
+    /// The label in at most `width` cells with the title shortened, but not below a readable
+    /// stub; `None` when that does not fit.
+    fn within(&self, width: usize, ellipsis: &str) -> Option<String> {
+        const MIN_TITLE: usize = 8;
+        let title_width = fit::display_width(&self.title);
+        // The label without its title, plus the space before the title.
+        let rest = fit::display_width(&self.label("")) + usize::from(title_width > 0);
+        let room = width.checked_sub(rest)?;
+        (room >= title_width.min(MIN_TITLE))
+            .then(|| self.label(&fit::ellipsize_with(&self.title, room, ellipsis)))
+    }
 }
 
 /// Shared helper to build a status-bar summary line.
 pub fn status_bar_line(model: &Model) -> Line<'static> {
+    status_bar_line_within(model, usize::MAX)
+}
+
+/// [`status_bar_line`] in at most `width` cells. The timer title is shortened first, then the
+/// inbox count, the open count and the scramble mark are left out. The clock, the sync state
+/// and a pending key prefix stay longest.
+fn status_bar_line_within(model: &Model, width: usize) -> Line<'static> {
     let g = model.glyphs;
     let sep = format!(" {} ", g.sep_dot());
-    let mut spans = Vec::new();
+    let sep_width = fit::display_width(&sep);
+    let timer = TimerStatus::new(model);
 
-    if let Some(label) = timer_status_label(model) {
-        spans.push(Span::styled(label, model.theme.ok_style()));
-        spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
-    }
-
-    spans.push(Span::styled(
-        format!("{} open", model.open_count()),
-        model.theme.base_style(),
-    ));
-    spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
-    spans.push(Span::styled(
-        format!("{} inbox", model.inbox_count()),
-        model.theme.muted_style(),
-    ));
-
+    // Each part after the timer, with its turn to go when the row is too narrow.
+    let mut parts: Vec<(Option<u8>, Vec<Span<'static>>)> = vec![
+        (
+            Some(2),
+            vec![Span::styled(
+                format!("{} open", model.open_count()),
+                model.theme.base_style(),
+            )],
+        ),
+        (
+            Some(1),
+            vec![Span::styled(
+                format!("{} inbox", model.inbox_count()),
+                model.theme.muted_style(),
+            )],
+        ),
+    ];
     // Sync pill: silent when healthy.
     let pill = sync_panel::pill_spans(model);
     if !pill.is_empty() {
-        spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
-        spans.extend(pill);
+        parts.push((None, pill));
     }
-
     if model.scramble {
-        spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
-        spans.push(Span::styled("SCRAMBLE", model.theme.warn_style()));
+        let mark = Span::styled("SCRAMBLE", model.theme.warn_style());
+        parts.push((Some(3), vec![mark]));
     }
-
     if let Some(pending) = model.pending_prefix {
-        spans.push(Span::styled(sep, model.theme.muted_style()));
-        spans.push(Span::styled(
+        let prefix = Span::styled(
             format!("prefix: {}_", pending.prefix),
             model.theme.accent_style(),
-        ));
+        );
+        parts.push((None, vec![prefix]));
     }
 
-    Line::from(spans)
+    let line = |timer: Option<String>, parts: &[(Option<u8>, Vec<Span<'static>>)]| {
+        let timer = timer.map(|label| vec![Span::styled(label, model.theme.ok_style())]);
+        let mut spans = Vec::new();
+        for part in timer.iter().chain(parts.iter().map(|(_, spans)| spans)) {
+            if !spans.is_empty() {
+                spans.push(Span::styled(sep.clone(), model.theme.muted_style()));
+            }
+            spans.extend(part.iter().cloned());
+        }
+        Line::from(spans)
+    };
+    for turn in 0..=3 {
+        parts.retain(|(leaves, _)| leaves.is_none_or(|l| l > turn));
+        let others = parts
+            .iter()
+            .map(|(_, spans)| spans_width(spans) + sep_width)
+            .sum::<usize>();
+        match &timer {
+            Some(timer) => {
+                let label = width
+                    .checked_sub(others)
+                    .and_then(|room| timer.within(room, g.ellipsis()));
+                if label.is_some() {
+                    return line(label, &parts);
+                }
+            }
+            None if others.saturating_sub(sep_width) <= width => return line(None, &parts),
+            None => {}
+        }
+    }
+    let shortest = line(timer.map(|t| t.label("")), &parts);
+    fit::fit_line_with(shortest, width, g.ellipsis())
 }
 
 #[cfg(test)]

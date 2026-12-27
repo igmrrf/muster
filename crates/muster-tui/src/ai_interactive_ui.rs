@@ -49,6 +49,7 @@ use muster_store::{AiRepo, EventsRepo, NewTask, Store, TasksRepo, TimeBlocksRepo
 
 use crate::ai_ui::{AiData, AiDialog, AiStage, EventWindow};
 use crate::db::{DbRequest, DbResponse, load_snapshot, today_local};
+use crate::key_labels::UNDO_HINT;
 use crate::model::{EffectCmd, Model, Overlay, ToastLevel};
 use crate::quick_add::{QuickAddState, build_quick_add_context};
 
@@ -1290,7 +1291,7 @@ impl Model {
                         project_id: parent.project_id,
                         subtasks: accepted,
                         summary: format!(
-                            "Added {count} subtask{} to #{display} - u undo",
+                            "Added {count} subtask{} to #{display}{UNDO_HINT}",
                             if count == 1 { "" } else { "s" }
                         ),
                         urgency_config: self.config.config.urgency.clone(),

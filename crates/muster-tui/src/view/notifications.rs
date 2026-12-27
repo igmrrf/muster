@@ -8,6 +8,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 
+use crate::keymap::{Action, KeyChord, KeyScope};
 use crate::model::{Model, NotificationsState};
 
 fn centered_rect(area: Rect, width: u16, height: u16) -> Rect {
@@ -101,6 +102,22 @@ pub fn max_scroll(model: &Model) -> usize {
     content_len(model).saturating_sub(list_height(Rect::new(0, 0, w, h)))
 }
 
+/// Footer hint for the refresh key. `sync` is named only when a GitHub account is configured:
+/// without one the key reloads the fired reminders and nothing is synced. `R` always works; a
+/// single key bound to refresh in `keys.toml` is shown instead.
+fn refresh_hint(model: &Model) -> String {
+    let key = model
+        .keymap
+        .chord_for_action(KeyScope::Global, Action::RefreshNow)
+        .filter(|chord| matches!(chord, KeyChord::Single(_)))
+        .map_or_else(|| "R".to_owned(), |chord| chord.to_string());
+    if model.github_configured() {
+        format!("{key} sync & refresh")
+    } else {
+        format!("{key} refresh")
+    }
+}
+
 /// Render the centered Notifications modal listing unread GitHub notifications and fired reminders.
 pub fn render_notifications(
     frame: &mut Frame<'_>,
@@ -112,7 +129,7 @@ pub fn render_notifications(
     frame.render_widget(Clear, popup);
 
     let block = Block::default()
-        .title(" Notifications [j/k scroll, R refresh, Esc close] ")
+        .title(" Notifications ")
         .borders(Borders::ALL)
         .border_set(model.glyphs.plain_borders())
         .style(model.theme.base_style())
@@ -201,7 +218,10 @@ pub fn render_notifications(
     } else {
         let sep = model.glyphs.sep_dot();
         Line::from(Span::styled(
-            format!("j/k scroll {sep} / search {sep} R sync & refresh {sep} Esc close"),
+            format!(
+                "j/k scroll {sep} / search {sep} {} {sep} Esc close",
+                refresh_hint(model)
+            ),
             model.theme.muted_style(),
         ))
     };
