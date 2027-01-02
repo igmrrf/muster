@@ -518,17 +518,23 @@ fn daemon_checks(paths: &MusterPaths) -> Vec<Check> {
     let sock = paths.socket_file();
     let mut out = Vec::new();
     out.push(match &p.status {
-        Some(s) => check(
-            "daemon",
-            "daemon",
-            Status::Ok,
-            format!(
+        Some(s) => {
+            let running = format!(
                 "running (pid {}, socket {}, {} subscriber(s))",
                 s["pid"],
                 sock.display(),
                 s["subscribers"]
-            ),
-        ),
+            );
+            match p.version_warning() {
+                None => check("daemon", "daemon", Status::Ok, running),
+                Some(warning) => check(
+                    "daemon",
+                    "daemon",
+                    Status::Warn,
+                    format!("{running}; {warning}"),
+                ),
+            }
+        }
         None if p.socket == "stale" => check(
             "daemon",
             "daemon",

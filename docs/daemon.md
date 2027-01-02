@@ -90,6 +90,10 @@ from every holder (reminders a TUI fired before the daemon started count too), s
 `last`, the newest row. The JSON status also has `runs_here`, the runs of the daemon process
 itself.
 
+After an update the old daemon runs on until you restart it. `muster daemon status` and
+`muster doctor` then warn and name the two commands. In the JSON status, `version` is the version of
+the daemon and `program_version` that of the program you called.
+
 ## Socket IPC
 
 The daemon listens on `$XDG_STATE_HOME/muster/muster.sock` (mode `0600`, owner only, inside a
