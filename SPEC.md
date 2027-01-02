@@ -231,7 +231,7 @@ urgency = 6.0*priority_norm + 12.0*due_proximity + 4.0*is_next
 - **Summary:** `kind` (`daily|weekly|standup|custom`), `period`, `body`, `generated_by` (`template|ai:<model>`).
 - **SavedView:** name, query (§6.5), layout (`list|board|tree|calendar`), group-by, sort, pinned to Home?
 - **Template:** task or project template with placeholder variables and relative dates (e.g. "Release checklist" → 8 subtasks, due offsets).
-- **AuditLog:** every mutation (entity, field, old, new, actor `user|sync:<provider>|ai|mcp`, timestamp). Retained for **90 days** with automatic background pruning; powers in-session undo history and "what changed".
+- **AuditLog:** every mutation (entity, field, old, new, actor `user|sync:<provider>|ai|mcp`, timestamp), except what the clean-up removes or releases (Trash, a subtask's link to a purged parent) and cached values (urgency). Retained for **90 days** with automatic background pruning; powers in-session undo history and "what changed".
 
 ---
 
