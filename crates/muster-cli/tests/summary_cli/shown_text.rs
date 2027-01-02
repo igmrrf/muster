@@ -199,3 +199,20 @@ fn json_in_a_terminal_is_the_same_value_without_control_characters() {
         assert_eq!(pty.raw_characters(), [' '; 0], "{args:?}");
     }
 }
+
+#[test]
+fn the_name_of_the_key_variable_is_only_text() {
+    let sb = Sandbox::new(9);
+    let config = sb.root.join("config/muster/config.toml");
+    let named = fs::read_to_string(&config)
+        .unwrap()
+        .replace("FIXTURE_AI_KEY", r"K\u001b]2;X\u0007\u009b2J\u202e\nFAKE");
+    fs::write(&config, named).unwrap();
+    let pty = Pty::open();
+    let child = pty.start(sb.cmd(&["auth", "ai", "fixture"]), None);
+    pty.wait_for("(input hidden), then press Enter: ");
+    pty.press("\n");
+    pty.end(child);
+    assert!(pty.shows("API key (K]2;X2J FAKE) (input hidden)"));
+    assert_eq!(pty.raw_characters(), [' '; 0]);
+}
