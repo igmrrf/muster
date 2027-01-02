@@ -1,4 +1,5 @@
-//! The Trash clean-up removes a task and never takes its subtasks with it.
+//! Removing a task for good never takes its subtasks with it: the Trash clean-up, a hard delete
+//! and an undo each remove that task only.
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -267,6 +268,60 @@ fn history_and_open_copies_from_before_still_work() {
     assert_eq!(parent(&store, top), None);
     let child = TasksRepo::get(store.connection(), child).unwrap().unwrap();
     assert_eq!((child.title.as_str(), child.parent_id), ("renamed", None));
+}
+
+#[test]
+fn undoing_a_new_task_keeps_what_was_put_under_it_since() {
+    let mut store = Store::open_in_memory().unwrap();
+    let ws = WorkspacesRepo::list(store.connection()).unwrap()[0].id;
+    let make = store.batch(USER, ago(3), |b| {
+        let top = TasksRepo::create(b, NewTask::new("top", ws))?;
+        let mut input = NewTask::new("made with it", ws);
+        input.parent_id = Some(top.id);
+        Ok((top.id, TasksRepo::create(b, input)?.id))
+    });
+    let ((top, with_it), token) = make.unwrap();
+    // Another window, or an agent, adds a subtask. This undo history does not have it.
+    let other = add(&mut store, "other", Some(top));
+    let below = add(&mut store, "below other", Some(other));
+    fill(&store, other);
+
+    let before = dump(&store);
+    store.undo(&token, &USER, now()).unwrap();
+    assert_eq!((parent(&store, top), parent(&store, with_it)), (None, None));
+    let mut after = without(&before, &[with_it, top]);
+    // The undo has its own history; nothing but that is new.
+    after.extend(
+        dump(&store)
+            .into_iter()
+            .filter(|r| r.starts_with("audit_log|") && !before.contains(r)),
+    );
+    assert_rows(&store, &after);
+    assert_eq!(parent(&store, below), Some(Some(other)));
+
+    store.redo(&token, &USER, now()).unwrap();
+    assert_eq!(parent(&store, with_it), Some(Some(top)));
+    assert_eq!(parent(&store, other), Some(None));
+}
+
+#[test]
+fn a_hard_delete_removes_one_task() {
+    let mut store = Store::open_in_memory().unwrap();
+    let top = add(&mut store, "top", None);
+    let child = add(&mut store, "child", Some(top));
+    let (_, token) = store
+        .batch(USER, now(), |b| TasksRepo::hard_delete(b, top))
+        .unwrap();
+    assert_eq!(
+        (parent(&store, top), parent(&store, child)),
+        (None, Some(None))
+    );
+    store.undo(&token, &USER, now()).unwrap();
+    store.redo(&token, &USER, now()).unwrap();
+    assert_eq!(
+        (parent(&store, top), parent(&store, child)),
+        (None, Some(None))
+    );
 }
 
 #[test]

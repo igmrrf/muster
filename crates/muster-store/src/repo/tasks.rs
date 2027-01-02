@@ -302,8 +302,7 @@ pub(crate) fn insert_task_raw(conn: &Connection, task: &Task) -> Result<(), Stor
 }
 
 pub(crate) fn delete_task_raw(conn: &Connection, id: &str) -> Result<(), StoreError> {
-    conn.execute("DELETE FROM tasks WHERE id = ?1;", params![id])?;
-    Ok(())
+    crate::housekeeping::delete_one_task(conn, id)
 }
 
 pub(crate) fn apply_task_field(
@@ -1271,7 +1270,8 @@ impl TasksRepo {
         Self::update(batch, &task)
     }
 
-    /// Permanently delete a task and cascade dependent rows inside `batch`, recording an audit snapshot.
+    /// Permanently delete a task and cascade dependent rows inside `batch`, recording an audit
+    /// snapshot. Its subtasks stay, as top-level tasks.
     pub fn hard_delete(batch: &mut BatchTx<'_>, id: TaskId) -> Result<(), StoreError> {
         let existing = Self::get(batch.tx(), id)?.ok_or_else(|| StoreError::NotFound {
             entity: ENTITY_TASK,

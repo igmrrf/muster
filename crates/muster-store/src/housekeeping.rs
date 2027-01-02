@@ -56,6 +56,17 @@ pub fn purge_trash(conn: &mut Connection, now: Timestamp) -> Result<usize, Store
     Ok(deleted)
 }
 
+/// Delete one task and the rows that belong to it. Its subtasks stay, as top-level tasks; see
+/// [`purge_trash`].
+pub(crate) fn delete_one_task(conn: &Connection, id: &str) -> Result<(), StoreError> {
+    conn.execute(
+        "UPDATE tasks SET parent_id = NULL WHERE parent_id = ?1;",
+        params![id],
+    )?;
+    conn.execute("DELETE FROM tasks WHERE id = ?1;", params![id])?;
+    Ok(())
+}
+
 /// `parent`, unless that task has been removed for good. A copy of a task that was read before the
 /// clean-up, or the template of a recurring subtask, can still name it.
 pub(crate) fn existing_parent(

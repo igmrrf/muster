@@ -302,7 +302,7 @@ Write Q1 plan ^Admin sched:mon est:2h energy:high
 - **Detail pane** (`enter` or `l`): all fields as an editable form; description rendered as markdown; subtasks tree; dependencies; time entries; activity/audit timeline; external link (`o` opens in browser).
 - **Inline edits** from any list (no modal): `e` title, `E` open in `$EDITOR` (markdown front-matter round-trip), `d` due, `D` scheduled, `t` tags, `m` move workspace/project, `c` category, `p0`–`p4` priority prefix, `s` status prefix (`st` todo, `sn` next, `sp` in-progress, `sw` waiting, `ss` someday), `>`/`<` push due ±1 day, `z` snooze/defer prefix (`zt` tomorrow, `zw` next week, `zm` next month, `zd` custom date).
 - **Multi-select:** `v` visual mode, `V` select all in view, then any edit applies to all.
-- **Undo/redo:** `u` / `ctrl-r`, unlimited within session, backed by AuditLog.
+- **Undo/redo:** `u` / `ctrl-r`, unlimited within session, backed by AuditLog. Undoing the creation of a task keeps subtasks that were added to it in another window, as top-level tasks.
 - **Reorder:** `J`/`K` move item; board view: `H`/`L` move between columns.
 - **Archive/delete:** `#` soft-delete with undo toast; Trash view purges after 30 days, each task by its own deletion date (subtasks of a purged task stay, as top-level tasks).
 
