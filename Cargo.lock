@@ -2182,7 +2182,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "muster-ai"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "muster-core",
@@ -2202,7 +2202,7 @@ dependencies = [
 
 [[package]]
 name = "muster-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2229,7 +2229,7 @@ dependencies = [
 
 [[package]]
 name = "muster-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "interim",
  "jiff",
@@ -2245,7 +2245,7 @@ dependencies = [
 
 [[package]]
 name = "muster-daemon"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "muster-ai",
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "muster-feeds"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "ego-tree",
@@ -2295,7 +2295,7 @@ dependencies = [
 
 [[package]]
 name = "muster-mcp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "muster-core",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "muster-store"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "muster-core",
@@ -2321,7 +2321,7 @@ dependencies = [
 
 [[package]]
 name = "muster-sync"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "apple-native-keyring-store",
  "async-trait",
@@ -2348,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "muster-tui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ansi-to-tui",
  "anyhow",
@@ -5345,7 +5345,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
