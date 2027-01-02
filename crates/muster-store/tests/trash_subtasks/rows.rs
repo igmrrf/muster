@@ -7,7 +7,8 @@ use rusqlite::types::Value;
 
 use super::ago;
 
-/// Gives the task a row in every table that belongs to a task, and links to remote items.
+/// Gives the task a row in every table that belongs to a task, and links to remote items. Its
+/// change date is another one than its creation date, so that a write to it shows.
 pub fn fill(store: &Store, id: TaskId) {
     let at = ts_to_sql(ago(70));
     let end = ts_to_sql(ago(69));
@@ -26,8 +27,8 @@ pub fn fill(store: &Store, id: TaskId) {
                              linked_task_id, updated_at)
              SELECT '{id}', workspace_id, 'cal', 'ev-{id}', 'meeting', '{at}', '{end}', id, '{at}'
              FROM tasks WHERE id = '{id}';
-         UPDATE tasks SET start_at = '{at}', end_at = '{end}', external_ref_json =
-             '{{\"provider\":\"github\",\"id\":\"{id}\",\"url\":null,\"synced_at\":null,
+         UPDATE tasks SET updated_at = '{at}', start_at = '{at}', end_at = '{end}',
+             external_ref_json = '{{\"provider\":\"github\",\"id\":\"{id}\",\"url\":null,\"synced_at\":null,
                 \"remote_status\":\"open\",\"account_id\":\"work\"}}'
              WHERE id = '{id}';"
     );
