@@ -25,7 +25,7 @@ use muster_store::{AiRepo, Store};
 use serde_json::{Value, json};
 
 use crate::error::CliError;
-use crate::output::{Clock, Output};
+use crate::output::{Clock, Output, shown_line, shown_text};
 
 /// Summary period.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,7 +162,7 @@ fn ai_or_template(
     let mut on_delta = |d: &str| {
         if stream {
             let mut out = std::io::stdout().lock();
-            let _ = out.write_all(d.as_bytes());
+            let _ = out.write_all(shown_text(d).as_bytes());
             let _ = out.flush();
         }
     };
@@ -197,7 +197,8 @@ fn ai_or_template(
             ))
         }
         Err(err) => {
-            eprintln!("AI request failed ({err}); showing the template");
+            let why = shown_line(&err.to_string());
+            eprintln!("AI request failed ({why}); showing the template");
             Ok(template_output(data, tmpl, &Fallback::from_error(&err)))
         }
     }
@@ -205,10 +206,11 @@ fn ai_or_template(
 
 fn ask_consent(prepared: &Prepared, headline: &str, json: bool) -> bool {
     let interactive = !json && std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    let headline = shown_line(headline);
+    let provider = &prepared.route.spec.display_name;
     if !interactive {
         eprintln!(
-            "{headline}: not sent. Confirm once in the TUI (or run this command in a terminal) to allow {}.",
-            prepared.route.spec.display_name
+            "{headline}: not sent. Confirm once in the TUI (or run this command in a terminal) to allow {provider}."
         );
         return false;
     }
@@ -216,19 +218,19 @@ fn ask_consent(prepared: &Prepared, headline: &str, json: bool) -> bool {
     let _ = writeln!(err, "{headline}");
     let _ = writeln!(
         err,
-        "This request goes to {} ({}). Included: {}.",
-        prepared.route.spec.display_name,
-        prepared.route.spec.base_url,
+        "This request goes to {provider} ({}). Included: {}.",
+        shown_line(&prepared.route.spec.base_url),
         prepared
             .scope
             .included
             .iter()
-            .map(|e| e.name.clone())
+            .map(|e| shown_line(&e.name))
             .collect::<Vec<_>>()
             .join(", ")
     );
     for (ws, why) in &prepared.scope.excluded {
-        let _ = writeln!(err, "Excluded (local only): {} ({})", ws.name, why.label());
+        let (name, why) = (shown_line(&ws.name), shown_line(&why.label()));
+        let _ = writeln!(err, "Excluded (local only): {name} ({why})");
     }
     let _ = write!(err, "Send? [y/N] ");
     let _ = err.flush();

@@ -64,7 +64,9 @@ fn reinsert_entity(
 ) -> Result<(), StoreError> {
     match entity_type {
         ENTITY_TASK => {
-            let task: Task = serde_json::from_str(snapshot_json)?;
+            let mut task: Task = serde_json::from_str(snapshot_json)?;
+            // The parent can have been removed since.
+            task.parent_id = crate::housekeeping::existing_parent(conn, task.parent_id)?;
             insert_task_raw(conn, &task)
         }
         ENTITY_WORKSPACE => {

@@ -40,11 +40,17 @@ per-account report.
 
 The daily prune removes:
 
-- Trash items deleted more than 30 days ago
+- Trash items deleted more than 30 days ago, with their notes, time entries, tags and links
 - AuditLog rows older than 90 days
 - unsaved feed items not seen for `[refresh] retention_days` (30)
 - expired readability-cache text of unsaved items (it is written with a `readability_cache_days` TTL, default 7)
 - scheduler run-log rows older than 7 days
+
+Each task is judged on its own: a subtask is removed only when it has itself been in the Trash for
+more than 30 days. When its parent is removed before that, the subtask stays where it is, in the
+lists or in the Trash, and becomes a top-level task with all its data and its own subtasks. Until
+then, restoring the parent shows the subtask under it again. The prune does not touch the subtask's
+change date, adds nothing to its history and sends nothing to GitHub, Linear, Jira or a calendar.
 
 Saved feed items are never pruned.
 
@@ -83,6 +89,13 @@ contains its holder, for example `daemon pid 4242` or `tui pid 5150`.
 from every holder (reminders a TUI fired before the daemon started count too), so it agrees with
 `last`, the newest row. The JSON status also has `runs_here`, the runs of the daemon process
 itself.
+
+After an update the old daemon runs on until you restart it. `muster daemon status` and
+`muster doctor` then warn and name the two commands. When the daemon is the newer one, they say that
+this program is older: leave the daemon as it is and update the program. That happens with two
+installations, for example Homebrew and `cargo install`; `which -a muster` lists every copy on your
+PATH, and `muster` runs the first one. In the JSON status, `version` is the version of the daemon and
+`program_version` that of the program you called.
 
 ## Socket IPC
 

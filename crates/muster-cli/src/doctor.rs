@@ -65,6 +65,8 @@ fn check(
 pub struct DbFacts {
     pub journal_mode: String,
     pub user_version: i32,
+    /// Whether every migration is applied. One can be missing below `user_version`.
+    pub migrated: bool,
     pub quick_check: String,
     pub tasks: i64,
     pub immutable: bool,
@@ -93,6 +95,8 @@ pub fn inspect_db(db: &Path) -> Result<DbFacts, String> {
     let user_version: i32 = conn
         .query_row("PRAGMA user_version;", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
+    // When the list of migrations cannot be read, they are not known to be applied.
+    let migrated = muster_store::migrations::is_current(&conn).unwrap_or(false);
     let quick_check: String = conn
         .query_row("PRAGMA quick_check;", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
@@ -115,6 +119,7 @@ pub fn inspect_db(db: &Path) -> Result<DbFacts, String> {
     Ok(DbFacts {
         journal_mode,
         user_version,
+        migrated,
         quick_check,
         tasks,
         immutable: !wal,
@@ -275,8 +280,8 @@ pub fn collect_with_secrets(
                 });
                 let v = f.user_version;
                 out.push(match v.cmp(&LATEST_VERSION) {
-                    std::cmp::Ordering::Equal => check("database", "migrations", Status::Ok, format!("schema v{v} (latest)")),
-                    std::cmp::Ordering::Less => check("database", "migrations", Status::Warn, format!("schema v{v}, latest v{LATEST_VERSION}: pending migrations run on next open")),
+                    std::cmp::Ordering::Equal if f.migrated => check("database", "migrations", Status::Ok, format!("schema v{v} (latest)")),
+                    std::cmp::Ordering::Equal | std::cmp::Ordering::Less => check("database", "migrations", Status::Warn, format!("schema v{v}, latest v{LATEST_VERSION}: pending migrations run on next open")),
                     std::cmp::Ordering::Greater => check("database", "migrations", Status::Fail, format!("schema v{v} is newer than this build (v{LATEST_VERSION}); upgrade muster")),
                 });
                 out.push(if f.quick_check == "ok" {
@@ -518,17 +523,23 @@ fn daemon_checks(paths: &MusterPaths) -> Vec<Check> {
     let sock = paths.socket_file();
     let mut out = Vec::new();
     out.push(match &p.status {
-        Some(s) => check(
-            "daemon",
-            "daemon",
-            Status::Ok,
-            format!(
+        Some(s) => {
+            let running = format!(
                 "running (pid {}, socket {}, {} subscriber(s))",
                 s["pid"],
                 sock.display(),
                 s["subscribers"]
-            ),
-        ),
+            );
+            match p.version_warning() {
+                None => check("daemon", "daemon", Status::Ok, running),
+                Some(warning) => check(
+                    "daemon",
+                    "daemon",
+                    Status::Warn,
+                    format!("{running}; {warning}"),
+                ),
+            }
+        }
         None if p.socket == "stale" => check(
             "daemon",
             "daemon",

@@ -174,7 +174,7 @@ SavedView, Template, Habit, JournalEntry, Summary, AuditLog
 | `external_ref` | JSON? | `{provider, id, url, synced_at, remote_status}`. |
 | `urgency` | float | Computed (§5.5), cached, not user-editable. |
 | `position` | float | Manual ordering within lists/columns (fractional indexing). |
-| `created_at`, `updated_at`, `completed_at`, `deleted_at` | datetime | Soft delete; Trash auto-purges after 30 days (hard-deleting dependent rows; use `cancelled` to keep history/time entries). |
+| `created_at`, `updated_at`, `completed_at`, `deleted_at` | datetime | Soft delete; Trash auto-purges after 30 days (hard-deleting dependent rows; use `cancelled` to keep history/time entries). A subtask is not a dependent row: it is purged only after its own 30 days in Trash, and becomes a top-level task when its parent is purged first. |
 
 ### 5.3 Workspaces ("companies") and context
 
@@ -231,7 +231,7 @@ urgency = 6.0*priority_norm + 12.0*due_proximity + 4.0*is_next
 - **Summary:** `kind` (`daily|weekly|standup|custom`), `period`, `body`, `generated_by` (`template|ai:<model>`).
 - **SavedView:** name, query (§6.5), layout (`list|board|tree|calendar`), group-by, sort, pinned to Home?
 - **Template:** task or project template with placeholder variables and relative dates (e.g. "Release checklist" → 8 subtasks, due offsets).
-- **AuditLog:** every mutation (entity, field, old, new, actor `user|sync:<provider>|ai|mcp`, timestamp). Retained for **90 days** with automatic background pruning; powers in-session undo history and "what changed".
+- **AuditLog:** every mutation (entity, field, old, new, actor `user|sync:<provider>|ai|mcp`, timestamp), except what the clean-up removes or releases (Trash, a subtask's link to a purged parent) and cached values (urgency). Retained for **90 days** with automatic background pruning; powers in-session undo history and "what changed".
 
 ---
 
@@ -302,9 +302,9 @@ Write Q1 plan ^Admin sched:mon est:2h energy:high
 - **Detail pane** (`enter` or `l`): all fields as an editable form; description rendered as markdown; subtasks tree; dependencies; time entries; activity/audit timeline; external link (`o` opens in browser).
 - **Inline edits** from any list (no modal): `e` title, `E` open in `$EDITOR` (markdown front-matter round-trip), `d` due, `D` scheduled, `t` tags, `m` move workspace/project, `c` category, `p0`–`p4` priority prefix, `s` status prefix (`st` todo, `sn` next, `sp` in-progress, `sw` waiting, `ss` someday), `>`/`<` push due ±1 day, `z` snooze/defer prefix (`zt` tomorrow, `zw` next week, `zm` next month, `zd` custom date).
 - **Multi-select:** `v` visual mode, `V` select all in view, then any edit applies to all.
-- **Undo/redo:** `u` / `ctrl-r`, unlimited within session, backed by AuditLog.
+- **Undo/redo:** `u` / `ctrl-r`, unlimited within session, backed by AuditLog. Undoing the creation of a task keeps subtasks that were added to it in another window, as top-level tasks.
 - **Reorder:** `J`/`K` move item; board view: `H`/`L` move between columns.
-- **Archive/delete:** `#` soft-delete with undo toast; Trash view purges after 30 days.
+- **Archive/delete:** `#` soft-delete with undo toast; Trash view purges after 30 days, each task by its own deletion date (subtasks of a purged task stay, as top-level tasks).
 
 ### 6.3 Day view (Today screen)
 

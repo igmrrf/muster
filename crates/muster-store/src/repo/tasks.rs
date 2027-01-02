@@ -302,8 +302,7 @@ pub(crate) fn insert_task_raw(conn: &Connection, task: &Task) -> Result<(), Stor
 }
 
 pub(crate) fn delete_task_raw(conn: &Connection, id: &str) -> Result<(), StoreError> {
-    conn.execute("DELETE FROM tasks WHERE id = ?1;", params![id])?;
-    Ok(())
+    crate::housekeeping::delete_one_task(conn, id)
 }
 
 pub(crate) fn apply_task_field(
@@ -770,6 +769,10 @@ impl TasksRepo {
 
     /// Update an existing task inside `batch`, recording per-field `AuditLog` diffs (including
     /// `tags` and `depends_on`) in the same transaction.
+    ///
+    /// A `parent_id` that names no task is not an error: the task keeps the parent that it has. A
+    /// copy from before the Trash clean-up can name a parent that is gone, and its other changes
+    /// must not be lost.
     pub fn update(batch: &mut BatchTx<'_>, updated: &Task) -> Result<Task, StoreError> {
         if updated.title.trim().is_empty() {
             return Err(StoreError::Domain(DomainError::EmptyField {
@@ -795,6 +798,10 @@ impl TasksRepo {
         next.tags.dedup();
         next.depends_on.sort();
         next.depends_on.dedup();
+        if next.parent_id.is_some() && next.parent_id != existing.parent_id {
+            next.parent_id = crate::housekeeping::existing_parent(batch.tx(), next.parent_id)?
+                .or(existing.parent_id);
+        }
 
         let id_str = next.id.to_string();
         let tx = batch.tx();
@@ -1268,7 +1275,8 @@ impl TasksRepo {
         Self::update(batch, &task)
     }
 
-    /// Permanently delete a task and cascade dependent rows inside `batch`, recording an audit snapshot.
+    /// Permanently delete a task and cascade dependent rows inside `batch`, recording an audit
+    /// snapshot. Its subtasks stay, as top-level tasks.
     pub fn hard_delete(batch: &mut BatchTx<'_>, id: TaskId) -> Result<(), StoreError> {
         let existing = Self::get(batch.tx(), id)?.ok_or_else(|| StoreError::NotFound {
             entity: ENTITY_TASK,

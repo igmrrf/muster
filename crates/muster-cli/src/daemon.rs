@@ -19,6 +19,8 @@ use serde_json::{Value, json};
 use crate::error::CliError;
 use crate::output::Output;
 
+mod version;
+
 /// Timeout for a delegated feed refresh (the daemon does the network work).
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(180);
 /// Timeout for a delegated sync.
@@ -140,6 +142,20 @@ pub struct DaemonProbe {
     pub installed: Option<std::path::PathBuf>,
 }
 
+impl DaemonProbe {
+    /// What to do when the running daemon has another version than this program.
+    #[must_use]
+    pub fn version_warning(&self) -> Option<String> {
+        let daemon = self.status.as_ref()?["version"].as_str().unwrap_or("?");
+        let start = if self.installed.is_some() {
+            "install"
+        } else {
+            "start"
+        };
+        version::warning(daemon, env!("CARGO_PKG_VERSION"), start)
+    }
+}
+
 /// Read-only probe of the daemon, scheduler lease and LaunchAgent.
 #[must_use]
 pub fn probe_daemon(paths: &MusterPaths) -> DaemonProbe {
@@ -179,6 +195,9 @@ pub fn status(paths: &MusterPaths) -> Output {
             uptime(s["uptime_secs"].as_u64().unwrap_or(0)),
             s["version"].as_str().unwrap_or("?")
         ));
+        if let Some(warning) = p.version_warning() {
+            lines.push(format!("  warning       {warning}"));
+        }
         lines.push(format!("  socket        {}", sock.display()));
         lines.push(format!(
             "  lease         {}",
@@ -201,6 +220,8 @@ pub fn status(paths: &MusterPaths) -> Output {
         }
         lines.push(format!("  launchd       {launchd_line}"));
         let mut v = s.clone();
+        // `version` is the one of the daemon.
+        v["program_version"] = json!(env!("CARGO_PKG_VERSION"));
         v["launchd"] = json!({ "installed": p.installed.is_some(), "plist": p.installed.as_ref().map(|x| x.display().to_string()) });
         v
     } else {

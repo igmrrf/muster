@@ -195,8 +195,18 @@ something is wrong, see [troubleshooting.md](troubleshooting.md).
 - Install script: run it again (`--version X.Y.Z` pins a release)
 - Source: run the `cargo install` command again with `--force`
 
-The database migrates itself on the next start. If you run the daemon, restart it on the new
-binary: `muster daemon stop`, then `muster daemon install`.
+An update replaces the program, not what is running. Restart that, or the old version goes on with
+its background jobs, such as emptying the Trash:
+
+1. Close every open Muster window.
+2. If you run the daemon: `muster daemon stop`, then `muster daemon install` (or
+   `muster daemon start`, if you start it by hand).
+3. Open Muster again. The database migrates itself on that start.
+
+`muster daemon status` and `muster doctor` warn while the daemon has another version than the
+program. They cannot see an old window. If they say that this program is older, you have a second,
+older installation: `which -a muster` lists every copy on your PATH, and `muster` runs the first one.
+Update that one, and do not restart the daemon with it.
 
 ## Uninstall
 

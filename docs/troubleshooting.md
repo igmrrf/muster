@@ -14,13 +14,13 @@ It checks:
 |-------|----------------|
 | `paths` | The config, data and state directories in use |
 | `config` | `config.toml`, `feeds.toml`, `home.toml` and `keys.toml` parse and validate; unused `home.toml` keys |
-| `database` | WAL mode, schema version against the binary, `quick_check` |
+| `database` | WAL mode, schema version against the binary, migrations that are still missing (the next command that opens the database applies them), `quick_check` |
 | `shell` | The `mr` alias and completions in your shell rc |
 | `secrets`, `accounts` | The secret store, and for each integration account whether its credential exists and its last auth state |
 | `sync` | Settings that parse but do not apply, such as a workspace that does not exist |
 | `ai` | Each provider's credential source, routing per feature, this month's budget |
 | `env` | Whether AI key variables are set (never their values) and whether `gh` is installed and signed in |
-| `daemon` | Running or not, stale socket, scheduler lease holder, LaunchAgent |
+| `daemon` | Running or not, its version against the program (older or newer), stale socket, scheduler lease holder, LaunchAgent |
 | `logs` | Error lines in the latest log file |
 
 Doctor exits `1` only when a check fails (for example an invalid TOML file or a database

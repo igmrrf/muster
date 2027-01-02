@@ -697,7 +697,7 @@ impl SeriesRepo {
         input.tags = template.tags.clone();
         input.estimate_min = template.estimate_min;
         input.energy = template.energy;
-        input.parent_id = template.parent_id;
+        input.parent_id = crate::housekeeping::existing_parent(batch.tx(), template.parent_id)?;
         input.position = template.position;
         input.series_id = Some(sid);
         input.due_has_time = template.due_has_time;
