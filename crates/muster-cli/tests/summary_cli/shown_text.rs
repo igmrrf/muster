@@ -159,3 +159,43 @@ fn an_error_of_a_command_is_only_text() {
     assert!(pty.shows(SHOWN));
     assert_eq!(pty.raw_characters(), [' '; 0]);
 }
+
+/// Characters that JSON does not escape by itself: the clipboard and the screen in C1 controls,
+/// DEL, changes of the direction. And some that are only text.
+const TITLE: &str = "a\u{9d}52;c;eA==\u{9c}\u{9b}2J\u{7f}\u{202e}b\u{200f}\u{61c}\u{2066}\
+                     \u{e9}\u{5e9}\u{1f469}\u{200d}\u{1f4bb}\"\\u009d";
+const ESCAPED: &str = "a\\u009d52;c;eA==\\u009c\\u009b2J\\u007f\\u202eb\\u200f\\u061c\\u2066\
+                       \u{e9}\u{5e9}\u{1f469}\u{200d}\u{1f4bb}\\\"\\\\u009d";
+
+/// The same value reaches a terminal and a pipe, and only the pipe gets the characters as they
+/// are. All commands and errors go the same way.
+#[test]
+fn json_in_a_terminal_is_the_same_value_without_control_characters() {
+    let sb = Sandbox::new(9);
+    assert_eq!(sb.run(&["add", "x"]).status.code(), Some(0));
+    let rename = "UPDATE tasks SET title = ?1";
+    sb.store().connection().execute(rename, [TITLE]).unwrap();
+    // The parser of the command line leaves DEL out of its messages by itself.
+    let (word, escaped) = (TITLE.replace('\u{7f}', ""), ESCAPED.replace("\\u007f", ""));
+    for (args, title, escaped, code) in [
+        (&["ls", "--json"][..], TITLE, ESCAPED, 0),
+        (&["category", "rm", TITLE, "--json"], TITLE, ESCAPED, 1),
+        (&["--json", &word], &word, &escaped, 1),
+    ] {
+        let piped = sb.cmd(args).output().unwrap();
+        assert_eq!(piped.status.code(), Some(code), "{args:?}");
+        let piped = String::from_utf8(piped.stdout).unwrap();
+        assert!(
+            piped.contains(&title.replace('\\', "\\\\").replace('"', "\\\"")),
+            "{piped:?}"
+        );
+
+        let pty = Pty::open();
+        pty.end(pty.start(sb.cmd(args), None));
+        let json = || serde_json::from_str::<Value>(&pty.screen()).ok();
+        pty.until("the JSON", || json().is_some());
+        assert_eq!(json(), serde_json::from_str(&piped).ok(), "{args:?}");
+        assert!(pty.shows(escaped), "{args:?}");
+        assert_eq!(pty.raw_characters(), [' '; 0], "{args:?}");
+    }
+}

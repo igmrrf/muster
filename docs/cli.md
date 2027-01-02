@@ -176,6 +176,9 @@ object on stdout:
 
 `kind` is one of `user_error`, `not_found`, `sync_error` or `internal_error`.
 
+When stdout is a terminal, control characters in a text, and characters that change its direction,
+are written as `\u` escapes. That is the same JSON value; a pipe or a file gets them as they are.
+
 Task objects contain `id`, `ulid`, `title`, `description`, `status`, `priority` (0-4), `workspace`,
 `project`, `category`, `tags`, `due_at`, `due_has_time`, `scheduled_for`, `start_at`, `end_at`,
 `estimate_min`, `waiting_on`, `urgency`, `overdue` and `completed_at`.

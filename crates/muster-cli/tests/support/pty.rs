@@ -52,7 +52,7 @@ impl Pty {
     }
 
     /// All that was written. It is decoded as a whole: one read can end inside a character.
-    fn screen(&self) -> String {
+    pub fn screen(&self) -> String {
         // A terminal whose queue is full can write the `\r` that it adds to a line break twice.
         String::from_utf8_lossy(&self.screen.lock().unwrap()).replace("\r\r\n", "\r\n")
     }
@@ -65,7 +65,9 @@ impl Pty {
     pub fn raw_characters(&self) -> Vec<char> {
         let screen = self.screen();
         ('\0'..='\u{9f}')
+            .chain(['\u{61c}', '\u{200e}', '\u{200f}'])
             .chain('\u{202a}'..='\u{202e}')
+            .chain('\u{2060}'..='\u{206f}')
             .filter(|c| (c.is_control() || *c > '\u{9f}') && !matches!(c, '\r' | '\n'))
             .filter(|c| screen.contains(*c))
             .collect()

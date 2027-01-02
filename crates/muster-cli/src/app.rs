@@ -17,7 +17,7 @@ use serde_json::json;
 
 use crate::bootstrap::{self, FileReport};
 use crate::error::{CliError, ErrorKind};
-use crate::output::{Output, shown_text};
+use crate::output::{Output, shown_json, shown_text};
 use crate::summary::Period;
 use crate::{
     CategoryAction, Cli, Commands, DaemonAction, FeedAction, ShellTarget, build_cli, daemon,
@@ -95,8 +95,11 @@ pub fn main_with_args(args: Vec<OsString>) -> u8 {
 }
 
 fn print_json(v: &serde_json::Value) {
-    let text = serde_json::to_string_pretty(v).unwrap_or_else(|_| "null".to_owned());
+    let mut text = serde_json::to_string_pretty(v).unwrap_or_else(|_| "null".to_owned());
     let mut stdout = std::io::stdout().lock();
+    if stdout.is_terminal() {
+        text = shown_json(&text);
+    }
     let _ = writeln!(stdout, "{text}");
 }
 

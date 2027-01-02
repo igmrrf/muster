@@ -239,3 +239,40 @@ pub fn shown_line(raw: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+
+/// The JSON text `json` for a terminal: what [`shown_text`] leaves out is written as an escape
+/// there. It is the same value, and the terminal does not act on it.
+#[must_use]
+pub(crate) fn shown_json(json: &str) -> String {
+    let mut shown = String::with_capacity(json.len());
+    for c in json.chars() {
+        if shown_text(c.encode_utf8(&mut [0; 4])).is_empty() {
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                shown.push_str(&format!("\\u{unit:04x}"));
+            }
+        } else {
+            shown.push(c);
+        }
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_for_a_terminal_keeps_its_value_and_is_only_text() {
+        for c in '\0'..='\u{ffff}' {
+            let json = Value::from(format!("a{c}b")).to_string();
+            let shown = shown_json(&json);
+            assert_eq!(shown_text(&shown), shown, "{c:?}");
+            assert_eq!(
+                serde_json::from_str::<String>(&shown).unwrap(),
+                format!("a{c}b")
+            );
+        }
+        let plain = "{\n  \"a\": \"\u{e9}\u{200d}\u{1f4bb}\"\n}";
+        assert_eq!(shown_json(plain), plain);
+    }
+}
