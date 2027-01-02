@@ -769,6 +769,10 @@ impl TasksRepo {
 
     /// Update an existing task inside `batch`, recording per-field `AuditLog` diffs (including
     /// `tags` and `depends_on`) in the same transaction.
+    ///
+    /// A `parent_id` that names no task is not an error: the task keeps the parent that it has. A
+    /// copy from before the Trash clean-up can name a parent that is gone, and its other changes
+    /// must not be lost.
     pub fn update(batch: &mut BatchTx<'_>, updated: &Task) -> Result<Task, StoreError> {
         if updated.title.trim().is_empty() {
             return Err(StoreError::Domain(DomainError::EmptyField {
@@ -794,8 +798,9 @@ impl TasksRepo {
         next.tags.dedup();
         next.depends_on.sort();
         next.depends_on.dedup();
-        if next.parent_id != existing.parent_id {
-            next.parent_id = crate::housekeeping::existing_parent(batch.tx(), next.parent_id)?;
+        if next.parent_id.is_some() && next.parent_id != existing.parent_id {
+            next.parent_id = crate::housekeeping::existing_parent(batch.tx(), next.parent_id)?
+                .or(existing.parent_id);
         }
 
         let id_str = next.id.to_string();

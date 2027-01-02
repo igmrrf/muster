@@ -111,3 +111,23 @@ fn completing_a_recurring_subtask_is_redone_after_the_clean_up() {
         assert_eq!(get(&store, daily.id).unwrap().status, TaskStatus::Done);
     }
 }
+
+#[test]
+fn an_unknown_parent_does_not_replace_a_valid_one() {
+    let mut store = Store::open_in_memory().unwrap();
+    let top = add(&mut store, "top", None);
+    let other = add(&mut store, "other", None);
+    let child = add(&mut store, "child", Some(top));
+    let mut save = |parent_id| {
+        let mut task = get(&store, child).unwrap();
+        task.parent_id = parent_id;
+        let saved = store.batch(USER, now(), |b| TasksRepo::update(b, &task));
+        let saved = saved.unwrap().0;
+        assert_eq!(get(&store, child).unwrap().parent_id, saved.parent_id);
+        saved.parent_id
+    };
+    assert_eq!(save(Some(TaskId::new())), Some(top));
+    assert_eq!(save(Some(other)), Some(other));
+    assert_eq!(save(None), None);
+    assert_eq!(save(Some(TaskId::new())), None);
+}
