@@ -68,7 +68,7 @@ pub(crate) fn delete_one_task(conn: &Connection, id: &str) -> Result<(), StoreEr
 }
 
 /// `parent`, unless that task has been removed for good. A copy of a task that was read before the
-/// clean-up, or the template of a recurring subtask, can still name it.
+/// clean-up, the template of a recurring subtask, or the undo history can still name it.
 pub(crate) fn existing_parent(
     conn: &Connection,
     parent: Option<TaskId>,

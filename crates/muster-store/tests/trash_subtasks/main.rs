@@ -7,6 +7,7 @@ use jiff::{SignedDuration, Timestamp};
 use muster_core::{AuditActor, RecurrenceMode, TaskId, TaskStatus};
 use muster_store::{BatchTx, NewTask, SeriesRepo, Store, TasksRepo, UndoToken, WorkspacesRepo};
 
+mod history;
 mod rows;
 
 use rows::{assert_rows, dump, fill, link_accounts, without};
