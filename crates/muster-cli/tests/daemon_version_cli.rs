@@ -92,34 +92,58 @@ impl Sandbox {
     }
 }
 
+/// What the two commands say beside a daemon of this version, after the two version numbers.
+fn advice(version: Option<&str>, installed: bool) -> String {
+    let sb = Sandbox::new();
+    sb.daemon(version);
+    if installed {
+        fs::write(sb.path("agents/dev.muster.daemon.plist"), "").unwrap();
+    }
+    let human = sb.run(&["daemon", "status"]);
+    let warning = human.lines().find(|l| l.contains("warning")).unwrap();
+    let (status, detail) = sb.doctor();
+    assert_eq!(status, "warn", "{detail}");
+    let daemon = version.unwrap_or("?");
+    let versions = format!("the daemon is v{daemon}, this program v{OWN}: ");
+    let [(_, advice), (_, in_doctor)] = [warning, &detail].map(|text| {
+        let parts = text.split_once(&versions);
+        parts.unwrap_or_else(|| panic!("{versions} is not in: {text}"))
+    });
+    assert_eq!(advice, in_doctor);
+    // A script compares the two itself.
+    let json = sb.json(&["daemon", "status", "--json"]);
+    assert_eq!(json["version"].as_str(), version);
+    assert_eq!(json["program_version"], OWN);
+    advice.to_owned()
+}
+
 #[test]
-fn a_daemon_of_another_version_is_a_warning_with_the_two_commands() {
-    for (version, installed) in [
-        (Some("0.0.9"), true),
-        (Some("999.0.0"), false),
-        (None, true),
-    ] {
-        let sb = Sandbox::new();
-        sb.daemon(version);
-        let start = if installed {
-            fs::write(sb.path("agents/dev.muster.daemon.plist"), "").unwrap();
-            "`muster daemon install`"
-        } else {
-            "`muster daemon start`"
-        };
-        let human = sb.run(&["daemon", "status"]);
-        let warning = human.lines().find(|l| l.contains("warning")).unwrap();
-        let (status, detail) = sb.doctor();
-        assert_eq!(status, "warn", "{detail}");
-        for text in [warning, &detail] {
-            for part in [version.unwrap_or("?"), OWN, "`muster daemon stop`", start] {
-                assert!(text.contains(part), "{part} is not in: {text}");
-            }
-        }
-        // A script compares the two itself.
-        let json = sb.json(&["daemon", "status", "--json"]);
-        assert_eq!(json["version"].as_str(), version);
-        assert_eq!(json["program_version"], OWN);
+fn an_older_daemon_is_a_warning_with_the_two_commands() {
+    for (installed, start) in [(true, "install"), (false, "start")] {
+        assert_eq!(
+            advice(Some("0.0.9"), installed),
+            format!("run `muster daemon stop`, then `muster daemon {start}`")
+        );
+    }
+}
+
+#[test]
+fn a_newer_daemon_is_not_to_be_replaced_with_this_program() {
+    for installed in [true, false] {
+        let text = advice(Some("999.0.0"), installed);
+        assert!(text.contains("this program is older"), "{text}");
+        assert!(text.contains("`which -a muster`"), "{text}");
+        assert!(!text.contains("muster daemon"), "{text}");
+    }
+}
+
+#[test]
+fn a_version_that_cannot_be_compared_gets_no_advice_to_replace_anything() {
+    for version in [None, Some("next"), Some("999.0.0-beta.1")] {
+        let text = advice(version, true);
+        assert!(text.contains("cannot tell which one is newer"), "{text}");
+        assert!(text.contains("`which -a muster`"), "{text}");
+        assert!(!text.contains("muster daemon"), "{text}");
     }
 }
 

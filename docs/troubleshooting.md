@@ -20,7 +20,7 @@ It checks:
 | `sync` | Settings that parse but do not apply, such as a workspace that does not exist |
 | `ai` | Each provider's credential source, routing per feature, this month's budget |
 | `env` | Whether AI key variables are set (never their values) and whether `gh` is installed and signed in |
-| `daemon` | Running or not, its version against the program, stale socket, scheduler lease holder, LaunchAgent |
+| `daemon` | Running or not, its version against the program (older or newer), stale socket, scheduler lease holder, LaunchAgent |
 | `logs` | Error lines in the latest log file |
 
 Doctor exits `1` only when a check fails (for example an invalid TOML file or a database

@@ -204,7 +204,9 @@ its background jobs, such as emptying the Trash:
 3. Open Muster again. The database migrates itself on that start.
 
 `muster daemon status` and `muster doctor` warn while the daemon has another version than the
-program. They cannot see an old window.
+program. They cannot see an old window. If they say that this program is older, you have a second,
+older installation: `which -a muster` lists every copy on your PATH, and `muster` runs the first one.
+Update that one, and do not restart the daemon with it.
 
 ## Uninstall
 

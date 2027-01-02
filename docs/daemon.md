@@ -91,8 +91,11 @@ from every holder (reminders a TUI fired before the daemon started count too), s
 itself.
 
 After an update the old daemon runs on until you restart it. `muster daemon status` and
-`muster doctor` then warn and name the two commands. In the JSON status, `version` is the version of
-the daemon and `program_version` that of the program you called.
+`muster doctor` then warn and name the two commands. When the daemon is the newer one, they say that
+this program is older: leave the daemon as it is and update the program. That happens with two
+installations, for example Homebrew and `cargo install`; `which -a muster` lists every copy on your
+PATH, and `muster` runs the first one. In the JSON status, `version` is the version of the daemon and
+`program_version` that of the program you called.
 
 ## Socket IPC
 

@@ -19,6 +19,8 @@ use serde_json::{Value, json};
 use crate::error::CliError;
 use crate::output::Output;
 
+mod version;
+
 /// Timeout for a delegated feed refresh (the daemon does the network work).
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(180);
 /// Timeout for a delegated sync.
@@ -141,22 +143,16 @@ pub struct DaemonProbe {
 }
 
 impl DaemonProbe {
-    /// What to do when the running daemon has another version than this program. An update
-    /// replaces the file only, and the old daemon keeps its jobs until somebody restarts it.
+    /// What to do when the running daemon has another version than this program.
     #[must_use]
     pub fn version_warning(&self) -> Option<String> {
         let daemon = self.status.as_ref()?["version"].as_str().unwrap_or("?");
-        let own = env!("CARGO_PKG_VERSION");
         let start = if self.installed.is_some() {
             "install"
         } else {
             "start"
         };
-        (daemon != own).then(|| {
-            format!(
-                "the daemon is v{daemon}, this program v{own}: run `muster daemon stop`, then `muster daemon {start}`"
-            )
-        })
+        version::warning(daemon, env!("CARGO_PKG_VERSION"), start)
     }
 }
 
