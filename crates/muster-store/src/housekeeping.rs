@@ -42,7 +42,9 @@ pub fn purge_trash(conn: &mut Connection, now: Timestamp) -> Result<usize, Store
     let cutoff = ts_to_sql(cutoff);
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // First, for `tasks.parent_id` is `ON DELETE CASCADE`. A subtask that goes as well is released
-    // too: the count leaves out what a cascade removes.
+    // too: the count leaves out what a cascade removes. The trigger `tasks_keep_subtasks` does the
+    // same for older programs, but is not enough here: SQLite does not define what becomes of a row
+    // that a BEFORE DELETE trigger changes while the same statement is about to delete it.
     tx.execute(
         "UPDATE tasks SET parent_id = NULL WHERE parent_id IN
              (SELECT id FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at < ?1);",
