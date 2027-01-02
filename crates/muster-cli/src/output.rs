@@ -220,3 +220,22 @@ pub fn format_secs(secs: i64) -> String {
         format!("{mins}m")
     }
 }
+
+/// `raw` for a terminal: without control characters other than line breaks and tabs, and without
+/// the characters that change the direction of the text or hide a part of it.
+#[must_use]
+pub fn shown_text(raw: &str) -> String {
+    let turns = |c: char| matches!(c, '\u{61C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}');
+    raw.chars()
+        .filter(|c| matches!(c, '\n' | '\t') || !(c.is_control() || turns(*c)))
+        .collect()
+}
+
+/// [`shown_text`] on one line.
+#[must_use]
+pub fn shown_line(raw: &str) -> String {
+    shown_text(raw)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}

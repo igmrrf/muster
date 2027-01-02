@@ -37,6 +37,10 @@ toml.workspace = true
 toml_edit.workspace = true
 tracing.workspace = true
 
+[target.'cfg(unix)'.dev-dependencies]
+# A terminal for tests of a question.
+rustix = { workspace = true, features = ["pty"] }
+
 [dev-dependencies]
 # Key events for the headless golden-path E2E driving the TUI model.
 crossterm.workspace = true
