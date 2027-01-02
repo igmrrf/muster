@@ -227,6 +227,13 @@ fn a_recurring_task_and_its_subtasks_go_on() {
     let next = delete.unwrap().0.next.unwrap();
     // A recurring subtask, whose template still names its parent after that is gone.
     let daily = recurring(&mut store, "daily", Some(top));
+    let (done, _) = store
+        .batch(USER, ago(45), |b| {
+            SeriesRepo::complete_instance(b, daily.id, today, &tz)
+        })
+        .unwrap();
+    let daily = done.next.expect("the next instance");
+    assert_eq!(parent(&store, daily.id), Some(Some(top)));
     trash(&mut store, top, 40);
 
     assert_eq!(store.purge_trash(now()).unwrap(), 2);
