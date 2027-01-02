@@ -332,3 +332,10 @@ fn unconfigured_ai_falls_back_silently_by_default() {
     assert_eq!(v["fallback"], "not_configured");
     assert_eq!(v["label"], "Template · AI not configured");
 }
+
+#[cfg(unix)]
+#[path = "support/pty.rs"]
+mod pty;
+#[cfg(unix)]
+#[path = "summary_cli/shown_text.rs"]
+mod shown_text;

@@ -17,7 +17,7 @@ use serde_json::json;
 
 use crate::bootstrap::{self, FileReport};
 use crate::error::{CliError, ErrorKind};
-use crate::output::Output;
+use crate::output::{Output, shown_json, shown_text};
 use crate::summary::Period;
 use crate::{
     CategoryAction, Cli, Commands, DaemonAction, FeedAction, ShellTarget, build_cli, daemon,
@@ -79,7 +79,7 @@ pub fn main_with_args(args: Vec<OsString>) -> u8 {
             if json {
                 print_json(&out.json);
             } else if !out.human.is_empty() {
-                println!("{}", out.human);
+                println!("{}", shown_text(&out.human));
             }
             code
         }
@@ -87,7 +87,7 @@ pub fn main_with_args(args: Vec<OsString>) -> u8 {
             if json {
                 print_json(&e.to_json());
             } else {
-                eprintln!("{e}");
+                eprintln!("{}", shown_text(&e.to_string()));
             }
             e.exit_code()
         }
@@ -95,8 +95,11 @@ pub fn main_with_args(args: Vec<OsString>) -> u8 {
 }
 
 fn print_json(v: &serde_json::Value) {
-    let text = serde_json::to_string_pretty(v).unwrap_or_else(|_| "null".to_owned());
+    let mut text = serde_json::to_string_pretty(v).unwrap_or_else(|_| "null".to_owned());
     let mut stdout = std::io::stdout().lock();
+    if stdout.is_terminal() {
+        text = shown_json(&text);
+    }
     let _ = writeln!(stdout, "{text}");
 }
 

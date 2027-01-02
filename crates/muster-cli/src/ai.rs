@@ -464,7 +464,7 @@ pub fn read_key_from_stdin(spec: &ProviderSpec) -> Result<String, CliError> {
             spec.display_name,
             spec.env_var
                 .as_deref()
-                .map(|v| format!(" ({v})"))
+                .map(|v| format!(" ({})", crate::output::shown_line(v)))
                 .unwrap_or_default()
         );
         let _ = std::io::stderr().flush();
