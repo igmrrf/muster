@@ -14,7 +14,7 @@ It checks:
 |-------|----------------|
 | `paths` | The config, data and state directories in use |
 | `config` | `config.toml`, `feeds.toml`, `home.toml` and `keys.toml` parse and validate; unused `home.toml` keys |
-| `database` | WAL mode, schema version against the binary, `quick_check` |
+| `database` | WAL mode, schema version against the binary, migrations that are still missing (the next command that opens the database applies them), `quick_check` |
 | `shell` | The `mr` alias and completions in your shell rc |
 | `secrets`, `accounts` | The secret store, and for each integration account whether its credential exists and its last auth state |
 | `sync` | Settings that parse but do not apply, such as a workspace that does not exist |
