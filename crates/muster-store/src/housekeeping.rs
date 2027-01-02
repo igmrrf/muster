@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use muster_core::{
-    TagId, UrgencyConfig, UrgencyContext, blocking_task_ids, compute_urgency, open_task_ids,
+    TagId, TaskId, UrgencyConfig, UrgencyContext, blocking_task_ids, compute_urgency, open_task_ids,
 };
 use rusqlite::{Connection, TransactionBehavior, params};
 
@@ -23,10 +23,15 @@ pub const AUDIT_LOG_RETENTION_DAYS: i64 = 90;
 
 /// Hard-purge soft-deleted tasks with `deleted_at < now - 30 days`.
 ///
-/// Dependent rows (`task_tags`, `task_deps`, `time_entries`, `task_notes`, `task_attachments`,
-/// subtasks) are removed automatically via `ON DELETE CASCADE`, and `events.linked_task_id` is
-/// cleared via `ON DELETE SET NULL`. Tasks with `status = 'cancelled'` and `deleted_at IS NULL`
-/// are left untouched.
+/// Only such a task goes, with the rows that belong to it (`task_tags`, `task_deps`,
+/// `time_entries`, `task_notes`, `task_attachments`, via `ON DELETE CASCADE`);
+/// `events.linked_task_id` is cleared via `ON DELETE SET NULL`. A subtask is a task of its own: it
+/// goes when it has itself been in Trash that long, and until then it stays as a top-level task.
+/// Tasks with `status = 'cancelled'` and `deleted_at IS NULL` are left untouched.
+///
+/// Like the removal itself, the cleared `parent_id` leaves `updated_at` and the audit log alone.
+/// Nobody edited the subtask, so nothing may push it to a remote or show it as changed, and an
+/// undo could not put it back under a parent that no longer exists.
 pub fn purge_trash(conn: &mut Connection, now: Timestamp) -> Result<usize, StoreError> {
     let cutoff = now
         .checked_sub(SignedDuration::from_hours(TRASH_RETENTION_DAYS * 24))
@@ -34,13 +39,36 @@ pub fn purge_trash(conn: &mut Connection, now: Timestamp) -> Result<usize, Store
             context: "housekeeping.purge_trash",
             reason: err.to_string(),
         })?;
+    let cutoff = ts_to_sql(cutoff);
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    // First, for `tasks.parent_id` is `ON DELETE CASCADE`. A subtask that goes as well is released
+    // too: the count leaves out what a cascade removes.
+    tx.execute(
+        "UPDATE tasks SET parent_id = NULL WHERE parent_id IN
+             (SELECT id FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at < ?1);",
+        params![cutoff],
+    )?;
     let deleted = tx.execute(
         "DELETE FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at < ?1;",
-        params![ts_to_sql(cutoff)],
+        params![cutoff],
     )?;
     tx.commit()?;
     Ok(deleted)
+}
+
+/// `parent`, unless that task has been removed for good. A copy of a task that was read before the
+/// clean-up, or the template of a recurring subtask, can still name it.
+pub(crate) fn existing_parent(
+    conn: &Connection,
+    parent: Option<TaskId>,
+) -> Result<Option<TaskId>, StoreError> {
+    let Some(id) = parent else { return Ok(None) };
+    let exists = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM tasks WHERE id = ?1);",
+        params![id.to_string()],
+        |r| r.get(0),
+    )?;
+    Ok(if exists { parent } else { None })
 }
 
 /// Delete `audit_log` entries older than 90 days (`timestamp < now - 90 days`).

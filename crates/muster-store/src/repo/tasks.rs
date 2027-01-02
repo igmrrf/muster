@@ -795,6 +795,9 @@ impl TasksRepo {
         next.tags.dedup();
         next.depends_on.sort();
         next.depends_on.dedup();
+        if next.parent_id != existing.parent_id {
+            next.parent_id = crate::housekeeping::existing_parent(batch.tx(), next.parent_id)?;
+        }
 
         let id_str = next.id.to_string();
         let tx = batch.tx();

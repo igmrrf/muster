@@ -40,11 +40,17 @@ per-account report.
 
 The daily prune removes:
 
-- Trash items deleted more than 30 days ago
+- Trash items deleted more than 30 days ago, with their notes, time entries, tags and links
 - AuditLog rows older than 90 days
 - unsaved feed items not seen for `[refresh] retention_days` (30)
 - expired readability-cache text of unsaved items (it is written with a `readability_cache_days` TTL, default 7)
 - scheduler run-log rows older than 7 days
+
+Each task is judged on its own: a subtask is removed only when it has itself been in the Trash for
+more than 30 days. When its parent is removed before that, the subtask stays where it is, in the
+lists or in the Trash, and becomes a top-level task with all its data and its own subtasks. Until
+then, restoring the parent shows the subtask under it again. The prune does not touch the subtask's
+change date, adds nothing to its history and sends nothing to GitHub, Linear, Jira or a calendar.
 
 Saved feed items are never pruned.
 

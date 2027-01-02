@@ -801,11 +801,11 @@ fn ac4_housekeeping_trash_purge_audit_prune_and_urgency_recompute() {
             .unwrap()
             .is_none()
     );
-    assert!(
-        TasksRepo::get(store.connection(), subtask.id)
-            .unwrap()
-            .is_none()
-    );
+    // Its subtask was never in Trash: it stays, as a top-level task.
+    let subtask_after = TasksRepo::get(store.connection(), subtask.id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(subtask_after.parent_id, None);
     assert!(
         TimeEntriesRepo::list_by_task(store.connection(), old_deleted.id)
             .unwrap()

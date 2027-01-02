@@ -174,7 +174,7 @@ SavedView, Template, Habit, JournalEntry, Summary, AuditLog
 | `external_ref` | JSON? | `{provider, id, url, synced_at, remote_status}`. |
 | `urgency` | float | Computed (§5.5), cached, not user-editable. |
 | `position` | float | Manual ordering within lists/columns (fractional indexing). |
-| `created_at`, `updated_at`, `completed_at`, `deleted_at` | datetime | Soft delete; Trash auto-purges after 30 days (hard-deleting dependent rows; use `cancelled` to keep history/time entries). |
+| `created_at`, `updated_at`, `completed_at`, `deleted_at` | datetime | Soft delete; Trash auto-purges after 30 days (hard-deleting dependent rows; use `cancelled` to keep history/time entries). A subtask is not a dependent row: it is purged only after its own 30 days in Trash, and becomes a top-level task when its parent is purged first. |
 
 ### 5.3 Workspaces ("companies") and context
 
@@ -304,7 +304,7 @@ Write Q1 plan ^Admin sched:mon est:2h energy:high
 - **Multi-select:** `v` visual mode, `V` select all in view, then any edit applies to all.
 - **Undo/redo:** `u` / `ctrl-r`, unlimited within session, backed by AuditLog.
 - **Reorder:** `J`/`K` move item; board view: `H`/`L` move between columns.
-- **Archive/delete:** `#` soft-delete with undo toast; Trash view purges after 30 days.
+- **Archive/delete:** `#` soft-delete with undo toast; Trash view purges after 30 days, each task by its own deletion date (subtasks of a purged task stay, as top-level tasks).
 
 ### 6.3 Day view (Today screen)
 
